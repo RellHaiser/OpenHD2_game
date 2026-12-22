@@ -16,6 +16,8 @@
 // The methods mean what their Direct3D 8 namesakes mean, and only those the engine calls are here.
 #pragma once
 
+#include <cstddef>
+
 #include "dx/d3d8_types.h"
 
 namespace ls3d::gfx {
