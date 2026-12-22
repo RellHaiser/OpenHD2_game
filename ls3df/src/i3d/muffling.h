@@ -12,7 +12,8 @@ class I3D_sound;
 
 namespace ls3d::i3d {
 
-// How much stands between two places (world space, 3 floats each): 0 nothing - 1 a wall.
+// How much stands between two places (world space, 3 floats each): 0 nothing - 1 a wall. Called while a scene is
+// rendered, on the thread that renders: the game's own.
 using T_SoundBlocking = float (*)(const float *listener, const float *source);
 
 // Before a sound starts (I3D_sound::Refresh): muffled from its first sample on.

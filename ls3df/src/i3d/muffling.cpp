@@ -6,7 +6,8 @@
 #include "audio/audio.h"
 #include "i3d/camera.h"
 #include "i3d/driver.h"
-#include "i3d/render_state.h"
+#include "i3d/scene.h"
+#include "i3d/sector.h"
 #include "i3d/sound.h"
 #include "isnd/isnd.h"
 #include "platform/platform.h"
@@ -23,12 +24,26 @@ T_SoundBlocking g_blocking;
 int g_next;                                                         // the lap's next sound frame
 uint32_t g_lapStart;
 
+// The camera that hears the sound: its own scene's. (Not the renderer's: the interface is a scene too, with a camera of
+// its own, and is rendered in the same frame.)
+I3D_camera *Listener(const I3D_sound &s)
+{
+    for (const I3D_frame *f = s.parent; f; f = f->parent) {
+        if (f->type == FRAME_SECTOR && static_cast<const I3D_sector *>(f)->scene)
+            return static_cast<const I3D_sector *>(f)->scene->activeCamera;
+    }
+    return nullptr;
+}
+
 // How muffled the sound is where it and the listener are now.
 float Muffling(const I3D_sound &s)
 {
-    if (s.soundType == I3DSOUND_AMBIENT || s.soundType == I3DSOUND_NONE || !g_renderCamera)
+    if (s.soundType == I3DSOUND_AMBIENT || s.soundType == I3DSOUND_NONE)
         return 0.0f;
-    const S_vector &listener = g_renderCamera->GetMatrix()(3);
+    I3D_camera *camera = Listener(s);
+    if (!camera)
+        return 0.0f;
+    const S_vector &listener = camera->GetMatrix()(3);
     const S_vector &source = const_cast<I3D_sound &>(s).GetMatrix()(3);
     const float x = listener.x - source.x, y = listener.y - source.y, z = listener.z - source.z;
     if (x * x + y * y + z * z < NEAR_DISTANCE * NEAR_DISTANCE)

@@ -20,6 +20,8 @@
 #include "../src/i3d/driver.h"
 #include "../src/i3d/muffling.h"
 #include "../src/i3d/render_state.h"
+#include "../src/i3d/scene.h"
+#include "../src/i3d/sector.h"
 #include "../src/i3d/sound.h"
 #include "../src/isnd/isnd.h"
 
@@ -131,11 +133,25 @@ void Place(I3D_frame *f, float x, float y, float z)
     f->worldMatrix(3) = S_vector(x, y, z);
 }
 
+// A scene with a camera, and its primary sector.
+I3D_sector *NewScene(float cameraX)
+{
+    I3D_scene *scene = Raw<I3D_scene>();
+    scene->activeCamera = Raw<I3D_camera>();
+    Place(scene->activeCamera, cameraX, 0.0f, 0.0f);
+    I3D_sector *sector = Raw<I3D_sector>();
+    sector->type = FRAME_SECTOR;
+    sector->scene = scene;
+    return sector;
+}
+I3D_sector *g_world;
+
 I3D_sound *NewSound(float x, uint8_t state = SNDST_PLAYING, int type = I3DSOUND_POINT)
 {
     static uintptr_t s_buffer = 0x1000;
     I3D_sound *s = Raw<I3D_sound>();
     Place(s, x, 0.0f, 0.0f);
+    s->parent = g_world;
     s->state = state;
     s->soundType = type;
     s->sound = Raw<ISND_3Dsound>();
@@ -214,7 +230,8 @@ void Test()
     Check(g_asked == 1, "only the playing one is asked about");
 
     // The listener moves; not asked again before 100 ms are over.
-    Place(i3d::g_renderCamera, 25.0f, 0.0f, 0.0f);
+    I3D_camera *camera = g_world->scene->activeCamera;
+    Place(camera, 25.0f, 0.0f, 0.0f);
     Clear();
     g_clock += 99;
     i3d::UpdateMuffling();
@@ -222,15 +239,35 @@ void Test()
     g_clock += 1;
     i3d::UpdateMuffling();
     Check(Of(playing).amount == 0.25f, "100 ms later: from the listener's new place");
-    Place(i3d::g_renderCamera, 0.0f, 0.0f, 0.0f);
+    Place(camera, 0.0f, 0.0f, 0.0f);
+
+    // Another scene's camera (the interface's) hears its own sounds only.
+    I3D_sector *const interfaceSector = NewScene(-30.0f);
+    I3D_sound *inInterface = NewSound(0.0f), *carried = NewSound(40.0f), *loose = NewSound(40.0f);
+    inInterface->parent = interfaceSector;
+    I3D_frame *model = Raw<I3D_sound>();        // (any frame between the sound and its sector)
+    model->type = FRAME_MODEL;
+    model->parent = g_world;
+    carried->parent = model;
+    loose->parent = nullptr;
+    i3d::g_renderCamera = interfaceSector->scene->activeCamera;
+    Clear();
+    Lap();
+    Check(Of(playing).amount == 0.5f && Of(carried).amount == 0.4f, "the interface is rendered: the world's sounds from the world's camera");
+    Check(Of(inInterface).amount == 0.3f, "the interface's sound: from the interface's camera");
+    Check(Of(loose).amount == 0.0f, "a sound in no scene: clear");
+    i3d::MuffleStartingSound(*carried);
+    Check(Of(carried).amount == 0.4f && Of(carried).atOnce, "a sound that starts meanwhile: from the world's camera");
+    i3d::g_renderCamera = nullptr;
+    for (int i = 0; i < 3; ++i)
+        i3d::g_driver->soundFrames.PopBack();
 
     // No camera yet.
-    I3D_camera *camera = i3d::g_renderCamera;
-    i3d::g_renderCamera = nullptr;
+    g_world->scene->activeCamera = nullptr;
     Clear();
     Lap();
     Check(g_asked == 0 && Of(playing).amount == 0.0f, "no camera: clear");
-    i3d::g_renderCamera = camera;
+    g_world->scene->activeCamera = camera;
 
     // More than a frame's time: the rest in the next frames, each once a lap.
     std::vector<I3D_sound *> many;
@@ -308,8 +345,7 @@ int main()
 {
     i3d::g_driver = Raw<I3D_driver>();
     new (&i3d::g_driver->soundFrames) C_vector<I3D_frame *>();
-    i3d::g_renderCamera = Raw<I3D_camera>();
-    Place(i3d::g_renderCamera, 0.0f, 0.0f, 0.0f);
+    g_world = NewScene(0.0f);
     Test();
     std::printf("test_muffling: %d checks, %d failed\n", g_checks, g_failures);
     return g_failures != 0;
