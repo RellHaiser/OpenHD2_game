@@ -1,0 +1,44 @@
+# Builds the port on macOS, which is not supported yet: on main and by hand only, because GitHub's Mac runners are often
+# all busy, and a job that gets none is cancelled and shows as a failure on the pull request.
+name: macOS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  macos:
+    name: macOS arm64 Apple Clang
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Homebrew packages (Ninja, libvorbis)
+        run: brew install --quiet ninja libvorbis
+      - name: Configure
+        run: cmake --preset macos
+      - name: Build
+        run: cmake --build --preset macos
+      - name: rw_data's tests
+        if: ${{ !cancelled() }}
+        run: python tools/build/build_rw_data.py --toolchain apple-clang --arch arm64 --library build/macos/bin/librw_data.dylib
+      - name: Crash report (a child crashes; its report is checked)
+        if: ${{ !cancelled() }}
+        run: python tools/tests/test_crash_report.py --toolchain apple-clang --arch arm64
+      - name: Management protocol (JSON, requests, the listener over the loopback)
+        if: ${{ !cancelled() }}
+        run: python tools/tests/test_rpc.py --toolchain apple-clang --arch arm64
