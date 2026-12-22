@@ -226,6 +226,13 @@ void TestReverbOf()
     room.absorption[BAND_MIDDLE] = 1.0f - std::exp(-0.5f);
     r = ReverbOf(room);
     CHECK(std::abs(r.reverb + 1000) <= 1 && std::abs(r.reflections + 1716) <= 1);
+    // The pitch wavers in a long reverb only, as much as the bunkers' from their decay on.
+    const float depths[][2] = {{0.5f, 0.0f}, {1.5f, 0.0f}, {1.85f, 0.1055f}, {2.2f, 0.211f}, {4.0f, 0.211f}, {50.0f, 0.211f}};
+    for (const auto &d : depths) {
+        room.decay[BAND_MIDDLE] = d[0];
+        r = ReverbOf(room);
+        CHECK(r.modulationTime == 0.25f && std::fabs(r.modulationDepth - d[1]) < 0.0001f);
+    }
     // EAX 3's ranges, whatever the room.
     for (const float decay : {0.0f, 0.01f, 1.0f, 100.0f}) {
         for (const float other : {0.0f, 1.0f, 100.0f}) {
@@ -358,6 +365,7 @@ void TestReverb()
     CHECK(std::fabs(static_cast<float>(p[5]) - r.reflectionsDelay * 1000.0f) < 1.0f);
     CHECK(std::fabs(FloatOf(p[6]) * 12000.0f - 10000.0f - r.reverb) < 1.0f);
     CHECK(std::fabs(static_cast<float>(p[7]) - r.reverbDelay * 1000.0f) < 1.0f);
+    CHECK(p[14] == 250 && FloatOf(p[15]) == r.modulationDepth && FloatOf(wood->params[15]) < r.modulationDepth);
     CHECK(wood->params[2] < bare->params[2] && FloatOf(wood->params[6]) < FloatOf(p[6]));
 
     // Every frame the same: no work.
@@ -384,7 +392,7 @@ void TestReverb()
         CHECK(k == 9 || own->params[k] == bare->params[k]);     // (the same box; 9: how long the engine fades into it)
     CHECK(own->params[9] == 1009 && nowhere->params[11] == 7 && nowhere->sets == 0);
     CHECK(FloatOf(own->params[0]) == 1.0f && FloatOf(own->params[8]) == 1.0f && own->params[12] == 250 && own->params[13] == 0 &&
-          own->params[14] == 250 && own->params[15] == 0 && own->params[16] == 0 && FloatOf(own->params[17]) == 0.949999988f &&
+          own->params[16] == 0 && FloatOf(own->params[17]) == 0.949999988f &&
           FloatOf(own->params[18]) == 0.210526317f && FloatOf(own->params[19]) == 0.234693885f);
     room_reverb::Set(room_reverb::MODE_MISSING);
     CHECK(std::memcmp(own->params, ownSet.params, sizeof own->params) == 0);

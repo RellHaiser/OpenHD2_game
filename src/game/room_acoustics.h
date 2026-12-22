@@ -38,6 +38,7 @@ struct S_Reverb {
     float reflectionsDelay;                         // s
     int reverb;                                     // 1/100 dB
     float reverbDelay;                              // s
+    float modulationTime, modulationDepth;          // s, 0 - 1: its pitch wavers a little
 };
 S_Reverb ReverbOf(const S_Room &room);
 

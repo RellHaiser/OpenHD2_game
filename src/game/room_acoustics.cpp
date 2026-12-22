@@ -23,6 +23,10 @@ constexpr float AIR[BANDS] = {0.0003f, 0.001f, 0.007f};     // 1 / m: what the a
 // bounce takes off there.
 constexpr int BUNKER_ROOM = -390, BUNKER_ROOM_HF = -440, BUNKER_REFLECTIONS = -716, BUNKER_REVERB = 0;
 constexpr float BUNKER_LOSS = 0.05f;
+// A long reverb between hard walls sounds metallic: its pitch wavers as in those bunkers, from the decay they have on;
+// less in a shorter one, not at all in a house's.
+constexpr float BUNKER_MODULATION_TIME = 0.25f, BUNKER_MODULATION_DEPTH = 0.211f;
+constexpr float MODULATION_FROM = 1.5f, MODULATION_FULL = 2.2f;     // s
 constexpr float MAX_DECAY = 5.0f;               // s: the longest they gave indoors (Brest's submarine pens)
 
 struct S_Absorption {
@@ -202,6 +206,9 @@ S_Reverb ReverbOf(const S_Room &room)
     // The first surfaces are heard after about one way through the room and back to the ear, the rest after another.
     r.reflectionsDelay = std::min(room.path * 0.004f, 0.3f);
     r.reverbDelay = std::min(room.path * 0.0055f, 0.1f);
+    r.modulationTime = BUNKER_MODULATION_TIME;
+    r.modulationDepth = BUNKER_MODULATION_DEPTH *
+                        std::clamp((r.decayTime - MODULATION_FROM) / (MODULATION_FULL - MODULATION_FROM), 0.0f, 1.0f);
     return r;
 }
 

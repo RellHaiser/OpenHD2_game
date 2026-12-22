@@ -105,15 +105,13 @@ uint32_t __stdcall AddRoom(I3D_frame *frame, void *context)
     return 0;
 }
 
-// What is not measured, as a sector has it by default (a mission's own reverb can have an echo and a wavering pitch).
+// What is not measured, as a sector has it by default (a mission's own reverb can have an echo).
 void SetTheRest(I3D_sector *sector)
 {
     sector->SetEnvironmentParam(PARAM_ROOM_LF, FloatBits(1.0f));
     sector->SetEnvironmentParam(PARAM_DIFFUSION, FloatBits(1.0f));
     sector->SetEnvironmentParam(PARAM_ECHO_TIME, 250);
     sector->SetEnvironmentParam(PARAM_ECHO_DEPTH, FloatBits(0.0f));
-    sector->SetEnvironmentParam(PARAM_MODULATION_TIME, 250);
-    sector->SetEnvironmentParam(PARAM_MODULATION_DEPTH, FloatBits(0.0f));
     sector->SetEnvironmentParam(PARAM_ROOM_ROLLOFF, FloatBits(0.0f));
     sector->SetEnvironmentParam(PARAM_AIR_ABSORPTION_HF, FloatBits(0.949999988f));
     sector->SetEnvironmentParam(PARAM_HF_REFERENCE, FloatBits(0.210526317f));
@@ -149,6 +147,8 @@ void GiveReverb()
         sector->SetEnvironmentParam(PARAM_REFLECTIONS_DELAY, Milliseconds(r.reflectionsDelay));
         sector->SetEnvironmentParam(PARAM_REVERB, Level(r.reverb, 12000));
         sector->SetEnvironmentParam(PARAM_REVERB_DELAY, Milliseconds(r.reverbDelay));
+        sector->SetEnvironmentParam(PARAM_MODULATION_TIME, Milliseconds(r.modulationTime));
+        sector->SetEnvironmentParam(PARAM_MODULATION_DEPTH, FloatBits(r.modulationDepth));
         sector->SetEnvironmentParam(PARAM_ROOM, Level(r.room, 10000));
     }
 }
