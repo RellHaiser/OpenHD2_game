@@ -185,7 +185,7 @@ openal-soft.org works too: point `OPENAL_DIR` at it, and `build.py` takes its `b
     with 3D processing off passing it unchanged;
   - the EAX listener properties kept, and the reverb tail present only with the room on.
 
-  Result: 80 checks pass, and 20 deliberately introduced bugs in the backend are all caught:
+  Result: 101 checks pass, and 27 deliberately introduced bugs in the backend are all caught:
   - 6 in volume, pan and conversion: the gain formula, the pan side, 8-bit's offset, mono in one
     channel, a duplicate's volume, the looping flag;
   - 6 in the cursor and notifications: one at the cursor itself, the end not resetting it or not
@@ -193,6 +193,8 @@ openal-soft.org works too: point `OPENAL_DIR` at it, and `build.py` takes its `b
   - 1 in the frequency (the pitch inverted);
   - 6 in 3D: z not negated, x mirrored, the distance model, rolloff, 3D off not relative, the cone's
     outside volume;
+  - 7 in HRTF: never on, never off, the speaker angle's bits not ignored, and the radius of a sound
+    without 3D missing, set without HRTF too, not set again after the reset, or kept once 3D is on;
   - 1 in EAX (its calls dropped).
 
 ## Not covered

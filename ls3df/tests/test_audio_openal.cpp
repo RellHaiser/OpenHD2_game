@@ -518,7 +518,7 @@ void TestHrtf(System *system, Listener *listener)
               e.difference, e.left / (e.peakLeft * e.peakLeft));
     };
     auto checkRight = [&](const char *when) {
-        dev->SetPosition(b3, 1, 0, 0, DS3D_IMMEDIATE);
+        dev->SetPosition(b3, 0.5f, 0, 0, DS3D_IMMEDIATE);   // (inside the radius of a sound without 3D)
         const S_ears e = ears();
         Check(e.left > 1e-6 && e.right > 2 * e.left && e.right / (e.peakRight * e.peakRight) > 1.05,
               "%s, +x: power left %g right %g, power / peak^2 %.3f", when, e.left, e.right,
