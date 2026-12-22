@@ -52,5 +52,3 @@ They need a compiler and no game files: see [harness/README.md](harness/README.m
   animations; `gun_clearance.py` and `roof_contact.py` measure them.
 - `holster_patcher.py` edits the holster table in an executable.
 - `server_launcher/` is the dedicated server's launcher ([README](server_launcher/README.md)).
-- `address_ledger.py`, `coverage_map.py` and `port_stats.py` read the reverse-engineering data in `_re/`, which this
-  repository no longer has. They run only in HD2_SabreSquadron.
