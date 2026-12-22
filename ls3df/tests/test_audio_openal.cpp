@@ -11,7 +11,8 @@
 //   left / right (DirectSound's left-handed axes), 3D processing turned off, the cone;
 // - HRTF: on with the headphones' speaker configuration, off with the speakers'; a sound without 3D
 //   processing passes it unchanged;
-// - EAX 3 listener properties through OpenAL Soft's emulation, and its reverb tail.
+// - EAX 3 listener properties through OpenAL Soft's emulation, and its reverb tail: on 3D buffers
+//   only, and still there after HRTF was turned on and off.
 //
 // Usage: test_audio_openal.exe (soft_oal.dll next to it: build.py copies it)
 //
@@ -565,6 +566,9 @@ void TestEax(System *system)
     Buffer *b = NewBuffer(system, DSBCAPS_CTRL3D | DSBCAPS_STATIC | DSBCAPS_LOCHARDWARE, 1, 16, 0x40);
     Buffer3D *b3 = nullptr;
     PropertySet *eax = nullptr;
+    // (Made before EAX is first used.)
+    Buffer *before = NewBuffer(system, DSBCAPS_CTRLVOLUME, 1, 16, 4410 * 2);
+    Buffer *before3D = NewBuffer(system, DSBCAPS_CTRL3D | DSBCAPS_CTRLVOLUME, 1, 16, 4410 * 2);
     dev->Query(b, &b3);
     Check(dev->Query(b3, &eax) == DS_OK && eax, "Query(property set)");
     ULONG support = 0;
@@ -578,24 +582,27 @@ void TestEax(System *system)
           "EAX listener properties read");
 
     // A burst, then what follows it: a reverb tail with the room at 0 dB, none at -100 dB.
-    auto tail = [&](long room) {
-        props.room = room;
-        props.decayTime = 1.5f;
-        dev->Set(eax, ls3d::snd::kEaxListenerProperties, ls3d::snd::kEaxAllParameters, nullptr, 0, &props, sizeof props);
-        Buffer *s = NewBuffer(system, DSBCAPS_CTRL3D | DSBCAPS_CTRLVOLUME, 1, 16, 4410 * 2);
+    auto play = [&](Buffer *s) {
         std::vector<int16_t> burst(4410);
         uint32_t seed = 1;
         for (int16_t &v : burst)
             v = static_cast<int16_t>((seed = seed * 1664525u + 1013904223u) >> 17) - 16384;
         Write16(s, burst);
+        dev->Play(s, 0, 0, 0);
+        const S_level after = Level(Render(kRate / 2), kRate / 4);  // 0.25 - 0.5 s
+        dev->Release(s);
+        return after.power;
+    };
+    auto tail = [&](long room) {
+        props.room = room;
+        props.decayTime = 1.5f;
+        dev->Set(eax, ls3d::snd::kEaxListenerProperties, ls3d::snd::kEaxAllParameters, nullptr, 0, &props, sizeof props);
+        Buffer *s = NewBuffer(system, DSBCAPS_CTRL3D | DSBCAPS_CTRLVOLUME, 1, 16, 4410 * 2);
         Buffer3D *s3;
         dev->Query(s, &s3);
         dev->SetPosition(s3, 0, 0, 1, DS3D_IMMEDIATE);
-        dev->Play(s, 0, 0, 0);
-        const S_level after = Level(Render(kRate / 2), kRate / 4);  // 0.25 - 0.5 s
         dev->Release(s3);
-        dev->Release(s);
-        return after.power;
+        return play(s);
     };
     const double dry = tail(-10000), wet = tail(0);
     ls3d::snd::S_eaxListenerProperties back = {};
@@ -603,6 +610,26 @@ void TestEax(System *system)
     Check(back.room == 0 && Near(back.decayTime, 1.5, 1e-6), "EAX listener properties kept: room %ld decay %.3f", back.room,
           back.decayTime);
     Check(dry < 1e-10 && wet > 1e-6, "reverb tail: %g without, %g with the room", dry, wet);
+    // With the room on, 2D buffers have none (after the 3D one's tail has died away).
+    Render(kRate * 6);
+    const double flat = play(before);
+    Check(flat < 1e-10, "2D, made before EAX: tail %g", flat);
+    const double flatNew = play(NewBuffer(system, DSBCAPS_CTRLVOLUME, 1, 16, 4410 * 2));
+    Check(flatNew < 1e-10, "2D, made with EAX on: tail %g", flatNew);
+    const double old3D = play(before3D);
+    Check(old3D > 1e-6, "3D, made before EAX: tail %g", old3D);
+    Render(kRate * 6);
+    // The room stays through the resets of HRTF.
+    dev->SetSpeakerConfig(system, DSSPEAKER_HEADPHONE);
+    const double headphones = tail(0);
+    dev->SetSpeakerConfig(system, DSSPEAKER_STEREO);
+    Render(kRate * 6);
+    const double stereo = tail(0);
+    Check(headphones > 1e-6 && Near(stereo / wet, 1.0, 0.1), "reverb tail with HRTF %g, after it %g (before %g)", headphones,
+          stereo, wet);
+    Render(kRate * 6);
+    const double off = tail(-10000);
+    Check(off < 1e-10, "the room off again: tail %g", off);
     dev->Release(eax);
     dev->Release(b3);
     dev->Release(b);

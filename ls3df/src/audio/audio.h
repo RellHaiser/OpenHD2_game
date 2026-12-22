@@ -42,6 +42,8 @@ public:
     virtual HRESULT GetCaps(System *system, DSCAPS *caps) = 0;
     virtual HRESULT SetCooperativeLevel(System *system, HWND window, DWORD level) = 0;
     virtual HRESULT SetSpeakerConfig(System *system, DWORD config) = 0;
+    // Whether EAX works without a sound card's hardware buffers (DirectSound's needs them).
+    virtual bool SoftwareEax() const { return false; }
     virtual HRESULT CreateSoundBuffer(System *system, const DSBUFFERDESC *desc, Buffer **buffer) = 0;
     virtual HRESULT DuplicateSoundBuffer(System *system, Buffer *original, Buffer **duplicate) = 0;
     // The API's own device object, for a player that drives it itself (Bink plays through

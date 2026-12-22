@@ -42,7 +42,7 @@ enum : uint32_t {
 // follow the EAX 3 listener properties whose defaults, normalized to their ranges, are the
 // sector's defaults (0x1004c690).
 enum E_I3D_SECTOR_ENV : int {
-    I3DENV_ROOM = 0,
+    I3DENV_ROOM_LF = 0,
     I3DENV_ROOM_HF = 1,
     I3DENV_DECAY_TIME = 2,                  // ms, 100 - 20000
     I3DENV_DECAY_HF_RATIO = 3,
@@ -53,7 +53,7 @@ enum E_I3D_SECTOR_ENV : int {
     I3DENV_DIFFUSION = 8,
     I3DENV_FADE_TIME = 9,                   // ms (an int; default 500): the renderer blends the listener into it this long
     I3DENV_DECAY_LF_RATIO = 10,
-    I3DENV_UNKNOWN11 = 11,
+    I3DENV_ROOM = 11,                       // the reverb's level (default 0: none)
     I3DENV_ECHO_TIME = 12,                  // ms, 75 - 250
     I3DENV_ECHO_DEPTH = 13,
     I3DENV_MODULATION_TIME = 14,            // ms, 39 - 4000

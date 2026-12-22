@@ -116,6 +116,16 @@ DirectSound cannot be created.
 - **EAX 3** property sets go to OpenAL Soft's own EAX emulation (`EAXSet` / `EAXGet`, which take EAX
   3's property set GUIDs), so the game's reverb works. With DirectSound on today's Windows it is off,
   because no EAX driver exists. The EAX Unified class (`CreateInstance`) is accepted for this.
+  - The game starts sound with `ISND_INIT_SOFTWARE` by default (`[Sound] Software` in settings.ini;
+    setup.exe's in the 32-bit build): no hardware buffers, and with them no EAX. OpenAL Soft needs no
+    hardware for it (`Device::SoftwareEax`), so the driver drops the flag there; `NoEAX=1` still turns
+    the reverb off. `log.txt` has "Using EAX 3.0 through EAX Unified." when it is on.
+  - The reverb is the camera's sector's (`SetEnvironmentParam`, from the mission's scene2.bin). Six of
+    Sabre Squadron's nine single-player missions set it (Sicily1, Burgundy1 and 3, Brest, Libye1 and
+    2), and most of its co-op versions; none of the original game's do. The room's default level is
+    silence.
+  - OpenAL Soft gives the reverb to every source. DirectSound's EAX had only 3D buffers in it, so the
+    2D ones (music, a movie's sound) are taken out with their own Room property.
 - **HRTF** (3D sound for headphones: each ear hears a sound as the head and ears would shape it, so
   front and back, above and below differ).
   - Left alone, OpenAL Soft turns it on when Windows says the output is headphones or a headset.
@@ -183,9 +193,10 @@ openal-soft.org works too: point `OPENAL_DIR` at it, and `build.py` takes its `b
   - distance (1 / d), the maximum distance, rolloff, left / right, 3D off, the cone's -20 dB;
   - HRTF on with headphones and off with speakers, its effect on a sound to the right, and a sound
     with 3D processing off passing it unchanged;
-  - the EAX listener properties kept, and the reverb tail present only with the room on.
+  - the EAX listener properties kept, the reverb tail present only with the room on, on 3D buffers and
+    not on 2D ones (made before or after EAX starts), and still there after HRTF went on and off.
 
-  Result: 101 checks pass, and 27 deliberately introduced bugs in the backend are all caught:
+  Result: 118 checks pass, and 31 deliberately introduced bugs in the backend are all caught:
   - 6 in volume, pan and conversion: the gain formula, the pan side, 8-bit's offset, mono in one
     channel, a duplicate's volume, the looping flag;
   - 6 in the cursor and notifications: one at the cursor itself, the end not resetting it or not
@@ -195,7 +206,8 @@ openal-soft.org works too: point `OPENAL_DIR` at it, and `build.py` takes its `b
     outside volume;
   - 7 in HRTF: never on, never off, the speaker angle's bits not ignored, and the radius of a sound
     without 3D missing, set without HRTF too, not set again after the reset, or kept once 3D is on;
-  - 1 in EAX (its calls dropped).
+  - 5 in EAX: its calls dropped; 2D buffers left in the reverb (all, those made before, those made
+    after), a 3D one taken out of it.
 
 ## Not covered
 

@@ -119,6 +119,10 @@ bool ISND_driver::OpenDevice(HWND hwnd, int frequency, int channels, int bits, u
         dbgPrintf("Sound initialization FAILED !");
         return false;
     }
+    // (Port: ISND_INIT_SOFTWARE, the game's default, keeps the sounds out of the card's buffers, which leaves out EAX.
+    // Where EAX needs no card, the flag would only turn the missions' reverb off; ISND_INIT_NO_EAX still does.)
+    if (audio::g_pAudio->SoftwareEax())
+        flags &= ~static_cast<uint32_t>(ISND_INIT_SOFTWARE);
     dbgPrintf("Sound hardware enumeration:");
     if (FAILED(audio::g_pAudio->Enumerate(snd::LogDevice, nullptr)))
         return false;

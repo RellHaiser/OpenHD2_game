@@ -15,7 +15,9 @@
 // - Buffers take the formats DirectSound takes: PCM of 8, 16, 24 or 32 bits and 32-bit float, as
 //   WAVEFORMATEX or WAVEFORMATEXTENSIBLE, mono or stereo (mods ship 24-bit sounds).
 // - Volumes in hundredths of a decibel become gains (10^(mB / 2000)); -10000 is silence.
-// - EAX 3 goes to OpenAL Soft's EAX emulation (EAXSet / EAXGet take EAX 3's property sets).
+// - EAX 3 goes to OpenAL Soft's EAX emulation (EAXSet / EAXGet take EAX 3's property sets). Only 3D
+//   buffers have the listener's reverb, as with DirectSound: OpenAL Soft gives it to every source, so
+//   the 2D ones (music, a movie's sound) are taken out of it.
 // - The output follows the system and OpenAL Soft's own settings, HRTF (3D sound for headphones)
 //   included: on by itself when Windows says the output is headphones. SetSpeakerConfig decides HRTF
 //   instead: on for headphones, off for speakers. log.txt says whether it is on.
@@ -44,6 +46,7 @@
 
 #include "audio/backends.h"
 #include "core/enhance.h"
+#include "isnd/eax.h"
 #include "platform/platform.h"
 
 namespace ls3d::audio {
@@ -184,7 +187,8 @@ struct S_system {
     DS3DLISTENER listener = {};
     S_buffer *primary = nullptr;
     std::mutex lock;
-    std::vector<S_buffer *> buffers3D;      // (the listener's rolloff factor is theirs)
+    std::vector<S_buffer *> buffers;        // the secondary buffers
+    bool eaxUsed = false;                   // an EAX property was set or read: OpenAL Soft's EAX runs
 
     S_system()
     {
@@ -284,9 +288,9 @@ ULONG S_buffer::Release()
         al.alDeleteSources(1, &source);
         al.alDeleteBuffers(1, &alBuffer);
     }
-    if (is3D) {
+    if (!primary) {
         std::lock_guard<std::mutex> guard(system->lock);
-        auto &list = system->buffers3D;
+        auto &list = system->buffers;
         for (size_t i = 0; i < list.size(); ++i) {
             if (list[i] == this) {
                 list.erase(list.begin() + static_cast<std::ptrdiff_t>(i));
@@ -437,8 +441,34 @@ void ApplyListener(S_system *s)
     if (l.flDistanceFactor > 0.0f)
         al.alSpeedOfSound(343.3f / l.flDistanceFactor);
     std::lock_guard<std::mutex> guard(s->lock);
-    for (S_buffer *b : s->buffers3D)
-        al.alSourcef(b->source, AL_ROLLOFF_FACTOR, l.flRolloffFactor);
+    for (S_buffer *b : s->buffers) {
+        if (b->is3D)
+            al.alSourcef(b->source, AL_ROLLOFF_FACTOR, l.flRolloffFactor);
+    }
+}
+
+// ---------------------------------------------------------------- EAX
+
+// Takes a 2D buffer out of the listener's reverb (EAX 3's buffer property Room at -100 dB).
+void NoReverb(S_buffer *b)
+{
+    const ULONG kRoom = 7;                  // DSPROPERTY_EAXBUFFER_ROOM
+    LONG room = -10000;
+    al.EAXSet(&snd::kEaxBufferProperties, kRoom, b->source, &room, sizeof room);
+}
+
+// After the first EAX property: OpenAL Soft's EAX starts with it, and every source is then in its
+// reverb. (Not before it: a buffer's property would start EAX too, with a room that is not silent.)
+void EaxUsed(S_system *s)
+{
+    if (s->eaxUsed)
+        return;
+    s->eaxUsed = true;
+    std::lock_guard<std::mutex> guard(s->lock);
+    for (S_buffer *b : s->buffers) {
+        if (!b->is3D)
+            NoReverb(b);
+    }
 }
 
 // ---------------------------------------------------------------- the device
@@ -504,8 +534,10 @@ void SetHrtf(S_system *s, bool on)
     }
     ReadHrtf(s);
     std::lock_guard<std::mutex> guard(s->lock);
-    for (S_buffer *b : s->buffers3D)
-        Apply3D(b);
+    for (S_buffer *b : s->buffers) {
+        if (b->is3D)
+            Apply3D(b);
+    }
 }
 
 // The sample format (WAVE_FORMAT_PCM, _IEEE_FLOAT, ...) of a format, the extensible one's from its
@@ -551,12 +583,14 @@ bool CreateSource(S_buffer *b)
         al.alSourcef(b->source, AL_CONE_OUTER_ANGLE, 360.0f);
         al.alSource3f(b->source, AL_DIRECTION, 0.0f, 0.0f, -1.0f);
         Apply3D(b);
-        std::lock_guard<std::mutex> guard(b->system->lock);
-        b->system->buffers3D.push_back(b);
     } else {
         al.alSourcei(b->source, AL_DIRECT_CHANNELS_SOFT, AL_TRUE);
         al.alSourcei(b->source, AL_SOURCE_RELATIVE, AL_TRUE);
+        if (b->system->eaxUsed)
+            NoReverb(b);
     }
+    std::lock_guard<std::mutex> guard(b->system->lock);
+    b->system->buffers.push_back(b);
     return true;
 }
 
@@ -674,6 +708,7 @@ public:
         SetHrtf(s, (config & 0xff) == DSSPEAKER_HEADPHONE);     // (above: the speakers' angle)
         return DS_OK;
     }
+    bool SoftwareEax() const override { return true; }
     HRESULT CreateSoundBuffer(System *system, const DSBUFFERDESC *desc, Buffer **buffer) override
     {
         S_system *s = Sys(system);
@@ -1030,7 +1065,9 @@ public:
         S_buffer *b = Owner(properties);
         if (!b->system->eax)
             return E_NOTIMPL;
-        return al.EAXSet(&set, id, b->source, data, size) == AL_NO_ERROR ? S_OK : E_FAIL;
+        const HRESULT hr = al.EAXSet(&set, id, b->source, data, size) == AL_NO_ERROR ? S_OK : E_FAIL;
+        EaxUsed(b->system);
+        return hr;
     }
     HRESULT Get(PropertySet *properties, REFGUID set, ULONG id, void *, ULONG, void *data, ULONG size,
                 ULONG *returned) override
@@ -1040,7 +1077,9 @@ public:
             *returned = 0;
         if (!b->system->eax)
             return E_NOTIMPL;
-        if (al.EAXGet(&set, id, b->source, data, size) != AL_NO_ERROR)
+        const ALenum error = al.EAXGet(&set, id, b->source, data, size);
+        EaxUsed(b->system);
+        if (error != AL_NO_ERROR)
             return E_FAIL;
         if (returned)
             *returned = size;
