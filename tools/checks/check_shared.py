@@ -1,6 +1,6 @@
 """Check that the copies of the shared portability headers are identical.
 
-ls3df/, ls3drf/, rw_data/ and ijoy/ each build on their own (ls3df, rw_data and ijoy are subtrees of
+ls3df/, ls3drf/ and rw_data/ each build on their own (ls3df and rw_data are subtrees of
 their own repositories), so the headers they share cannot live in one place: each keeps a copy.
 This compares the copies, ignoring line endings, and fails when one differs.
 

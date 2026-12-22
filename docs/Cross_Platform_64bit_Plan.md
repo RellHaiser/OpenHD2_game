@@ -1,7 +1,7 @@
 # Plan: 64-bit, and Linux, macOS and FreeBSD
 
 The goal: the game (`HD2_Port.exe`), the dedicated server (`HD2DS_SabreSquadron.exe`) and their DLLs
-(`LS3DF`, `LS3DRF`, `rw_data`, `IJoy`) built as 64-bit programs that run on Windows, Linux, macOS and
+(`LS3DF`, `LS3DRF`, `rw_data`) built as 64-bit programs that run on Windows, Linux, macOS and
 FreeBSD. This plan extends LS3DF's [cross_platform.md](../ls3df/docs/cross_platform.md) phases 4 and 5
 to the whole repository and adds FreeBSD.
 
@@ -15,7 +15,7 @@ Written 2026-12-14 from a survey of `devel64` at `d2bf31b6`.
 | **LS3DRF** | `win_types.h` and `platform/posix`. `LS3D_LAYOUT32` gates layout checks. Parameters that carry pointers are `uintptr_t`. The animation table is widened for 64-bit. `check64` compiles clean under Clang's 64-bit warnings, and `build.py gcc` exists. | Never run as 64-bit, never built on Linux. |
 | **Game and DS** (`src/`, 463 files, about 240k lines) | No inline assembly and no SEH. The MSVC `printf` and `sort` behaviours are already re-implemented (`msvc_printf.h`, `msvc_sort.h`). `uintptr_t` is already used in about 70 files. | DirectPlay 8 and DirectPlay Voice are used for all multiplayer. Winsock is used in 15 net files. The registry is used in 4 places. `windows.h` is included in 46 files. Explicit calling conventions appear about 700 times. `_controlfp(_PC_24)` (x87). `std::rand` is called 224 times and must keep MSVC's sequence. *(2026-12-17: MsRand/MsSrand, ms_rand.h.)* Layout `static_assert`s are in about 40 files. Pointers are squeezed into `uint32_t` (collision, car effects, controls). `long` appears 152 times and `wchar_t` 33 times. The XP firewall goes through COM. The crash report uses `dbghelp`. `build_game.py` is MSVC x86 only (`/arch:IA32`). |
 | **rw_data** | Small. A POSIX side (2026-12-15, stream D): files over POSIX descriptors, a recursive mutex, the case-insensitive path layer; `build_rw_data.py --toolchain gcc` links `librw_data.so`, and `--test` checks it against the original DLL's log. | Never built on Linux, macOS or FreeBSD (only by MinGW in POSIX mode). |
-| **IJoy** | Optional. The game runs without it. *(2026-12-16: no build of the game calls it, the original's included; it stays a 32-bit Windows DLL, see phase 2.)* | Built on DirectInput 7 with force-feedback effects. |
+| **IJoy** | Optional. The game runs without it. *(2026-12-16: no build of the game calls it, the original's included; it stays a 32-bit Windows DLL, see phase 2. 2026-12-22: `ijoy/` removed from this repository; the port stays in RellHaiser/IJOY.)* | Built on DirectInput 7 with force-feedback effects. |
 
 ## Decisions (taken 2026-12-14)
 
@@ -56,8 +56,8 @@ test machinery keeps working the whole way.
 ### Phase 0: groundwork
 
 - **One portability layer.** LS3DRF's `win_types.h`, `layout.h` (`LS3D_LAYOUT32`) and
-  `platform/posix`, used by LS3DF, LS3DRF, rw_data, IJoy and `src/`. Off Windows x86,
-  calling-convention macros expand to nothing. `ls3df/`, `rw_data/` and `ijoy/` are subtrees of
+  `platform/posix`, used by LS3DF, LS3DRF, rw_data and `src/`. Off Windows x86,
+  calling-convention macros expand to nothing. `ls3df/` and `rw_data/` are subtrees of
   their own repositories and must build alone, so the layer cannot live outside them: each keeps
   an identical copy, and `tools/checks/check_shared.py` compares the copies (`win_types.h` and
   `layout.h` so far, in LS3DF and LS3DRF).

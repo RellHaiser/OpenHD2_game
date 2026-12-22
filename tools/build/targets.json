@@ -49,9 +49,7 @@
                 "build": "python tools/build/build_rw_data.py",
                 "gnu_lib": {"work_target": "rw_data", "name": "librw_data.so", "darwin_name": "librw_data.dylib",
                             "windows_name": "rw_data.dll", "env": "RW_DATA_LIB",
-                            "build": "python tools/build/build_rw_data.py --toolchain <gcc|clang> --arch <arch>"}},
-    "ijoy": {"kind": "target", "dir": "ijoy", "sibling": "IJOY", "msvc_import_lib": "build/IJoy.lib",
-             "build": "python ijoy/build.py"}
+                            "build": "python tools/build/build_rw_data.py --toolchain <gcc|clang> --arch <arch>"}}
   },
   "targets": {
     "src_check": {
@@ -60,7 +58,7 @@
       "sources": {"walk": ["src"], "exclude_dirs": ["tier1"]},
       "include_dirs": ["src"],
       "defines": ["_CRT_SECURE_NO_WARNINGS", "WIN32_LEAN_AND_MEAN", "NOMINMAX"],
-      "deps": ["ls3df", "rw_data", "ijoy"],
+      "deps": ["ls3df", "rw_data"],
       "outputs": {"work": "hd2_build_check"},
       "msvc": {
         "compile": ["/nologo", "/c", "/std:c++17", "/EHsc", "/W3", "/permissive-", "/Zc:__cplusplus", "{defines}", "{includes}"],
@@ -152,42 +150,6 @@
       },
       "gnu": {
         "compile": ["-c", "-std=c++17", "-g", "-O2", "{arch}", "-fPIC", "{common}", "-Wall", "{defines}", "{includes}"]
-      }
-    },
-    "ijoy": {
-      "description": "IJoy.dll (ijoy/build.py dll). MSVC only: the interfaces are MSVC vtables, and it is built on DirectInput 7.",
-      "kind": "shared_library",
-      "families": ["msvc"],
-      "sources": {"glob": ["ijoy/src/*.cpp"]},
-      "include_dirs": ["ijoy/include"],
-      "defines": ["IJOY_EXPORTS"],
-      "def_file": "ijoy/ijoy.def",
-      "deps": [],
-      "outputs": {"work": "ijoy_build/dll", "dir": "ijoy/build", "binary": "IJoy.dll"},
-      "msvc": {
-        "compile": ["/nologo", "/LD", "/EHsc", "/std:c++17", "/W4", "/permissive-", "{crt}", "{defines}", "/Zi", "{opt}", "{config_defines}",
-                    "{includes}"],
-        "configs": {
-          "release": {"crt": ["/MT"], "opt": ["/O2"], "config_defines": ["NDEBUG"]},
-          "debug": {"crt": ["/MTd"], "opt": ["/Od"], "config_defines": ["_DEBUG"]}
-        },
-        "link": ["/DEF:\"{def_file}\"", "/DEBUG", "/INCREMENTAL:NO"],
-        "libs": ["dxguid.lib", "user32.lib"],
-        "notes": "DINPUT.dll's import library (DirectInputCreateEx) is made by ijoy/build.py with MinGW's dlltool from ijoy/lib/dinput.def, and goes first."
-      }
-    },
-    "ijoy_compare": {
-      "description": "ijoy/tests/compare.cpp: the differential test against the original IJoy.dll (ijoy/build.py compare).",
-      "kind": "executable",
-      "families": ["msvc"],
-      "sources": {"glob": ["ijoy/tests/compare.cpp"]},
-      "include_dirs": ["ijoy/include"],
-      "defines": ["_CRT_SECURE_NO_WARNINGS"],
-      "deps": [],
-      "outputs": {"work": "ijoy_build/compare", "dir": "ijoy/build", "binary": "compare.exe"},
-      "msvc": {
-        "compile": ["/nologo", "/EHsc", "/std:c++17", "/W4", "/O2", "{defines}", "{includes}"],
-        "libs": ["dxguid.lib"]
       }
     }
   }
