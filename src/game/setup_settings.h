@@ -8,7 +8,8 @@
 //   Width=1280                       NoEAX=0        ; plain DirectSound
 //   Height=720                       Software=0     ; software buffers only
 //   BitsPerPixel=32                  Speakers=4     ; 0 headphones, 1 stereo, 2 quad, 3 5.1, 4 the Windows setting
-//   RefreshRate=0                    [Game]
+//   RefreshRate=0                                  ; (OpenAL: 0 turns HRTF on, 1-3 off, 4 as Windows says)
+//                                    [Game]
 //   Fullscreen=1                     Language=english   ; a folder of Text (english, Czech, ...)
 //   Antialiasing=0         ; 0, 2 or 4 samples
 //   HardwareTnL=1

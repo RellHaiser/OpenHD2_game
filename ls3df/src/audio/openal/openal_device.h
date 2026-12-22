@@ -7,8 +7,8 @@
 namespace ls3d::audio::openal {
 
 // The devices the backend opens from now on are OpenAL Soft's loopback device (stereo, 32-bit
-// float, `rate` frames a second, no HRTF or limiter), rendered by RenderLoopback. False when the
-// library cannot be loaded or has no loopback device.
+// float, `rate` frames a second, no limiter, HRTF only after SetSpeakerConfig(headphones)), rendered
+// by RenderLoopback. False when the library cannot be loaded or has no loopback device.
 bool UseLoopback(int rate);
 // Mixes `frames` stereo frames of the last loopback device opened into `out`.
 void RenderLoopback(float *out, int frames);

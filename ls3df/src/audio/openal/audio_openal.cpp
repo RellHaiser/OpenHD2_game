@@ -16,9 +16,13 @@
 //   WAVEFORMATEX or WAVEFORMATEXTENSIBLE, mono or stereo (mods ship 24-bit sounds).
 // - Volumes in hundredths of a decibel become gains (10^(mB / 2000)); -10000 is silence.
 // - EAX 3 goes to OpenAL Soft's EAX emulation (EAXSet / EAXGet take EAX 3's property sets).
-// - The output follows the system and OpenAL Soft's own settings: SetSpeakerConfig is accepted and
-//   ignored. No hardware buffers are reported, as DirectSound reports on Windows Vista and later,
-//   so the voice manager stays off as it does there.
+// - The output follows the system and OpenAL Soft's own settings, HRTF (3D sound for headphones)
+//   included: on by itself when Windows says the output is headphones. SetSpeakerConfig decides HRTF
+//   instead: on for headphones, off for speakers. log.txt says whether it is on.
+// - With HRTF on, a 3D buffer whose 3D processing is off (the player's own gun and voice) skips it:
+//   it plays the same in both ears, not from a point in front.
+// - No hardware buffers are reported, as DirectSound reports on Windows Vista and later, so the
+//   voice manager stays off as it does there.
 // - Bink plays a movie's sound itself through DirectSound: Native has no DirectSound object to
 //   give, and Bink then opens its own.
 #include "audio/openal/openal_device.h"
@@ -39,6 +43,7 @@
 #include <AL/alext.h>
 
 #include "audio/backends.h"
+#include "core/enhance.h"
 #include "platform/platform.h"
 
 namespace ls3d::audio {
@@ -77,6 +82,7 @@ using EaxFunction = ALenum(AL_APIENTRY *)(const GUID *set, ALuint property, ALui
     X(LPALCDESTROYCONTEXT, alcDestroyContext)                                                           \
     X(LPALCMAKECONTEXTCURRENT, alcMakeContextCurrent)                                                   \
     X(LPALCGETSTRING, alcGetString)                                                                     \
+    X(LPALCGETINTEGERV, alcGetIntegerv)                                                                 \
     X(LPALCISEXTENSIONPRESENT, alcIsExtensionPresent)                                                   \
     X(LPALCGETPROCADDRESS, alcGetProcAddress)
 
@@ -88,6 +94,7 @@ struct S_al {
     LPALBUFFERCALLBACKSOFT alBufferCallbackSOFT;
     LPALCLOOPBACKOPENDEVICESOFT alcLoopbackOpenDeviceSOFT;
     LPALCRENDERSAMPLESSOFT alcRenderSamplesSOFT;
+    LPALCRESETDEVICESOFT alcResetDeviceSOFT;
     EaxFunction EAXSet;
     EaxFunction EAXGet;
 };
@@ -125,6 +132,8 @@ bool LoadLibraryOnce()
         reinterpret_cast<LPALCLOOPBACKOPENDEVICESOFT>(al.alcGetProcAddress(nullptr, "alcLoopbackOpenDeviceSOFT"));
     al.alcRenderSamplesSOFT =
         reinterpret_cast<LPALCRENDERSAMPLESSOFT>(al.alcGetProcAddress(nullptr, "alcRenderSamplesSOFT"));
+    al.alcResetDeviceSOFT =
+        reinterpret_cast<LPALCRESETDEVICESOFT>(al.alcGetProcAddress(nullptr, "alcResetDeviceSOFT"));
     state = 1;
     return true;
 }
@@ -171,6 +180,7 @@ struct S_system {
     ALCdevice *device = nullptr;
     ALCcontext *context = nullptr;
     bool eax = false;                       // OpenAL Soft's EAX 3 emulation
+    bool hrtf = false;                      // the output is rendered for headphones (HRTF)
     DS3DLISTENER listener = {};
     S_buffer *primary = nullptr;
     std::mutex lock;
@@ -402,8 +412,13 @@ void Apply3D(S_buffer *b)
         al.alSourcei(b->source, AL_SOURCE_RELATIVE, AL_TRUE);
         al.alSource3f(b->source, AL_POSITION, 0.0f, 0.0f, 0.0f);
         al.alSource3f(b->source, AL_VELOCITY, 0.0f, 0.0f, 0.0f);
+        // With HRTF a source without a direction plays from straight ahead; one with a radius
+        // surrounds the listener instead, which leaves the sound as it is, the same in both ears.
+        // (Not without HRTF: there the radius would only change the level.)
+        al.alSourcef(b->source, AL_SOURCE_RADIUS, b->system->hrtf ? 1.0f : 0.0f);
         return;
     }
+    al.alSourcef(b->source, AL_SOURCE_RADIUS, 0.0f);
     al.alSourcei(b->source, AL_SOURCE_RELATIVE, b->mode == DS3DMODE_HEADRELATIVE ? AL_TRUE : AL_FALSE);
     SetVector(b->source, AL_POSITION, b->position);
     SetVector(b->source, AL_VELOCITY, b->velocity);
@@ -427,6 +442,71 @@ void ApplyListener(S_system *s)
 }
 
 // ---------------------------------------------------------------- the device
+
+// HRTF as the context's attributes ask for it.
+enum E_hrtf { HRTF_AUTO, HRTF_ON, HRTF_OFF };   // (AUTO: OpenAL Soft's choice, on for headphones)
+
+// The attributes of the context, and of a reset of its device.
+std::vector<ALCint> ContextAttributes(E_hrtf hrtf)
+{
+    // Sources for every buffer the engine may make (each holds one, playing or not).
+    std::vector<ALCint> attributes = {ALC_MONO_SOURCES, 4096, ALC_STEREO_SOURCES, 4096};
+    if (g_loopbackRate) {
+        const ALCint loopback[] = {ALC_FORMAT_CHANNELS_SOFT, ALC_STEREO_SOFT, ALC_FORMAT_TYPE_SOFT, ALC_FLOAT_SOFT,
+                                   ALC_FREQUENCY, g_loopbackRate, ALC_OUTPUT_LIMITER_SOFT, ALC_FALSE};
+        attributes.insert(attributes.end(), std::begin(loopback), std::end(loopback));
+        if (hrtf == HRTF_AUTO)
+            hrtf = HRTF_OFF;
+    }
+    if (hrtf != HRTF_AUTO) {
+        attributes.push_back(ALC_HRTF_SOFT);
+        attributes.push_back(hrtf == HRTF_ON ? ALC_TRUE : ALC_FALSE);
+    }
+    if (hrtf == HRTF_ON) {
+        // (Stereo too: Windows may have the output as 5.1 or 7.1, which has no HRTF.)
+        attributes.push_back(ALC_OUTPUT_MODE_SOFT);
+        attributes.push_back(ALC_STEREO_HRTF_SOFT);
+    }
+    attributes.push_back(0);
+    return attributes;
+}
+
+// Takes over whether the device renders with HRTF, and logs it.
+void ReadHrtf(S_system *s)
+{
+    ALCint status = ALC_HRTF_DISABLED_SOFT, on = ALC_FALSE;
+    if (al.alcIsExtensionPresent(s->device, "ALC_SOFT_HRTF")) {
+        al.alcGetIntegerv(s->device, ALC_HRTF_SOFT, 1, &on);
+        al.alcGetIntegerv(s->device, ALC_HRTF_STATUS_SOFT, 1, &status);
+    }
+    s->hrtf = on != ALC_FALSE;
+    const char *why = "";
+    if (status == ALC_HRTF_DENIED_SOFT)
+        why = " (OpenAL Soft's settings forbid it)";
+    else if (status == ALC_HRTF_UNSUPPORTED_FORMAT_SOFT)
+        why = " (the output is not stereo)";
+    EnhancementLog("OpenAL Soft: HRTF (3D sound for headphones) is %s%s", s->hrtf ? "on" : "off", why);
+}
+
+// Turns HRTF on or off: the device starts again with it, the sources and their state stay.
+void SetHrtf(S_system *s, bool on)
+{
+    if (s->hrtf == on)
+        return;
+    if (!al.alcResetDeviceSOFT || !al.alcIsExtensionPresent(s->device, "ALC_SOFT_HRTF")) {
+        EnhancementLog("OpenAL Soft: HRTF cannot be changed with this version");
+        return;
+    }
+    if (!al.alcResetDeviceSOFT(s->device, ContextAttributes(on ? HRTF_ON : HRTF_OFF).data())) {
+        // (A failed reset leaves the device stopped: start it as it was.)
+        EnhancementLog("OpenAL Soft: turning HRTF %s failed", on ? "on" : "off");
+        al.alcResetDeviceSOFT(s->device, ContextAttributes(HRTF_AUTO).data());
+    }
+    ReadHrtf(s);
+    std::lock_guard<std::mutex> guard(s->lock);
+    for (S_buffer *b : s->buffers3D)
+        Apply3D(b);
+}
 
 // The sample format (WAVE_FORMAT_PCM, _IEEE_FLOAT, ...) of a format, the extensible one's from its
 // sub-format GUID (whose first two bytes are the format tag).
@@ -528,16 +608,7 @@ public:
         }
         if (!s->device)
             return DSERR_NODRIVER;
-        // Sources for every buffer the engine may make (each holds one, playing or not).
-        std::vector<ALCint> attributes = {ALC_MONO_SOURCES, 4096, ALC_STEREO_SOURCES, 4096};
-        if (g_loopbackRate) {
-            const ALCint loopback[] = {ALC_FORMAT_CHANNELS_SOFT, ALC_STEREO_SOFT, ALC_FORMAT_TYPE_SOFT, ALC_FLOAT_SOFT,
-                                       ALC_FREQUENCY, g_loopbackRate, ALC_HRTF_SOFT, ALC_FALSE,
-                                       ALC_OUTPUT_LIMITER_SOFT, ALC_FALSE};
-            attributes.insert(attributes.end(), std::begin(loopback), std::end(loopback));
-        }
-        attributes.push_back(0);
-        s->context = al.alcCreateContext(s->device, attributes.data());
+        s->context = al.alcCreateContext(s->device, ContextAttributes(HRTF_AUTO).data());
         if (!s->context || !al.alcMakeContextCurrent(s->context)) {
             if (s->context)
                 al.alcDestroyContext(s->context);
@@ -561,6 +632,7 @@ public:
         s->eax = al.alIsExtensionPresent("EAX3.0") && al.EAXSet && al.EAXGet;
         al.alDistanceModel(AL_INVERSE_DISTANCE_CLAMPED);
         ApplyListener(s);
+        ReadHrtf(s);
         return DS_OK;
     }
     HRESULT Create(const GUID *device, System **system) override
@@ -593,9 +665,14 @@ public:
     {
         return Sys(system)->context ? DS_OK : DSERR_UNINITIALIZED;
     }
-    HRESULT SetSpeakerConfig(System *system, DWORD) override
+    // Headphones or speakers: HRTF on or off. (The channels stay the system's.)
+    HRESULT SetSpeakerConfig(System *system, DWORD config) override
     {
-        return Sys(system)->context ? DS_OK : DSERR_UNINITIALIZED;
+        S_system *s = Sys(system);
+        if (!s->context)
+            return DSERR_UNINITIALIZED;
+        SetHrtf(s, (config & 0xff) == DSSPEAKER_HEADPHONE);     // (above: the speakers' angle)
+        return DS_OK;
     }
     HRESULT CreateSoundBuffer(System *system, const DSBUFFERDESC *desc, Buffer **buffer) override
     {

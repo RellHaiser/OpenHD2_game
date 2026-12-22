@@ -1,6 +1,6 @@
 // Test of the sound device's OpenAL Soft backend (src/audio/openal): the original only ever used
 // DirectSound, so there is nothing to compare it with. Instead the backend renders through OpenAL
-// Soft's loopback device (stereo float, 44.1 kHz, no HRTF or limiter), and its output and state
+// Soft's loopback device (stereo float, 44.1 kHz, no limiter, HRTF only in its test), and its output and state
 // are checked against what DirectSound 8 does with the same calls:
 // - volume and pan in hundredths of a decibel, 8- and 16-bit, mono and stereo;
 // - the play cursor (bytes the mixer took), position notifications as IShow's Ogg stream sets
@@ -9,6 +9,8 @@
 //   the cursor, SetCurrentPosition while playing, the frequency, duplicates sharing the bytes;
 // - 3D: distance (inverse, clamped by the minimum and maximum distances, the listener's rolloff),
 //   left / right (DirectSound's left-handed axes), 3D processing turned off, the cone;
+// - HRTF: on with the headphones' speaker configuration, off with the speakers'; a sound without 3D
+//   processing passes it unchanged;
 // - EAX 3 listener properties through OpenAL Soft's emulation, and its reverb tail.
 //
 // Usage: test_audio_openal.exe (soft_oal.dll next to it: build.py copies it)
@@ -477,6 +479,86 @@ void Test3D(System *system, Listener *listener)
     Check(dev->CreateSoundBuffer(system, &desc, &stereo3D) == DSERR_INVALIDPARAM, "a stereo 3D buffer is refused");
 }
 
+// HRTF: the headphones' speaker configuration turns it on, the speakers' off.
+void TestHrtf(System *system, Listener *listener)
+{
+    // A click (one sample of 0.5) every 8192 frames.
+    const int kPeriod = 8192;
+    Buffer *b = NewBuffer(system, DSBCAPS_CTRL3D | DSBCAPS_CTRLVOLUME, 1, 16, kPeriod * 2);
+    std::vector<int16_t> click(kPeriod);
+    click[kPeriod / 2] = 16384;
+    Write16(b, click);
+    Buffer3D *b3 = nullptr;
+    dev->Query(b, &b3);
+    dev->Play(b, 0, 0, DSBPLAY_LOOPING);
+    // One period: each ear's power and highest sample, and the largest difference between the ears.
+    struct S_ears {
+        double left, right, peakLeft, peakRight, difference;
+    };
+    auto ears = [&] {
+        Render(kPeriod);                    // (past the change of position or mode)
+        const std::vector<float> v = Render(kPeriod);
+        S_ears e = {};
+        for (size_t i = 0; i + 1 < v.size(); i += 2) {
+            const double l = v[i], r = v[i + 1];
+            e.left += l * l;
+            e.right += r * r;
+            e.peakLeft = std::fmax(e.peakLeft, std::fabs(l));
+            e.peakRight = std::fmax(e.peakRight, std::fabs(r));
+            e.difference = std::fmax(e.difference, std::fabs(l - r));
+        }
+        return e;
+    };
+    // Unchanged: still a click of one sample (all its power in the peak), the same in both ears.
+    auto checkPlain = [&](const char *when) {
+        const S_ears e = ears();
+        const double expected = 0.5 / std::sqrt(2.0);
+        Check(Near(e.peakLeft, expected, 1e-3) && e.difference < 1e-5 && Near(e.left / (e.peakLeft * e.peakLeft), 1.0, 1e-3),
+              "%s, 3D off: peak %.4f (expected %.4f), ears %.5f apart, power / peak^2 %.4f", when, e.peakLeft, expected,
+              e.difference, e.left / (e.peakLeft * e.peakLeft));
+    };
+    auto checkRight = [&](const char *when) {
+        dev->SetPosition(b3, 1, 0, 0, DS3D_IMMEDIATE);
+        const S_ears e = ears();
+        Check(e.left > 1e-6 && e.right > 2 * e.left && e.right / (e.peakRight * e.peakRight) > 1.05,
+              "%s, +x: power left %g right %g, power / peak^2 %.3f", when, e.left, e.right,
+              e.right / (e.peakRight * e.peakRight));
+    };
+
+    // 3D processing already off when HRTF comes on.
+    dev->SetMode(b3, DS3DMODE_DISABLE, DS3D_IMMEDIATE);
+    Check(dev->SetSpeakerConfig(system, DSSPEAKER_HEADPHONE) == DS_OK, "SetSpeakerConfig(headphones)");
+    DWORD status = 0;
+    dev->GetStatus(b, &status);
+    Check(status == (DSBSTATUS_PLAYING | DSBSTATUS_LOOPING), "still playing with HRTF on: %lx", status);
+    checkPlain("HRTF turned on");
+    dev->SetMode(b3, DS3DMODE_NORMAL, DS3D_IMMEDIATE);
+    checkRight("HRTF, 3D on again");
+    dev->SetMode(b3, DS3DMODE_DISABLE, DS3D_IMMEDIATE);
+    checkPlain("HRTF, off again");
+    // A sound made while HRTF is on.
+    Buffer *made = nullptr;
+    Check(dev->DuplicateSoundBuffer(system, b, &made) == DS_OK && made, "a duplicate with HRTF on");
+    dev->Stop(b);
+    dev->Release(b3);
+    dev->Release(b);
+    b = made;
+    dev->Query(b, &b3);
+    dev->Play(b, 0, 0, DSBPLAY_LOOPING);
+    checkRight("HRTF, a new sound");
+
+    // The speakers' configuration (with an angle in the upper bits): no HRTF, as before.
+    Check(dev->SetSpeakerConfig(system, DSSPEAKER_STEREO | 10u << 16) == DS_OK, "SetSpeakerConfig(stereo)");
+    dev->SetPosition(b3, 3, 0, 0, DS3D_IMMEDIATE);
+    const S_ears off = ears();
+    Check(Near(off.right / (off.peakRight * off.peakRight), 1.0, 1e-3), "speakers: no HRTF, power / peak^2 %.4f",
+          off.right / (off.peakRight * off.peakRight));
+    dev->Stop(b);
+    dev->Release(b3);
+    dev->Release(b);
+    Test3D(system, listener);
+}
+
 // EAX 3: the listener's properties through a 3D buffer's property set, and the reverb.
 void TestEax(System *system)
 {
@@ -577,6 +659,7 @@ int main()
     TestNotifications(system);
     TestPlayback(system);
     Test3D(system, listener);
+    TestHrtf(system, listener);
     TestEax(system);
 
     dev->Release(listener);

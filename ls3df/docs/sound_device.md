@@ -116,14 +116,26 @@ DirectSound cannot be created.
 - **EAX 3** property sets go to OpenAL Soft's own EAX emulation (`EAXSet` / `EAXGet`, which take EAX
   3's property set GUIDs), so the game's reverb works. With DirectSound on today's Windows it is off,
   because no EAX driver exists. The EAX Unified class (`CreateInstance`) is accepted for this.
+- **HRTF** (3D sound for headphones: each ear hears a sound as the head and ears would shape it, so
+  front and back, above and below differ).
+  - Left alone, OpenAL Soft turns it on when Windows says the output is headphones or a headset.
+  - The game's speaker setting (`[Sound] Speakers` in settings.ini; setup.exe's in the 32-bit build)
+    decides it through `SetSpeakerConfig`: headphones turn it on, stereo, quad and 5.1 off, and the
+    Windows setting (the default) leaves it to OpenAL Soft. The device is reset for the change
+    (`alcResetDeviceSOFT`), before any sound plays. Headphones also ask for stereo output, because
+    HRTF needs it and Windows may have the output as 5.1 or 7.1.
+  - `log.txt` says whether it is on, and why not if OpenAL Soft refuses it.
+  - 2D buffers never go through it. A 3D buffer with 3D processing off (the player's own gun and
+    voice) would be heard as a point straight ahead, so with HRTF on its source gets a radius
+    (`AL_SOURCE_RADIUS`): it then surrounds the listener and plays unfiltered, the same in both ears.
 - **The device:** `Enumerate` lists OpenAL's outputs, under GUIDs made from their place in the list.
   `Create` / `Initialize` open the default output, or the enumerated one. Each buffer holds a
   source, so the context asks for 4,096 mono and 4,096 stereo sources.
 - **Not emulated:**
   - `GetCaps` reports no hardware buffers, as DirectSound does on Windows Vista and later, so the
     voice manager stays off there as well.
-  - `SetSpeakerConfig` is accepted and ignored: the output follows the system and OpenAL Soft's own
-    settings (`alsoft.ini`).
+  - Of `SetSpeakerConfig` only headphones or speakers counts (HRTF, above): the channels follow the
+    system and OpenAL Soft's own settings (`alsoft.ini`).
   - Priorities and voice-placement flags mean nothing to OpenAL.
   - `Native` has no DirectSound object to give, so Bink opens its own DirectSound for a movie's
     sound. The video seam's next backend (FFmpeg) plays it through the sound device instead.
@@ -159,7 +171,7 @@ openal-soft.org works too: point `OPENAL_DIR` at it, and `build.py` takes its `b
   the calls, the buffers' bytes and the stream thread's refills.
 - `test_audio_openal` covers the OpenAL Soft backend. The original only ever used DirectSound, so
   there is nothing to compare with. Instead, the backend renders through OpenAL Soft's loopback
-  device (stereo float, 44.1 kHz, no HRTF or limiter), and its output and state are checked against
+  device (stereo float, 44.1 kHz, no limiter, HRTF only in its test), and its output and state are checked against
   what DirectSound does with the same calls:
   - volume and pan, 8- and 16-bit, mono and stereo, and silence at -10000;
   - 24- and 32-bit PCM and float, plain and extensible, play; other formats are refused;
@@ -169,6 +181,8 @@ openal-soft.org works too: point `OPENAL_DIR` at it, and `build.py` takes its `b
   - a one-shot buffer's end and replay, Stop keeping the cursor, seeking while playing, half the
     frequency, a duplicate sharing the bytes;
   - distance (1 / d), the maximum distance, rolloff, left / right, 3D off, the cone's -20 dB;
+  - HRTF on with headphones and off with speakers, its effect on a sound to the right, and a sound
+    with 3D processing off passing it unchanged;
   - the EAX listener properties kept, and the reverb tail present only with the room on.
 
   Result: 80 checks pass, and 20 deliberately introduced bugs in the backend are all caught:

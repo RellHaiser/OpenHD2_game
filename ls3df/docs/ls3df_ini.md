@@ -100,6 +100,10 @@ OpenAL=1
 How it works and what it covers: [sound_device.md](sound_device.md#the-openal-soft-backend).
 `log.txt` says which one is in use.
 
+With OpenAL the game's speaker setting also decides HRTF, 3D sound for headphones: "headphones" turns
+it on, the speaker choices turn it off, and the Windows setting leaves it to OpenAL Soft, which turns
+it on when Windows says the output is headphones. `log.txt` says whether it is on.
+
 ## Video
 
 ```ini
