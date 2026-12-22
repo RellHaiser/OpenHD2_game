@@ -1,45 +1,42 @@
 """Gathers a build of the game into one folder and an archive, to be copied into an installed game's folder
 (phase 3's packaging: a tarball first; the Windows release's 7z).
 
-Usage: python tools/build/package.py [--toolchain T] [--arch A] [--bundle DIR] [--server-only] [--out DIR]
+Usage: python tools/build/package.py BUILD [--bundle DIR] [--server-only] [--out DIR]
 
-    MSVC x86 (the reference, the Windows release): HD2_Port.exe from build_game.py's work folder, LS3DF.dll from
-    ls3df/build/msvc and rw_data.dll from rw_data/build/msvc (the original's exports and ordinals, and the Mods
-    folder: it replaces the game's), each with its PDB, in hd2-port-windows-x86.7z (.zip without 7-Zip). --bundle
-    DIR adds DIR's *.dll and its licenses folder: the DLLs LS3DF's optional backends load (SDL3, OpenAL Soft,
-    FFmpeg; see windows_bundle.py). The game's own binkw32.dll and vorbisfile.dll are used.
-
-GCC and Clang:
-
-    The game (HD2_Port) and the server (HD2DS_Port) from build_game.py's and hd2ds_sabresquadron/build.py's work
-    folders, and the shared libraries they link (libls3df.so, libls3drf.so, librw_data.so: targets.json's
-    gnu_lib). The executables find those beside themselves ($ORIGIN rpath), and LS3DF loads SDL3, OpenAL Soft and
-    FFmpeg from beside the executable before the system's: --bundle DIR copies DIR's shared libraries (*.so*,
-    links kept as links) in with them, for the systems that have no such versions of their own.
-
+    BUILD       a CMake build folder with everything built: build/windows-x86, build/linux-gcc...
+    --bundle DIR  libraries to bring along (below).
     --server-only  the dedicated server alone (HD2DS_Port, libls3drf.so, librw_data.so): the systems where only the
                 server has been tried (FreeBSD). The folder and tarball are hd2-port-server-<os>-<arch>.
-    --out DIR   where the folder and the tarball go (default: the build's work folder for the game);
-                the folder is hd2-port-<os>-<arch>, the tarball hd2-port-<os>-<arch>.tar.gz.
+    --out DIR   where the folder and the archive go (default: BUILD/package).
+
+Windows, 32-bit only (the reference, the Windows release):
+
+    HD2_Port.exe, LS3DF.dll and rw_data.dll (the original's exports and ordinals, and the Mods folder: it replaces the
+    game's), each with its PDB, in hd2-port-windows-x86.7z (.zip without 7-Zip). --bundle DIR adds DIR's *.dll and its
+    licenses folder: the DLLs LS3DF's optional backends load (SDL3, OpenAL Soft, FFmpeg; see windows_bundle.py). The
+    game's own binkw32.dll and vorbisfile.dll are used.
+
+Other systems:
+
+    The game (HD2_Port), the server (HD2DS_Port) and the shared libraries they link (libls3df.so, libls3drf.so,
+    librw_data.so), in hd2-port-<os>-<arch>.tar.gz. The executables find those beside themselves ($ORIGIN rpath), and
+    LS3DF loads SDL3, OpenAL Soft and FFmpeg from beside the executable before the system's: --bundle DIR copies DIR's
+    shared libraries (*.so*, links kept as links) in with them, for the systems that have no such versions of their own.
 """
 import argparse
 import glob
 import os
 import platform
 import shutil
-import sys
+import struct
 import subprocess
+import sys
 import tarfile
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import toolchain                                                              # noqa: E402
-from toolchain import Toolchain                                               # noqa: E402
-
-# What the package holds: (target, its executable) and the libraries, by targets.json's names.
-EXECUTABLES = ["game", "dedicated_server"]
-LIBRARIES = ["ls3df", "ls3drf", "rw_data"]
-SERVER_EXECUTABLES = ["dedicated_server"]
-SERVER_LIBRARIES = ["ls3drf", "rw_data"]
+WINDOWS_FILES = ["HD2_Port.exe", "HD2_Port.pdb", "LS3DF.dll", "LS3DF.pdb", "rw_data.dll", "rw_data.pdb"]
+# (The libraries' names without lib and .so or .dylib.)
+EXECUTABLES, LIBRARIES = ["HD2_Port", "HD2DS_Port"], ["ls3df", "ls3drf", "rw_data"]
+SERVER_EXECUTABLES, SERVER_LIBRARIES = ["HD2DS_Port"], ["ls3drf", "rw_data"]
 README = """\
 Hidden & Dangerous 2: Sabre Squadron, the port ({os}, {arch})
 
@@ -66,31 +63,23 @@ files replace the game's (Mods/load_order.txt sets the order; RW_DATA_MODS_DIR n
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    toolchain.add_options(ap)
-    ap.add_argument("--bundle")
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("build", metavar="BUILD")
+    ap.add_argument("--bundle", metavar="DIR")
     ap.add_argument("--server-only", action="store_true")
-    ap.add_argument("--out")
+    ap.add_argument("--out", metavar="DIR")
     args = ap.parse_args()
-    tc = Toolchain.select(args.toolchain, args.arch)
-    if tc.name == "msvc" and tc.arch == "x86":
-        return package_windows(tc, args.out, args.bundle)
-    if tc.family != "gnu":
-        sys.exit("package: MSVC x86, GCC or Clang builds only (%s)" % tc.describe())
+    out = args.out or os.path.join(args.build, "package")
+    if os.name == "nt":
+        if args.server_only:
+            sys.exit("package: --server-only is for the other systems")
+        return package_windows(args.build, out, args.bundle)
     executables, libraries = (SERVER_EXECUTABLES, SERVER_LIBRARIES) if args.server_only else (EXECUTABLES, LIBRARIES)
-    files, missing = [], []
-    for name in executables:
-        tgt = toolchain.target(name)
-        files.append(os.path.join(tc.work_dir(tgt), tc.binary_name(tgt)))
-    files += [tc.gnu_lib(name) for name in libraries]
-    missing = [f for f in files if not os.path.exists(f)]
-    for f in missing:
-        print("package: not built:", f)
-    if missing:
-        return 1
-    osname = platform.system().lower()          # linux, darwin, freebsd (gnu_os() calls Linux and FreeBSD "other")
-    stem = "hd2-port-%s%s-%s" % ("server-" if args.server_only else "", osname, tc.arch)
-    out = args.out or tc.work_dir(toolchain.target("game"))
+    suffix = ".dylib" if sys.platform == "darwin" else ".so"
+    files = built(args.build, executables + ["lib" + name + suffix for name in libraries])
+    osname = platform.system().lower()          # linux, darwin, freebsd
+    arch = "arm64" if platform.machine().lower() in ("arm64", "aarch64") else "x64"
+    stem = "hd2-port-%s%s-%s" % ("server-" if args.server_only else "", osname, arch)
     folder = os.path.join(out, stem)
     shutil.rmtree(folder, ignore_errors=True)
     os.makedirs(folder)
@@ -107,9 +96,9 @@ def main():
             bundled.append(os.path.basename(f))
     with open(os.path.join(folder, "README-port.txt"), "w", newline="\n") as fh:
         if args.server_only:
-            fh.write(README_SERVER.format(os=osname, arch=tc.arch))
+            fh.write(README_SERVER.format(os=osname, arch=arch))
         else:
-            fh.write(README.format(os=osname, arch=tc.arch, bundled=", ".join(bundled) if bundled else "none bundled"))
+            fh.write(README.format(os=osname, arch=arch, bundled=", ".join(bundled) if bundled else "none bundled"))
     tarball = os.path.join(out, stem + ".tar.gz")
     with tarfile.open(tarball, "w:gz") as tar:
         tar.add(folder, arcname=stem)
@@ -119,20 +108,28 @@ def main():
     return 0
 
 
-def package_windows(tc, out, bundle=None):
-    """The Windows release's files (see the docstring) in a folder and a .7z (a .zip without 7-Zip)."""
-    exe = os.path.join(tc.work_dir(toolchain.target("game")), toolchain.target("game")["outputs"]["binary"])
-    files = [exe, exe[:-4] + ".pdb"]
-    for dll in (os.path.join(toolchain.ROOT, "ls3df", "build", "msvc", "LS3DF.dll"),
-                os.path.join(toolchain.ROOT, "rw_data", "build", "msvc", "rw_data.dll")):
-        files += [dll, dll[:-4] + ".pdb"]
+def built(build, names):
+    """The paths of `names` in the build's bin folder; stops when one is not there."""
+    files = [os.path.join(build, "bin", name) for name in names]
     missing = [f for f in files if not os.path.exists(f)]
-    for f in missing:
-        print("package: not built:", f)
     if missing:
-        return 1
+        sys.exit("package: not built: " + ", ".join(missing))
+    return files
+
+
+def is_x86(exe):
+    """Whether a Windows executable is a 32-bit x86 one."""
+    with open(exe, "rb") as f:
+        header = f.read(4096)
+    return struct.unpack_from("<H", header, struct.unpack_from("<I", header, 0x3C)[0] + 4)[0] == 0x14C
+
+
+def package_windows(build, out, bundle=None):
+    """The Windows release's files (see the docstring) in a folder and a .7z (a .zip without 7-Zip)."""
+    files = built(build, WINDOWS_FILES)
+    if not is_x86(files[0]):
+        sys.exit("package: %s is not a 32-bit build, the only one packaged for Windows" % files[0])
     stem = "hd2-port-windows-x86"
-    out = out or tc.work_dir(toolchain.target("game"))
     folder = os.path.join(out, stem)
     shutil.rmtree(folder, ignore_errors=True)
     os.makedirs(folder)

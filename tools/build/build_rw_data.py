@@ -4,7 +4,7 @@ Output: rw_data/build/msvc/rw_data.dll, .lib, .pdb (ignored by git); objects in 
 release ones (/O2 /MT, x87 floats); rw_data.def pins the original's 26 exports and ordinals (and the port's 27th, dtaModsMounted).
 The sources and flags are the "rw_data" target of tools/build/targets.json.
 
-Usage: python build_rw_data.py [--toolchain T] [--arch A] [--test]
+Usage: python build_rw_data.py [--toolchain T] [--arch A] [--test] [--library FILE]
     MSVC x64 compiles into %TEMP%\\rw_data_build_<toolchain>_<arch> and link rw_data/build/msvc_<arch>/rw_data.dll
     (its exports by the .def's names, undecorated as that arch has them, and ordinals); clang-cl only compiles. GCC, Clang and Apple Clang build
     the POSIX side (dta_posix.cpp in place of Win32's files and locks) into librw_data.so / .dylib there. On Windows,
@@ -13,6 +13,8 @@ Usage: python build_rw_data.py [--toolchain T] [--arch A] [--test]
     on an archive packed by tools/dta_pack.py, writing a log) and test_mods (the port's Mods folder and LZ4 blocks). test_dta's log must equal rw_data/tests/test_dta.expected,
     which the original rw_data.dll wrote; with MSVC x86 the test also runs the original DLL when RW_DATA_ORIGINAL names
     it or a rw_data.dll is on PATH (H:\\HD2_Unmodified), and compares the logs.
+    --library FILE tests a library that is already built (CMake's: build/<preset>/bin/rw_data.dll or librw_data.so)
+    and builds only the tests.
 """
 import argparse
 import difflib
@@ -254,7 +256,8 @@ def tests_msvc(tc, dll):
     return ok and same
 
 
-def tests_gnu(tc):
+def tests_gnu(tc, library=None):
+    """`library`: a built librw_data to link the tests with, in place of the objects this script compiled."""
     work = tc.work_dir(TARGET, "_test")
     os.makedirs(work, exist_ok=True)
     exe = ".exe" if os.name == "nt" else ""
@@ -263,6 +266,8 @@ def tests_gnu(tc):
             *shlex.split(os.environ.get("CXXFLAGS", ""))]
     obj = tc.work_dir(TARGET)
     objects = [os.path.join(obj, os.path.splitext(os.path.basename(f))[0] + ".o") for f in toolchain.sources(TARGET)]
+    if library:
+        objects = [library, "-Wl,-rpath," + os.path.dirname(library)]
     builds = [
         [*base, "-I" + os.path.join(RW, "src"), os.path.join(TESTS, "test_ci_path.cpp"), "-o", os.path.join(work, "test_ci_path" + exe)],
         # rw_data's objects linked in, so the test calls them directly (no import declarations).
@@ -296,8 +301,15 @@ def main():
     ap = argparse.ArgumentParser()
     toolchain.add_options(ap)
     ap.add_argument("--test", action="store_true", help="build and run rw_data/tests after the library")
+    ap.add_argument("--library", metavar="FILE", help="test this library instead of building one")
     args = ap.parse_args()
     tc = Toolchain.select(args.toolchain, args.arch)
+    if args.library:
+        library = os.path.abspath(args.library)
+        if not os.path.isfile(library):
+            sys.exit("--library: no file " + library)
+        tc.require()
+        return 0 if (tests_msvc(tc, library) if tc.family == "msvc" else tests_gnu(tc, library)) else 1
     if not tc.is_reference:
         rc = build_other(tc.require())
         if rc == 0 and args.test:
