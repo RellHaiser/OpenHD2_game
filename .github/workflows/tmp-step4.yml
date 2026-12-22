@@ -1,0 +1,50 @@
+name: Clang on Windows (temporary)
+on:
+  push:
+    branches: [rellhaiser/serene-newton-ugd39s]
+permissions:
+  contents: read
+env:
+  DLLTOOL: C:\Program Files\LLVM\bin\llvm-dlltool.exe
+jobs:
+  look:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - shell: bash
+        run: |
+          VS="$("/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products '*' -property installationPath)"
+          echo "$VS"; find "$VS/VC/Tools/Llvm" -maxdepth 3 -name "clang-cl.exe" || true
+          for c in "/c/Program Files/LLVM/bin/clang-cl.exe" "$VS"/VC/Tools/Llvm/bin/clang-cl.exe "$VS"/VC/Tools/Llvm/x64/bin/clang-cl.exe; do [ -f "$c" ] && { echo "== $c"; "$c" --version; }; done
+          ls "$VS/VC/Tools/MSVC"; which choco winget || true; choco search llvm --exact --all-versions 2>/dev/null | head -8 || true
+          C="$VS/VC/Tools/Llvm/x64/bin/clang-cl.exe"; [ -f "$C" ] || C="/c/Program Files/LLVM/bin/clang-cl.exe"
+          echo "int x;" > a.cpp
+          for f in "-arch:IA32" "-arch:SSE2" ""; do echo "== $f"; "$C" --target=i686-pc-windows-msvc $f -c a.cpp -### 2>&1 | tr ' ' '\n' | grep -A1 -E "target-cpu|target-feature|alias|wrapv|ffp|signed" | tr '\n' ' '; done
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: x86, vcvars: vcvars32.bat}
+          - {arch: x64, vcvars: vcvars64.bat}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set VS=%%i
+          call "%VS%\VC\Auxiliary\Build\${{ matrix.vcvars }}" || exit /b 1
+          if exist "%VS%\VC\Tools\Llvm\x64\bin\clang-cl.exe" set "PATH=%VS%\VC\Tools\Llvm\x64\bin;%PATH%"
+          where clang-cl
+          cmake --preset windows-${{ matrix.arch }}-clang || exit /b 1
+          findstr /b "CMAKE_LINKER CMAKE_AR CMAKE_MT CMAKE_RC" build\windows-${{ matrix.arch }}-clang\CMakeCache.txt
+          cmake --build --preset windows-${{ matrix.arch }}-clang -- -k 0 > b.txt 2>&1
+          echo rc=%ERRORLEVEL%
+      - shell: bash
+        if: ${{ !cancelled() }}
+        run: |
+          grep -aE "error:|error LNK|lld-link: error|fatal" b.txt | sort | uniq -c | sort -rn | head -80; echo; tail -5 b.txt
+          echo "== warnings"; grep -aoE "\[-W[a-z0-9+-]+\]" b.txt | sort | uniq -c | sort -rn | head -50
