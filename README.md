@@ -142,7 +142,7 @@ dedicated server loads; it is maintained here (its old repository, readher/LS3DR
 | `src/net` | Multiplayer: the network game, transport, replication, console commands, GameSpy, the firewall |
 | `src/script` | The mission script language |
 | `src/tier1` | Generated code (see above), not built into the executable |
-| `tools` | Build scripts, tests, checks, debugging tools, and model and animation (`.4ds`, `.5ds`) tools ([index](tools/README.md)) |
+| `tools` | Build scripts, tests, test harness, checks, debugging tools, and model and animation (`.4ds`, `.5ds`) tools ([index](tools/README.md)) |
 | `ls3df` | The LS3D engine DLL, `LS3DF.dll` ([RellHaiser/LS3DF](https://github.com/RellHaiser/LS3DF), kept in sync with `git subtree --prefix=ls3df`); built and tested with its own `build.py` |
 | `rw_data` | The virtual file system DLL, `rw_data.dll` ([RellHaiser/rw_data](https://github.com/RellHaiser/rw_data), kept in sync with `git subtree --prefix=rw_data`); `src/ls3d/rw_data.h` forwards to its header; built by `tools/build/build_rw_data.py` |
 | `ijoy` | The joystick DLL, `IJoy.dll` ([RellHaiser/IJOY](https://github.com/RellHaiser/IJOY), kept in sync with `git subtree --prefix=ijoy`); built and tested against the original with its own `build.py` (MSVC only) |
@@ -153,7 +153,8 @@ dedicated server loads; it is maintained here (its old repository, readher/LS3DR
 ### The reverse-engineering workspace
 
 The `_re` folder (decompilation exports, Ghidra scripts, the differential test harnesses, review notes and logs) is
-not in this repository. It is kept in HD2_SabreSquadron, [as it was at the move](https://github.com/RellHaiser/HD2_SabreSquadron/tree/ce34da13de59fceb23c74440a79f22088c4c76a7/_re).
+not in this repository, except for the harness suites that need no game files, now in
+[tools/harness](tools/harness/README.md). It is kept in HD2_SabreSquadron, [as it was at the move](https://github.com/RellHaiser/HD2_SabreSquadron/tree/ce34da13de59fceb23c74440a79f22088c4c76a7/_re).
 Where the documents or comments here name a path under `_re/`, it is a path there.
 
 ## Legal

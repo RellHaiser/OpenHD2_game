@@ -18,6 +18,11 @@ with the shared toolchain and the packaging scripts: see [build/README.md](build
 | `test_collision.py` | The level collision loader, on an installed game's archives (`--game`) |
 | `x87_vs_sse2.bat` | The 32-bit build's x87 arithmetic against SSE2 (32-bit MSVC) |
 
+## Test harness (`harness/`)
+
+24 suites that test the port's own code (network, script module, physics, actors, shots and more) with the engine faked.
+They need a compiler and no game files: see [harness/README.md](harness/README.md).
+
 ## Checks (`checks/`)
 
 | Check | What it compares |

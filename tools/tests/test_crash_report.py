@@ -49,7 +49,8 @@ def main():
     args = parser.parse_args()
     tc = Toolchain.select(args.toolchain, args.arch).require()
     if tc.family != "gnu":
-        sys.exit("test_crash_report: a GCC or Clang build (the Windows builds' report is dbghelp's)")
+        sys.exit("test_crash_report: a GCC or Clang build (the Windows builds' report is dbghelp's: "
+                 "tools/harness/script_module/crash_test.cpp)")
     work = os.path.join(tempfile.gettempdir(), "test_crash_report_%s_%s" % (tc.name, tc.arch))
     os.makedirs(work, exist_ok=True)
     exe = build(tc, work)
