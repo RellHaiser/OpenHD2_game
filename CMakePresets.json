@@ -72,6 +72,18 @@
       "cacheVariables": {"HD2_COVERAGE": "ON", "HD2_SERVER": "OFF"}
     },
     {
+      "name": "windows-x86-clang",
+      "displayName": "Windows x86, Clang (experimental)",
+      "inherits": "windows-x86",
+      "cacheVariables": {"CMAKE_CXX_COMPILER": "clang-cl", "CMAKE_CXX_COMPILER_TARGET": "i686-pc-windows-msvc"}
+    },
+    {
+      "name": "windows-x64-clang",
+      "displayName": "Windows x64, Clang (experimental)",
+      "inherits": "windows-x64",
+      "cacheVariables": {"CMAKE_CXX_COMPILER": "clang-cl", "CMAKE_CXX_COMPILER_TARGET": "x86_64-pc-windows-msvc"}
+    },
+    {
       "name": "windows-x64",
       "displayName": "Windows x64, MSVC",
       "inherits": "windows",
@@ -88,7 +100,9 @@
     {"name": "windows-x86", "configurePreset": "windows-x86"},
     {"name": "windows-x86-debug", "configurePreset": "windows-x86-debug"},
     {"name": "windows-x86-coverage", "configurePreset": "windows-x86-coverage"},
-    {"name": "windows-x64", "configurePreset": "windows-x64"}
+    {"name": "windows-x64", "configurePreset": "windows-x64"},
+    {"name": "windows-x86-clang", "configurePreset": "windows-x86-clang"},
+    {"name": "windows-x64-clang", "configurePreset": "windows-x64-clang"}
   ],
   "testPresets": [
     {"name": "base", "hidden": true, "output": {"outputOnFailure": true}, "execution": {"noTestsAction": "error"}},
@@ -99,6 +113,8 @@
     {"name": "freebsd", "inherits": "base", "configurePreset": "freebsd"},
     {"name": "windows-x86", "inherits": "base", "configurePreset": "windows-x86"},
     {"name": "windows-x86-debug", "inherits": "base", "configurePreset": "windows-x86-debug"},
-    {"name": "windows-x64", "inherits": "base", "configurePreset": "windows-x64"}
+    {"name": "windows-x64", "inherits": "base", "configurePreset": "windows-x64"},
+    {"name": "windows-x86-clang", "inherits": "base", "configurePreset": "windows-x86-clang"},
+    {"name": "windows-x64-clang", "inherits": "base", "configurePreset": "windows-x64-clang"}
   ]
 }
