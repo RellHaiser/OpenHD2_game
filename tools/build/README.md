@@ -1,13 +1,68 @@
-# The shared build toolchain
+# Building the port
 
-This is decision 6 of the 64-bit plan (`docs/Cross_Platform_64bit_Plan.md`). The existing Python build scripts
-stay, but they share one toolchain module and one data file, so that a later move to CMake + Ninja is cheap.
+There are two builds: CMake with Ninja, and the Python scripts it is replacing. Both make the same code. The scripts
+still make the packages that CI uploads.
+
+## CMake
+
+`CMakeLists.txt` builds the game, the dedicated server, their engines (LS3DF and LS3DRF) and rw_data, all into
+`build/<preset>/bin`. It needs CMake 3.21, Ninja and Python 3.
+
+| Preset | Compiler | Also needed |
+|---|---|---|
+| `linux`, `linux-debug` | Clang | libvorbisfile (`libvorbis-dev`) |
+| `linux-gcc` | GCC | the same |
+| `macos` | Apple Clang | `brew install ninja libvorbis` |
+| `freebsd` | Clang | `pkg install cmake ninja python3 curl libvorbis` |
+| `windows-x86`, `windows-x86-debug` | MSVC, 32-bit: **the reference build** | Visual Studio's *x86 Native Tools* prompt; LLVM or MinGW, for `dlltool` |
+| `windows-x64` | MSVC, 64-bit | Visual Studio's *x64 Native Tools* prompt |
+
+```bash
+cmake --preset linux
+```
+
+```bash
+cmake --build --preset linux
+```
+
+- **One target:** add `--target game`, `dedicated_server`, `ls3df`, `ls3drf` or `rw_data` to the second command.
+- **The headers of SDL3, OpenAL Soft and FFmpeg** are taken from `SDL3_DIR`, `OPENAL_DIR` and `FFMPEG_DIR`, else from
+  `deps/` beside the checkout, else downloaded into the build folder. The engine loads the libraries themselves when
+  the game runs.
+- **New source files** are found by themselves at the next build.
+
+Options, added to the first command as `-DNAME=ON` or `-DNAME=OFF`:
+
+| Option | Default | What it does |
+|---|---|---|
+| `HD2_CLIENT` | on | Builds the game and LS3DF. Off, the server needs no libvorbisfile or engine headers. |
+| `HD2_SERVER` | on | Builds the server and LS3DRF. |
+| `HD2_FETCH_HEADERS` | on | Downloads the engine headers when they are not found. |
+| `HD2_LARGE_ADDRESS_AWARE` | on | Lets the 32-bit Windows executables use up to 4 GB. |
+| `HD2_COVERAGE` | off | Records which functions run. |
+| `HD2_ASAN` | off | Builds the game with AddressSanitizer (MSVC). |
+
+`rw_data/` and `ls3df/` also build on their own (`cmake -G Ninja -S ls3df -B build`), as in their own repositories.
+
+### Keeping the reference build the same
+
+The 32-bit MSVC build must not change its code. `cmake/PlainFlags.cmake` leaves out the flags CMake adds by itself, and
+the objects link in the scripts' order. `compare_builds.py` compares two builds of a binary, section by section, and
+`.github/workflows/cmake.yml` runs it on the MSVC builds:
+
+```bash
+python tools/build/compare_builds.py A/HD2_Port.exe B/HD2_Port.exe
+```
+
+## The scripts
+
+They share one toolchain module and one data file, which was decision 6 of the 64-bit plan
+(`docs/Cross_Platform_64bit_Plan.md`).
 
 | File | What it is |
 |---|---|
 | `targets.json` | Each target's sources, include directories, defines, flags per compiler family, dependencies and outputs. |
 | `toolchain.py` | Finds and drives the compilers: MSVC x86 and x64 (via `vcvars32.bat` / `vcvars64.bat`), clang-cl, GCC, Clang and Apple Clang. It expands `targets.json` into command lines. |
-| `gen_cmake.py` | Writes a `CMakeLists.txt` from `targets.json`. |
 
 These scripts use the toolchain module:
 
@@ -25,7 +80,7 @@ POSIX shared library; the CI's Ubuntu, macOS and FreeBSD jobs run it, with the S
 FFmpeg headers that `engine_headers.sh` fetches (the versions the Windows build ships; headers only,
 since the engine loads those libraries at run time).
 
-## Using it
+### Using them
 
 The default of every script is unchanged: the 32-bit MSVC x87 reference build, with byte-for-byte the
 same `cl` and `link` command lines as before the move. Two options choose another compiler:
@@ -58,7 +113,7 @@ The gnu family always gets the common flags of the plan, `-fno-strict-aliasing -
 -ffp-contract=off -fwrapv` (`families.gnu.common` in `targets.json`). clang-cl gets the same flags through
 `/clang:`.
 
-## targets.json
+### targets.json
 
 Flags are templates, one per compiler family: `msvc` covers cl and clang-cl, and `gnu` covers GCC, Clang
 and Apple Clang. Placeholders in them are filled in at build time:
@@ -75,37 +130,10 @@ The order of the msvc templates is the order the reference command lines always 
 the scripts would run before and after it (patch `subprocess.run` to record instead of running) and
 compare them.
 
-## Generating a CMake build
-
-```bash
-python tools/build/gen_cmake.py -o CMakeLists.txt
-```
-
-```bash
-cmake -G Ninja -B build/cmake -DCMAKE_BUILD_TYPE=Release
-```
-
-The generator turns each target into an `add_executable` or `add_library`, with the following:
-
-- its source list, expanded from `targets.json`
-- `target_include_directories` and `target_compile_definitions`
-- the template's literal flags, under `if(MSVC)` or `if(NOT MSVC)`
-- per-configuration flags as `$<CONFIG:…>` expressions
-- `/arch:IA32` or `-m32` only for 32-bit builds
-
-LS3DF and LS3DRF become imported libraries. The boundary checks stay standalone Python scripts, which
-CMake runs as custom targets (`link_check` is the example).
-
-The result configures with Visual Studio's CMake and Ninja. It is a starting point, not the reference:
-CMake adds release flags of its own, so its 32-bit binaries are not the scripts' binaries. If the project
-moves to CMake, regenerate the file from `targets.json` and compare the command lines that
-`ninja -t commands` prints against the reference until they match. Then `CMakeLists.txt` can become the
-source and `targets.json` can be retired.
-
 ## CI
 
 `.github/workflows/build.yml` runs these jobs. None of them needs game files. The harness suites run apart, in
-`tests.yml` ([tools/harness](../harness/README.md)).
+`tests.yml` ([tools/harness](../harness/README.md)), and the CMake build in `cmake.yml`.
 
 | Job | Runner | What it does |
 |---|---|---|

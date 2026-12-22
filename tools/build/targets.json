@@ -1,7 +1,7 @@
 {
   "notes": [
     "What each target is built from: sources, include directories, defines, flags, dependencies and outputs.",
-    "tools/build/toolchain.py reads it; tools/build/gen_cmake.py turns it into a CMakeLists.txt (see tools/build/README.md).",
+    "tools/build/toolchain.py reads it (see tools/build/README.md). CMakeLists.txt has the same flags: change both.",
     "Paths are relative to the repository root, with forward slashes.",
     "Flag lists are templates, per compiler family ('msvc': cl and clang-cl; 'gnu': GCC, Clang and Apple Clang). An item that is exactly",
     "'{name}' is replaced by a list: {defines}, {late_defines} and {config_defines} are rendered as /D or -D, {includes} as /I\"...\" or -I,",

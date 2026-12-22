@@ -32,6 +32,8 @@ jobs:
           - {arch: x64, vcvars: vcvars64.bat, out: msvc_x64, suffix: _msvc_x64}
     env:
       DLLTOOL: C:\Program Files\LLVM\bin\llvm-dlltool.exe
+      # (Added to every link: the PDB's name without its path, whose length would move the data behind it.)
+      LINK: /PDBALTPATH:%_PDB%
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -55,6 +57,18 @@ jobs:
           python ls3drf/build.py dll --arch ${{ matrix.arch }} || exit /b 1
           python tools/build/build_game.py --arch ${{ matrix.arch }} || exit /b 1
           python hd2ds_sabresquadron/build.py --arch ${{ matrix.arch }} || exit /b 1
+      - name: The scripts again (control)
+        if: ${{ matrix.arch == 'x86' }}
+        shell: cmd
+        run: |
+          mkdir first
+          copy ls3df\build\msvc\LS3DF.dll first
+          copy "%TEMP%\hd2ds_game\HD2DS_Port.*" first
+          del /q "%TEMP%\ls3df_build\obj\*"
+          python ls3df/build.py dll || exit /b 1
+          python hd2ds_sabresquadron/build.py --all || exit /b 1
+          python tools/build/compare_builds.py first\LS3DF.dll ls3df\build\msvc\LS3DF.dll ^
+            first\HD2DS_Port.exe "%TEMP%\hd2ds_game\HD2DS_Port.exe" || echo the scripts differ from themselves
       - name: The same code
         shell: cmd
         run: |
