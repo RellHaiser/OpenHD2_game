@@ -63,6 +63,7 @@ constexpr float SIGHTS_TILT_TIME = 140.0f;
 
 // The tip of a weapon's front sight, aimed: how far before the eye (m), on the view's axis (the "Aim" animations put it
 // there), read from the game's models and animations. `degrees`: the weapon's tilt.
+// Not the launchers: their sights have ranges, or stand beside the tube.
 struct S_FrontSight {
     int itemType;
     float distance;
@@ -93,7 +94,6 @@ constexpr S_FrontSight FRONT_SIGHTS[] = {
     {262, 0.668f, SIGHTS_TILT},    // G43
     {263, 0.707f, SIGHTS_TILT},    // MAS 36
 };
-// (Not the launchers: their sights have ranges, or stand beside the tube.)
 const S_FrontSight *FindFrontSight(int itemType)
 {
     for (const S_FrontSight &sight : FRONT_SIGHTS) {
@@ -361,6 +361,7 @@ void C_FirstPersonView::SetWeaponView(I3D_model *weapon, I3D_frame *magazine, in
     m_weapon = weapon;
     m_magazine = magazine;
     m_itemType = itemType;
+    m_sightsTilt = 0.0f;
     if (!weapon) {
         m_flash = nullptr;
         m_flashTime = -1.0f;
