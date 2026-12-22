@@ -84,6 +84,7 @@ constexpr S_SettingKey kKeys[] = {
     {"Graphics", "FieldOfView", KIND_NUMBER, 60, 120, 1, 80, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_VIEW, nullptr, NO_FIELD},
     {"Graphics", "WeaponFieldOfView", KIND_NUMBER, 60, 120, 1, 80, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_VIEW, nullptr, NO_FIELD},
     {"Graphics", "OriginalSightsFov", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_VIEW, nullptr, NO_FIELD},
+    {"Graphics", "SightsTilt", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_VIEW, nullptr, NO_FIELD},
     {"Mouse", "FullTurns", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_MOUSE, nullptr, NO_FIELD},
     {"Mouse", "SensitivityPercent", KIND_NUMBER, 1, 1000, 1, 100, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_MOUSE, nullptr, NO_FIELD},
     {"Mouse", "ZoomMatched", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_MOUSE, nullptr, NO_FIELD},

@@ -129,6 +129,9 @@ private:
     void LoadAnimTable();                               // 0x00490c80
     // The sway, the pose's drop and the fields of view.
     void UpdateView(int timeDelta);                     // 0x00491660
+    // (1.12-improved, [Graphics] SightsTilt) Through iron sights: the model, at `pos` along `dir`, turned about the
+    // front sight, the muzzle up.
+    void TiltSights(int timeDelta, const S_vector &pos, const S_vector &dir);
     // The next animation when the current one ends.
     void UpdateAnim(int timeDelta);                     // 0x00491c60
     void UpdateBlend(int timeDelta);                    // 0x00491440
@@ -173,4 +176,6 @@ private:
     S_FpvAnim m_anims[MAX_ITEM_TYPES][FPV_EVENT_COUNT]; // +0xA0
     float m_flashTime = -1.0f;                          // +0x4C360 ms the muzzle flash stays (-1: none)
     I3D_frame *m_flash = nullptr;                       // +0x4C364 the model's "flash"
+    // (1.12-improved, [Graphics] SightsTilt; past the original's fields) how far the weapon is tilted: 0 - 1 (whole).
+    float m_sightsTilt = 0.0f;
 };

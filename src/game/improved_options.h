@@ -35,6 +35,9 @@
 //   WeaponFieldOfView=90 ; the same for the hands and the weapon in front of the view (default 80)
 //   OriginalSightsFov=1  ; with FieldOfView, the sights, scopes and binoculars keep the original's angles, so they
 //                        ; zoom more or less against the wider or narrower view (default 0)
+//   SightsTilt=1         ; through iron sights the weapon is tilted a little (3 degrees), the muzzle up, about the tip
+//                        ; of its front sight: the rear sight and the receiver drop out of the way, the tip stays
+//                        ; where the shots go (default 0: the original's aligned sights)
 //
 // The mouse options change only how this machine's view turns:
 //
@@ -68,6 +71,8 @@ float WeaponViewFov(float fov, float aspect);
 // The angle to ask the view for an item's sights, scope or binoculars: `fov`, or with OriginalSightsFov the angle
 // that FieldOfView's scaling makes `fov` again.
 float SightsFov(float fov);
+// Weapons are tilted out of the way through their iron sights (SightsTilt).
+bool SightsTilt();
 bool MenuBars();
 bool CutsceneFill();
 // The menus' part of the screen, in pixels. The menu state sets it while it runs (with the screen's size; false: the
