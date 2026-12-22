@@ -5,7 +5,7 @@ name: CMake
 
 on:
   push:
-    branches: [main, rellhaiser/serene-newton-ugd39s]   # (the branch: until the pull request is open)
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -57,18 +57,6 @@ jobs:
           python ls3drf/build.py dll --arch ${{ matrix.arch }} || exit /b 1
           python tools/build/build_game.py --arch ${{ matrix.arch }} || exit /b 1
           python hd2ds_sabresquadron/build.py --arch ${{ matrix.arch }} || exit /b 1
-      - name: The scripts again (control)
-        if: ${{ matrix.arch == 'x86' }}
-        shell: cmd
-        run: |
-          mkdir first
-          copy ls3df\build\msvc\LS3DF.dll first
-          copy "%TEMP%\hd2ds_game\HD2DS_Port.*" first
-          del /q "%TEMP%\ls3df_build\obj\*"
-          python ls3df/build.py dll || exit /b 1
-          python hd2ds_sabresquadron/build.py --all || exit /b 1
-          python tools/build/compare_builds.py first\LS3DF.dll ls3df\build\msvc\LS3DF.dll ^
-            first\HD2DS_Port.exe "%TEMP%\hd2ds_game\HD2DS_Port.exe" || echo the scripts differ from themselves
       - name: The same code
         shell: cmd
         run: |
