@@ -105,7 +105,8 @@ source and `targets.json` can be retired.
 
 ## CI
 
-`.github/workflows/build.yml` runs these jobs. None of them needs game files.
+`.github/workflows/build.yml` runs these jobs. None of them needs game files. The harness suites run apart, in
+`tests.yml` ([tools/harness](../harness/README.md)).
 
 | Job | Runner | What it does |
 |---|---|---|

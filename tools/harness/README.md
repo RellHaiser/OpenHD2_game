@@ -11,7 +11,8 @@ python tools/harness/run_suites.py --portable
 `run_suites.py` explains the other options, the statuses and the report.
 
 - **Linux, macOS and FreeBSD:** `posix_bat.py` translates each suite's `.bat` and builds it as 64-bit with the host's
-  `g++` (or `$CXX`).
+  `g++` (or `$CXX`). x86-64 GCC runs them all; Clang does not build `physics`.
+  `.github/workflows/tests.yml` runs them for every pull request and push to `main`.
 - **Windows:** the `.bat` files run as they are, with 32-bit MinGW. The compiler's path, `C:\nim-2.2.6\dist\mingw32\bin`, is
   written in `run_suites.py` and in each `.bat`. `crash.msvc` needs Visual Studio, whose path is in `run_suites.py`
   and `script_module/build_crash_msvc.bat`; `--portable` leaves it out.
