@@ -1,0 +1,121 @@
+name: Step 3 check (temporary)
+on:
+  push:
+    branches: [rellhaiser/serene-newton-ugd39s]
+permissions:
+  contents: read
+env:
+  PYTHONUNBUFFERED: "1"
+  DLLTOOL: C:\Program Files\LLVM\bin\llvm-dlltool.exe
+  BASE: 0e7d42b2
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+  windows:
+    name: ${{ matrix.job }}
+    runs-on: windows-2025
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {job: compare-x86, arch: x86, vcvars: vcvars32.bat}
+          - {job: compare-x64, arch: x64, vcvars: vcvars64.bat}
+          - {job: debug, arch: x86, vcvars: vcvars32.bat}
+          - {job: coverage, arch: x86, vcvars: vcvars32.bat}
+          - {job: asan, arch: x86, vcvars: vcvars32.bat}
+          - {job: tests, arch: x86, vcvars: vcvars32.bat}
+          - {job: checks, arch: x64, vcvars: vcvars64.bat}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Headers and the compiler's environment
+        run: sh tools/build/engine_headers.sh "$RUNNER_TEMP/engine-headers" >> "$GITHUB_ENV"
+      - name: Compiler
+        if: ${{ matrix.job != 'checks' }}
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set VS=%%i
+          call "%VS%\VC\Auxiliary\Build\${{ matrix.vcvars }}" || exit /b 1
+          python -c "import os; f=open(os.environ['GITHUB_ENV'],'a',encoding='utf-8'); [f.write(k+'='+v+'\n') for k,v in os.environ.items() if k.upper() in ('PATH','INCLUDE','LIB','LIBPATH') or k.upper().startswith(('VC','VS','WINDOWSSDK','UCRT','UNIVERSALCRT'))]"
+      - name: Compare with main
+        if: ${{ startsWith(matrix.job, 'compare') }}
+        env:
+          LINK: /PDBALTPATH:%_PDB%
+        run: |
+          set -e
+          P=windows-${{ matrix.arch }}
+          git checkout -q $BASE
+          cmake --preset $P > /dev/null; cmake --build --preset $P > b1.txt || { tail -50 b1.txt; exit 1; }
+          cp -r build/$P/bin "$RUNNER_TEMP/base"; rm -rf build b1.txt
+          git checkout -q $GITHUB_SHA
+          cmake --preset $P; cmake --build --preset $P > b2.txt || { tail -50 b2.txt; exit 1; }
+          s=0
+          for f in HD2_Port.exe HD2DS_Port.exe LS3DF.dll LS3DRF.dll rw_data.dll; do
+            echo "== $f"; python tools/build/compare_builds.py "$RUNNER_TEMP/base/$f" build/$P/bin/$f | tail -3 || s=1
+          done
+          ls build/$P/bin "$RUNNER_TEMP/base"
+          ctest --preset $P
+          exit $s
+      - name: Debug
+        if: ${{ matrix.job == 'debug' }}
+        run: cmake --preset windows-x86-debug && cmake --build --preset windows-x86-debug > b.txt || { tail -50 b.txt; exit 1; }; ctest --preset windows-x86-debug
+      - name: AddressSanitizer
+        if: ${{ matrix.job == 'asan' }}
+        run: cmake --preset windows-x86 -DHD2_ASAN=ON -DHD2_SERVER=OFF && cmake --build --preset windows-x86 --target game > b.txt || { tail -50 b.txt; exit 1; }; ls -la build/windows-x86/bin
+      - name: Coverage
+        if: ${{ matrix.job == 'coverage' }}
+        run: |
+          cmake --preset windows-x86-coverage && cmake --build --preset windows-x86-coverage > b.txt || { tail -50 b.txt; exit 1; }
+          ls -la build/windows-x86-coverage/bin
+          python tools/debug/port_symbols.py --out sym.json | tail -20
+      - name: The engines' tests
+        if: ${{ matrix.job == 'tests' }}
+        run: |
+          set -e
+          python tools/build/windows_bundle.py --help | head -20 || true
+          # DLLs to bring along: SDL3 and OpenAL Soft's real ones, a stand-in for one of FFmpeg's.
+          mkdir -p "$RUNNER_TEMP/ff"; for d in avutil-59 avcodec-61 avformat-61 swscale-8 swresample-5; do echo x > "$RUNNER_TEMP/ff/$d.dll"; done
+          python tools/build/windows_bundle.py --ffmpeg "$RUNNER_TEMP/ff" "$RUNNER_TEMP/bundle" || true
+          find "$RUNNER_TEMP/bundle" -name "*.dll" || true
+          mkdir -p "$SDL3_DIR/bin" "$OPENAL_DIR/bin/Win32" "$FFMPEG_DIR/bin"
+          cp "$(find "$RUNNER_TEMP/bundle" -iname SDL3.dll | head -1)" "$SDL3_DIR/bin/" || true
+          cp "$(find "$RUNNER_TEMP/bundle" -iname soft_oal.dll | head -1)" "$OPENAL_DIR/bin/Win32/" || true
+          cp "$RUNNER_TEMP"/ff/*.dll "$FFMPEG_DIR/bin/"
+          git checkout -q $BASE
+          (python ls3df/build.py test; python ls3drf/build.py test) > old.txt 2>&1 || { tail -40 old.txt; echo OLD FAILED; }
+          (cd ls3df/build; ls *.exe) > "$RUNNER_TEMP/o1" || true; (cd ls3drf/build; ls *.exe) > "$RUNNER_TEMP/o2" || true
+          rm -rf ls3df/build ls3drf/build old.txt; git checkout -q $GITHUB_SHA
+          cmake --preset windows-x86
+          time cmake --build --preset windows-x86 --target ls3df_tests --target ls3drf_tests > b.txt || { grep -E "error|FAILED" b.txt | head -40; exit 1; }
+          B=build/windows-x86; ls $B/bin $B/ls3df-tests $B/ls3drf-tests
+          (cd $B/ls3df-tests; ls *.exe) | diff - "$RUNNER_TEMP/o1" && (cd $B/ls3drf-tests; ls *.exe) | diff - "$RUNNER_TEMP/o2" && echo "THE SAME TESTS"
+          (cd $B/ls3df-tests; ./test_audio_openal.exe | tail -5; ./test_platform_sdl3.exe | tail -5; ./compare_weather.exe; echo "rc=$?") || true
+          python ls3drf/tests/run_tests.py | tail -12 || true
+          cmake --build --preset windows-x86 --target game > b.txt; cmake --install $B --prefix inst --component game; ls inst
+          rm -rf "$RUNNER_TEMP/ds"
+          python tools/checks/ds_port_compare.py --work "$RUNNER_TEMP/new"
+          git checkout -q $BASE; python tools/checks/ds_port_compare.py --work "$RUNNER_TEMP/old"
+          python - <<'PY'
+          import json,os
+          t=os.environ["RUNNER_TEMP"]; a,b=(json.load(open(os.path.join(t,d,"port_diff.json"))) for d in ("old","new"))
+          d=[k for k in set(a)|set(b) if a.get(k,{}).get("verdict")!=b.get(k,{}).get("verdict")]
+          print("ds_port_compare: functions", len(a), len(b), "verdicts that differ", len(d), d[:10])
+          PY
+      - name: The layout checks
+        if: ${{ matrix.job == 'checks' }}
+        run: |
+          for c in $BASE $GITHUB_SHA; do
+            git checkout -q $c
+            for t in engine_layout engine_vtables; do python tools/checks/$t.py > "$RUNNER_TEMP/$t.$c" 2>&1; echo "$t $c rc=$?"; done
+          done
+          for t in engine_layout engine_vtables; do cmp "$RUNNER_TEMP/$t.$BASE" "$RUNNER_TEMP/$t.$GITHUB_SHA" && echo "$t THE SAME"; tail -5 "$RUNNER_TEMP/$t.$GITHUB_SHA"; done
+          python ls3df/tools/check.py --64; echo "check64 rc=$?"; python ls3drf/tools/check.py --64; echo "check64 rc=$?"
+          python -c "
+          import sys; sys.path[:0]=['tools/tests']; import tempfile, test_collision as t
+          for a in ('x86','x64'): print(t.build(a, tempfile.mkdtemp()))"
