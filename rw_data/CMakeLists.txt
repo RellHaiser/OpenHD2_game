@@ -1,0 +1,52 @@
+# rw_data.dll (librw_data.so, .dylib): the game's archives. Builds on its own, or as part of the game's repository.
+cmake_minimum_required(VERSION 3.21)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+project(rw_data LANGUAGES CXX)
+
+if(PROJECT_IS_TOP_LEVEL)
+  # Leaves out the flags CMake adds by itself: /DNDEBUG would turn off the assertions.
+  foreach(config DEBUG RELEASE RELWITHDEBINFO MINSIZEREL)
+    set(CMAKE_CXX_FLAGS_${config} "")
+    set(CMAKE_SHARED_LINKER_FLAGS_${config} "")
+  endforeach()
+  if(MSVC)
+    string(REPLACE "/DWIN32 /D_WINDOWS" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
+    string(REPLACE "/EHsc" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
+    set(CMAKE_CXX_STANDARD_LIBRARIES "")
+  endif()
+endif()
+
+file(GLOB sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
+add_library(rw_data SHARED ${sources})
+set_target_properties(rw_data PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF
+                      MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+target_include_directories(rw_data PRIVATE include)
+target_compile_definitions(rw_data PRIVATE RW_DATA_BUILD _CRT_SECURE_NO_WARNINGS)
+
+if(MSVC)
+  target_compile_options(rw_data PRIVATE /EHsc /W3 $<IF:$<CONFIG:Debug>,/Od,/O2> /Z7)
+  # The original's exports and ordinals (and the port's own, dtaModsMounted).
+  set(def "${CMAKE_CURRENT_SOURCE_DIR}/rw_data.def")
+  if(CMAKE_SIZEOF_VOID_P EQUAL 4)
+    target_compile_options(rw_data PRIVATE /arch:IA32)
+  else()
+    # x64's __stdcall names are plain: _dtaOpen@8 is dtaOpen.
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${def}")
+    file(READ "${def}" text)
+    string(REGEX REPLACE "_([A-Za-z0-9_]+)@[0-9]+" "\\1" text "${text}")
+    set(def "${CMAKE_CURRENT_BINARY_DIR}/rw_data_x64.def")
+    file(CONFIGURE OUTPUT "${def}" CONTENT "${text}" @ONLY)
+  endif()
+  set_property(TARGET rw_data PROPERTY LINK_DEPENDS "${def}")
+  target_link_options(rw_data PRIVATE /DEBUG /MANIFEST:NO "/DEF:${def}")
+  target_link_libraries(rw_data PRIVATE kernel32.lib user32.lib advapi32.lib)
+else()
+  # (The flags' reasons: MSVC x86's aliasing, char, overflow and float behaviour, which the port was written against.)
+  target_compile_options(rw_data PRIVATE -g $<IF:$<CONFIG:Debug>,-O0,-O2> -fno-strict-aliasing -fsigned-char
+                         -ffp-contract=off -fwrapv -Wall)
+  if(NOT APPLE)
+    target_link_options(rw_data PRIVATE -pthread)
+  endif()
+endif()

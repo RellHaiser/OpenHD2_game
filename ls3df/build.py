@@ -19,7 +19,6 @@ freshly written files while it uploads them, which breaks cl and link.
 Needs Visual Studio with the C++ x86 tools (found with vswhere) and MinGW's dlltool (%DLLTOOL%, PATH
 or a common install) for the import libraries of lib/*.def.
 """
-import hashlib
 import os
 import re
 import shlex
@@ -31,6 +30,9 @@ from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(ROOT, "src")
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import exports_x64                                                             # noqa: E402
+import shaders                                                                 # noqa: E402
 VSWHERE = r"C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe"
 # The target: x86 (the reference) or x64 (--arch x64, only the portable backends).
 ARCH = sys.argv[sys.argv.index("--arch") + 1] if "--arch" in sys.argv else "x86"
@@ -102,135 +104,16 @@ SDL3_DIR = os.environ.get("SDL3_DIR") or dep_dir("sdl3")
 VORBIS_DIR = os.environ.get("VORBIS_DIR") or os.path.join(os.path.dirname(ROOT), "deps", "vorbis-" + ARCH)
 
 
+# The SDL_GPU render backend's shaders (tools/shaders.py), compiled into WORK\generated\sdlgpu_shaders.h.
+GENERATED = os.path.join(WORK, "generated")
+
+
 def sdl3_include():
     inc = os.path.join(SDL3_DIR, "include")
     if not os.path.exists(os.path.join(inc, "SDL3", "SDL.h")):
         sys.exit("SDL3 not found in %s: set SDL3_DIR to a 32-bit SDL 3 install or development release "
                  "(include\\SDL3, bin\\SDL3.dll); see docs/platform.md" % SDL3_DIR)
     return inc
-
-
-# The SDL_GPU render backend's shaders (src/gfx/sdlgpu/shaders, docs/render_device.md), compiled by
-# dxc into WORK\generated\sdlgpu_shaders.h: DXIL for Direct3D 12 with the Windows SDK's dxc (it
-# signs them with its dxil.dll), SPIR-V for Vulkan with the Vulkan SDK's (%VULKAN_SDK%). A missing
-# compiler leaves that format out (the backend then offers only the other).
-GENERATED = os.path.join(WORK, "generated")
-SHADERS = os.path.join(SRC, "gfx", "sdlgpu", "shaders")
-SHADER_ENTRIES = [("fixed_function.hlsl", "VSMain", "vs_6_0", "kFixedFunctionVS"),
-                  ("fixed_function.hlsl", "PSMain", "ps_6_0", "kFixedFunctionPS"),
-                  ("present.hlsl", "VSMain", "vs_6_0", "kPresentVS"),
-                  ("present.hlsl", "PSMain", "ps_6_0", "kPresentPS"),
-                  ("occlusion.hlsl", "VSMain", "vs_6_0", "kOcclusionVS"),
-                  ("occlusion.hlsl", "PSOcclusion", "ps_6_0", "kOcclusionPS"),
-                  ("occlusion.hlsl", "PSBlur", "ps_6_0", "kOcclusionBlurPS"),
-                  ("occlusion.hlsl", "PSApply", "ps_6_0", "kOcclusionApplyPS"),
-                  ("resample.hlsl", "VSMain", "vs_6_0", "kResampleVS"),
-                  ("resample.hlsl", "PSMain", "ps_6_0", "kResamplePS"),
-                  ("bloom.hlsl", "VSMain", "vs_6_0", "kBloomVS"),
-                  ("bloom.hlsl", "PSDown", "ps_6_0", "kBloomDownPS"),
-                  ("bloom.hlsl", "PSUp", "ps_6_0", "kBloomUpPS")]
-
-
-def windows_sdk_dxc():
-    root = os.path.join(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"), "Windows Kits", "10", "bin")
-    if not os.path.isdir(root):
-        return None
-    for version in sorted(os.listdir(root), reverse=True):
-        exe = os.path.join(root, version, "x64", "dxc.exe")
-        if os.path.exists(exe):
-            return exe
-    return None
-
-
-def vulkan_sdk_dxc():
-    sdk = os.environ.get("VULKAN_SDK")
-    if not sdk:
-        try:                            # (set by its installer for new sessions only)
-            import winreg
-            key = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
-                                 r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment")
-            sdk = winreg.QueryValueEx(key, "VULKAN_SDK")[0]
-        except (ImportError, OSError):   # (no registry off Windows)
-            sdk = None
-    if sdk:
-        for exe in (os.path.join(sdk, "Bin", "dxc.exe"), os.path.join(sdk, "bin", "dxc")):
-            if os.path.exists(exe):
-                return exe
-    if os.name == "nt":
-        return None
-    # Off Windows: $DXC, else a dxc on the PATH (Microsoft's Linux release, Debian's directx-shader-compiler).
-    return os.environ.get("DXC") or shutil.which("dxc")
-
-
-# The SPIR-V shaders as a build with the Vulkan SDK's dxc made them, kept in the tree for the builds without one
-# (Ubuntu 24.04 has no dxc package, Microsoft's Linux release is x86_64 only, and SPIR-V is the same on every CPU):
-# <name>Spirv.bin, and stamp.txt, the SHA-256 of the shader sources they were made from. A build with dxc remakes them
-# when the sources changed; a build without uses them only while the stamp matches.
-SPIRV_KEPT = os.path.join(SRC, "gfx", "sdlgpu", "spirv")
-
-
-def shader_sources_hash():
-    h = hashlib.sha256()
-    for f in sorted(os.listdir(SHADERS)):
-        h.update(f.encode() + b"\0" + open(os.path.join(SHADERS, f), "rb").read().replace(b"\r\n", b"\n") + b"\0")
-    return h.hexdigest()
-
-
-def build_shaders():
-    """WORK/generated/sdlgpu_shaders.h (remade when a shader is newer); False on a compile error."""
-    os.makedirs(GENERATED, exist_ok=True)
-    header = os.path.join(GENERATED, "sdlgpu_shaders.h")
-    sources = [os.path.join(SHADERS, f) for f in os.listdir(SHADERS)] if os.path.isdir(SHADERS) else []
-    newest = max([os.path.getmtime(f) for f in sources + [os.path.abspath(__file__)]] or [0])
-    if os.path.exists(header) and os.path.getmtime(header) >= newest:
-        return True
-    compilers = [("Dxil", windows_sdk_dxc(), []), ("Spirv", vulkan_sdk_dxc(), ["-spirv", "-fspv-target-env=vulkan1.0"])]
-    stamp = os.path.join(SPIRV_KEPT, "stamp.txt")
-    current = shader_sources_hash()
-    kept = os.path.exists(stamp) and open(stamp).read().strip() == current
-    if not compilers[1][1]:
-        print("shaders: no dxc for SPIR-V (VULKAN_SDK, DXC, PATH): %s" % (
-            "the kept SPIR-V (gfx/sdlgpu/spirv)" if kept else
-            "the kept SPIR-V is of other shader sources, none used: SDL_GPU will not draw with Vulkan"))
-    lines = ["// Generated by build.py from src/gfx/sdlgpu/shaders: do not edit.", "#pragma once", "",
-             "#include <cstddef>", "#include <cstdint>", ""]
-    ok = True
-    for suffix, dxc, extra in compilers:
-        for source, entry, profile, name in SHADER_ENTRIES:
-            data = b""
-            if dxc:
-                out = os.path.join(GENERATED, "%s%s.bin" % (name, suffix))
-                # (fixed_function.hlsl: each entry point with its own stage alone, as OpenGL compiles it.)
-                stage = (["-D", "VERTEX_STAGE" if profile.startswith("vs") else "PIXEL_STAGE"]
-                         if source == "fixed_function.hlsl" else [])
-                r = subprocess.run([dxc, "-nologo", *extra, *stage, "-T", profile, "-E", entry, "-O3", "-Fo", out,
-                                    os.path.join(SHADERS, source)], capture_output=True, text=True)
-                if r.returncode != 0:
-                    print("dxc %s %s:\n%s" % (source, entry, r.stdout + r.stderr))
-                    ok = False
-                    continue
-                data = open(out, "rb").read()
-                if suffix == "Spirv" and not kept:
-                    os.makedirs(SPIRV_KEPT, exist_ok=True)
-                    shutil.copyfile(out, os.path.join(SPIRV_KEPT, "%sSpirv.bin" % name))
-            elif suffix == "Spirv" and kept:
-                data = open(os.path.join(SPIRV_KEPT, "%sSpirv.bin" % name), "rb").read()
-            lines.append("inline const uint8_t %s%s[] = {%s};" % (
-                name, suffix, ", ".join(str(b) for b in data) if data else "0"))
-            lines.append("inline const size_t %s%sSize = %d;" % (name, suffix, len(data)))
-    # The sources themselves, for the OpenGL driver to compile (a terminating 0).
-    for source, name in (("fixed_function.hlsl", "kFixedFunctionSource"), ("present.hlsl", "kPresentSource"), ("occlusion.hlsl", "kOcclusionSource"),
-                         ("resample.hlsl", "kResampleSource"),
-                         ("bloom.hlsl", "kBloomSource")):
-        text = open(os.path.join(SHADERS, source), "rb").read().replace(b"\r\n", b"\n") + b"\0"
-        lines.append("inline const char %s[] = {%s};" % (name, ", ".join(str(c) for c in text)))
-    if ok and compilers[1][1] and not kept:
-        with open(stamp, "w", newline="\n") as fh:
-            fh.write(current + "\n")
-        print("shaders: the kept SPIR-V (gfx/sdlgpu/spirv) remade for the changed sources: commit it")
-    if ok:
-        open(header, "w").write("\n".join(lines) + "\n")
-    return ok
 
 
 def copy_libraries(folder):
@@ -399,7 +282,7 @@ def compile_one(src, debug):
 
 def compile_all(debug, only=None):
     os.makedirs(os.path.join(WORK, "obj"), exist_ok=True)
-    if not build_shaders():
+    if not shaders.build_shaders(GENERATED):
         print("shaders: ERRORS")
         return False, []
     srcs = sources(only)
@@ -452,61 +335,10 @@ def import_libs_x64():
     return out
 
 
-def undecorated(name):
-    """A decorated C++ name's undecorated form, without what differs between x86 and x64 (the calling
-    convention, __ptr64, the access, spaces)."""
-    for word in ("__stdcall", "__cdecl", "__thiscall", "__ptr64", "public:", "private:", "protected:"):
-        name = name.replace(word, "")
-    return re.sub(r"\s+", "", name)
-
-
-def def_file_x64(objs):
-    """ls3df.def with x64's names: each C++ export is the objects' defined symbol with the same undecorated
-    form (undname for the .def's x86 names, dumpbin's for the objects'); an alias (export=internal) keeps
-    the export's access letter. The C names and the ordinals stay."""
-    lines = open(os.path.join(ROOT, "ls3df.def")).read().splitlines()
-    names = sorted({n for l in lines for n in re.findall(r"(\?\S+?)(?==|\s|$)", l.split(";")[0])
-                    if n.startswith("?")})
-    r = subprocess.run([msvc_tool("undname"), *names],
-                       capture_output=True, text=True, env=msvc_env())
-    x86 = dict(re.findall(r'Undecoration of :- "(\S+)"\s+is :- "([^"]*)"', r.stdout))
-    rsp = os.path.join(WORK, "symbols.rsp")
-    open(rsp, "w").write("\n".join('"%s"' % o for o in objs))
-    r = subprocess.run([msvc_tool("dumpbin"), "/symbols", "@" + rsp], capture_output=True, text=True, env=msvc_env())
-    x64 = {}
-    # (Defined: "SECTn  notype ()    External     | ?name (undecorated)".)
-    for sym, text in re.findall(r"SECT\w+\s+notype[ ()]*External\s+\|\s+(\?\S+)\s+\((.*)\)\s*$", r.stdout, re.M):
-        x64[undecorated(text)] = sym
-
-    def find(name):
-        if name not in x86 or undecorated(x86[name]) not in x64:
-            sys.exit("x64 exports: no symbol for %s (%s)" % (name, x86.get(name, "not undecorated")))
-        return x64[undecorated(x86[name])]
-
-    out = []
-    for line in lines:
-        m = re.match(r"(\s+)(\?\S+?)(?:=(\?\S+))?(\s+@\d+.*)$", line)
-        if not m:
-            out.append(line)
-            continue
-        export, internal = m.group(2), m.group(3)
-        if internal:
-            new_internal = find(internal)
-            # (The same name with the export's access letter: x86's after the @@, x64's too.)
-            i = next(k for k in range(len(export)) if export[k] != internal[k])
-            j = new_internal.index("@@", 1) + 2
-            new_export = new_internal[:j] + export[i] + new_internal[j + 1:]
-            out.append("%s%s=%s%s" % (m.group(1), new_export, new_internal, m.group(4)))
-        else:
-            out.append("%s%s%s" % (m.group(1), find(export), m.group(4)))
-    path = os.path.join(WORK, "ls3df_x64.def")
-    open(path, "w").write("\n".join(out) + "\n")
-    return path
-
-
 def link(objs, debug):
     dll = os.path.join(WORK, "LS3DF.dll")
-    def_file = os.path.join(ROOT, "ls3df.def") if ARCH == "x86" else def_file_x64(objs)
+    def_file = os.path.join(ROOT, "ls3df.def") if ARCH == "x86" else exports_x64.def_file_x64(
+        os.path.join(ROOT, "ls3df.def"), objs, os.path.join(WORK, "ls3df_x64.def"), msvc_tool, msvc_env())
     cmd = [tool("link"), "/nologo", "/DLL", "/DEBUG", "/INCREMENTAL:NO", "/MACHINE:" + ARCH.upper(),
            "/DEF:" + def_file, "/OUT:" + dll, *objs, *LIBS, *import_libs()]
     r = subprocess.run(cmd, capture_output=True, text=True, env=msvc_env())
@@ -540,7 +372,7 @@ def test_directives(path):
 
 
 def build_tests(debug, only=None):
-    ok = build_shaders()
+    ok = shaders.build_shaders(GENERATED)
     tdir = os.path.join(ROOT, "tests")
     out = os.path.join(ROOT, "build")
     os.makedirs(out, exist_ok=True)
@@ -618,7 +450,7 @@ def check64():
              or next((p for p in CLANG_PATHS if os.path.exists(p)), None))
     if not clang:
         sys.exit("check64: clang++ not found (set CLANG)")
-    if not build_shaders():
+    if not shaders.build_shaders(GENERATED):
         print("shaders: ERRORS")
         return False
     includes, missing = optional_includes()
@@ -738,7 +570,7 @@ def gcc_build(debug, m32, only=None):
     FFMPEG_DIR, or the system's)."""
     cxx = os.environ.get("CXX", "g++")
     windows = gcc_targets_windows(cxx)
-    if not build_shaders():
+    if not shaders.build_shaders(GENERATED):
         print("shaders: ERRORS")
         return False
     includes, missing = optional_includes()
