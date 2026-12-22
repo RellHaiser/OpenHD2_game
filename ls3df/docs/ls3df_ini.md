@@ -95,10 +95,17 @@ OpenAL=1
 
 | Key | Values | What it does |
 |---|---|---|
-| `OpenAL` | 0 / 1 | Sound plays through OpenAL Soft instead of DirectSound (the cross-platform plan's phase 2, [cross_platform.md](cross_platform.md)). Needs `soft_oal.dll` (built with the DLL) in the game folder; without it the DLL falls back to DirectSound. The game's EAX reverb works again, as on the sound cards of its time: OpenAL Soft emulates EAX, while DirectSound on today's Windows has none. |
+| `OpenAL` | 0 / 1 | Sound plays through OpenAL Soft instead of DirectSound (the cross-platform plan's phase 2, [cross_platform.md](cross_platform.md)). Needs `soft_oal.dll` (built with the DLL) in the game folder; without it the DLL falls back to DirectSound. The game's EAX reverb works again, as on the sound cards of its time: OpenAL Soft emulates EAX, while DirectSound on today's Windows has none. Only missions that set it have any (some of Sabre Squadron's, none of the original game's). |
 
 How it works and what it covers: [sound_device.md](sound_device.md#the-openal-soft-backend).
 `log.txt` says which one is in use.
+
+With OpenAL the game's speaker setting also decides HRTF, 3D sound for headphones: "headphones" turns
+it on, the speaker choices turn it off, and the Windows setting leaves it to OpenAL Soft, which turns
+it on when Windows says the output is headphones. `log.txt` says whether it is on.
+
+The game's own `[Sound] WallMuffling` (sounds behind walls; `docs/HD2_1.12_Improved_Fixes.md`) needs OpenAL too, and so does
+`[Sound] RoomReverb` (reverb by the rooms' size and materials).
 
 ## Video
 

@@ -114,7 +114,7 @@ void I3D_environment::SetDefaults()
     // -10000 - 2000, decay LF ratio 1, air absorption -5 of -100 - 0, HF / LF reference 5000 / 250
     // Hz of 1000 - 20000 / 20 - 1000).
     std::memset(this, 0, sizeof *this);
-    params[I3DENV_ROOM] = BitsOf(1.0f);
+    params[I3DENV_ROOM_LF] = BitsOf(1.0f);
     params[I3DENV_ROOM_HF] = BitsOf(0.99f);
     params[I3DENV_DECAY_TIME] = 1490;
     params[I3DENV_DECAY_HF_RATIO] = BitsOf(0.384210527f);

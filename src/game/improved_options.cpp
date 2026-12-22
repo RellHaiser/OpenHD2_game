@@ -117,6 +117,31 @@ bool MouseZoomMatched()
     return Cached(on, seen, [] { return ReadOption("Mouse", "ZoomMatched", 0) != 0; });
 }
 
+bool WallMuffling()
+{
+#ifdef HD2_DEDICATED
+    return false;   // (no sounds on the server)
+#else
+    static bool on;
+    static unsigned seen;
+    return Cached(on, seen, [] { return ReadOption("Sound", "WallMuffling", 0) != 0; });
+#endif
+}
+
+int RoomReverb()
+{
+#ifdef HD2_DEDICATED
+    return 0;   // (no sounds on the server)
+#else
+    static int mode;
+    static unsigned seen;
+    return Cached(mode, seen, [] {
+        const int value = ReadOption("Sound", "RoomReverb", 0);
+        return value < 0 ? 0 : value > 2 ? 2 : value;
+    });
+#endif
+}
+
 bool HorPlus()
 {
 #ifdef HD2_DEDICATED

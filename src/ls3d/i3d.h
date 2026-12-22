@@ -1291,8 +1291,10 @@ public:
     // The sound environment's parameter `index` (LS3DF's E_I3D_SECTOR_ENV: 0 .. 19 the value's
     // bits, 20 / 21 an S_vector4 *).
     I3DMETHOD(HRESULT, SetEnvironmentParam)(int index, uintptr_t value) = 0;   // 0x84
-    I3D_SLOT(88);
-    I3D_SLOT(8C);
+    // (The next two: names from the LS3DF port.) The parameter's bits (20 / 21: the vector's address).
+    I3DMETHOD(uintptr_t, GetEnvironmentParam)(int index) = 0;                  // 0x88
+    // Whether `pos` (world space) is in the sector.
+    I3DMETHOD(bool, IsInside)(const S_vector &pos) = 0;                        // 0x8C
     I3D_SLOT(90);
     // The environment preset (the sound's; LS3DF 0x1004e510; the effects module sets 1 on the
     // primary and the omni sector at the mission's start).

@@ -64,6 +64,7 @@ EXPORTS
     dbgPrintf2 @60
     LS3DF_SetWaterSurfaces
     LS3DF_SunShadows
+    LS3DF_SetSoundBlocking
     LS3DF_GpuReport
     LS3DF_DisplayModes
     LS3DF_DisplayModesOf

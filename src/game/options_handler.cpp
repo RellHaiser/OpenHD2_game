@@ -732,7 +732,7 @@ constexpr int TEXT_DISPLAY_BUTTON = 24000, TEXT_DISPLAY_TITLE = 24001, TEXT_GRAP
 // The display page's choices.
 constexpr int TEXT_WINDOWED = 24060, TEXT_FULL_SCREEN = 24061, TEXT_MENU_BARS = 24062, TEXT_STRETCHED_MENUS = 24063,
               TEXT_PILLARBOX = 24064, TEXT_ON = 24066, TEXT_MAILBOX = 24067, TEXT_RESTART_QUESTION = 24068,
-              TEXT_ADVANCED = 24090;
+              TEXT_ADVANCED = 24090, TEXT_REVERB_MISSING = 24094, TEXT_REVERB_ALL = 24095;
 constexpr uint32_t TEXT_DETAIL_LEVELS = 0x96E, TEXT_DETAIL_SWITCHES = 0x972;
 // The rows' labels by key (a number's: its box's title), in capitals as the original's check boxes.
 struct S_PortLabel {
@@ -787,6 +787,8 @@ const S_PortLabel PORT_LABELS[] = {
     {"Render", "ToneCurve", 24046, "TONE CURVE"},
     {"Render", "ToneCurveStrength", 24047, "TONE CURVE %"},
     {"Sound", "Disabled", 24069, "SOUND OFF"},
+    {"Sound", "WallMuffling", 24092, "WALLS MUFFLE SOUNDS"},
+    {"Sound", "RoomReverb", 24093, "ROOM REVERB"},
     {"Mouse", "SensitivityPercent", 24071, "SENSITIVITY SCALE %"},
     {"Mouse", "FullTurns", 24072, "FULL FAST TURNS"},
     {"Mouse", "ZoomMatched", 24073, "MOUSE SPEED FOLLOWS ZOOM"},
@@ -952,6 +954,10 @@ C_str ChoiceText(const settings_keys::S_SettingKey &key, const std::string &choi
     const C_str label = RowText(key);
     if (choice == "0" || choice.empty())
         return C_fstr("%s - %s", label.c_str(), PortText(TEXT_CHOICE_OFF, "OFF").c_str());
+    if (std::strcmp(key.name, "RoomReverb") == 0) {
+        return C_fstr("%s - %s", label.c_str(),
+                      (choice == "1" ? PortText(TEXT_REVERB_MISSING, "ADD MISSING") : PortText(TEXT_REVERB_ALL, "REPLACE ALL")).c_str());
+    }
     return C_fstr("%s - %sX", label.c_str(), choice.c_str());
 }
 
@@ -1419,8 +1425,8 @@ void C_OptionsHandler::BuildPortPages(S_ScreenDesc *desc, I3D_frame *model, S_Co
 void C_OptionsHandler::BuildPageRows(S_ScreenDesc *desc, const S_PortTemplates &t)
 {
     // ([Sound] OpenAL not offered: the portable builds always play through OpenAL Soft.)
-    AddPageRows(desc, 0x700000, "sound setup", SOUND_ROWS, "PS", {"scrollbar02", "text_min norm max01"}, {"Sound/Disabled"},
-                t, false);
+    AddPageRows(desc, 0x700000, "sound setup", SOUND_ROWS, "PS", {"scrollbar02", "text_min norm max01"},
+                {"Sound/WallMuffling", "Sound/RoomReverb", "Sound/Disabled"}, t, false);
     AddPageRows(desc, 0x800000, "keysscreen", CONTROLS_ROWS, "PC", {"scrollbar", "text_minimal normal maximal"},
                 {"Mouse/SensitivityPercent", "Mouse/FullTurns", "Mouse/ZoomMatched"}, t, false);
     AddPageRows(desc, 0xA00000, "gameoptions", GAME_ROWS, "PO", {"subtitles", "parental lock"}, {"Fixes/Simulation"}, t,

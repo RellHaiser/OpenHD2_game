@@ -99,6 +99,7 @@ SUITES = [
     T("quick_messages", "script_module/build_quick_messages.bat", TMP + r"\quick_messages_test.exe"),
     T("speech", "script_module/build_speech.bat", TMP + r"\speech_test.exe", tree_copy="script_module/speech_test.exe"),
     T("stains", "script_module/build_stains.bat", TMP + r"\stains_test.exe"),
+    T("room_reverb", "room_reverb/build.bat", TMP + r"\room_reverb_test.exe"),
     T("shots", "shots/build.bat", TMP + r"\shots_test.exe"),
     T("actors", "actors/build.bat", TMP + r"\actors_test.exe", needs=("mingw",)),
     T("physics", "physics/build.bat", TMP + r"\physics_test.exe", needs=("mingw",)),

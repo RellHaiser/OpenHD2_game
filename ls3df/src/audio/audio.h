@@ -42,6 +42,8 @@ public:
     virtual HRESULT GetCaps(System *system, DSCAPS *caps) = 0;
     virtual HRESULT SetCooperativeLevel(System *system, HWND window, DWORD level) = 0;
     virtual HRESULT SetSpeakerConfig(System *system, DWORD config) = 0;
+    // Whether EAX works without a sound card's hardware buffers (DirectSound's needs them).
+    virtual bool SoftwareEax() const { return false; }
     virtual HRESULT CreateSoundBuffer(System *system, const DSBUFFERDESC *desc, Buffer **buffer) = 0;
     virtual HRESULT DuplicateSoundBuffer(System *system, Buffer *original, Buffer **duplicate) = 0;
     // The API's own device object, for a player that drives it itself (Bink plays through
@@ -67,6 +69,11 @@ public:
     virtual HRESULT SetVolume(Buffer *buffer, LONG volume) = 0;
     virtual HRESULT SetPan(Buffer *buffer, LONG pan) = 0;
     virtual HRESULT SetFrequency(Buffer *buffer, DWORD frequency) = 0;
+    // (Port: sounds behind walls, i3d/muffling.h; DirectSound has nothing for it.) Whether SetMuffling works, and how
+    // much of what muffles a sound lies before the buffer: 0 (nothing: it plays as it is) - 1 (a wall), reached
+    // gradually or, for a buffer about to start, `atOnce`.
+    virtual bool CanMuffle() const { return false; }
+    virtual void SetMuffling(Buffer *, float /*amount*/, bool /*atOnce*/) {}
 
     // ---- 3D buffers
     virtual HRESULT Query(Buffer3D *buffer3D, PropertySet **properties) = 0;

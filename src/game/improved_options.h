@@ -39,6 +39,15 @@
 //                        ; of its front sight: the rear sight and the receiver drop out of the way, the tip stays
 //                        ; where the shots go (default 0: the original's aligned sights)
 //
+// The sound options change only what this machine plays, not what the AI hears:
+//
+//   [Sound]
+//   WallMuffling=1       ; sounds behind walls and closed doors are quieter and duller (default 0: the original, which
+//                        ; only lowers gunshots and some scripted sounds between the outside and a room). Needs LS3DF's
+//                        ; OpenAL sound (LS3DF.ini [Sound] OpenAL; the portable builds always play through it)
+//   RoomReverb=1         ; rooms the mission sets no reverb for get one by their size and materials (default 0); 2: all
+//                        ; rooms, in place of the mission's. Needs OpenAL sound too
+//
 // The mouse options change only how this machine's view turns:
 //
 //   [Mouse]
@@ -105,5 +114,9 @@ inline int MenuWidth(int screenWidth)
 bool MouseFullTurns();
 float MouseSensitivity();   // SensitivityPercent / 100, within 0.01 - 10
 bool MouseZoomMatched();
+// (Port) Whether sounds behind walls are muffled (WallMuffling; game/sound_blocking.h: if the engine can).
+bool WallMuffling();
+// (Port) Which rooms get a measured reverb (RoomReverb: 0 - 2, room_reverb::E_Mode).
+int RoomReverb();
 
 }  // namespace improved

@@ -1,6 +1,6 @@
 // Test of the sound device's OpenAL Soft backend (src/audio/openal): the original only ever used
 // DirectSound, so there is nothing to compare it with. Instead the backend renders through OpenAL
-// Soft's loopback device (stereo float, 44.1 kHz, no HRTF or limiter), and its output and state
+// Soft's loopback device (stereo float, 44.1 kHz, no limiter, HRTF only in its test), and its output and state
 // are checked against what DirectSound 8 does with the same calls:
 // - volume and pan in hundredths of a decibel, 8- and 16-bit, mono and stereo;
 // - the play cursor (bytes the mixer took), position notifications as IShow's Ogg stream sets
@@ -9,7 +9,12 @@
 //   the cursor, SetCurrentPosition while playing, the frequency, duplicates sharing the bytes;
 // - 3D: distance (inverse, clamped by the minimum and maximum distances, the listener's rolloff),
 //   left / right (DirectSound's left-handed axes), 3D processing turned off, the cone;
-// - EAX 3 listener properties through OpenAL Soft's emulation, and its reverb tail.
+// - HRTF: on with the headphones' speaker configuration, off with the speakers'; a sound without 3D
+//   processing passes it unchanged;
+// - muffling: a buffer never muffled is unchanged, a muffled one loses its high frequencies and half its
+//   level, from its first sample or gradually, 2D and 3D, at any frequency, with EAX in use or not;
+// - EAX 3 listener properties through OpenAL Soft's emulation, and its reverb tail: on 3D buffers
+//   only, and still there after HRTF was turned on and off.
 //
 // Usage: test_audio_openal.exe (soft_oal.dll next to it: the build copies it)
 //
@@ -477,12 +482,95 @@ void Test3D(System *system, Listener *listener)
     Check(dev->CreateSoundBuffer(system, &desc, &stereo3D) == DSERR_INVALIDPARAM, "a stereo 3D buffer is refused");
 }
 
+// HRTF: the headphones' speaker configuration turns it on, the speakers' off.
+void TestHrtf(System *system, Listener *listener)
+{
+    // A click (one sample of 0.5) every 8192 frames.
+    const int kPeriod = 8192;
+    Buffer *b = NewBuffer(system, DSBCAPS_CTRL3D | DSBCAPS_CTRLVOLUME, 1, 16, kPeriod * 2);
+    std::vector<int16_t> click(kPeriod);
+    click[kPeriod / 2] = 16384;
+    Write16(b, click);
+    Buffer3D *b3 = nullptr;
+    dev->Query(b, &b3);
+    dev->Play(b, 0, 0, DSBPLAY_LOOPING);
+    // One period: each ear's power and highest sample, and the largest difference between the ears.
+    struct S_ears {
+        double left, right, peakLeft, peakRight, difference;
+    };
+    auto ears = [&] {
+        Render(kPeriod);                    // (past the change of position or mode)
+        const std::vector<float> v = Render(kPeriod);
+        S_ears e = {};
+        for (size_t i = 0; i + 1 < v.size(); i += 2) {
+            const double l = v[i], r = v[i + 1];
+            e.left += l * l;
+            e.right += r * r;
+            e.peakLeft = std::fmax(e.peakLeft, std::fabs(l));
+            e.peakRight = std::fmax(e.peakRight, std::fabs(r));
+            e.difference = std::fmax(e.difference, std::fabs(l - r));
+        }
+        return e;
+    };
+    // Unchanged: still a click of one sample (all its power in the peak), the same in both ears.
+    auto checkPlain = [&](const char *when) {
+        const S_ears e = ears();
+        const double expected = 0.5 / std::sqrt(2.0);
+        Check(Near(e.peakLeft, expected, 1e-3) && e.difference < 1e-5 && Near(e.left / (e.peakLeft * e.peakLeft), 1.0, 1e-3),
+              "%s, 3D off: peak %.4f (expected %.4f), ears %.5f apart, power / peak^2 %.4f", when, e.peakLeft, expected,
+              e.difference, e.left / (e.peakLeft * e.peakLeft));
+    };
+    auto checkRight = [&](const char *when) {
+        dev->SetPosition(b3, 0.5f, 0, 0, DS3D_IMMEDIATE);   // (inside the radius of a sound without 3D)
+        const S_ears e = ears();
+        Check(e.left > 1e-6 && e.right > 2 * e.left && e.right / (e.peakRight * e.peakRight) > 1.05,
+              "%s, +x: power left %g right %g, power / peak^2 %.3f", when, e.left, e.right,
+              e.right / (e.peakRight * e.peakRight));
+    };
+
+    // 3D processing already off when HRTF comes on.
+    dev->SetMode(b3, DS3DMODE_DISABLE, DS3D_IMMEDIATE);
+    Check(dev->SetSpeakerConfig(system, DSSPEAKER_HEADPHONE) == DS_OK, "SetSpeakerConfig(headphones)");
+    DWORD status = 0;
+    dev->GetStatus(b, &status);
+    Check(status == (DSBSTATUS_PLAYING | DSBSTATUS_LOOPING), "still playing with HRTF on: %lx", status);
+    checkPlain("HRTF turned on");
+    dev->SetMode(b3, DS3DMODE_NORMAL, DS3D_IMMEDIATE);
+    checkRight("HRTF, 3D on again");
+    dev->SetMode(b3, DS3DMODE_DISABLE, DS3D_IMMEDIATE);
+    checkPlain("HRTF, off again");
+    // A sound made while HRTF is on.
+    Buffer *made = nullptr;
+    Check(dev->DuplicateSoundBuffer(system, b, &made) == DS_OK && made, "a duplicate with HRTF on");
+    dev->Stop(b);
+    dev->Release(b3);
+    dev->Release(b);
+    b = made;
+    dev->Query(b, &b3);
+    dev->Play(b, 0, 0, DSBPLAY_LOOPING);
+    checkRight("HRTF, a new sound");
+
+    // The speakers' configuration (with an angle in the upper bits): no HRTF, as before.
+    Check(dev->SetSpeakerConfig(system, DSSPEAKER_STEREO | 10u << 16) == DS_OK, "SetSpeakerConfig(stereo)");
+    dev->SetPosition(b3, 3, 0, 0, DS3D_IMMEDIATE);
+    const S_ears off = ears();
+    Check(Near(off.right / (off.peakRight * off.peakRight), 1.0, 1e-3), "speakers: no HRTF, power / peak^2 %.4f",
+          off.right / (off.peakRight * off.peakRight));
+    dev->Stop(b);
+    dev->Release(b3);
+    dev->Release(b);
+    Test3D(system, listener);
+}
+
 // EAX 3: the listener's properties through a 3D buffer's property set, and the reverb.
 void TestEax(System *system)
 {
     Buffer *b = NewBuffer(system, DSBCAPS_CTRL3D | DSBCAPS_STATIC | DSBCAPS_LOCHARDWARE, 1, 16, 0x40);
     Buffer3D *b3 = nullptr;
     PropertySet *eax = nullptr;
+    // (Made before EAX is first used.)
+    Buffer *before = NewBuffer(system, DSBCAPS_CTRLVOLUME, 1, 16, 4410 * 2);
+    Buffer *before3D = NewBuffer(system, DSBCAPS_CTRL3D | DSBCAPS_CTRLVOLUME, 1, 16, 4410 * 2);
     dev->Query(b, &b3);
     Check(dev->Query(b3, &eax) == DS_OK && eax, "Query(property set)");
     ULONG support = 0;
@@ -496,24 +584,27 @@ void TestEax(System *system)
           "EAX listener properties read");
 
     // A burst, then what follows it: a reverb tail with the room at 0 dB, none at -100 dB.
-    auto tail = [&](long room) {
-        props.room = room;
-        props.decayTime = 1.5f;
-        dev->Set(eax, ls3d::snd::kEaxListenerProperties, ls3d::snd::kEaxAllParameters, nullptr, 0, &props, sizeof props);
-        Buffer *s = NewBuffer(system, DSBCAPS_CTRL3D | DSBCAPS_CTRLVOLUME, 1, 16, 4410 * 2);
+    auto play = [&](Buffer *s) {
         std::vector<int16_t> burst(4410);
         uint32_t seed = 1;
         for (int16_t &v : burst)
             v = static_cast<int16_t>((seed = seed * 1664525u + 1013904223u) >> 17) - 16384;
         Write16(s, burst);
+        dev->Play(s, 0, 0, 0);
+        const S_level after = Level(Render(kRate / 2), kRate / 4);  // 0.25 - 0.5 s
+        dev->Release(s);
+        return after.power;
+    };
+    auto tail = [&](long room) {
+        props.room = room;
+        props.decayTime = 1.5f;
+        dev->Set(eax, ls3d::snd::kEaxListenerProperties, ls3d::snd::kEaxAllParameters, nullptr, 0, &props, sizeof props);
+        Buffer *s = NewBuffer(system, DSBCAPS_CTRL3D | DSBCAPS_CTRLVOLUME, 1, 16, 4410 * 2);
         Buffer3D *s3;
         dev->Query(s, &s3);
         dev->SetPosition(s3, 0, 0, 1, DS3D_IMMEDIATE);
-        dev->Play(s, 0, 0, 0);
-        const S_level after = Level(Render(kRate / 2), kRate / 4);  // 0.25 - 0.5 s
         dev->Release(s3);
-        dev->Release(s);
-        return after.power;
+        return play(s);
     };
     const double dry = tail(-10000), wet = tail(0);
     ls3d::snd::S_eaxListenerProperties back = {};
@@ -521,9 +612,195 @@ void TestEax(System *system)
     Check(back.room == 0 && Near(back.decayTime, 1.5, 1e-6), "EAX listener properties kept: room %ld decay %.3f", back.room,
           back.decayTime);
     Check(dry < 1e-10 && wet > 1e-6, "reverb tail: %g without, %g with the room", dry, wet);
+    // With the room on, 2D buffers have none (after the 3D one's tail has died away).
+    Render(kRate * 6);
+    const double flat = play(before);
+    Check(flat < 1e-10, "2D, made before EAX: tail %g", flat);
+    const double flatNew = play(NewBuffer(system, DSBCAPS_CTRLVOLUME, 1, 16, 4410 * 2));
+    Check(flatNew < 1e-10, "2D, made with EAX on: tail %g", flatNew);
+    const double old3D = play(before3D);
+    Check(old3D > 1e-6, "3D, made before EAX: tail %g", old3D);
+    Render(kRate * 6);
+    // The room stays through the resets of HRTF.
+    dev->SetSpeakerConfig(system, DSSPEAKER_HEADPHONE);
+    const double headphones = tail(0);
+    dev->SetSpeakerConfig(system, DSSPEAKER_STEREO);
+    Render(kRate * 6);
+    const double stereo = tail(0);
+    Check(headphones > 1e-6 && Near(stereo / wet, 1.0, 0.1), "reverb tail with HRTF %g, after it %g (before %g)", headphones,
+          stereo, wet);
+    Render(kRate * 6);
+    const double off = tail(-10000);
+    Check(off < 1e-10, "the room off again: tail %g", off);
     dev->Release(eax);
     dev->Release(b3);
     dev->Release(b);
+}
+
+// Muffled sounds (behind walls): `when` says whether EAX is in use.
+void TestMuffling(System *system, const char *when)
+{
+    // Tones of `low` and `high` Hz, each 0.25 (a second of whole periods), in a mono or a 2D stereo buffer.
+    auto tones = [&](DWORD flags, int low, int high) {
+        const int channels = flags & DSBCAPS_CTRL3D ? 1 : 2;
+        Buffer *b = NewBuffer(system, flags | DSBCAPS_CTRLVOLUME | DSBCAPS_CTRLFREQUENCY, channels, 16, kRate * 2u * channels);
+        std::vector<int16_t> v(static_cast<size_t>(kRate) * channels);
+        for (int i = 0; i < kRate; ++i) {
+            const double t = 6.283185307179586 * i / kRate, l = std::sin(t * low), h = std::sin(t * high);
+            v[static_cast<size_t>(i) * channels] = static_cast<int16_t>(8192 * (l + h));
+            if (channels == 2)
+                v[static_cast<size_t>(i) * 2 + 1] = static_cast<int16_t>(-4096 * (l + h));
+        }
+        Write16(b, v);
+        return b;
+    };
+    // The amplitude of a tone of `hz` in a channel of the last 4410 frames (hz: a multiple of 10).
+    auto amplitude = [](const std::vector<float> &v, int channel, int hz) {
+        double s = 0, c = 0;
+        const size_t n = v.size() / 2;
+        for (size_t i = n - 4410; i < n; ++i) {
+            const double t = 6.283185307179586 * hz * static_cast<double>(i) / kRate;
+            s += v[2 * i + channel] * std::sin(t);
+            c += v[2 * i + channel] * std::cos(t);
+        }
+        return std::sqrt(s * s + c * c) / 2205;
+    };
+    auto restart = [&](Buffer *b) {
+        dev->Stop(b);
+        Render(kRate / 2);                  // (what was playing is gone)
+        dev->SetCurrentPosition(b, 0);
+        dev->Play(b, 0, 0, DSBPLAY_LOOPING);
+    };
+    Check(dev->CanMuffle(), "%s: CanMuffle", when);
+
+    Buffer *b = tones(DSBCAPS_CTRL3D, 200, 6000);
+    Buffer3D *b3 = nullptr;
+    dev->Query(b, &b3);
+    dev->SetPosition(b3, 0, 0, 1, DS3D_IMMEDIATE);
+    restart(b);
+    const std::vector<float> plain = Render(kRate / 2);
+    const double low = amplitude(plain, 0, 200), high = amplitude(plain, 0, 6000);
+    // The largest difference from another play: none, but with EAX in use as little as between two never muffled.
+    auto difference = [&](const std::vector<float> &v, const std::vector<float> &from) {
+        double d = 0;
+        for (size_t i = 0; i < v.size(); ++i)
+            d = std::fmax(d, std::fabs(double(v[i]) - from[i]));
+        return d;
+    };
+    restart(b);
+    const double again = difference(Render(kRate / 2), plain);
+    Check(again < 1e-6, "%s: played twice: %g apart", when, again);
+    dev->SetMuffling(b, 0.0f, true);
+    restart(b);
+    const double none = difference(Render(kRate / 2), plain);
+    Check(none <= 2 * again, "%s: muffling 0 leaves every sample: %g apart, %g without", when, none, again);
+
+    // A wall from the first sample on.
+    dev->SetMuffling(b, 1.0f, true);
+    restart(b);
+    const std::vector<float> wall = Render(kRate / 2);
+    const double wallLow = amplitude(wall, 0, 200) / low, wallHigh = amplitude(wall, 0, 6000) / high;
+    Check(Near(wallLow, 0.47, 0.02) && wallHigh < 0.02 && wallHigh > 1e-4, "%s: a wall keeps %.4f of 200 Hz, %.4f of 6 kHz",
+          when, wallLow, wallHigh);
+    auto start = [](const std::vector<float> &v) {
+        double p = 0;
+        for (size_t i = 0; i < 400; ++i)
+            p += double(v[i]) * v[i];
+        return p;
+    };
+    Check(start(wall) < 0.15 * start(plain), "%s: its first 200 frames: %g, plain %g", when, start(wall), start(plain));
+    // Started again: nothing left in the filter.
+    dev->SetMuffling(b, 1.0f, true);
+    restart(b);
+    const double replay = difference(Render(kRate / 2), wall);
+    Check(replay < 1e-6, "%s: a wall, played again: %g apart", when, replay);
+    // Half way: between the two.
+    dev->SetMuffling(b, 0.5f, true);
+    restart(b);
+    const double half = amplitude(Render(kRate / 2), 0, 6000) / high;
+    Check(half < 0.6 && half > 5 * wallHigh, "%s: half a wall keeps %.4f of 6 kHz", when, half);
+
+    // Gradually while it plays, there and back; then as if it never had been.
+    dev->SetMuffling(b, 0.0f, true);
+    restart(b);
+    Render(8820);
+    dev->SetMuffling(b, 1.0f, false);
+    const std::vector<float> change = Render(kRate / 2);
+    double early = 0, open = 0;                         // (the first 20 ms, and as it was: whole periods)
+    for (size_t i = 0; i < 1764; ++i) {
+        early += double(change[i]) * change[i];
+        open += double(plain[i + 17640]) * plain[i + 17640];
+    }
+    // 60 - 160 ms after the change (150 ms long), and 160 - 260 ms.
+    const std::vector<float> within(change.begin(), change.begin() + 2 * 7056), done(change.begin(), change.begin() + 2 * 11466);
+    const double highWithin = amplitude(within, 0, 6000) / high, highDone = amplitude(done, 0, 6000) / high;
+    Check(early > 0.5 * open && early < open && highWithin > 2 * wallHigh && Near(highDone, wallHigh, 1e-3),
+          "%s: muffled gradually: %.2f of the first 20 ms, %.4f of 6 kHz within, %.4f after", when, early / open, highWithin,
+          highDone);
+    dev->SetMuffling(b, 0.0f, false);
+    const std::vector<float> clear = Render(kRate / 2);
+    Check(Near(amplitude(clear, 0, 200) / low, 1.0, 1e-3) && Near(amplitude(clear, 0, 6000) / high, 1.0, 1e-3),
+          "%s: clear again: %.4f %.4f", when, amplitude(clear, 0, 200) / low, amplitude(clear, 0, 6000) / high);
+    restart(b);
+    const double after = difference(Render(kRate / 2), plain);
+    Check(after <= 2 * again, "%s: clear again leaves every sample: %g apart, %g without", when, after, again);
+    dev->Stop(b);
+    dev->Release(b3);
+    dev->Release(b);
+    Render(kRate / 2);
+
+    // A loop of 8 frames is muffled as fast as the same tone in a long buffer.
+    std::vector<float> loops[2];
+    for (int k = 0; k < 2; ++k) {
+        const int count = k ? 44096 : 8;
+        Buffer *loop = NewBuffer(system, DSBCAPS_CTRLVOLUME, 1, 16, count * 2u);
+        std::vector<int16_t> v(static_cast<size_t>(count));
+        for (int i = 0; i < count; ++i)
+            v[static_cast<size_t>(i)] = static_cast<int16_t>(8192 * std::sin(0.7853981633974483 * (i % 8)));
+        Write16(loop, v);
+        restart(loop);
+        Render(8820);
+        dev->SetMuffling(loop, 1.0f, false);
+        loops[k] = Render(kRate / 2);
+        dev->Stop(loop);
+        dev->Release(loop);
+        Render(kRate / 2);
+    }
+    const double apart = difference(loops[0], loops[1]), loud = difference(loops[1], std::vector<float>(loops[1].size()));
+    Check(loud > 0.1 && apart < 0.03 * loud, "%s: a loop of 8 frames, muffled gradually: %g from a long one, of %g", when, apart, loud);
+
+    // 2D (a stereo sound's frame): both channels, each with its own signal; another buffer keeps its own.
+    Buffer *flat = tones(0, 200, 6000), *other = tones(0, 300, 5000);
+    restart(flat);
+    const std::vector<float> flatPlain = Render(kRate / 2);
+    dev->SetMuffling(flat, 1.0f, true);
+    dev->Play(other, 0, 0, DSBPLAY_LOOPING);
+    const std::vector<float> two = Render(kRate / 2);
+    for (int c = 0; c < 2; ++c) {
+        const double l = amplitude(two, c, 200) / amplitude(flatPlain, c, 200), h = amplitude(two, c, 6000) / amplitude(flatPlain, c, 6000);
+        const double kept = amplitude(two, c, 5000) / amplitude(flatPlain, c, 6000);
+        Check(Near(l, 0.47, 0.02) && h < 0.02 && Near(kept, 1.0, 0.01), "%s: 2D channel %d: %.4f %.4f, the other buffer %.4f",
+              when, c, l, h, kept);
+    }
+    dev->Stop(other);
+    dev->Release(other);
+    dev->Stop(flat);
+    dev->Release(flat);
+    Render(kRate / 2);
+
+    // The cutoff is what is heard, whatever the buffer's frequency: 800 Hz at half the rate as at the whole.
+    for (int slow = 0; slow < 2; ++slow) {
+        Buffer *s = tones(0, slow ? 1600 : 800, 0);
+        dev->SetFrequency(s, slow ? kRate / 2 : 0);
+        restart(s);
+        const double open = amplitude(Render(kRate / 2), 0, 800);
+        dev->SetMuffling(s, 1.0f, true);
+        const double kept = amplitude(Render(kRate / 2), 0, 800) / open;
+        Check(Near(kept, 0.25, 0.02), "%s: 800 Hz at %s frequency: %.4f", when, slow ? "half" : "the whole", kept);
+        dev->Stop(s);
+        dev->Release(s);
+        Render(kRate / 2);
+    }
 }
 
 }  // namespace
@@ -577,7 +854,13 @@ int main()
     TestNotifications(system);
     TestPlayback(system);
     Test3D(system, listener);
+    TestHrtf(system, listener);
+    TestMuffling(system, "no EAX");
     TestEax(system);
+    TestMuffling(system, "EAX");
+    dev->SetSpeakerConfig(system, DSSPEAKER_HEADPHONE);
+    TestMuffling(system, "HRTF");
+    dev->SetSpeakerConfig(system, DSSPEAKER_STEREO);
 
     dev->Release(listener);
     dev->Release(primary);
