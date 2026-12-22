@@ -1,6 +1,6 @@
 """Build the dedicated server, HD2DS_Port.exe, from the game's src/ with HD2_DEDICATED defined.
 
-It uses _re/tools/build_game.py's compiler and linker flags. The differences:
+It uses tools/build/build_game.py's compiler and linker flags. The differences:
 - /DHD2_DEDICATED, and objects in %TEMP%\\hd2ds_game, so the client build's objects stay.
 - The engine is LS3DRF.dll (ls3drf/, the engine without sound, input or video) instead of LS3DF.dll.
 - The .cpp files in CLIENT_ONLY are not built. hd2ds_sabresquadron/src/*_ds.cpp stand in for them (stubs).
@@ -26,7 +26,7 @@ import shutil
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), "_re", "tools"))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "tools", "build"))
 from build_check import ROOT, SRC, collect                                   # noqa: E402
 from build_game import COMMON, RELEASE, LINK, LAA, dll_lib, run_bat, compile_files, REFERENCE, links, libs_for, link_gnu, build_resources  # noqa: E402,F401
 import toolchain                                                              # noqa: E402

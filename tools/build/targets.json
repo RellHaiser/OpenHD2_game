@@ -46,10 +46,10 @@
                "gnu_lib": {"dir": "build/gcc", "x86_dir": "build/gcc32", "name": "libls3drf.so", "windows_name": "LS3DRF.dll",
                            "env": "LS3DRF_LIB", "build": "python ls3drf/build.py gcc (MinGW x64: gcc --arch x64)"}},
     "rw_data": {"kind": "target", "dir": "rw_data", "sibling": "RW_DATA", "msvc_import_lib": "build/msvc/rw_data.lib",
-                "build": "python _re/tools/build_rw_data.py",
+                "build": "python tools/build/build_rw_data.py",
                 "gnu_lib": {"work_target": "rw_data", "name": "librw_data.so", "darwin_name": "librw_data.dylib",
                             "windows_name": "rw_data.dll", "env": "RW_DATA_LIB",
-                            "build": "python _re/tools/build_rw_data.py --toolchain <gcc|clang> --arch <arch>"}},
+                            "build": "python tools/build/build_rw_data.py --toolchain <gcc|clang> --arch <arch>"}},
     "ijoy": {"kind": "target", "dir": "ijoy", "sibling": "IJOY", "msvc_import_lib": "build/IJoy.lib",
              "build": "python ijoy/build.py"}
   },
@@ -82,7 +82,7 @@
       "late_defines": [],
       "deps": ["ls3df", "rw_data"],
       "outputs": {"work": "hd2_game", "binary": "HD2_Port.exe", "stack": "0x100000"},
-      "options": {"coverage": {"msvc": ["/Gh"], "gnu": ["-finstrument-functions"], "extra_sources": ["_re/coverage/penter.cpp"]}},
+      "options": {"coverage": {"msvc": ["/Gh"], "gnu": ["-finstrument-functions"], "extra_sources": ["tools/build/penter.cpp"]}},
       "msvc": {
         "compile": ["/nologo", "/c", "/std:c++17", "/EHsc", "/W3", "/permissive-", "/Zc:__cplusplus", "{defines}", "{arch}", "/Z7", "/MP",
                     "{includes}", "{config}", "{late_defines}", "{options}"],

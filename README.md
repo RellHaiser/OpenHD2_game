@@ -16,7 +16,7 @@ seemed identical to the original's.
 
 No live game logic is known to be left unported: 10,777 of the executable's functions are ported, and what
 remains is compiler library code, small helpers the port keeps inline, or code the original cannot reach.
-That rests on a sweep of the remaining functions, not on a proof (see `_re/TRIAGE.md`).
+That rests on a sweep of the remaining functions, not on a proof (see [TRIAGE.md](https://github.com/RellHaiser/HD2_SabreSquadron/blob/ce34da13de59fceb23c74440a79f22088c4c76a7/_re/TRIAGE.md)).
 
 Tested by playing:
 
@@ -39,7 +39,8 @@ Not tested yet:
 
 Known problem: one crash while healing a teammate in a cooperative game, not explained yet.
 
-`_re/RUNNING.md` keeps the details: the bugs found by running, the tools and what was exercised.
+[RUNNING.md](https://github.com/RellHaiser/HD2_SabreSquadron/blob/ce34da13de59fceb23c74440a79f22088c4c76a7/_re/RUNNING.md), in the old repository, keeps the details: the bugs found by running, the tools
+and what was exercised.
 
 ## Running
 
@@ -72,11 +73,11 @@ python ls3df/build.py
 ```
 
 ```bash
-python _re/tools/build_rw_data.py
+python tools/build/build_rw_data.py
 ```
 
 ```bash
-python _re/tools/build_game.py
+python tools/build/build_game.py
 ```
 
 `ls3df/build.py` makes `ls3df\build\msvc\LS3DF.dll` and `build_rw_data.py` makes `rw_data\build\msvc\rw_data.dll`,
@@ -95,7 +96,7 @@ minute.
 - The window title and the icon are added at link time. The icon, `src/resources/hd2.ico`, is the port's own,
   not the original game's. The dedicated server has the same icon.
 
-`python _re/tools/build_check.py` and `python _re/tools/link_check.py` are the quick checks: every source
+`python tools/build/build_check.py` and `python tools/build/link_check.py` are the quick checks: every source
 compiled with diagnostics, then the link.
 
 ### Toolchains and CI
@@ -141,14 +142,20 @@ dedicated server loads; it is maintained here (its old repository, readher/LS3DR
 | `src/net` | Multiplayer: the network game, transport, replication, console commands, GameSpy, the firewall |
 | `src/script` | The mission script language |
 | `src/tier1` | Generated code (see above), not built into the executable |
-| `_re` | The reverse-engineering workspace: build and analysis tools, test harnesses, notes (`RUNNING.md`, `TRIAGE.md`, `PROGRESS.md`), patches for LS3DF |
-| `tools` | Model and animation (`.4ds`, `.5ds`) tools and statistics |
+| `tools` | Build scripts, tests, test harness, checks, debugging tools, and model and animation (`.4ds`, `.5ds`) tools ([index](tools/README.md)) |
 | `ls3df` | The LS3D engine DLL, `LS3DF.dll` ([RellHaiser/LS3DF](https://github.com/RellHaiser/LS3DF), kept in sync with `git subtree --prefix=ls3df`); built and tested with its own `build.py` |
-| `rw_data` | The virtual file system DLL, `rw_data.dll` ([RellHaiser/rw_data](https://github.com/RellHaiser/rw_data), kept in sync with `git subtree --prefix=rw_data`); `src/ls3d/rw_data.h` forwards to its header; built by `_re/tools/build_rw_data.py` |
+| `rw_data` | The virtual file system DLL, `rw_data.dll` ([RellHaiser/rw_data](https://github.com/RellHaiser/rw_data), kept in sync with `git subtree --prefix=rw_data`); `src/ls3d/rw_data.h` forwards to its header; built by `tools/build/build_rw_data.py` |
 | `ijoy` | The joystick DLL, `IJoy.dll` ([RellHaiser/IJOY](https://github.com/RellHaiser/IJOY), kept in sync with `git subtree --prefix=ijoy`); built and tested against the original with its own `build.py` (MSVC only) |
 | `ls3drf` | The dedicated server's engine DLL, `LS3DRF.dll`: LS3DF's port without sound, video, input or the render device (began as [readher/LS3DRF](https://github.com/readher/LS3DRF), now archived: this folder is its source); built and tested with its own `build.py`. Its code began as a copy of LS3DF's, so LS3DF's fixes are carried over by hand ([how](ls3drf/README.md#source-and-ls3df)) |
 | `hd2ds_sabresquadron` | The dedicated server, `HD2DS_SabreSquadron.exe`: built from `src/` with `HD2_DEDICATED`; hosts maps and a client has played on it ([status](hd2ds_sabresquadron/README.md#status)) |
 | `docs` | [Mission scripting language reference](docs/HD2_Mission_Scripting_Language.md) |
+
+### The reverse-engineering workspace
+
+The `_re` folder (decompilation exports, Ghidra scripts, the differential test harnesses, review notes and logs) is
+not in this repository, except for the harness suites that need no game files, now in
+[tools/harness](tools/harness/README.md). It is kept in HD2_SabreSquadron, [as it was at the move](https://github.com/RellHaiser/HD2_SabreSquadron/tree/ce34da13de59fceb23c74440a79f22088c4c76a7/_re).
+Where the documents or comments here name a path under `_re/`, it is a path there.
 
 ## Legal
 

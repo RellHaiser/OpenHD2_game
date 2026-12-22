@@ -13,11 +13,11 @@ These scripts use the toolchain module:
 
 | Script | Target in `targets.json` | Other toolchains |
 |---|---|---|
-| `_re/tools/build_game.py` | `game` | MSVC x64, GCC and Clang link (the gnu family against the engine's and rw_data's shared libraries: each library's `gnu_lib` in `targets.json`); clang-cl compiles only |
+| `tools/build/build_game.py` | `game` | MSVC x64, GCC and Clang link (the gnu family against the engine's and rw_data's shared libraries: each library's `gnu_lib` in `targets.json`); clang-cl compiles only |
 | `hd2ds_sabresquadron/build.py` | `dedicated_server` (inherits `game`) | the same, with LS3DRF |
-| `_re/tools/build_rw_data.py` | `rw_data` | compile only |
-| `_re/tools/build_check.py` | `src_check` | the gnu family checks syntax only |
-| `_re/tools/link_check.py` | `src_check` (its link) | MSVC x86 only |
+| `tools/build/build_rw_data.py` | `rw_data` | compile only |
+| `tools/build/build_check.py` | `src_check` | the gnu family checks syntax only |
+| `tools/build/link_check.py` | `src_check` (its link) | MSVC x86 only |
 | `ijoy/build.py` | `ijoy`, `ijoy_compare` | MSVC x86 only (MSVC vtables, DirectInput 7) |
 
 `ls3df/build.py` and `ls3drf/build.py` keep their own toolchain code for now. `targets.json` lists both
@@ -39,15 +39,15 @@ same `cl` and `link` command lines as before the move. Two options choose anothe
 For example:
 
 ```bash
-python _re/tools/build_game.py --arch x64
+python tools/build/build_game.py --arch x64
 ```
 
 ```bash
-python _re/tools/build_check.py src/game --toolchain clang-cl
+python tools/build/build_check.py src/game --toolchain clang-cl
 ```
 
 ```bash
-python _re/tools/build_game.py --toolchain gcc --arch x64
+python tools/build/build_game.py --toolchain gcc --arch x64
 ```
 
 Every build other than MSVC x86 compiles only, into its own folder (`%TEMP%\hd2_game_msvc_x64`, `/tmp/hd2_game_gcc_x64`

@@ -22,7 +22,7 @@ folder holds only the build script and the stand-ins for the client files the se
 python hd2ds_sabresquadron/build.py [--all] [--copy DIR]
 ```
 
-It uses `_re/tools/build_game.py`'s compiler and linker flags, puts its objects in `%TEMP%\hd2ds_game` (the client
+It uses `tools/build/build_game.py`'s compiler and linker flags, puts its objects in `%TEMP%\hd2ds_game` (the client
 build's objects stay) and links `HD2DS_Port.exe` against `ls3drf/build/msvc/LS3DRF.lib` (build it first with
 `python ls3drf/build.py dll`) and `rw_data.lib`. `--keep-client` builds every `src/` file and no stand-ins, to see
 what the link needs without them; `--unresolved FILE` lists a failed link's missing symbols.
@@ -36,7 +36,7 @@ manage the server over TCP: JSON-RPC 2.0, a JSON value per line. The port's own,
 
 ```
 HD2DS_Port.exe -cmd -exec ServerConfigs\NAME.cfg -rpc 127.0.0.1:11004 -rpctokenfile rpc_token.txt
-python _re/tools/test_rpc.py
+python tools/tests/test_rpc.py
 ```
 
 ## Client-only files

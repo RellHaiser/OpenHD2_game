@@ -17,7 +17,7 @@
 #include "ls3d/math.h"
 
 // An engine field the mirror reads by offset (Field<T>): the original's 32-bit offset, and the 64-bit engine's.
-// _re/tools/engine_layout.py finds each one's engine field and its 64-bit offset (and checks them: run it after an
+// tools/checks/engine_layout.py finds each one's engine field and its 64-bit offset (and checks them: run it after an
 // engine class changes). LS3D_ENGINE(client, server): the 64-bit offsets in LS3DF's class and in LS3DRF's, where
 // they differ.
 #if LS3D_ABI32
@@ -42,7 +42,7 @@ typedef float I3D_float_arg;
 #define I3D_SLOT(off) virtual void __stdcall Slot##off() = 0
 // The slot of the engine's virtual destructor: one in MSVC's C++ ABI (the deleting destructor, also clang-cl's), two
 // in the Itanium ABI (the complete and the deleting destructor: GCC's and Clang's, off Windows and in MinGW's
-// POSIX-mode check build). The game never calls it. (_re/tools/engine_vtables.py checks the tables in both ABIs.)
+// POSIX-mode check build). The game never calls it. (tools/checks/engine_vtables.py checks the tables in both ABIs.)
 #ifdef _MSC_VER
 #define I3D_SLOT_DTOR(off) I3D_SLOT(off)
 #else

@@ -130,7 +130,7 @@ def generate():
     parts.append("# The boundary checks stay standalone scripts; e.g.:")
     parts.append("find_package(Python3 COMPONENTS Interpreter)")
     parts.append("if(Python3_FOUND)")
-    parts.append("  add_custom_target(link_check COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/_re/tools/link_check.py)")
+    parts.append("  add_custom_target(link_check COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/build/link_check.py)")
     parts.append("endif()")
     return "\n".join(parts) + "\n"
 
