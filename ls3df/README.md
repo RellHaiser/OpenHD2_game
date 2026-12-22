@@ -68,16 +68,16 @@ leaves out.
 
 ## Using the DLL
 
-The build makes `build\bin\LS3DF.dll` (32-bit, the C runtime linked statically: nothing
+The build makes `build\LS3DF.dll` (32-bit, the C runtime linked statically: nothing
 to install). In a **copy** of the game folder, replace `LS3DF.dll` with it. It needs the game's own
 `rw_data.dll`, `binkw32.dll` and `vorbisfile.dll` / `ogg.dll` (shipped with the game) and the
 system's `d3d8.dll`, DirectInput 8 and DirectSound. To play sound through OpenAL Soft instead
-([docs/ls3df_ini.md](docs/ls3df_ini.md#sound)), also copy `build\bin\soft_oal.dll` and put
+([docs/ls3df_ini.md](docs/ls3df_ini.md#sound)), also copy `build\soft_oal.dll` and put
 `[Sound]` / `OpenAL=1` in an `LS3DF.ini` next to the DLL. To decode the movies with FFmpeg
 instead of Bink ([docs/ls3df_ini.md](docs/ls3df_ini.md#video)), copy the five FFmpeg DLLs from
-`build\bin` (`avutil-59.dll`, `avcodec-61.dll`, `avformat-61.dll`, `swscale-8.dll`,
+`build` (`avutil-59.dll`, `avcodec-61.dll`, `avformat-61.dll`, `swscale-8.dll`,
 `swresample-5.dll`) and put `[Video]` / `FFmpeg=1` in it. To run the window, keyboard, mouse and
-clock on SDL3 ([docs/ls3df_ini.md](docs/ls3df_ini.md#platform)), copy `build\bin\SDL3.dll` and
+clock on SDL3 ([docs/ls3df_ini.md](docs/ls3df_ini.md#platform)), copy `build\SDL3.dll` and
 put `[Platform]` / `SDL3=1` in it.
 
 ## Building
@@ -105,7 +105,7 @@ Requirements:
 
 ```bat
 cmake -G Ninja -S . -B build
-cmake --build build                         rem the DLL: build\bin\LS3DF.dll (+ .pdb)
+cmake --build build                         rem the DLL: build\LS3DF.dll (+ .pdb)
 cmake --build build --target ls3df_tests    rem the tests: build\ls3df-tests\compare_*.exe
 python tools\check.py                       rem check the device boundaries
 python tools\check.py --64                  rem compile every source and header for x86-64 with Clang

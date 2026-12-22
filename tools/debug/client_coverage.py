@@ -7,7 +7,7 @@ EXE: the coverage build (the preset windows-x86-coverage, default build/windows-
 exe: its header names the image's TimeDateStamp and SizeOfImage).
 
 The functions: every function symbol ('f') of the map, public or static, whose object is a source of
-src/ (not the C runtime, the DLLs' import stubs or penter.obj). Each is checked in the exe for the
+src/ (not the C runtime, the DLLs' import stubs or penter.cpp.obj). Each is checked in the exe for the
 `call __penter` /Gh puts first:
   instrumented     the call is there: entered or not entered is measured
   not instrumented the call is missing (naked functions, thunks the compiler made): never measured,
@@ -64,7 +64,7 @@ def source_objects():
         for f in fns:
             if f.endswith(".cpp"):
                 rel = os.path.relpath(os.path.join(dp, f), ROOT).replace(os.sep, "/")
-                objs[os.path.splitext(f)[0].lower() + ".obj"] = rel
+                objs[f.lower() + ".obj"] = rel      # (CMake: actor.cpp.obj)
     return objs
 
 

@@ -173,7 +173,7 @@ def map_functions(exe):
     objs = set()
     for dp, dirs, fns in os.walk(SRC):
         dirs[:] = [d for d in dirs if d != "tier1"]
-        objs |= {os.path.splitext(f)[0].lower() + ".obj" for f in fns if f.endswith(".cpp")}
+        objs |= {f.lower() + ".obj" for f in fns if f.endswith(".cpp")}
     out = {}
     for l in open(exe[:-4] + ".map", encoding="latin-1"):
         m = re.match(r"\s*[0-9a-f]{4}:[0-9a-f]{8}\s+(\S+)\s+([0-9a-f]{8})\s+f\s+(?:i\s+)?(\S+)\s*$", l)

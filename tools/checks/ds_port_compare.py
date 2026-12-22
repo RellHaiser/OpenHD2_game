@@ -52,8 +52,8 @@ def compile_all(files, out, commands, build):
         line = re.sub(r'^(?:"[^"]*"|\S+)\s+', "", commands[path])
         line = re.sub(r"(?<=\s)/F[od]\S+", "", line)
         line = re.sub(r"(?<=\s)[/-]Zi(?=\s)", "/Z7", line)
-        listing = os.path.join(out, os.path.splitext(os.path.basename(path))[0] + ".asm")
-        r = msvc.cl("x86", '/FAs /Fa"%s" /Fonul %s' % (listing, line), build)
+        output = os.path.join(out, os.path.splitext(os.path.basename(path))[0])
+        r = msvc.cl("x86", '/FAs /Fa"%s.asm" /Fo"%s.obj" %s' % (output, output, line), build)
         return [] if r.returncode == 0 else [l for l in r.stdout.splitlines() if "error" in l] or [r.stdout]
 
     with ThreadPoolExecutor(os.cpu_count() or 4) as pool:
@@ -111,6 +111,7 @@ def main():
     ap.add_argument("--work", default=os.path.join(tempfile.gettempdir(), "ds_port_compare"))
     ap.add_argument("--compare-only", action="store_true")
     args = ap.parse_args()
+    args.work = os.path.abspath(args.work)
     commands = compile_commands(args.build)
     files = sorted(set(commands["game"]) & set(commands["dedicated_server"]))
     cdir, ddir = os.path.join(args.work, "client"), os.path.join(args.work, "server")
