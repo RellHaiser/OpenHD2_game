@@ -94,6 +94,7 @@ inline const S_Text kTexts[] = {
     {24090, {"Erweitert:", "Avanc\351 :", "Avanzate:", "Avanzado:", "Pokro\350il\351:"}},
     {24091, {"NEIGUNG BEIM ZIELEN", "INCLINAISON EN VISEE", "INCLINAZIONE IN MIRA", "INCLINACI\323N AL APUNTAR", "N\301KLON P\330I M\315\330EN\315"}},
     {24092, {"W\304NDE D\304MPFEN GER\304USCHE", "MURS ETOUFFENT LES SONS", "I MURI ATTUTISCONO I SUONI", "LOS MUROS AMORTIGUAN SONIDOS", "ZDI TLUM\315 ZVUKY"}},
+    {24093, {"HALL IN ALLEN R\304UMEN", "ECHO DANS TOUTES LES PIECES", "RIVERBERO IN TUTTE LE STANZE", "ECO EN TODAS LAS SALAS", "OZV\314NA VE V\212ECH M\315STNOSTECH"}},
 };
 
 // The text of `id` in the game's language `language` (a folder of Text: case ignored); none: nullptr.

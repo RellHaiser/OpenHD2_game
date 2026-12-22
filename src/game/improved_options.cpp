@@ -128,6 +128,17 @@ bool WallMuffling()
 #endif
 }
 
+bool RoomReverb()
+{
+#ifdef HD2_DEDICATED
+    return false;   // (no sounds on the server)
+#else
+    static bool on;
+    static unsigned seen;
+    return Cached(on, seen, [] { return ReadOption("Sound", "RoomReverb", 0) != 0; });
+#endif
+}
+
 bool HorPlus()
 {
 #ifdef HD2_DEDICATED

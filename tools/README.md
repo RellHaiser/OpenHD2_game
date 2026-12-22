@@ -20,7 +20,7 @@ with the shared toolchain and the packaging scripts: see [build/README.md](build
 
 ## Test harness (`harness/`)
 
-24 suites that test the port's own code (network, script module, physics, actors, shots and more) with the engine faked.
+25 suites that test the port's own code (network, script module, physics, actors, shots and more) with the engine faked.
 They need a compiler and no game files: see [harness/README.md](harness/README.md).
 
 ## Checks (`checks/`)

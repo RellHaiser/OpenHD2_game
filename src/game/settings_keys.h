@@ -101,6 +101,7 @@ constexpr S_SettingKey kKeys[] = {
     {"Graphics", "NearPortalDistance", KIND_NUMBER, 0, 1000, 10, 0, nullptr, APPLY_RESTART, BACKEND_ANY, PAGE_ADVANCED, nullptr,
      NO_FIELD},
     {"Sound", "WallMuffling", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_SOUND, nullptr, NO_FIELD},
+    {"Sound", "RoomReverb", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_SOUND, nullptr, NO_FIELD},
     {"Sound", "OpenAL", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_RESTART, BACKEND_ANY, PAGE_SOUND, nullptr, NO_FIELD},
     // (Not offered: the portable builds, the menu's, always play videos through FFmpeg.)
     {"Video", "FFmpeg", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_RESTART, BACKEND_ANY, PAGE_HIDDEN, nullptr, NO_FIELD},

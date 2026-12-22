@@ -788,6 +788,7 @@ const S_PortLabel PORT_LABELS[] = {
     {"Render", "ToneCurveStrength", 24047, "TONE CURVE %"},
     {"Sound", "Disabled", 24069, "SOUND OFF"},
     {"Sound", "WallMuffling", 24092, "WALLS MUFFLE SOUNDS"},
+    {"Sound", "RoomReverb", 24093, "REVERB IN ALL ROOMS"},
     {"Mouse", "SensitivityPercent", 24071, "SENSITIVITY SCALE %"},
     {"Mouse", "FullTurns", 24072, "FULL FAST TURNS"},
     {"Mouse", "ZoomMatched", 24073, "MOUSE SPEED FOLLOWS ZOOM"},
@@ -1421,7 +1422,7 @@ void C_OptionsHandler::BuildPageRows(S_ScreenDesc *desc, const S_PortTemplates &
 {
     // ([Sound] OpenAL not offered: the portable builds always play through OpenAL Soft.)
     AddPageRows(desc, 0x700000, "sound setup", SOUND_ROWS, "PS", {"scrollbar02", "text_min norm max01"},
-                {"Sound/WallMuffling", "Sound/Disabled"}, t, false);
+                {"Sound/WallMuffling", "Sound/RoomReverb", "Sound/Disabled"}, t, false);
     AddPageRows(desc, 0x800000, "keysscreen", CONTROLS_ROWS, "PC", {"scrollbar", "text_minimal normal maximal"},
                 {"Mouse/SensitivityPercent", "Mouse/FullTurns", "Mouse/ZoomMatched"}, t, false);
     AddPageRows(desc, 0xA00000, "gameoptions", GAME_ROWS, "PO", {"subtitles", "parental lock"}, {"Fixes/Simulation"}, t,
