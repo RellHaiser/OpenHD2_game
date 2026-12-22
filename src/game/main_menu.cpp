@@ -928,7 +928,7 @@ void C_MainMenu::DescribeCampaignList(S_ScreenDesc *desc, I3D_frame *group, I3D_
     int index = 0;
     for (int c = 0; c < campaign->GetCount(); ++c) {
         const int operations = campaign->CountOperations(c);
-        const int first = c == 0 ? 0 : campaign->CountMissions(0);
+        const int first = campaign->GetFirstMissionIndex(c);
         for (int op = 0; op < operations; ++op) {
             const C_fstr name("Campaign%02d", op + first);
             CloneFrame(name, group, operationTemplate);
@@ -958,7 +958,7 @@ void C_MainMenu::DescribeSingleList(S_ScreenDesc *desc, I3D_frame *group, I3D_fr
     C_Campaign *campaign = g_gameProfile.m_campaign;
     for (int c = 0; c < campaign->GetCount(); ++c) {
         const int missions = campaign->CountMissions(c);
-        const int first = c == 0 ? 0 : campaign->CountMissions(0);
+        const int first = campaign->GetFirstMissionIndex(c);
         // (The first campaign's first mission is not among them.)
         for (int m = c == 0 ? 1 : 0; m < missions; ++m) {
             const int index = m + first;
@@ -1015,9 +1015,9 @@ bool C_MainMenu::OnMissionPick(void *menu, void *, C_Control *control, uint32_t,
     const int index = control->GetIndex();
     const uint32_t screen = control->GetId() >> SCREEN_INDEX_SHIFT & SCREEN_INDEX_MASK;
     C_Campaign *campaign = g_gameProfile.m_campaign;
-    const int firstCount = campaign->CountMissions(0);
-    const int campaignIndex = index >= firstCount ? 1 : 0;
-    const int missionNumber = index >= firstCount ? index - firstCount : index;
+    int campaignIndex = 0, missionNumber = 0;
+    if (!campaign->FindMissionIndex(index, &campaignIndex, &missionNumber))
+        return false;
     const C_str image = campaign->GetMissionImage(campaignIndex, missionNumber);
     self->m_operationPicked = false;
     self->m_mission = index;
@@ -1102,25 +1102,19 @@ bool C_MainMenu::OnMissionsMessage(S_ControlMessage *message)
         g_mpSettings->sessionType = SESSION_NONE;
         g_gameProfile.ResetGame();
         C_Campaign *campaign = g_gameProfile.m_campaign;
-        const int firstCount = campaign->CountMissions(0);
+        int campaignIndex = 0, missionNumber = 0;
+        if (!campaign->FindMissionIndex(m_mission, &campaignIndex, &missionNumber))
+            return true;
         // A single mission: its campaign and its number there set up.
         if (g_gameProfile.m_playMode->singleMission == 1) {
-            int missionNumber = m_mission;
-            if (m_mission < firstCount) {
-                campaign->SetCurrentIndex(0);
-            } else {
-                campaign->SetCurrentIndex(1);
-                missionNumber -= firstCount;
-            }
-            campaign->SetupSingleMission(campaign->GetCurrentIndex(), missionNumber);
+            campaign->SetCurrentIndex(campaignIndex);
+            campaign->SetupSingleMission(campaignIndex, missionNumber);
             m_state = GAME_STATE_ENDED;
             return true;
         }
         // The campaign: a campaign's first mission begins it; another loads the save made before it.
-        if (m_mission != 0 && m_mission != firstCount) {
-            const int before = m_mission < firstCount ? m_mission - 1 : m_mission - firstCount - 1;
-            GetGameApp()->LoadGame(g_gameProfile.GetSaveFileName(campaign->GetCurrentIndex(), before), false);
-        }
+        if (missionNumber != 0)
+            GetGameApp()->LoadGame(g_gameProfile.GetSaveFileName(campaign->GetCurrentIndex(), missionNumber - 1), false);
         campaign->AdvanceToMission();
         m_state = GAME_STATE_ENDED;
         return true;
@@ -1178,8 +1172,10 @@ void C_MainMenu::ShowCampaignMissions()
     const int current = campaign->GetCurrentIndex();
     m_progress = g_gameProfile.GetPlayerProfile()->GetProgress(current);
     const int operations = campaign->CountOperations(current);
-    // The lines before the campaign's: the first campaign's operations and missions.
-    const int base = current == 0 ? 0 : campaign->CountMissions(0) + campaign->CountOperations(0);
+    // The lines before the campaign's: the operations and missions of the campaigns before it.
+    int base = campaign->GetFirstMissionIndex(current);
+    for (int c = 0; c < current; ++c)
+        base += campaign->CountOperations(c);
     // Each operation's line, then its missions' up to the one after the progress.
     for (int op = 0, place = 1, shown = 0; op < operations; ++op) {
         PostTo(CAMPAIGN_LIST, CONTROL_MSG_ITEM_COUNTED, LineId(CAMPAIGN_LIST, base + place++));
@@ -1203,7 +1199,7 @@ void C_MainMenu::ShowSingleMissions()
         if (m_progress != ALL_MISSIONS)
             m_progress = g_gameProfile.GetPlayerProfile()->GetBestProgress(c);
         const int missions = campaign->CountMissions(c);
-        const int first = c == 0 ? 0 : campaign->CountMissions(0);
+        const int first = campaign->GetFirstMissionIndex(c);
         // (The first campaign's first mission is not among them.)
         for (int m = c == 0 ? 1 : 0; m < missions && m <= m_progress; ++m)
             PostTo(SINGLE_LIST, CONTROL_MSG_ITEM_COUNTED, LineId(SINGLE_LIST, m + first));

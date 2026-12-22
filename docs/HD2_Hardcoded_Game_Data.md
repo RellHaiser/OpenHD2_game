@@ -303,9 +303,12 @@ behaviour.
 equipment screen, hidden from the single-mission list) in the mission folder or the campaign `.gdt`.
 Per-operation data (medal soldiers, end screen) in the `.gdt`.
 
-**Two campaigns are assumed.** "Index ≥ `CountMissions(0)` means campaign 1" is used throughout
-`src/game/main_menu.cpp:929-1120`. `src/game/player_profile.cpp:591-881` limits to `campaign >= 2` with
-`m_progress[2][4]`. Adding a third campaign needs code changes in all of these.
+**Two campaigns are assumed in places.** Any number of them loads, and the menu's mission lists and the mission numbers
+in saved games count through all of them (`C_Campaign::GetFirstMissionIndex`, `FindMissionIndex`). Still for two:
+the buttons (`SINGLE_MODES` in `src/game/main_menu.cpp`), progress and diaries (`m_progress[2][4]`, `m_diaries[2]` in
+`src/game/profile.h`) and the last missions in `src/game/game_app.cpp`. A saved game names its campaign by its place
+among the files. `miss_itm.def` has 30 missions for each of four campaigns; a mission past them has no recommended or
+required equipment.
 
 ---
 

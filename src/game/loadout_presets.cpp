@@ -235,8 +235,8 @@ int S_MissionItems::GetRequiredCount(int type) const
 S_MissionItems *C_MissionItems::GetMissionRecord(int mission) const
 {
     const int index = mission + m_campaign * CAMPAIGN_STRIDE;
-    // (Fix: a negative index none; the original read before the records.)
-    return index >= 0 && index < MAX_RECORDS ? m_records[index] : nullptr;
+    // (Fix: a negative index none; the original read before the records. Nor one of the next campaign's.)
+    return mission < CAMPAIGN_STRIDE && index >= 0 && index < MAX_RECORDS ? m_records[index] : nullptr;
 }
 
 void C_MissionItems::Setup()
@@ -244,16 +244,24 @@ void C_MissionItems::Setup()
     C_Campaign *campaign = g_gameProfile.m_campaign;
     m_campaign = campaign->GetCurrentIndex();
     const int operations = campaign->CountOperations(m_campaign);
-    int index = m_campaign * CAMPAIGN_STRIDE;
+    const int first = m_campaign * CAMPAIGN_STRIDE;
+    // Fix: the original wrote past the operations and the records from the third campaign on. What does not fit has no
+    // record (nothing required, no automatic equipping).
+    const int end = std::min(first + CAMPAIGN_STRIDE, MAX_RECORDS);
+    const auto setFirst = [this, first](int operation, int index) {
+        if (first + operation < MAX_OPERATIONS)
+            m_first[first + operation] = index;
+    };
+    int index = first;
     int operation = 0;
     for (; operation < operations; ++operation) {
-        m_first[operation + m_campaign * CAMPAIGN_STRIDE] = index;
+        setFirst(operation, index);
         const int missions = campaign->CountOperationMissions(m_campaign, operation);
         // (A record already there is replaced, not deleted: leaked, as the original.)
-        for (int i = 0; i < missions; ++i)
+        for (int i = 0; i < missions && index < end; ++i)
             m_records[index++] = new S_MissionItems();
     }
-    m_first[operation + m_campaign * CAMPAIGN_STRIDE] = index;
+    setFirst(operation, index);
     Load();
 }
 

@@ -133,7 +133,11 @@ bool C_SquadMenu::OnStart(void *)
     if (g_gameProfile.m_playMode->singleMission == 0 && m_mode == KIND_OPERATION) {
         C_Campaign *campaign = g_gameProfile.m_campaign;
         const int operation = campaign->GetOperationIndex(campaign->GetCurrentIndex());
-        for (int i = 0; i < 10; ++i) {
+        // (The first campaign's operations; the second's take them by number too, as the original.)
+        // Fix: none for other campaigns or operations; the original read past the table.
+        const bool medals = campaign->GetCurrentIndex() < 2 && operation >= 0 &&
+                            operation < static_cast<int>(std::size(g_operationMedalSoldiers));
+        for (int i = 0; medals && i < 10; ++i) {
             const int index = g_operationMedalSoldiers[operation][i];
             if (index < 0)
                 break;

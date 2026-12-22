@@ -420,6 +420,11 @@ public:
     int CountOperations(int campaign);                  // 0x006b9320
     // Missions of all operations of campaign `campaign`.
     int CountMissions(int campaign);                    // 0x006b9350
+    // A mission's index through all the campaigns (the menu's lists, the number saved games keep): the campaigns'
+    // missions one after another. The index of a campaign's first mission, and the campaign and its mission's number of
+    // an index (false: none).
+    int GetFirstMissionIndex(int campaign);
+    bool FindMissionIndex(int index, int *campaign, int *missionNumber);
     int CountOperationMissions(int campaign, int operation);   // 0x006b93c0
     int GetOperationId(int campaign, int operation);    // 0x006b8f60
     const C_str &GetOperationName(int campaign, int operation);   // 0x006b8fa0

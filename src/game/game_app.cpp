@@ -54,15 +54,12 @@ enum : int {
 constexpr int LAST_ADVANCE_MISSION_HD2 = 22;
 constexpr int LAST_ADVANCE_MISSION_SS = 7;
 
-// The number saved games keep (chunk 2999): Sabre Squadron's missions count on after the
-// first campaign's.
+// The number saved games keep (chunk 2999): each campaign's missions count on after those of the campaigns before it.
+// Fix: the original counted a third campaign's as the first's.
 int GetSavedMissionNumber()
 {
     const int campaign = g_campaign->GetCurrentIndex();
-    int mission = g_campaign->GetMissionNumber(campaign);
-    if (campaign == 1)
-        mission += g_campaign->CountMissions(0);
-    return mission;
+    return g_campaign->GetFirstMissionIndex(campaign) + g_campaign->GetMissionNumber(campaign);
 }
 
 // What the original's number variable holds before the saved mission's number is read over it (a
@@ -695,14 +692,10 @@ bool C_GameApp::SaveGame(const C_str &fileName, bool inGame)   // 0x006c3d20
     C_chunk chunk;
     if (!chunk.Open(fileName, true))
         return false;
-    const int campaign = g_campaign->GetCurrentIndex();
-    int mission = g_campaign->GetMissionNumber(campaign);
-    if (mission < 0)
+    if (g_campaign->GetMissionNumber(g_campaign->GetCurrentIndex()) < 0)
         return false;
-    if (campaign == 1)
-        mission += g_campaign->CountMissions(0);
     chunk.Begin(CHUNK_SAVED_GAME);
-    chunk.WriteChunk(CHUNK_SAVED_MISSION, mission);
+    chunk.WriteChunk(CHUNK_SAVED_MISSION, GetSavedMissionNumber());
     g_gameProfile.SaveGameChunk(chunk);
     GetDiary()->locked = true;
     const bool ok = game->SaveGame(chunk);

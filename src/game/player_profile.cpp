@@ -598,11 +598,10 @@ bool C_PlayerProfile::CheckSaves()                      // 0x006b0660
 
 bool C_PlayerProfile::UseMissionSave(int mission)       // 0x006b07d0
 {
-    const int firstCampaignMissions = g_campaign->CountMissions(0);
-    const int campaign = mission >= firstCampaignMissions ? 1 : 0;
-    if (campaign)
-        mission -= firstCampaignMissions;
-    const int index = mission - 1;
+    int campaign = 0, number = 0;
+    if (!g_campaign->FindMissionIndex(mission, &campaign, &number))
+        return false;
+    const int index = number - 1;
     if (index < 0)
         return false;
     const int missionId = g_campaign->GetMissionId(campaign, index);
@@ -1016,10 +1015,8 @@ void C_PlayerProfile::UpdateLastSaveText(const C_str &file)   // 0x006b4020
     } else {
         // A quick save also fills the play mode's slot with the mission's number.
         format = GetText(TEXT_LAST_QUICK_SAVE);
-        if (g_campaign->GetCurrentIndex() == 1)
-            number = g_campaign->CountMissions(0) + g_campaign->GetMissionNumber(1);
-        else
-            number = g_campaign->GetMissionNumber(g_campaign->GetCurrentIndex());
+        const int campaign = g_campaign->GetCurrentIndex();
+        number = g_campaign->GetFirstMissionIndex(campaign) + g_campaign->GetMissionNumber(campaign);
     }
     C_str modeText;
     int slot = -1;

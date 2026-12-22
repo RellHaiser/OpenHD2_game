@@ -890,10 +890,10 @@ bool C_Campaign::LoadFiles()                            // 0x006bb860
     // last one; a file without the version chunk read as definitions when its first chunk is the
     // root.)
     uint16_t id = 0xFFFF;
+    bool loaded = false;
     for (int index = 0;; ++index) {
         char path[256];
         std::snprintf(path, sizeof(path), "%s\\Gamedata%02d.gdt", CAMPAIGN_DIRECTORY, index);
-        // (A file that is still open makes the next Open fail: the loading ends there.)
         if (!chunk.Open(path, false))
             break;
         auto *root = new C_CampaignRoot();
@@ -907,8 +907,12 @@ bool C_Campaign::LoadFiles()                            // 0x006bb860
             chunk.Descend(id);
         }
         if (id != CHUNK_DEF_FILE_ROOT) {
-            // Fix: the original leaked the root of a file it did not recognize.
-            delete root;
+            // Fix: the original leaked the root of a file it did not recognize, and left the file open: the next one
+            // did not open and the loading ended there. The campaign stays empty, the later ones keep their places
+            // (saved games go by them).
+            m_campaigns.push_back(root);
+            chunk.Ascend();
+            chunk.Close();
             continue;
         }
         if (current) {
@@ -918,11 +922,12 @@ bool C_Campaign::LoadFiles()                            // 0x006bb860
             LoadRootDefinition(&chunk, root);
         }
         m_campaigns.push_back(root);
+        loaded = true;
         chunk.Ascend();
         chunk.Close();
     }
     chunk.Close();
-    return !m_campaigns.empty();
+    return loaded;
 }
 
 bool C_Campaign::LoadRootDefinition(C_chunk *chunk, C_CampaignRoot *root)   // 0x006bbcd0
@@ -1016,7 +1021,9 @@ C_CampaignNode *C_Campaign::NextStep()                  // 0x006b8dc0
         return nullptr;
     C_CampaignContainer *flow = GetFlowNode();
     for (;;) {
-        flow->Next();
+        // Fix: the original went on for ever past the end of a single mission, or in one without steps.
+        if (!flow->Next())
+            return nullptr;
         C_CampaignNode *step = flow->GetCurrent();
         switch (step->GetType()) {
         case CAMPAIGN_NODE_OPERATION:
@@ -1181,6 +1188,30 @@ int C_Campaign::CountMissions(int campaign)             // 0x006b9350
             count += static_cast<C_CampaignContainer *>(child)->CountChildren(CAMPAIGN_NODE_MISSION);
     }
     return count;
+}
+
+int C_Campaign::GetFirstMissionIndex(int campaign)
+{
+    int first = 0;
+    for (int c = 0; c < campaign && c < GetCount(); ++c)
+        first += CountMissions(c);
+    return first;
+}
+
+bool C_Campaign::FindMissionIndex(int index, int *campaign, int *missionNumber)
+{
+    if (index < 0)
+        return false;
+    for (int c = 0; c < GetCount(); ++c) {
+        const int missions = CountMissions(c);
+        if (index < missions) {
+            *campaign = c;
+            *missionNumber = index;
+            return true;
+        }
+        index -= missions;
+    }
+    return false;
 }
 
 int C_Campaign::CountOperationMissions(int campaign, int operation)   // 0x006b93c0
