@@ -7,7 +7,7 @@
 // calls stay what they were); elsewhere they are its generator (holdrand * 214013 + 2531011, bits
 // 16..30), kept per thread and seeded with 1, as the C runtime keeps it.
 //
-// Shared copies, kept identical (_re/tools/check_shared.py): src/common/ms_rand.h,
+// Shared copies, kept identical (tools/checks/check_shared.py): src/common/ms_rand.h,
 // ls3df/src/platform/ms_rand.h and ls3drf/src/platform/ms_rand.h. (rw_data has its own, DtaRand.)
 #pragma once
 

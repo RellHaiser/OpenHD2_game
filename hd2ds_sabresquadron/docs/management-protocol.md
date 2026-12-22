@@ -123,8 +123,8 @@ converted both ways; a byte that cannot be converted is sent as U+FFFD.
 
 ## Tests
 
-`python _re/tools/test_rpc.py [--toolchain msvc|gcc|clang] [--arch x86|x64]` builds and runs
-[_re/tools/test_rpc.cpp](../../_re/tools/test_rpc.cpp): the JSON reader and writer, every method and error code over a
+`python tools/tests/test_rpc.py [--toolchain msvc|gcc|clang] [--arch x86|x64]` builds and runs
+[tools/tests/test_rpc.cpp](../../tools/tests/test_rpc.cpp): the JSON reader and writer, every method and error code over a
 server that is not the game, the tokens, the command line's switches, and the listener over the loopback (several
 connections, the line limit, the hello deadline, events, `server.quit`). The game's side is not in it: that was
 checked by hand against a running server (hello, a wrong token, `status.get` against the UDP status reply,

@@ -59,7 +59,7 @@ test machinery keeps working the whole way.
   `platform/posix`, used by LS3DF, LS3DRF, rw_data, IJoy and `src/`. Off Windows x86,
   calling-convention macros expand to nothing. `ls3df/`, `rw_data/` and `ijoy/` are subtrees of
   their own repositories and must build alone, so the layer cannot live outside them: each keeps
-  an identical copy, and `_re/tools/check_shared.py` compares the copies (`win_types.h` and
+  an identical copy, and `tools/checks/check_shared.py` compares the copies (`win_types.h` and
   `layout.h` so far, in LS3DF and LS3DRF).
 - **Bring LS3DF up to LS3DRF's 64-bit work.** This is LS3DRF's carry-over, run backwards. **Done**
   (2026-12-14): the headers, `LS3D_LAYOUT32` on the 175 layout checks a 64-bit build fails,
@@ -95,7 +95,7 @@ test machinery keeps working the whole way.
   with MSVC (`build_game.py --arch x64`, `hd2ds_sabresquadron/build.py --arch x64`), and their
   32-bit objects are unchanged (every function's instructions and code relocations compared).
   - The game's engine mirror (`src/ls3d/`) has the engines' `layout.h` and `win_types.h` (copies
-    checked by `_re/tools/check_shared.py`), no `dllimport` off Windows, and the engine's types
+    checked by `tools/checks/check_shared.py`), no `dllimport` off Windows, and the engine's types
     for `I3D_CALLBACK` (`uintptr_t param1, uint32_t param2`) and IGraph's error callback context.
   - 88 of the game's 144 layout checks, those a 64-bit build fails, became `LS3D_LAYOUT32`.
   - `crash_report.cpp` has a 64-bit branch (dbghelp's `...64` functions, x64's or ARM64's
@@ -123,7 +123,7 @@ test machinery keeps working the whole way.
     layouts, with 32-bit offsets where the structures hold pointers. A 32-bit build still reads it in
     place (unchanged); any other build unpacks it into native structures
     (`UnpackCollisionMesh`, `game/collision_file.cpp`, whose file structures have plain size checks).
-    - `_re/tools/test_collision.py` extracts the 82 `tree.klz` of the game's archives and compares
+    - `tools/tests/test_collision.py` extracts the 82 `tree.klz` of the game's archives and compares
       the original's in-place mesh with the unpacked one built for x86 and for x64, every value and
       every cell entry: the same for all 81 readable files. (Missions.dta's
       `Normandy3_MP_Zone\tree.klz` is 16 bytes, shorter than its header: the original reads garbage
@@ -209,7 +209,7 @@ This is the smallest step that can be run, and it can be tested with tools that 
     stat factor (every `rand()`), the movement spread, every 32-bit speech code (`code * 1e-6`), the
     speech timers to 2^28 ms, and `LogRate` (every positive float): the same but for one `LogRate`
     input of 2.1 billion (x = 2.9e-12, a double rounding no cast can remove). The test is
-    `_re/tools/x87_vs_sse2.cpp` (`x87_vs_sse2.bat`, two minutes).
+    `tools/tests/x87_vs_sse2.cpp` (`x87_vs_sse2.bat`, two minutes).
   - One real difference, now emulated: the animation delays (`human_anim_player.cpp`,
     `n * (1 / 1.4f) - 560 * (1 / 1.4f)` and the like) differed in 28% of the delays, by 1 ms. Each
     step is now rounded through a float where there is no x87 (`FPU24`, nothing on x86): the same
@@ -258,7 +258,7 @@ This is the smallest step that can be run, and it can be tested with tools that 
       port's 32-bit client and the x64 client join it on LAN and reach the player setup. (Rounds: below.)
       - The game reads some engine fields by offset (`src/ls3d/i3d.h`'s `Field<T>` and the like): the original's
         32-bit ones. Each is now `LS3D_OFFSET(x86, x64)`, and `LS3D_ENGINE(client, server)` where LS3DF's and
-        LS3DRF's 64-bit classes differ. `_re/tools/engine_layout.py` finds each offset's engine field in MSVC's
+        LS3DRF's 64-bit classes differ. `tools/checks/engine_layout.py` finds each offset's engine field in MSVC's
         class layouts of the engines' headers, x86 and x64, and checks the mirror's own members too (`--write`
         writes the x64 offsets; CI's x64 job checks them). `I3D_frame`'s 4-byte packing is now 32-bit only.
       - Fixed on the way: `DPN_APPLICATION_DESC` is 0x60 bytes for 64-bit DirectPlay (its size was the constant
@@ -269,7 +269,7 @@ This is the smallest step that can be run, and it can be tested with tools that 
         IPAddressFamilySettings` (value 2). The 32-bit view (`WOW6432Node`) lists the original programs; a 64-bit
         program reads the 64-bit view, where `HD2DS_Port` is not listed. Unlisted, the x64 server bound an IPv6
         link-local address only and no client reached it. The test above ran it under a listed name.
-    - **Rounds played, and a single-player save resumed** (2026-12-15), by script (`_re/tools/send_keys.ps1`'s
+    - **Rounds played, and a single-player save resumed** (2026-12-15), by script (`tools/debug/send_keys.ps1`'s
       clicks, keys, `fire` and `look`): spawn, walk, turn, fire, reload, and a one-minute round's end into the
       next round's setup. Every pairing: the x64 client on the x64 server, the x64 client on the original
       server, the original 2004 client on the x64 server. In single player the x64 game resumed a save the
@@ -501,7 +501,7 @@ the existing Windows test tools before any other OS is involved.
       `RegOpenKeyExA`, `RegOpenKeyA`, `RegCreateKeyExA`, `RegCloseKey`, `RegQueryValueExA` and `RegSetValueExA` to
       the store, with Windows' semantics for the sizes (`ERROR_MORE_DATA`, a string's terminator). `common/win_shim.h`
       includes it for 64-bit Windows (it replaces the `KEY_WOW64_32KEY` wrappers) and off Windows.
-    - **Checked:** `_re/tools/test_settings_store.py` builds `test_settings_store.cpp` and runs it: with MSVC x64
+    - **Checked:** `tools/tests/test_settings_store.py` builds `test_settings_store.cpp` and runs it: with MSVC x64
       (106 checks: the file's text, the store, the user data directory, the game's registry calls, and the import of a
       test key made under `HKCU\Software\HD2SettingsStoreTest` and deleted after: the first run, the file winning,
       missing keys and values found later), and with MinGW g++ and `LS3D_FORCE_POSIX` (73 checks, no registry). The
@@ -571,7 +571,7 @@ the existing Windows test tools before any other OS is involved.
       from `_Unwind_Backtrace` with `dladdr`'s modules, offsets and exported symbols (lines come from `addr2line`).
       Fixed on the way: `OnFatalError` named the file from a backslashed path with no extension, which off Windows
       would have written a file named with backslashes into the working folder; it is `<exe>.RPT` beside the
-      executable now. `_re/tools/test_crash_report.py` crashes a child three ways (a null write, `abort()`, a stack
+      executable now. `tools/tests/test_crash_report.py` crashes a child three ways (a null write, `abort()`, a stack
       overflow) and checks its report; CI runs it in the Linux, macOS and FreeBSD jobs (on Windows it only builds).
 - **IJoy.** An SDL3 joystick and haptic backend behind IJoy's interface, or IJoy left out on
   non-Windows systems. It is optional today.
@@ -590,12 +590,12 @@ the existing Windows test tools before any other OS is involved.
       gives a virtual destructor two table slots, MSVC one, so every slot after the frame's and the material's
       destructor moved by one. `src/ls3d/i3d.h`'s `I3D_SLOT_DTOR` adds the second slot outside MSVC, and
       `I3D_SLOT_INDEX` does the same for the slots `human_stains.cpp` calls through the raw table.
-      `_re/tools/engine_vtables.py` compares the mirror's tables with the engines' (client and server) in both
+      `tools/checks/engine_vtables.py` compares the mirror's tables with the engines' (client and server) in both
       ABIs: Clang's `-fdump-vtable-layouts` against MSVC x64's class report.
     - **Tail padding.** The Itanium ABI puts a subclass's first member in its base's tail padding, where MSVC
       starts after the padding. The engine classes the game reads past (`I3D_frame`, `I3D_material`,
       `I3D_object`, `I3D_singlemesh`, `C_morph`, `ISND_sound`) name their 4 bytes of 64-bit tail padding
-      (`paddingTail`, not in a 32-bit build); `_re/tools/engine_layout.py` checks the Itanium offsets too.
+      (`paddingTail`, not in a 32-bit build); `tools/checks/engine_layout.py` checks the Itanium offsets too.
     - **No window** on any POSIX system: the SDL3 window's `RegisterWindowClass` asked the headless default,
       which refuses. It succeeds in POSIX mode now.
     - **In the MinGW build only:** the game's folder (`GetModuleFileNameA`) and the command line

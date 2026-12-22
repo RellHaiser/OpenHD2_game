@@ -12,7 +12,7 @@
 // hosts no voice session ([MC-DPLVP]).
 //
 // HD2_NET_TRACE=<file>: every datagram sent and received is written to <file>, a JSON object a line
-// (_re/tools/dp8_packets.py reads it).
+// (tools/debug/dp8_packets.py reads it).
 #pragma once
 
 #include "net/transport.h"

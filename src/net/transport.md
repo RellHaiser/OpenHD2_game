@@ -141,7 +141,7 @@ compare equal with the pre-change build (disassembly and data, 277 game and 272 
 |---|---|
 | `transport_native_protocol.{h,cpp}` | `net::dp8::Endpoint`: one UDP socket, its links (handshake, DFRAMEs, SACKs, retries, fragments of 1024 bytes, keep-alives, disconnect) and enumeration frames. No game knowledge. |
 | `transport_native.{h,cpp}` | The engine: a host endpoint and a client endpoint, the core messages, the name table, enumeration timers, the event queue, the trace. `NativeTransport` and `NativeDiscovery` wrap it. |
-| `_re/tools/dp8_packets.py` | Decodes the native trace (and `ds_relay.py` logs) into frames and core messages. |
+| `tools/debug/dp8_packets.py` | Decodes the native trace (and `ds_relay.py` logs) into frames and core messages. |
 
 ### Threads and events
 
@@ -167,7 +167,7 @@ closed or a client reconnected since), and applies the role filters DirectPlay's
   starts no voice client. If an original client still sends a voice connect (USER_2 0x51), the host answers
   CONNECTREFUSE with DVERR_NOTHOSTING. That path has not been exercised: no original client tried voice in the tests.
 - **Trace.** `HD2_NET_TRACE=<file>` writes every datagram as a JSON line. Read it with
-  `python _re/tools/dp8_packets.py <file>`.
+  `python tools/debug/dp8_packets.py <file>`.
 
 ### Tested (2026-12-16, x64 MSVC builds, one Windows 11 machine)
 

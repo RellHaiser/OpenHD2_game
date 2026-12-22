@@ -5,7 +5,7 @@
 //
 // This file is the protocol alone: what a request line is answered with, for a server it reaches through rpc::Host.
 // No sockets (net/rpc_listener.h) and nothing of the game (net/rpc_game.cpp), so it is tested on its own
-// (_re/tools/test_rpc.py).
+// (tools/tests/test_rpc.py).
 #pragma once
 
 #ifdef HD2_DEDICATED

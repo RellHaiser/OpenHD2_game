@@ -27,7 +27,7 @@ conventions.
 `tests/` holds `test_ci_path` (the path layer), `test_dta` (the library through its exports,
 writing a log that must equal `tests/test_dta.expected`, written by the original DLL) and
 `test_mods` (the port's additions: the [Mods folder](#mods) and LZ4 / LZ4 HC blocks; port only).
-The parent repository's `_re/tools/build_rw_data.py --test` builds and runs them.
+The parent repository's `tools/build/build_rw_data.py --test` builds and runs them.
 
 ## Mods
 
