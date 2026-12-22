@@ -54,8 +54,8 @@ copy of the game's folder.
    the fixes for rain, loading a saved game and the sky.
 2. Build the port (below) and put `HD2_Port.exe` in the folder, with `HD2_Port.pdb` if you want crash
    reports with names.
-3. Run `HD2_Port.exe`. It uses the folder's `rw_data.dll`, `IJoy.dll`, Bink and Vorbis libraries, and the
-   installed game's settings and data as they are.
+3. Run `HD2_Port.exe`. It uses the folder's `rw_data.dll`, Bink and Vorbis libraries, and the installed
+   game's settings and data as they are.
 
 - `-window` runs in a window whatever the game's setup says. This is the port's own switch.
 - Do not use `-c`: it is the console mode, and hides the window. The game looks for ` -c` and `-cmd` with a
@@ -127,10 +127,11 @@ from the data file.
   comparing with the original where something looks wrong.
 
 Related ports, each a drop-in for the game's own DLL: [LS3DF](https://github.com/RellHaiser/LS3DF) (the
-engine), [rw_data](https://github.com/RellHaiser/rw_data) (the archives), [IJOY](https://github.com/RellHaiser/IJOY)
-(joystick input). The port needs LS3DF; the other two are optional. All three are included here as
-subtrees (`ls3df/`, `rw_data/`, `ijoy/`). `ls3drf/` holds LS3DRF, the engine without sound or rendering that the
-dedicated server loads; it is maintained here (its old repository, readher/LS3DRF, is archived).
+engine) and [rw_data](https://github.com/RellHaiser/rw_data) (the archives). The port needs LS3DF; rw_data is
+optional. Both are included here as subtrees (`ls3df/`, `rw_data/`). `ls3drf/` holds LS3DRF, the engine without
+sound or rendering that the dedicated server loads; it is maintained here (its old repository, readher/LS3DRF, is
+archived). The game's joystick DLL, `IJoy.dll`, is not needed: nothing in the port calls it. Its port is kept in
+[IJOY](https://github.com/RellHaiser/IJOY).
 
 ## Layout
 
@@ -145,7 +146,6 @@ dedicated server loads; it is maintained here (its old repository, readher/LS3DR
 | `tools` | Build scripts, tests, test harness, checks, debugging tools, and model and animation (`.4ds`, `.5ds`) tools ([index](tools/README.md)) |
 | `ls3df` | The LS3D engine DLL, `LS3DF.dll` ([RellHaiser/LS3DF](https://github.com/RellHaiser/LS3DF), kept in sync with `git subtree --prefix=ls3df`); built and tested with its own `build.py` |
 | `rw_data` | The virtual file system DLL, `rw_data.dll` ([RellHaiser/rw_data](https://github.com/RellHaiser/rw_data), kept in sync with `git subtree --prefix=rw_data`); `src/ls3d/rw_data.h` forwards to its header; built by `tools/build/build_rw_data.py` |
-| `ijoy` | The joystick DLL, `IJoy.dll` ([RellHaiser/IJOY](https://github.com/RellHaiser/IJOY), kept in sync with `git subtree --prefix=ijoy`); built and tested against the original with its own `build.py` (MSVC only) |
 | `ls3drf` | The dedicated server's engine DLL, `LS3DRF.dll`: LS3DF's port without sound, video, input or the render device (began as [readher/LS3DRF](https://github.com/readher/LS3DRF), now archived: this folder is its source); built and tested with its own `build.py`. Its code began as a copy of LS3DF's, so LS3DF's fixes are carried over by hand ([how](ls3drf/README.md#source-and-ls3df)) |
 | `hd2ds_sabresquadron` | The dedicated server, `HD2DS_SabreSquadron.exe`: built from `src/` with `HD2_DEDICATED`; hosts maps and a client has played on it ([status](hd2ds_sabresquadron/README.md#status)) |
 | `docs` | [Mission scripting language reference](docs/HD2_Mission_Scripting_Language.md) |

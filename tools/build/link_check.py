@@ -20,7 +20,7 @@ import toolchain                                                              # 
 REFERENCE = toolchain.Toolchain("msvc", "x86")
 OBJ = REFERENCE.work_dir(TARGET)
 UP = os.path.dirname(ROOT)
-# (The engine's, rw_data's and IJoy's import libraries from sibling clones of their repositories.)
+# (The engine's and rw_data's import libraries from sibling clones of their repositories.)
 LIBS = [toolchain.import_lib(d, search=("sibling",)) for d in TARGET["deps"]] + TARGET["msvc"]["libs"]
 OUT = os.path.join(OBJ, "link_unresolved.txt")
 

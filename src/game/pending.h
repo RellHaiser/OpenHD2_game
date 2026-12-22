@@ -76,7 +76,7 @@ void DrawDebugLine(const float *from, const float *to, uint32_t color, uint32_t 
 
 // ---- input/controls (0x008aeb58) ----------------------------------------------
 class IGraph;
-// A joystick (IJoy.dll's IJoy; ../IJOY): the MSVC table's order. Registered for a per-frame refresh too.
+// A joystick (IJoy.dll's IJoy; RellHaiser/IJOY): the MSVC table's order. Registered for a per-frame refresh too.
 struct S_JoyState {                                 // IJoyState, 0x44 bytes
     float axis[8];
     float pov[4];

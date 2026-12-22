@@ -1,7 +1,7 @@
 """The shared build toolchain: finds and drives MSVC (x86, x64), clang-cl, GCC, Clang and Apple Clang, and
 turns tools/build/targets.json into command lines.
 
-The build scripts (tools/build/build_game.py, build_check.py, build_rw_data.py, link_check.py, ijoy/build.py,
+The build scripts (tools/build/build_game.py, build_check.py, build_rw_data.py, link_check.py,
 hd2ds_sabresquadron/build.py) import it. The 32-bit MSVC build stays the reference: its command lines are
 the ones those scripts always ran, in the same order (targets.json keeps that order).
 

@@ -82,11 +82,6 @@ jobs:
       - name: Compile check (default SSE2 flags)
         if: ${{ !cancelled() }}
         run: python tools/build/build_check.py
-      - name: IJoy.dll
-        # (Needs a 32-bit MinGW dlltool on the PATH for DINPUT.dll's import library; the runner has none.)
-        if: ${{ !cancelled() }}
-        continue-on-error: true
-        run: python ijoy/build.py dll
       # The Windows release: HD2_Port.exe and LS3DF.dll with their PDBs, and the DLLs LS3DF's optional backends load
       # (SDL3, OpenAL Soft, FFmpeg) with their licences.
       - name: FFmpeg x86 DLLs

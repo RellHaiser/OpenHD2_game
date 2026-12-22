@@ -18,7 +18,6 @@ These scripts use the toolchain module:
 | `tools/build/build_rw_data.py` | `rw_data` | compile only |
 | `tools/build/build_check.py` | `src_check` | the gnu family checks syntax only |
 | `tools/build/link_check.py` | `src_check` (its link) | MSVC x86 only |
-| `ijoy/build.py` | `ijoy`, `ijoy_compare` | MSVC x86 only (MSVC vtables, DirectInput 7) |
 
 `ls3df/build.py` and `ls3drf/build.py` keep their own toolchain code for now. `targets.json` lists both
 as external libraries: their import libraries and how they are built. Their `gcc` target builds the
@@ -110,7 +109,7 @@ source and `targets.json` can be retired.
 
 | Job | Runner | What it does |
 |---|---|---|
-| Windows x86 MSVC (required) | `windows-2025` | Builds rw_data.dll (compile and link), compiles the game and the dedicated server, runs the compile check, and builds IJoy.dll. IJoy may fail, because it needs a MinGW `dlltool` that targets i386. |
+| Windows x86 MSVC (required) | `windows-2025` | Builds rw_data.dll (compile and link), compiles the game and the dedicated server, and runs the compile check. |
 | Windows x64 MSVC | `windows-2025` | rw_data, game and server with `--arch x64`. Compile only, may fail. |
 | Ubuntu x86_64 GCC and Clang, Ubuntu arm64 GCC, macOS arm64 Apple Clang | `ubuntu-24.04`, `ubuntu-24.04-arm`, `macos-15` | Syntax check, then rw_data, game and server. Compile only, may fail. |
 | FreeBSD x86_64 Clang | `vmactions/freebsd-vm` on `ubuntu-24.04` | The same four steps in a FreeBSD VM. Compile only, may fail. |
