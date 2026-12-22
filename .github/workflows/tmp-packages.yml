@@ -1,0 +1,96 @@
+# TEMPORARY: build.yml called as release.yml does, and its packages against the scripts'. Goes before the pull request.
+name: Packages compared
+on:
+  push:
+    branches: [rellhaiser/serene-newton-ugd39s]
+permissions:
+  contents: read
+env:
+  PYTHONUNBUFFERED: "1"
+  OLD: 1a822e9e14b673961ac8083a6229043c948e3aa8
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+    permissions:
+      contents: read
+  windows:
+    name: Windows package
+    runs-on: windows-2025
+    env:
+      DLLTOOL: C:\Program Files\LLVM\bin\llvm-dlltool.exe
+      LINK: /PDBALTPATH:%_PDB%
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - shell: bash
+        run: |
+          sh tools/build/engine_headers.sh "$RUNNER_TEMP/engine-headers" >> "$GITHUB_ENV"
+          git show $OLD:tools/build/package.py > tools/build/package_old.py
+      - name: CMake
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set VS=%%i
+          call "%VS%\VC\Auxiliary\Build\vcvars32.bat" || exit /b 1
+          cmake --preset windows-x86 || exit /b 1
+          cmake --build --preset windows-x86 || exit /b 1
+          python tools/build/package.py build/windows-x86 || exit /b 1
+      - name: Scripts
+        shell: cmd
+        run: |
+          python tools/build/build_rw_data.py || exit /b 1
+          python ls3df/build.py dll || exit /b 1
+          python tools/build/build_game.py || exit /b 1
+          python tools/build/package_old.py --out old || exit /b 1
+      - run: python tools/build/tmp_compare_packages.py old/hd2-port-windows-x86 build/windows-x86/package/hd2-port-windows-x86
+  linux:
+    name: Linux ${{ matrix.arch }} package
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, arch: x64}
+          - {os: ubuntu-24.04-arm, arch: arm64}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ninja-build libvorbis-dev > /dev/null
+          sh tools/build/engine_headers.sh "$RUNNER_TEMP/engine-headers" >> "$GITHUB_ENV"
+          git show $OLD:tools/build/package.py > tools/build/package_old.py
+      - name: CMake
+        run: cmake --preset linux-gcc && cmake --build --preset linux-gcc && python3 tools/build/package.py build/linux-gcc
+      - name: Scripts
+        env: {CXX: g++}
+        run: |
+          python3 tools/build/build_rw_data.py --toolchain gcc --arch ${{ matrix.arch }}
+          export RW_DATA_LIB=/tmp/rw_data_build_gcc_${{ matrix.arch }}/librw_data.so
+          python3 ls3df/build.py gcc
+          python3 ls3drf/build.py gcc
+          python3 tools/build/build_game.py --toolchain gcc --arch ${{ matrix.arch }}
+          python3 hd2ds_sabresquadron/build.py --toolchain gcc --arch ${{ matrix.arch }}
+          python3 tools/build/package_old.py --toolchain gcc --arch ${{ matrix.arch }} --out old
+      - run: python3 tools/build/tmp_compare_packages.py old/hd2-port-linux-${{ matrix.arch }} build/linux-gcc/package/hd2-port-linux-${{ matrix.arch }}
+  freebsd:
+    name: FreeBSD server package
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - run: git show $OLD:tools/build/package.py > tools/build/package_old.py
+      - uses: vmactions/freebsd-vm@v1
+        with:
+          usesh: true
+          prepare: pkg install -y cmake ninja python3 curl libvorbis
+          run: |
+            set -e
+            cmake --preset freebsd -DHD2_CLIENT=OFF && cmake --build --preset freebsd
+            python3 tools/build/package.py build/freebsd --server-only
+            python3 tools/build/build_rw_data.py --toolchain clang --arch x64
+            export LS3DRF_LIB=$PWD/ls3drf/build/gcc/libls3drf.so RW_DATA_LIB=/tmp/rw_data_build_clang_x64/librw_data.so
+            CXX=c++ python3 ls3drf/build.py gcc
+            python3 hd2ds_sabresquadron/build.py --toolchain clang --arch x64
+            python3 tools/build/package_old.py --toolchain clang --arch x64 --server-only --out old
+            python3 tools/build/tmp_compare_packages.py old/hd2-port-server-freebsd-x64 build/freebsd/package/hd2-port-server-freebsd-x64
