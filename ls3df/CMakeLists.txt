@@ -1,5 +1,5 @@
-# LS3DF.dll (libls3df.so, .dylib): the LS3D engine. Builds on its own, or as part of the game's repository. The tests and
-# the source checks are build.py's.
+# LS3DF.dll (libls3df.so, .dylib): the LS3D engine. Builds on its own, or as part of the game's repository. The
+# target ls3df_tests builds tests/ (32-bit MSVC only: README.md, "Tests"); tools/check.py checks the sources.
 #
 # SDL3_DIR, OPENAL_DIR and FFMPEG_DIR name the folders whose include/ has those libraries' headers (docs/platform.md,
 # docs/sound_device.md, docs/video_device.md); the engine loads the libraries at run time.
@@ -71,4 +71,44 @@ if(NOT WIN32)
                         "Homebrew).")
   endif()
   target_link_libraries(ls3df PRIVATE "${VORBISFILE_LIBRARY}" pthread ${CMAKE_DL_LIBS})
+endif()
+
+# The DLLs the engine loads at run time, taken from the same folders when they have them (engine_headers.sh's have not),
+# beside the engine and its tests.
+if(WIN32)
+  if(CMAKE_SIZEOF_VOID_P EQUAL 4)
+    set(arch x86)
+  else()
+    set(arch x64)
+    # (The game's vorbisfile.dll, ogg.dll and vorbis.dll are 32-bit.)
+    set(VORBIS_DIR "$ENV{VORBIS_DIR}" CACHE PATH "The folder whose bin/ has the x64 vorbisfile.dll, vorbis.dll and ogg.dll")
+    if(NOT VORBIS_DIR)
+      set(VORBIS_DIR "${CMAKE_SOURCE_DIR}/../deps/vorbis-x64")
+    endif()
+  endif()
+  set(dlls "")
+  # (An x64 build may compile against the x86 folders' headers, whose DLLs it cannot load.)
+  if(arch STREQUAL "x86" OR "${SDL3_DIR};${OPENAL_DIR};${FFMPEG_DIR};" MATCHES "^([^;]*-x64[/\\]?;)+$")
+    file(GLOB dlls "${SDL3_DIR}/bin/SDL3.dll" "${SDL3_DIR}/lib/${arch}/SDL3.dll" "${OPENAL_DIR}/bin/OpenAL32.dll"
+         "${OPENAL_DIR}/bin/Win32/soft_oal.dll" "${FFMPEG_DIR}/bin/avutil-59.dll" "${FFMPEG_DIR}/bin/avcodec-61.dll"
+         "${FFMPEG_DIR}/bin/avformat-61.dll" "${FFMPEG_DIR}/bin/swscale-8.dll" "${FFMPEG_DIR}/bin/swresample-5.dll")
+    if(arch STREQUAL "x64")
+      file(GLOB vorbis "${VORBIS_DIR}/bin/ogg.dll" "${VORBIS_DIR}/bin/vorbis.dll" "${VORBIS_DIR}/bin/vorbisfile.dll")
+      list(APPEND dlls ${vorbis})
+    endif()
+  endif()
+  set(copied "")
+  foreach(dll ${dlls})
+    get_filename_component(name "${dll}" NAME)
+    if(name STREQUAL "OpenAL32.dll")
+      set(name soft_oal.dll)      # (the name the engine loads it by)
+    endif()
+    if(NOT "$<TARGET_FILE_DIR:ls3df>/${name}" IN_LIST copied)
+      list(APPEND copied "$<TARGET_FILE_DIR:ls3df>/${name}")
+      add_custom_command(TARGET ls3df POST_BUILD COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${dll}"
+                         "$<TARGET_FILE_DIR:ls3df>/${name}" VERBATIM)
+    endif()
+  endforeach()
+  set_target_properties(ls3df PROPERTIES RUNTIME_LIBRARIES "${copied}")
+  engine_tests(ls3df FILES ${copied})
 endif()

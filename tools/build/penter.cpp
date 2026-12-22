@@ -1,4 +1,4 @@
-// Function-entry coverage for the MSVC client (build_game.py --coverage). Every other source is compiled
+// Function-entry coverage for the MSVC client (-DHD2_COVERAGE=ON). Every other source is compiled
 // with /Gh, which makes each function call _penter before its prologue; this file is compiled WITHOUT /Gh.
 //
 // The hits go to a memory-mapped file, one byte per byte of the loaded image (index: the address after

@@ -1,6 +1,6 @@
 // Unit test of the dedicated server's management protocol: the JSON reader and writer (src/common/json.h), the
 // protocol over a server that is not the game (src/net/rpc_protocol.h: rpc::Host) and its TCP side over the loopback
-// (src/net/rpc_listener.h). Built and run by test_rpc.py; exit code 0 = passed. argv[1] is a scratch folder.
+// (src/net/rpc_listener.h). CMakeLists.txt builds it, ctest runs it; exit code 0 = passed. argv[1] is a scratch folder.
 //
 // Not covered here: the game's own side of it (src/net/rpc_game.cpp), which needs the game.
 #define _WINSOCK_DEPRECATED_NO_WARNINGS

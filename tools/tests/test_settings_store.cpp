@@ -1,5 +1,5 @@
 // Unit test of the settings store (src/common/settings_store.h), its registry calls (common/registry.h) and the user
-// data directory (common/user_data.h). Built and run by test_settings_store.py; exit code 0 = passed.
+// data directory (common/user_data.h). CMakeLists.txt builds it, ctest runs it; exit code 0 = passed.
 //
 // A portable build only: 64-bit MSVC on Windows (the store over the registry: its first run imports a test key made
 // under HKCU\Software\HD2SettingsStoreTest, deleted again at the end), or any POSIX build (MinGW g++ with

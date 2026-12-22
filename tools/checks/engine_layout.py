@@ -28,9 +28,9 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools", "build"))
-import toolchain                                                              # noqa: E402
+import msvc                                                                   # noqa: E402
 
-ROOT = toolchain.ROOT
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 MIRROR = os.path.join(ROOT, "src", "ls3d", "i3d.h")
 # The mirror's names for the engine's classes, where they differ.
 ENGINE_NAMES = {"I3D_lensflare_visual": "I3D_lens", "I3D_object_visual": "I3D_object",
@@ -60,19 +60,20 @@ def engine_flags(engine):
     return flags
 
 
+# (/Fonul: no object file.)
+LAYOUT_FLAGS = ["/nologo", "/c", "/std:c++17", "/EHsc", "/permissive-", "/D_CRT_SECURE_NO_WARNINGS",
+                "/DWIN32_LEAN_AND_MEAN", "/DNOMINMAX", "/d1reportAllClassLayout", "/Fonul"]
+
+
 def report(arch, flags, text, name):
     """MSVC's class layouts for a translation unit of `text`: {class: (size, [(offset, type, name), ...])}, members
     flattened (the bases' first, at their offsets; no alignment members)."""
-    tc = toolchain.Toolchain("msvc", arch)
-    tc.require()
     work = os.path.join(tempfile.gettempdir(), "engine_layout")
     os.makedirs(work, exist_ok=True)
     cpp = os.path.join(work, "%s_%s.cpp" % (name, arch))
     open(cpp, "w").write(text)
-    r = tc.run_bat(os.path.join(work, "%s_%s.bat" % (name, arch)), [
-        'cd /d "%s" && cl /nologo /c /std:c++17 /EHsc /permissive- /D_CRT_SECURE_NO_WARNINGS /DWIN32_LEAN_AND_MEAN '
-        '/DNOMINMAX %s /d1reportAllClassLayout /Fonul "%s"' % (work, " ".join('"%s"' % f for f in flags), cpp)])
-    out = r.stdout + r.stderr
+    r = msvc.cl(arch, LAYOUT_FLAGS + flags + [cpp], work)
+    out = r.stdout
     if r.returncode:
         sys.exit("%s (%s): the probe does not compile:\n%s" % (name, arch, "\n".join(
             l for l in out.splitlines() if ": error" in l)[:3000]))

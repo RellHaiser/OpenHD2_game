@@ -1,5 +1,5 @@
-; Import definitions for binkw32.dll (the names LS3DF.dll imports; build.py makes the .lib with
-; MinGW dlltool: "Sym@N == _Sym@N" keeps the decorated __stdcall export name).
+; Import definitions for binkw32.dll (the names LS3DF.dll imports; the build makes the .lib with
+; dlltool: "Sym@N == _Sym@N" keeps the decorated __stdcall export name).
 LIBRARY binkw32.dll
 EXPORTS
     BinkClose@4 == _BinkClose@4

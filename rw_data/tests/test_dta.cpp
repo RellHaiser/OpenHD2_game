@@ -2,7 +2,7 @@
 //
 //   test_dta <fixture dir> [rw_data.dll]
 //
-// The fixture (made by build_rw_data.py --test, see make_fixture there) is a folder holding
+// The fixture (made by run_test.py: make_fixture) is a folder holding
 // Test.dta, an archive of the folder pack/ packed by tools/dta_pack.py with the key below, and the
 // same files on disk under disk/. The test mounts the archive, reads its files in pieces and with
 // seeks, opens disk files under names in another case and with '\' (the POSIX build's case-insensitive

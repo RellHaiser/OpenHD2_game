@@ -154,7 +154,7 @@ The port's server hosts and has been played on by one remote client, but about 1
 
 **Not yet run on the port's server:** a public GameSpy qr2 listing, voice, `-autorestart` end to end, and hosting several players at once.
 
-**Documentation drift.** `hd2ds_sabresquadron/README.md` says 19 client-only files; `build.py`'s `CLIENT_ONLY` has 18, because `vehicle_damage.cpp` is built on purpose. Some header comments are out of date: `human_body.cpp:3` ("not ported yet"), `shots.h:100` (`LoadMaterialTables` is in `speech_slots.cpp`) and `human_controller.h:7` (the derived controllers are ported).
+**Documentation drift.** `vehicle_damage.cpp` is built for the server on purpose, though `hd2ds_sabresquadron/README.md` counts it among the client-only files. Some header comments are out of date: `human_body.cpp:3` ("not ported yet"), `shots.h:100` (`LoadMaterialTables` is in `speech_slots.cpp`) and `human_controller.h:7` (the derived controllers are ported).
 
 ## Quirks that define behaviour
 

@@ -44,9 +44,10 @@ Written 2026-12-14 from a survey of `devel64` at `d2bf31b6`.
    instead. To keep that move cheap later, the toolchain module keeps each target's sources, flags
    and dependencies in one data file that a `CMakeLists.txt` could be generated from, and the
    boundary checks stay standalone Python scripts that CMake could run as a custom target.
-   *(2026-12-22: the move has begun. `CMakeLists.txt` builds everything beside the scripts, with
-   Clang off Windows and MSVC still the reference, and CI and the packages use it:
-   `tools/build/README.md`.)*
+   *(2026-12-22: replaced. CMake and Ninja build everything, with Clang off Windows and MSVC still
+   the reference: `tools/build/README.md`. The `build.py` scripts, `toolchain.py` and
+   `targets.json` that this document mentions are gone; the boundary checks are each engine's
+   `tools/check.py`.)*
 7. **What 64-bit builds ship:** only the portable backends (SDL3, OpenAL Soft, FFmpeg,
    SDL_GPU/GL). Direct3D 8, DirectSound/EAX, DirectInput, DirectShow and Bink stay in the 32-bit
    reference build only. Bink 1's `binkw32` has no 64-bit version anyway.

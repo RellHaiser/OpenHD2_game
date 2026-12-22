@@ -69,7 +69,7 @@ notifications. `platform::Event` (`NewEvent`, `SetEvent`, `WaitEvent`, `DeleteEv
 IShow's Win32 event, and `NativeEvent` gives DirectSound the handle it sets. IShow's threads,
 sleeps and events all go through the platform now.
 
-**The boundary is checked.** `python build.py` (and `check`) fails when code outside
+**The boundary is checked.** `python tools/check.py` fails when code outside
 `src/video/win32`, `src/dshow`, `src/dx` and `src/external` includes `dshow.h`, Bink or the backend,
 calls a Bink function or names the DirectShow interfaces. The platform check no longer exempts
 IShow; only the DirectShow base classes keep their Win32 calls, as part of the Windows backend.
@@ -129,7 +129,7 @@ and graph has one backend.
   - Only the last file rendered into a graph plays. DirectShow kept earlier ones connected; IShow
     renders one file per graph unless one fails.
 
-**The libraries.** `build.py` needs FFmpeg's headers in `%FFMPEG_DIR%`, by default `deps\ffmpeg-x86`
+**The libraries.** The build needs FFmpeg's headers in `%FFMPEG_DIR%`, by default `deps\ffmpeg-x86`
 next to the checkout. It copies the five DLLs next to the DLL and the tests. They are a 32-bit
 shared build of FFmpeg 7.1.1, licensed LGPL 2.1, with only what the game's files need:
 

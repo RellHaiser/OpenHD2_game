@@ -51,7 +51,7 @@ device the handle (the OpenAL backend sets it through `EventFromNative`).
 the platform now. `TickCount()` is `GetTickCount`, which the voice manager reads in one place, as
 the original does.
 
-**The boundary is checked.** `python build.py` (and `check`) fails when code outside
+**The boundary is checked.** `python tools/check.py` fails when code outside
 `src/platform/win32` calls one of the Windows functions the platform covers: the window, message,
 cursor, thread, lock, event and time functions, `Sleep`, and `<mmsystem.h>`. Only the DirectShow
 base classes keep theirs, as part of the Windows video backend ([the video device](video_device.md)).
@@ -86,7 +86,7 @@ goes with it. SDL3 is loaded at run time (`platform::OpenLibrary`, a table of th
   saver and the window menu's keys itself. It also reports the mouse buttons as the user set them
   up, so IGraph is told nothing is swapped.
 
-**Building.** `build.py` needs SDL3's headers (3.2 or later, 32-bit) in `%SDL3_DIR%`, by default
+**Building.** The build needs SDL3's headers (3.2 or later, 32-bit) in `%SDL3_DIR%`, by default
 `deps\sdl3-x86` next to the checkout. It copies `SDL3.dll` next to the DLL and the tests. To build
 it from source with Visual Studio's CMake, run in an x86 developer prompt:
 
@@ -101,9 +101,9 @@ cmake --install deps\SDL\build-x86
 ```
 
 The 32-bit `SDL3-devel-*-VC.zip` from SDL's releases works too: point `SDL3_DIR` at its folder,
-and `build.py` takes `lib\SDL3.dll`.
+and the build takes `lib\x86\SDL3.dll`.
 
-`python build.py` (and `check`) fails when code outside `src/platform/sdl3` and `src/input/sdl3`
+`python tools/check.py` fails when code outside `src/platform/sdl3` and `src/input/sdl3`
 includes SDL's headers or calls an SDL function.
 
 ## Outside the seam
@@ -139,7 +139,7 @@ there, so `RegisterWindowClass` succeeds.
 
 ## The POSIX implementation
 
-`src/platform/posix` (December 2026), built by `build.py gcc` instead of `platform/win32`: shared
+`src/platform/posix` (December 2026), built off Windows instead of `platform/win32`: shared
 libraries (`dlopen`), the process functions above, and a window-less implementation that keeps the
 clock until a window call chooses SDL3, which off Windows is the only window system. A
 `LS3D_FORCE_POSIX` check build on Windows (MinGW) has no `dlopen` and no executable path of its
@@ -151,7 +151,7 @@ declared there, and are the only Windows calls of that build outside the Windows
 
 `src/platform/std` (December 2026): the standard library's threads (`std::thread`), locks
 (`std::recursive_mutex`, as critical sections) and events (auto-reset, a condition variable), in
-every build but 32-bit Windows (`LS3D_PORTABLE`; `build.py` leaves the folder out of the reference
+every build but 32-bit Windows (`LS3D_PORTABLE`; the build leaves the folder out of the reference
 build, whose Windows events DirectSound sets). Where they differ from Windows':
 
 - SetPriority, Suspend and Resume do nothing: IGraph's texture thread keeps streaming while the

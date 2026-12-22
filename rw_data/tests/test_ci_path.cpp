@@ -5,7 +5,7 @@
 // directory; on a case-insensitive one (MinGW's LS3D_FORCE_POSIX check on Windows, macOS by default)
 // they only check that the resolved names open.
 //
-// Build: any C++17 compiler, with -I rw_data/src (see build_rw_data.py --test). Exit code 0 = passed.
+// Build: any C++17 compiler, with -I rw_data/src (CMakeLists.txt builds it). Exit code 0 = passed.
 #include "platform/ci_path.h"
 
 #include <cstdio>

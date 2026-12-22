@@ -1,7 +1,7 @@
 """Writes a .def file with x64's decorated names from an engine's x86 .def and its x64 objects.
 
 Usage: python tools/exports_x64.py ls3df.def OBJECTS OUT.def       (OBJECTS: a file with one object's path per line)
-Needs undname and dumpbin on the PATH (a Visual Studio x64 prompt). build.py imports it; the engines' CMake builds run it.
+Needs undname and dumpbin on the PATH (a Visual Studio x64 prompt). The engines' CMake builds run it.
 """
 import re
 import subprocess

@@ -1,6 +1,6 @@
 """Writes sdlgpu_shaders.h: the SDL_GPU backend's shaders, compiled by dxc, and their sources for OpenGL.
 
-Usage: python tools/shaders.py OUT_DIR        (build.py imports it; CMakeLists.txt runs it)
+Usage: python tools/shaders.py OUT_DIR        (CMakeLists.txt runs it; check.py imports it)
 """
 import hashlib
 import os

@@ -68,7 +68,7 @@ BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID)
 
 // A shared object has no DllMain. A static object does the same, as the original's own did: an ELF
 // library runs its unprioritised initialisers in link order and their destructors in reverse, so
-// build.py links this file last, after every global it may use is initialised; its destructor then
+// the build links this file last, after every global it may use is initialised; its destructor then
 // runs first.
 namespace {
 

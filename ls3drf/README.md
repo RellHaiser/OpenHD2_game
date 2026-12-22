@@ -64,44 +64,27 @@ one's header says what it compares and what it leaves out.
 
 ## Using the DLL
 
-`python build.py` makes `build\msvc\LS3DRF.dll` (32-bit, the C runtime linked statically: nothing
+The `windows-x86` build makes `build\windows-x86\bin\LS3DRF.dll` (32-bit, the C runtime linked statically: nothing
 to install). In a **copy** of the game folder, replace `LS3DRF.dll` with it; the dedicated server
 (`HD2DS_SabreSquadron.exe`) loads it. It needs the game's own `rw_data.dll` and nothing else
 outside Windows.
 
 ## Building
 
-Requirements:
-
-- Windows with Visual Studio 2019 or later and its C++ x86 tools ("Desktop development with
-  C++"); `build.py` finds them with `vswhere`;
-- Python 3;
-- MinGW's `dlltool` (32-bit; MSYS2's mingw32 package, for instance), used once to make the import
-  library of `rw_data` from [lib/](lib) — set `DLLTOOL` to its path if it is not on `PATH`.
+LS3DRF builds with the rest of the port ([how, and what it needs](../tools/build/README.md)). From the repository's root:
 
 ```bat
-python build.py          rem the DLL: build\msvc\LS3DRF.dll (+ .pdb)
-python build.py check    rem compile every file, no link (and check the device boundaries)
-python build.py test     rem the tests: build\compare_*.exe
-python build.py run      rem run the built tests (see Tests)
-python build.py check64  rem compile every source and header for x86-64 with Clang (see below)
-python build.py --debug  rem a debug build
+cmake --preset windows-x86
+cmake --build --preset windows-x86 --target ls3drf         rem the DLL: build\windows-x86\bin\LS3DRF.dll (+ .pdb)
+cmake --build --preset windows-x86 --target ls3drf_tests   rem the tests: build\windows-x86\ls3drf-tests\compare_*.exe
+python ls3drf\tests\run_tests.py                           rem run them (see Tests)
+python ls3drf\tools\check.py                               rem check the device boundaries
+python ls3drf\tools\check.py --64                          rem compile every source and header for x86-64 with Clang
 ```
-
-Intermediate files go to `%TEMP%\ls3drf_build` (a synced source folder such as Google Drive or
-OneDrive locks freshly written files and breaks the compiler).
 
 ### Linux and other POSIX systems
 
-```sh
-python3 build.py gcc --m32    # build/gcc32/libls3drf.so: 32-bit, the original's layouts
-python3 build.py gcc          # build/gcc/libls3drf.so: the compiler's default target
-```
-
-`CXX` picks the compiler (default `g++`; Clang works the same way), `CXXFLAGS` and `LDFLAGS` are
-added, and `RW_DATA_LIB` names the [rw_data port](https://github.com/RellHaiser/rw_data) built as a
-shared library: it is then linked, and nothing may stay undefined. Without it the `dta*` functions
-stay undefined until the library is loaded next to `librw_data.so`.
+The other presets make `libls3drf.so` (or `.dylib`), which links the [rw_data port](../rw_data).
 
 How the build differs from the Windows one:
 
@@ -113,15 +96,11 @@ How the build differs from the Windows one:
   cursor, a message on `stderr` instead of the version check's message box. The log goes next to
   the executable on Linux and macOS, and to the current directory elsewhere.
 - There is no `DllMain`. A static object in [core/engine.cpp](src/core/engine.cpp) starts and stops
-  the engine, and `build.py` links it where it initialises after every other global.
+  the engine, and the build links it where it initialises after every other global.
 - Every symbol is exported with its Itanium C++ name: there are no ordinals and no `ls3drf.def`.
 - `-fno-strict-aliasing`: the code reads floats' bits through other types, as MSVC allows.
 
-**Status: not yet built on Linux.** The POSIX side has only been compiled, linked and loaded on
-Windows, with 32-bit MinGW GCC 11 (`set CXX=g++` then `python build.py gcc`, which defines
-`LS3D_FORCE_POSIX` for a compiler that targets Windows). That check DLL loads, starts the engine,
-runs `IGraph::Init` and unloads. It is not a drop-in replacement for `LS3DRF.dll`. The differential
-tests need the original DLLs and run on Windows only.
+CI builds it on Linux and FreeBSD. The differential tests need the original DLLs and run on Windows only.
 
 ### 64-bit builds
 
@@ -145,7 +124,7 @@ Where a pointer used to travel in 32 bits, the 64-bit build differs:
   callback's context and the driver's `Init` argument (`unknown04`). In a 32-bit build
   `uintptr_t` is the same type as `uint32_t`, so the 32-bit interfaces have not changed.
 
-**Status: compiles, not yet run in a server.** `python build.py check64` compiles every source and
+**Status: compiles, not yet run in a server.** `python ls3drf/tools/check.py --64` compiles every source and
 every header on its own for x86-64 with Clang (on Windows for the Win32 platform and for the POSIX
 types), and it runs clean. Clang's `-Wshorten-64-to-32` and its pointer/integer cast warnings find
 nothing in a 64-bit build. Every animation file the game ships (2,315 `.5ds` files) was loaded
@@ -153,7 +132,7 @@ through `I3D_animation_set::Open` in a 32-bit and a 64-bit Clang build, and ever
 return was dumped. The two dumps are identical. Nothing else has run as 64-bit code: the
 differential tests need the original 32-bit DLLs.
 
-`build.py` checks that every file naming a Win32 type or calling convention includes
+`tools/check.py` checks that every file naming a Win32 type or calling convention includes
 `win_types.h` (MSVC knows `__stdcall` without a header, so only another compiler would notice). It
 also checks that the Windows and POSIX calls stay in their backends, like the device boundaries.
 
@@ -176,14 +155,14 @@ and others from it). A DLL that is not the original MSVC 6 build is refused.
 ```bat
 set HD2_DIR=C:\Games\Hidden and Dangerous 2
 set PATH=%HD2_DIR%;%PATH%
-cd build
+cd build\windows-x86\ls3drf-tests
 compare_frame.exe "" 20000 1
 compare_mesh.exe "" 20000 1
 ```
 
-`python build.py test run` builds the tests and runs each with these arguments (20000 operations,
-seed 1; `--ops N`, `--seeds 1,2`), one line per run; the full output goes to
-`%TEMP%\ls3drf_build\logs`. It puts `HD2_DIR` on `PATH` itself.
+`python ls3drf/tests/run_tests.py` runs each of the built tests with these arguments (20000 operations,
+seed 1; `--ops N`, `--seeds 1,2`), one line per run; the full output goes to the tests' folder,
+`logs`. It puts `HD2_DIR` on `PATH` itself.
 
 Each test prints what it covered and ends with "identical" / "0 differ" (exit code 0) or the
 first difference (exit code 1).
@@ -211,8 +190,8 @@ make changes there. It was published as [readher/LS3DRF](https://github.com/read
 
 The port itself began as a copy of LS3DF's, not a subtree: its classes have LS3DRF's layouts and
 much of the code is gone, so the two are different files from then on. A fix in LS3DF does not reach
-it by itself. **`LS3DF_CARRIED` in `build.py` names the LS3DF commit carried over so far**, and in
-HD2_SabreSquadron `python ls3drf/build.py check` fails, listing the files, when `ls3df/` has since
+it by itself. **`LS3DF_CARRIED` in `tools/check.py` names the LS3DF commit carried over so far**, and
+`python ls3drf/tools/check.py --ls3df` fails, listing the files, when `ls3df/` has since
 changed a file this port still has. (Of the changes after `aecd644`, only `I3D_joint::Uninit`
 applied; the others are in the render path, the Direct3D device or the import libraries, which
 LS3DRF does not have.)
@@ -221,7 +200,7 @@ To carry changes over, in this repository (`NEW` is the LS3DF commit):
 
 ```bat
 git fetch https://github.com/RellHaiser/LS3DF main
-git log --oneline CARRIED..NEW -- src tests build.py
+git log --oneline CARRIED..NEW -- src tests
 git diff CARRIED NEW -- src/i3d/joint.cpp | git apply --ignore-whitespace
 ```
 

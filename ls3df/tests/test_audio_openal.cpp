@@ -11,7 +11,7 @@
 //   left / right (DirectSound's left-handed axes), 3D processing turned off, the cone;
 // - EAX 3 listener properties through OpenAL Soft's emulation, and its reverb tail.
 //
-// Usage: test_audio_openal.exe (soft_oal.dll next to it: build.py copies it)
+// Usage: test_audio_openal.exe (soft_oal.dll next to it: the build copies it)
 //
 // test-sources: src/audio/openal/audio_openal.cpp src/platform/*.cpp src/platform/win32/*.cpp src/platform/std/*.cpp src/platform/sdl3/*.cpp
 // test-sources: src/core/enhance.cpp src/core/debug.cpp
