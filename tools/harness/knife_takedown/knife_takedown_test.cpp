@@ -286,15 +286,19 @@ void Clear()
 
 C_Human *Found() { return Player()->FindTakedownVictim(); }
 
-// One tick with a key pressed; what happened, in order.
+// A key pressed for one frame and one tick (which of the two the game runs first differs); what happened, in order.
+bool g_tickFirst;
 std::string Press(int button)
 {
     g_log.clear();
     std::memset(g_buttons, 0, sizeof g_buttons);
     if (button >= 0)
         g_buttons[button] = 1.0f;
+    if (g_tickFirst)
+        Player()->WeaponControls(16);
     Player()->UpdateWeaponReady(16);
-    Player()->WeaponControls(16);
+    if (!g_tickFirst)
+        Player()->WeaponControls(16);
     std::string all;
     for (const std::string &line : g_log)
         all += (all.empty() ? "" : ", ") + line;
@@ -466,7 +470,8 @@ void TestWalls()
     CHECK(!blocked(0.0f, 3.0f, 0, 0, false, 1.5f));             // behind the victim
     CHECK(!blocked(0.0f, 3.0f, 0, 0, false, -0.5f));            // behind the player
     CHECK(blocked(0.0f, 3.0f, 0, 0, true));                     // seen from one side only
-    CHECK(blocked(0.0f, 3.0f, 0, COLLISION_FLAG_BULLETS_PASS)); // a fence
+    CHECK(!blocked(0.0f, 3.0f, 0, COLLISION_FLAG_BULLETS_PASS));   // leaves: soldiers walk through too
+    CHECK(blocked(0.0f, 3.0f, 0, 0x800000));                    // what stops the player's soldiers only
     CHECK(blocked(0.0f, 3.0f, COLLISION_TYPE_ACTOR_DOOR));
     CHECK(blocked(0.0f, 3.0f, 0x201));                          // a vehicle
     CHECK(!blocked(0.0f, 3.0f, COLLISION_TYPE_ACTOR_DOOR | COLLISION_TYPE_LIGHT_OBJECT));   // an open door
@@ -497,11 +502,18 @@ void TestKeys()
         CHECK(Press(button) == TAKEDOWN);
         const C_WeaponItem *knife = static_cast<C_WeaponItem *>(State(g_player).hands);
         CHECK(knife->m_attackTime == 6000);
-        // While it goes on: no second one.
+        // While it goes on, before the body has put the knife away and after: no second one, and the knife not raised.
         CHECK(Count("takedown 7") == 1);
-        CHECK(Press(button).find("takedown") == std::string::npos);
-        g_testGame->m_missionTime = 9000;
-        CHECK(Press(button).find("takedown") == std::string::npos);
+        CHECK(Press(button).empty());
+        State(g_player).putAway = true;
+        CHECK(Press(BUTTON_FIRE).empty());
+        CHECK(Press(BUTTON_7).empty());
+        // Over: the next one.
+        State(g_player).putAway = false;
+        Player()->m_interaction = -1;
+        CHECK(Press(BUTTON_7).empty());             // (the stab's own time)
+        g_testGame->m_missionTime = 6000;
+        CHECK(Press(button) == TAKEDOWN);
         // Raised.
         Clear();
         Enemy(7, 0.0f, 1.0f);
@@ -563,6 +575,9 @@ int main()
     TestVictim();
     TestAttacker();
     TestWalls();
+    TestKeys();
+    TestOriginal();
+    g_tickFirst = true;
     TestKeys();
     TestOriginal();
     std::printf("knife_takedown: %d checks, %d failures\n", checks, failures);

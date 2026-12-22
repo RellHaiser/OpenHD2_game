@@ -679,8 +679,10 @@ void C_PlayerController::UpdateWeaponReady(int timeDelta)
         }
         if (moving && (flags & (MOVE_PACE_MARCH | MOVE_LYING)))
             return;
-        // (Port: a takedown needs no raised knife: WeaponControls begins it now.)
-        if (behaviour == ITEM_BEHAVIOUR_MELEE && FindTakedownVictim())
+        // (Port: a takedown needs no raised knife: the tick's WeaponControls begins it; nor is it raised during one.)
+        if (behaviour == ITEM_BEHAVIOUR_MELEE &&
+            (FindTakedownVictim() ||
+             (IsLocalGame() && improved::KnifeTakedown() && m_interaction == HUMAN_COMMAND_BACKSTAB)))
             return;
         RaiseWeapon();
         return;

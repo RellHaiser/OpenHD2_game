@@ -27,10 +27,11 @@ constexpr float NO_DISTANCE = 0.01f;
 // The heights over the feet at which nothing may be between the two (m): a low wall's, the chest's.
 constexpr float CLEAR_HEIGHTS[] = {0.5f, 1.2f};
 
-// Not in the way: humans' volumes (standing and hit ones, bodies), what a car drives through (a door while it opens), a
-// mine's trigger; the water.
+// Not in the way: humans' volumes (standing and hit ones, bodies), and what does not stop a walking player's soldier
+// (human_locomotion.cpp's TEST_TYPES and TEST_FLAGS: a door while it opens, a mine's trigger, leaves, the water).
 constexpr uint32_t HUMAN_VOLUMES = 0x100 | 0x10000;
-constexpr uint32_t PASSED_TYPES = HUMAN_VOLUMES | COLLISION_TYPE_LIGHT_OBJECT | COLLISION_TYPE_MINE;
+constexpr uint32_t PASSED_TYPES = HUMAN_VOLUMES | 0xC8002;
+constexpr uint32_t PASSED_FLAGS = 0x230000;
 
 // `dir`'s part on the ground, of length 1 (false: none).
 bool Level(const S_vector &dir, float &x, float &z)
@@ -76,8 +77,8 @@ bool IsBlocked(const S_vector &from, const S_vector &victim)
     for (const float height : CLEAR_HEIGHTS) {
         const S_vector here(from.x, from.y + height, from.z), there(victim.x, victim.y + height, victim.z);
         // (Both ways: a triangle stops a ray only from its front.)
-        if (g_collisionWorld.RayTest(here, there - here, nullptr, nullptr, PASSED_TYPES, COLLISION_FLAG_WATER) ||
-            g_collisionWorld.RayTest(there, here - there, nullptr, nullptr, PASSED_TYPES, COLLISION_FLAG_WATER))
+        if (g_collisionWorld.RayTest(here, there - here, nullptr, nullptr, PASSED_TYPES, PASSED_FLAGS) ||
+            g_collisionWorld.RayTest(there, here - there, nullptr, nullptr, PASSED_TYPES, PASSED_FLAGS))
             return true;
     }
     return false;

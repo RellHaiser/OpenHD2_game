@@ -32,7 +32,8 @@ struct S_Fit {
 bool ReachesBack(const S_vector &from, const S_vector &aim, const S_vector &victim, const S_vector &facing, S_Fit *fit);
 bool IsBetter(const S_Fit &fit, const S_Fit &than);
 
-// Something solid between the two places: a wall, a low one too, a closed door, a vehicle; not other humans.
+// Something a soldier cannot walk through between the two places: a wall, a low one too, a closed door, a vehicle; not
+// other humans.
 bool IsBlocked(const S_vector &from, const S_vector &victim);
 
 // A knife, not the empty hands (an item of the same kind).
