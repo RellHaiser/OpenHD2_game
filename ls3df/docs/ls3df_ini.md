@@ -104,6 +104,8 @@ With OpenAL the game's speaker setting also decides HRTF, 3D sound for headphone
 it on, the speaker choices turn it off, and the Windows setting leaves it to OpenAL Soft, which turns
 it on when Windows says the output is headphones. `log.txt` says whether it is on.
 
+The game's own `[Sound] WallMuffling` (sounds behind walls; `docs/HD2_1.12_Improved_Fixes.md`) needs OpenAL too.
+
 ## Video
 
 ```ini

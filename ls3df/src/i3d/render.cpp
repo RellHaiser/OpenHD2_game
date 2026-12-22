@@ -17,6 +17,7 @@
 #include "i3d/light.h"
 #include "i3d/mesh.h"
 #include "i3d/mirror.h"
+#include "i3d/muffling.h"
 #include "i3d/object.h"
 #include "i3d/occluder.h"
 #include "i3d/render_helpers.h"
@@ -832,6 +833,7 @@ I3D_RESULT I3D_driver::Render(I3D_scene *scene, bool keepScene)
             }
             s->Refresh();
         }
+        UpdateMuffling();       // (Port: the settings' [Sound] WallMuffling)
 
         // The environment blends step.
         for (int i = 0; i < envSectors.Size(); ++i) {

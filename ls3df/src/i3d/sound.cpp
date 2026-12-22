@@ -12,6 +12,7 @@
 #include "i3d/area.h"
 #include "i3d/camera.h"
 #include "i3d/driver.h"
+#include "i3d/muffling.h"
 #include "i3d/render_state.h"
 #include "i3d/sector.h"
 #include "isnd/isnd.h"
@@ -618,6 +619,7 @@ void I3D_sound::Refresh()
     if (!(soundFlags & SNDF_PLAY))
         return;
     sound->SetVolume(lastVolume);
+    MuffleStartingSound(*this);
     sound->Play(playPosition != 0 ? (sourceFlags | ISNDP_KEEP_POSITION) : sourceFlags, priority);
     soundFlags &= ~SNDF_PLAY;
 }

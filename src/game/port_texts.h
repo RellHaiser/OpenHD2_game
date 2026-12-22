@@ -93,6 +93,7 @@ inline const S_Text kTexts[] = {
     {24089, {"KOMPRIMIERTE TEXTUREN", "TEXTURES COMPRESSEES", "TEXTURE COMPRESSE", "TEXTURAS COMPRIMIDAS", "KOMPRIMOVAN\311 TEXTURY"}},
     {24090, {"Erweitert:", "Avanc\351 :", "Avanzate:", "Avanzado:", "Pokro\350il\351:"}},
     {24091, {"NEIGUNG BEIM ZIELEN", "INCLINAISON EN VISEE", "INCLINAZIONE IN MIRA", "INCLINACI\323N AL APUNTAR", "N\301KLON P\330I M\315\330EN\315"}},
+    {24092, {"W\304NDE D\304MPFEN GER\304USCHE", "MURS ETOUFFENT LES SONS", "I MURI ATTUTISCONO I SUONI", "LOS MUROS AMORTIGUAN SONIDOS", "ZDI TLUM\315 ZVUKY"}},
 };
 
 // The text of `id` in the game's language `language` (a folder of Text: case ignored); none: nullptr.

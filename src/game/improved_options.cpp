@@ -117,6 +117,17 @@ bool MouseZoomMatched()
     return Cached(on, seen, [] { return ReadOption("Mouse", "ZoomMatched", 0) != 0; });
 }
 
+bool WallMuffling()
+{
+#ifdef HD2_DEDICATED
+    return false;   // (no sounds on the server)
+#else
+    static bool on;
+    static unsigned seen;
+    return Cached(on, seen, [] { return ReadOption("Sound", "WallMuffling", 0) != 0; });
+#endif
+}
+
 bool HorPlus()
 {
 #ifdef HD2_DEDICATED

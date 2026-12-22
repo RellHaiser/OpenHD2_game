@@ -10,8 +10,10 @@
 #include "common/chunk.h"
 #include "game/actor.h"
 #include "game/game.h"
+#include "game/improved_options.h"
 #include "game/pending.h"
 #include "game/resource_cache.h"
+#include "game/sound_blocking.h"
 #include "game/sound_table.h"
 #include "game/world.h"
 #include "ls3d/i3d.h"
@@ -88,6 +90,12 @@ float SectorDistance(float &factor, const S_vector &a, const S_vector &b, I3D_se
     }
     return LengthZYX(a - b);
 }
+
+// (Port: settings.ini [Sound] WallMuffling) The engine muffles the sounds behind walls (game/sound_blocking.h): what a
+// sector lets in (SectorDistance's factor) then no longer damps what this machine plays, or it would be damped twice.
+bool s_wallMuffling = false;
+
+float PlayedFactor(float sectorFactor) { return s_wallMuffling ? 1.0f : sectorFactor; }
 
 // Like SectorDistance(), but between two indoor sectors the sound only gets
 // through one sector in between at most, damped by closed portals; FLT_MAX if it
@@ -238,8 +246,10 @@ void C_SoundModule::LoadMissionData(bool server)
 
 void C_SoundModule::FreeMissionData(bool server)
 {
-    if (RunsInPass(server))
+    if (RunsInPass(server)) {
         StopAll(true, false);
+        s_wallMuffling = sound_blocking::Enable(false);     // (the level goes; Update asks again)
+    }
 }
 
 void C_SoundModule::StartMission(bool server)
@@ -412,6 +422,11 @@ void C_SoundModule::Update(int timeDelta)
         return;
     I3D_scene *scene = game->GetScene();
 
+    if (const bool muffling = sound_blocking::Enable(improved::WallMuffling()); muffling != s_wallMuffling) {
+        s_wallMuffling = muffling;
+        m_listenerSector = nullptr;     // (the sound frames' factors are set again below)
+    }
+
     // Moving sound frames are checked for a sector change once a second.
     s_sectorUpdateTimer += timeDelta;
     if (s_sectorUpdateTimer > SECTOR_UPDATE_PERIOD) {
@@ -427,7 +442,7 @@ void C_SoundModule::Update(int timeDelta)
                 entry->sector = sector;
                 float factor = 1.0f;
                 SectorDistance(factor, S_vector(0, 0, 0), S_vector(0, 0, 0), sector, m_listenerSector);
-                entry->SetSectorFactor(factor);
+                entry->SetSectorFactor(PlayedFactor(factor));
             }
         }
     }
@@ -438,7 +453,7 @@ void C_SoundModule::Update(int timeDelta)
             S_SoundFrame *entry = m_soundFrames[i];
             float factor = 1.0f;
             SectorDistance(factor, S_vector(0, 0, 0), S_vector(0, 0, 0), entry->sector, listenerSector);
-            entry->SetSectorFactor(factor);
+            entry->SetSectorFactor(PlayedFactor(factor));
         }
         m_listenerSector = listenerSector;
     }
@@ -773,6 +788,7 @@ int C_SoundModule::Play(const S_SoundRequest &request)
             audible = false;
             checkUnderwater = false;
         }
+        sectorFactor = PlayedFactor(sectorFactor);
     }
     if (checkUnderwater && GetCameraModule()->IsUnderwater()) {
         switch (request.chapter) {

@@ -138,6 +138,17 @@ DirectSound cannot be created.
   - 2D buffers never go through it. A 3D buffer with 3D processing off (the player's own gun and
     voice) would be heard as a point straight ahead, so with HRTF on its source gets a radius
     (`AL_SOURCE_RADIUS`): it then surrounds the listener and plays unfiltered, the same in both ears.
+- **Muffling** (sounds behind walls; the game's `[Sound] WallMuffling`, off by default). The backend has
+  `CanMuffle` and `SetMuffling`; DirectSound has neither, and plays as before.
+  - The game knows what stands between two places, so it gives the engine a function for it
+    (`LS3DF_SetSoundBlocking`, exported). `i3d/muffling.cpp` asks it for each sound just before it
+    starts, and once a frame for those that play: each at most every 100 ms, and no new question once
+    300 us of the frame are over (the rest in the next frames). A sound's start is always asked about. A
+    question took 9 - 72 us on average on six of the game's levels, by distance, and rarely over 400 us.
+  - The answer, 0 to 1, moves a low-pass filter (two one-pole stages, from 20 kHz down to 800 Hz) and
+    a gain (down to a half) in the buffer's callback, over 150 ms from 0 to 1. That needs neither EAX nor EFX,
+    and the sound's reverb is muffled with it. A buffer that is not muffled skips all of it.
+  - Sounds without a place (music, ambient sounds) and those within 1.5 m of the camera are never muffled.
 - **The device:** `Enumerate` lists OpenAL's outputs, under GUIDs made from their place in the list.
   `Create` / `Initialize` open the default output, or the enumerated one. Each buffer holds a
   source, so the context asks for 4,096 mono and 4,096 stereo sources.
@@ -194,9 +205,12 @@ openal-soft.org works too: point `OPENAL_DIR` at it, and `build.py` takes its `b
   - HRTF on with headphones and off with speakers, its effect on a sound to the right, and a sound
     with 3D processing off passing it unchanged;
   - the EAX listener properties kept, the reverb tail present only with the room on, on 3D buffers and
-    not on 2D ones (made before or after EAX starts), and still there after HRTF went on and off.
+    not on 2D ones (made before or after EAX starts), and still there after HRTF went on and off;
+  - muffling, plain, with EAX and with HRTF: a buffer never muffled or clear again is unchanged, a
+    wall's levels at 200 Hz and 6 kHz from the first sample on, the change over time, both channels of a
+    2D buffer, the cutoff at half the frequency.
 
-  Result: 118 checks pass, and 31 deliberately introduced bugs in the backend are all caught:
+  Result: 190 checks pass, and 40 deliberately introduced bugs in the backend are all caught:
   - 6 in volume, pan and conversion: the gain formula, the pan side, 8-bit's offset, mono in one
     channel, a duplicate's volume, the looping flag;
   - 6 in the cursor and notifications: one at the cursor itself, the end not resetting it or not
@@ -207,7 +221,12 @@ openal-soft.org works too: point `OPENAL_DIR` at it, and `build.py` takes its `b
   - 7 in HRTF: never on, never off, the speaker angle's bits not ignored, and the radius of a sound
     without 3D missing, set without HRTF too, not set again after the reset, or kept once 3D is on;
   - 5 in EAX: its calls dropped; 2D buffers left in the reverb (all, those made before, those made
-    after), a 3D one taken out of it.
+    after), a 3D one taken out of it;
+  - 9 in muffling: its level, cutoff, second stage, duration, start, frequency and channels, the
+    filter's old state kept, and an unmuffled buffer filtered.
+- `test_muffling` covers when the engine asks (`i3d/muffling.cpp`), with a sound device and a clock of
+  its own: which sounds, how often, in how much time a frame, and turning it on and off. 25 checks
+  pass, and 13 deliberately introduced bugs are all caught.
 
 ## Not covered
 

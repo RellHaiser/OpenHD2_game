@@ -69,6 +69,11 @@ public:
     virtual HRESULT SetVolume(Buffer *buffer, LONG volume) = 0;
     virtual HRESULT SetPan(Buffer *buffer, LONG pan) = 0;
     virtual HRESULT SetFrequency(Buffer *buffer, DWORD frequency) = 0;
+    // (Port: sounds behind walls, i3d/muffling.h; DirectSound has nothing for it.) Whether SetMuffling works, and how
+    // much of what muffles a sound lies before the buffer: 0 (nothing: it plays as it is) - 1 (a wall), reached
+    // gradually or, for a buffer about to start, `atOnce`.
+    virtual bool CanMuffle() const { return false; }
+    virtual void SetMuffling(Buffer *, float /*amount*/, bool /*atOnce*/) {}
 
     // ---- 3D buffers
     virtual HRESULT Query(Buffer3D *buffer3D, PropertySet **properties) = 0;

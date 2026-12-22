@@ -39,6 +39,13 @@
 //                        ; of its front sight: the rear sight and the receiver drop out of the way, the tip stays
 //                        ; where the shots go (default 0: the original's aligned sights)
 //
+// The sound option changes only what this machine plays, not what the AI hears:
+//
+//   [Sound]
+//   WallMuffling=1       ; sounds behind walls and closed doors are quieter and duller (default 0: the original, which
+//                        ; only lowers gunshots and some scripted sounds between the outside and a room). Needs LS3DF's
+//                        ; OpenAL sound (LS3DF.ini [Sound] OpenAL; the portable builds always play through it)
+//
 // The mouse options change only how this machine's view turns:
 //
 //   [Mouse]
@@ -105,5 +112,7 @@ inline int MenuWidth(int screenWidth)
 bool MouseFullTurns();
 float MouseSensitivity();   // SensitivityPercent / 100, within 0.01 - 10
 bool MouseZoomMatched();
+// (Port) Whether sounds behind walls are muffled (WallMuffling; game/sound_blocking.h: if the engine can).
+bool WallMuffling();
 
 }  // namespace improved

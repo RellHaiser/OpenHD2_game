@@ -23,6 +23,8 @@
 //   instead: on for headphones, off for speakers. log.txt says whether it is on.
 // - With HRTF on, a 3D buffer whose 3D processing is off (the player's own gun and voice) skips it:
 //   it plays the same in both ears, not from a point in front.
+// - A muffled buffer (SetMuffling: a sound behind a wall) goes through a low-pass filter and a gain
+//   in the callback, so it needs neither EAX nor EFX, and its reverb is muffled with it.
 // - No hardware buffers are reported, as DirectSound reports on Windows Vista and later, so the
 //   voice manager stays off as it does there.
 // - Bink plays a movie's sound itself through DirectSound: Native has no DirectSound object to
@@ -228,6 +230,8 @@ struct S_buffer {
     bool looping = false;
     float gainLeft = 1.0f, gainRight = 1.0f;    // 2D: DirectSound's pan
     std::vector<DSBPOSITIONNOTIFY> notifications;
+    float muffling = 0.0f, mufflingTarget = 0.0f;   // now, and where it goes (0 - 1)
+    float lowPass[2][2] = {};               // the filter's state: a channel's two stages
 
     // Settings (a duplicate starts with the original's).
     LONG volume = 0;
@@ -374,6 +378,41 @@ void Convert(const S_buffer *b, const uint8_t *src, int frames, float *dst)
     }
 }
 
+// What a sound behind a wall (muffling 1) keeps: half its level, and what lies below 800 Hz. In between the
+// cutoff falls by the octave from where it cuts nothing.
+const float kMuffledGain = 0.5f;
+const float kMuffledCutoff = 800.0f;
+const float kOpenCutoff = 20000.0f;
+const float kMufflingTime = 0.15f;          // seconds from 0 to 1
+const int kMufflingStep = 32;               // frames between two steps of the change
+
+// Muffles `frames` frames of `channels` channels of the buffer (lock held): two one-pole low-pass stages and a gain.
+void Muffle(S_buffer *b, float *samples, int frames, int channels)
+{
+    // (The rate the frames are taken at: the pitch moves the cutoff with the sound otherwise.)
+    const float rate = static_cast<float>(b->frequency ? b->frequency : b->format.nSamplesPerSec);
+    const float step = static_cast<float>(kMufflingStep) / (rate * kMufflingTime);
+    float k = 1.0f, gain = 1.0f, last = -1.0f;
+    for (int i = 0; i < frames; ++i, samples += channels) {
+        if (i % kMufflingStep == 0) {
+            const float left = b->mufflingTarget - b->muffling;
+            b->muffling = std::fabs(left) <= step ? b->mufflingTarget : b->muffling + (left > 0.0f ? step : -step);
+            if (b->muffling != last) {
+                last = b->muffling;
+                const float cutoff = kOpenCutoff * std::pow(kMuffledCutoff / kOpenCutoff, last);
+                k = 1.0f - std::exp(-6.2831853f * cutoff / rate);
+                gain = 1.0f + (kMuffledGain - 1.0f) * last;
+            }
+        }
+        for (int c = 0; c < channels; ++c) {
+            float *state = b->lowPass[c];
+            state[0] += k * (samples[c] - state[0]);
+            state[1] += k * (state[0] - state[1]);
+            samples[c] = state[1] * gain;
+        }
+    }
+}
+
 ALsizei AL_APIENTRY Fill(ALvoid *user, ALvoid *out, ALsizei bytes) noexcept
 {
     S_buffer *b = static_cast<S_buffer *>(user);
@@ -389,6 +428,8 @@ ALsizei AL_APIENTRY Fill(ALvoid *user, ALvoid *out, ALsizei bytes) noexcept
         const DWORD from = b->cursor;
         const int n = static_cast<int>(std::min<DWORD>(static_cast<DWORD>(frames - done), (b->size - from) / block));
         Convert(b, b->data->data() + from, n, dst + done * channels);
+        if (b->muffling > 0.0f || b->mufflingTarget > 0.0f)
+            Muffle(b, dst + done * channels, n, channels);
         done += n;
         b->cursor = from + static_cast<DWORD>(n) * block;
         NotifyRange(b, from, b->cursor);
@@ -957,10 +998,29 @@ public:
             return DSERR_INVALIDCALL;
         if (frequency && (frequency < kMinFrequency || frequency > kMaxFrequency))
             return DSERR_INVALIDPARAM;
-        b->frequency = frequency;
+        {
+            std::lock_guard<std::mutex> guard(b->lock);     // (Muffle reads it)
+            b->frequency = frequency;
+        }
         const DWORD hz = frequency ? frequency : b->format.nSamplesPerSec;
         al.alSourcef(b->source, AL_PITCH, static_cast<float>(hz) / static_cast<float>(b->format.nSamplesPerSec));
         return DS_OK;
+    }
+
+    bool CanMuffle() const override { return true; }
+    void SetMuffling(Buffer *buffer, float amount, bool atOnce) override
+    {
+        S_buffer *b = Buf(buffer);
+        if (b->primary)
+            return;
+        std::lock_guard<std::mutex> guard(b->lock);
+        const float target = amount > 0.0f ? std::min(amount, 1.0f) : 0.0f;    // (NaN: 0)
+        // The filter starts from silence: at a sound's start, and when it was not in use.
+        if (atOnce || (b->muffling <= 0.0f && b->mufflingTarget <= 0.0f))
+            std::memset(b->lowPass, 0, sizeof b->lowPass);
+        b->mufflingTarget = target;
+        if (atOnce)
+            b->muffling = target;
     }
 
     // ---- 3D buffers (applied at once: DS3D_DEFERRED is treated as DS3D_IMMEDIATE)
