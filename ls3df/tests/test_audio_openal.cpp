@@ -749,6 +749,26 @@ void TestMuffling(System *system, const char *when)
     dev->Release(b);
     Render(kRate / 2);
 
+    // A loop of 8 frames is muffled as fast as the same tone in a long buffer.
+    std::vector<float> loops[2];
+    for (int k = 0; k < 2; ++k) {
+        const int count = k ? 44096 : 8;
+        Buffer *loop = NewBuffer(system, DSBCAPS_CTRLVOLUME, 1, 16, count * 2u);
+        std::vector<int16_t> v(static_cast<size_t>(count));
+        for (int i = 0; i < count; ++i)
+            v[static_cast<size_t>(i)] = static_cast<int16_t>(8192 * std::sin(0.7853981633974483 * (i % 8)));
+        Write16(loop, v);
+        restart(loop);
+        Render(8820);
+        dev->SetMuffling(loop, 1.0f, false);
+        loops[k] = Render(kRate / 2);
+        dev->Stop(loop);
+        dev->Release(loop);
+        Render(kRate / 2);
+    }
+    const double apart = difference(loops[0], loops[1]), loud = difference(loops[1], std::vector<float>(loops[1].size()));
+    Check(loud > 0.1 && apart < 0.03 * loud, "%s: a loop of 8 frames, muffled gradually: %g from a long one, of %g", when, apart, loud);
+
     // 2D (a stereo sound's frame): both channels, each with its own signal; another buffer keeps its own.
     Buffer *flat = tones(0, 200, 6000), *other = tones(0, 300, 5000);
     restart(flat);

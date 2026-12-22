@@ -391,10 +391,11 @@ void Muffle(S_buffer *b, float *samples, int frames, int channels)
 {
     // (The rate the frames are taken at: the pitch moves the cutoff with the sound otherwise.)
     const float rate = static_cast<float>(b->frequency ? b->frequency : b->format.nSamplesPerSec);
-    const float step = static_cast<float>(kMufflingStep) / (rate * kMufflingTime);
     float k = 1.0f, gain = 1.0f, last = -1.0f;
     for (int i = 0; i < frames; ++i, samples += channels) {
         if (i % kMufflingStep == 0) {
+            // (Fewer frames at the end of a call: a short loop comes a few frames at a time.)
+            const float step = static_cast<float>(std::min(kMufflingStep, frames - i)) / (rate * kMufflingTime);
             const float left = b->mufflingTarget - b->muffling;
             b->muffling = std::fabs(left) <= step ? b->mufflingTarget : b->muffling + (left > 0.0f ? step : -step);
             if (b->muffling != last) {
