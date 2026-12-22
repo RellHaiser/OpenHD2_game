@@ -105,7 +105,7 @@ S_vector Towards(const S_vector &pos, const S_vector &to)
 S_End FindEnd(const C_Shape &shape, const S_vector &from, const S_vector &dir, float reach)
 {
     float distance = 0.0f;
-    for (int borders = 0; borders < 4; ++borders) {
+    for (int borders = 0; borders < 4 && distance < reach; ++borders) {
         const S_vector start = from + dir * distance;
         S_vector pos;
         const S_CollisionVolume *hit = g_collisionWorld.RayTest(start, dir * (reach - distance), &pos, nullptr,
@@ -191,7 +191,7 @@ bool Measure(const C_Shape &shape, const S_vector &min, const S_vector &max, S_R
 
 S_Reverb ReverbOf(const S_Room &room)
 {
-    // The more the surfaces take, the weaker the sound that fills the room.
+    // The more the surfaces take, the weaker the sound that fills the room. (Never louder than in the bunkers.)
     const float loss = -std::log(1.0f - std::min(room.absorption[BAND_MIDDLE], 0.99f));
     const int weaker = static_cast<int>(std::lround(1000.0f * std::log10(std::min(BUNKER_LOSS / std::max(loss, 0.001f), 1.0f))));
     const auto decay = [&](E_Band band) { return std::clamp(room.decay[band], 0.1f, MAX_DECAY); };
