@@ -3,7 +3,7 @@
 //
 //   test_mods <fixture dir> [rw_data.dll]
 //
-// The fixture (made by build_rw_data.py --test, see make_mods_fixture there):
+// The fixture (made by run_test.py: make_mods_fixture):
 //   Game.dta             the host's archive, packed with the test key: readme.txt "game",
 //                        game_only.txt "game only", Loose\loose.txt "game"
 //   Loose/loose.txt      "disk" (a loose file on disk; the test runs in the fixture's folder)
@@ -39,7 +39,7 @@
 
 namespace {
 
-constexpr uint32_t KEY_LOW = 0x12345678;    // build_rw_data.py's TEST_KEY
+constexpr uint32_t KEY_LOW = 0x12345678;    // run_test.py's TEST_KEY
 constexpr uint32_t KEY_HIGH = 0x9ABCDEF0;
 constexpr uint32_t BIG_SIZE = 3 * 0x8000 + 777;
 
@@ -181,7 +181,7 @@ std::string Read(const char *name, bool archivesFirst)
     return data;
 }
 
-// The contents of lz4.bin / lz4hc.bin (build_rw_data.py's mods_pattern).
+// The contents of lz4.bin / lz4hc.bin (run_test.py's mods_pattern).
 std::string Pattern(int k)
 {
     std::string data(BIG_SIZE, '\0');

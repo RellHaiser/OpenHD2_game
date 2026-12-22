@@ -68,16 +68,16 @@ leaves out.
 
 ## Using the DLL
 
-`python build.py` makes `build\msvc\LS3DF.dll` (32-bit, the C runtime linked statically: nothing
+The build makes `build\LS3DF.dll` (32-bit, the C runtime linked statically: nothing
 to install). In a **copy** of the game folder, replace `LS3DF.dll` with it. It needs the game's own
 `rw_data.dll`, `binkw32.dll` and `vorbisfile.dll` / `ogg.dll` (shipped with the game) and the
 system's `d3d8.dll`, DirectInput 8 and DirectSound. To play sound through OpenAL Soft instead
-([docs/ls3df_ini.md](docs/ls3df_ini.md#sound)), also copy `build\msvc\soft_oal.dll` and put
+([docs/ls3df_ini.md](docs/ls3df_ini.md#sound)), also copy `build\soft_oal.dll` and put
 `[Sound]` / `OpenAL=1` in an `LS3DF.ini` next to the DLL. To decode the movies with FFmpeg
 instead of Bink ([docs/ls3df_ini.md](docs/ls3df_ini.md#video)), copy the five FFmpeg DLLs from
-`build\msvc` (`avutil-59.dll`, `avcodec-61.dll`, `avformat-61.dll`, `swscale-8.dll`,
+`build` (`avutil-59.dll`, `avcodec-61.dll`, `avformat-61.dll`, `swscale-8.dll`,
 `swresample-5.dll`) and put `[Video]` / `FFmpeg=1` in it. To run the window, keyboard, mouse and
-clock on SDL3 ([docs/ls3df_ini.md](docs/ls3df_ini.md#platform)), copy `build\msvc\SDL3.dll` and
+clock on SDL3 ([docs/ls3df_ini.md](docs/ls3df_ini.md#platform)), copy `build\SDL3.dll` and
 put `[Platform]` / `SDL3=1` in it.
 
 ## Building
@@ -85,11 +85,11 @@ put `[Platform]` / `SDL3=1` in it.
 Requirements:
 
 - Windows with Visual Studio 2019 or 2022 and its C++ x86 tools ("Desktop development with C++");
-  `build.py` finds them with `vswhere`;
-- Python 3;
-- MinGW's `dlltool` (32-bit; MSYS2's mingw32 package, for instance), used once to make the import
+  build in its x86 Native Tools prompt;
+- CMake 3.21, Ninja and Python 3;
+- `dlltool`, LLVM's or MinGW's (32-bit), used to make the import
   libraries of `binkw32`, `rw_data` and `vorbisfile` from [lib/](lib) — set `DLLTOOL` to its
-  path if it is not on `PATH`;
+  path if CMake does not find it;
 - OpenAL Soft 1.23 or later, 32-bit: its headers to compile, its library to copy next to the DLL
   (`%OPENAL_DIR%`, else `deps\openal-soft-x86` next to the checkout; how to build it:
   [docs/sound_device.md](docs/sound_device.md#the-openal-soft-backend));
@@ -104,17 +104,17 @@ Requirements:
   Vulkan SDK the backend is built for Direct3D 12 only.
 
 ```bat
-python build.py          rem the DLL: build\msvc\LS3DF.dll (+ .pdb)
-python build.py check    rem compile every file, no link (and check the device boundaries)
-python build.py test     rem the tests: build\compare_*.exe
-python build.py --debug  rem a debug build
+cmake -G Ninja -S . -B build
+cmake --build build                         rem the DLL: build\LS3DF.dll (+ .pdb)
+cmake --build build --target ls3df_tests    rem the tests: build\ls3df-tests\compare_*.exe
+python tools\check.py                       rem check the device boundaries
+python tools\check.py --64                  rem compile every source and header for x86-64 with Clang
 ```
 
-`CMakeLists.txt` builds the same DLL with CMake and Ninja, and `libls3df.so` or `.dylib` on other systems. The tests and
-the checks are `build.py`'s.
-
-Intermediate files go to `%TEMP%\ls3df_build` (a synced source folder such as Google Drive or
-OneDrive locks freshly written files and breaks the compiler).
+Add `-DCMAKE_BUILD_TYPE=Debug` to the first command for a debug build. On other systems the same commands make
+`libls3df.so` or `libls3df.dylib`, without the tests. In the game's repository (HD2_SabreSquadron, OpenHD2_game) the
+presets build LS3DF with the rest: the DLL is then in `build\windows-x86\bin`, and the tests in
+`build\windows-x86\ls3df-tests`.
 
 ## Tests
 
@@ -129,7 +129,7 @@ one, the files with sound fail to open on both sides alike.)
   the DLL search path. The game folder must be on `PATH` in any case (the original imports
   `rw_data.dll`, `binkw32.dll`, `vorbisfile.dll` and `ogg.dll` from it). A DLL that is not the
   original MSVC 6 build is refused.
-- `compare_loader` loads the port's built DLL (`build\msvc\LS3DF.dll` with its `.pdb`) next to
+- `compare_loader` loads the port's built DLL (with its `.pdb`) next to
   the original, mounts the game's `.dta` archives, and takes the list of file names from the
   archives unpacked to folders: `%HD2_UNPACKED%`, else `HD2_Unpacked` next to the game folder.
   `compare_weather` loads the built DLL the same way (and needs no game files).
@@ -138,7 +138,7 @@ one, the files with sound fail to open on both sides alike.)
 
 ```bat
 set PATH=C:\Games\Hidden and Dangerous 2;%PATH%
-cd build
+cd build\ls3df-tests
 compare_math.exe "" 50000 --pc24
 compare_frame.exe "" 200000 1
 compare_loader.exe "" "" 0 100000

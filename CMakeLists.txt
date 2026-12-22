@@ -2,8 +2,11 @@
 #
 #   cmake --preset linux && cmake --build --preset linux        (the presets: cmake --list-presets)
 #
-# Everything is built into build/<preset>/bin. The flags are the build scripts' (tools/build/targets.json, ls3df/build.py,
-# ls3drf/build.py): the 32-bit MSVC build is the reference, whose code must not change.
+#   ctest --preset linux                                        (the tests that need no game files)
+#   cmake --install build/linux --prefix DIR --component game   (into an installed game's folder; or server)
+#
+# Everything is built into build/<preset>/bin. The 32-bit MSVC build is the reference, whose code must not change
+# (tools/build/README.md).
 cmake_minimum_required(VERSION 3.21)
 
 if(NOT CMAKE_BUILD_TYPE)
@@ -16,6 +19,7 @@ include(cmake/Executable.cmake)
 
 option(HD2_CLIENT "Build the game and its engine, LS3DF" ON)
 option(HD2_SERVER "Build the dedicated server and its engine, LS3DRF" ON)
+option(HD2_TESTS "Build the tests that need no game files (ctest runs them)" ON)
 option(HD2_FETCH_HEADERS "Download the headers of SDL3, OpenAL Soft and FFmpeg when they are not found" ON)
 option(HD2_COVERAGE "Record which functions of the game run (tools/debug/client_coverage.py)" OFF)
 option(HD2_ASAN "Build the game with AddressSanitizer (MSVC)" OFF)
@@ -27,6 +31,16 @@ if(HD2_POINTER_BITS AND NOT HD2_POINTER_BITS EQUAL bits)
   message(FATAL_ERROR "This compiler builds for ${bits} bits, not ${HD2_POINTER_BITS}: start from Visual Studio's "
                       "x86 or x64 Native Tools prompt to match the preset, and delete ${CMAKE_BINARY_DIR}.")
 endif()
+
+if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
+  # (Never the system's folders: --prefix names the game's folder.)
+  set(CMAKE_INSTALL_PREFIX "${CMAKE_BINARY_DIR}/install" CACHE PATH "" FORCE)
+endif()
+
+if(HD2_TESTS)
+  enable_testing()
+endif()
+set(RW_DATA_TESTS ${HD2_TESTS})
 
 # The executables and their libraries together, as they are beside each other in the game's folder.
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
@@ -63,4 +77,29 @@ if(HD2_CLIENT)
 endif()
 if(HD2_SERVER)
   add_subdirectory(hd2ds_sabresquadron)
+endif()
+
+if(HD2_TESTS)
+  add_subdirectory(tools/tests)
+endif()
+
+# What a game's folder needs, each executable with the libraries it links.
+function(hd2_install component)
+  foreach(target ${ARGN})
+    install(PROGRAMS $<TARGET_FILE:${target}> DESTINATION . COMPONENT ${component})
+    if(MSVC)
+      install(FILES $<TARGET_PDB_FILE:${target}> DESTINATION . COMPONENT ${component} OPTIONAL)
+    endif()
+  endforeach()
+endfunction()
+if(HD2_CLIENT)
+  hd2_install(game game ls3df rw_data)
+  # (SDL3, OpenAL Soft and FFmpeg on Windows, when the build found them.)
+  get_property(libraries TARGET ls3df PROPERTY RUNTIME_LIBRARIES)
+  if(libraries)
+    install(FILES ${libraries} DESTINATION . COMPONENT game)
+  endif()
+endif()
+if(HD2_SERVER)
+  hd2_install(server dedicated_server ls3drf rw_data)
 endif()

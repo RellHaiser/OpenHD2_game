@@ -21,7 +21,7 @@
 // GetCursorPos, GetKeyState, GetAsyncKeyState and TrackMouseEvent are the test's too: SDL reads
 // them while it pumps, and posted messages do not change the real ones.
 //
-// Usage: test_platform_sdl3.exe (SDL3.dll next to it: build.py copies it)
+// Usage: test_platform_sdl3.exe (SDL3.dll next to it: the build copies it)
 //
 // test-sources: src/platform/*.cpp src/platform/win32/*.cpp src/platform/std/*.cpp src/platform/sdl3/*.cpp
 // test-sources: src/input/input.cpp src/input/sdl3/input_sdl3.cpp src/input/dinput/input_dinput.cpp

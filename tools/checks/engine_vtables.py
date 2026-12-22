@@ -1,5 +1,5 @@
 """The game's mirror of the engine's interfaces (src/ls3d/i3d.h, igraph.h) against the engines' own virtual tables, as
-GCC and Clang build them (the Itanium C++ ABI: Linux, macOS, FreeBSD, and MinGW's POSIX-mode check build).
+GCC and Clang build them (the Itanium C++ ABI: Linux, macOS, FreeBSD).
 
 The game calls the engine through virtual tables it declares itself: each slot in the original's order, the unknown ones
 as I3D_SLOT placeholders, so that with MSVC slot n of the mirror is slot n of the engine. The Itanium ABI lays some
@@ -27,7 +27,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from engine_layout import CLIENT_ONLY, DEPS, ENGINE_NAMES, ROOT, engine_flags, toolchain   # noqa: E402
+from engine_layout import CLIENT_ONLY, DEPS, ENGINE_NAMES, LAYOUT_FLAGS, ROOT, engine_flags, msvc   # noqa: E402
 
 TARGET = "--target=x86_64-w64-windows-gnu"
 CLANG_PATHS = [r"C:\Program Files\LLVM\bin\clang++.exe"]
@@ -117,15 +117,11 @@ def itanium_tables(clang, env, flags, includes, classes, name):
 
 def msvc_tables(flags, includes, name):
     """{class: [entry, ...]}: each class's primary table as MSVC x64 lays it out, a destructor as one DTOR."""
-    tc = toolchain.Toolchain("msvc", "x64")
-    tc.require()
     os.makedirs(WORK, exist_ok=True)
     cpp = os.path.join(WORK, name + "_msvc.cpp")
     open(cpp, "w").write("".join('#include "%s"\n' % h for h in includes))
-    r = tc.run_bat(os.path.join(WORK, name + "_msvc.bat"), [
-        'cd /d "%s" && cl /nologo /c /std:c++17 /EHsc /permissive- /D_CRT_SECURE_NO_WARNINGS /DWIN32_LEAN_AND_MEAN '
-        '/DNOMINMAX %s /d1reportAllClassLayout /Fonul "%s"' % (WORK, " ".join('"%s"' % f for f in flags), cpp)])
-    out = r.stdout + r.stderr
+    r = msvc.cl("x64", LAYOUT_FLAGS + flags + [cpp], WORK)
+    out = r.stdout
     if r.returncode:
         sys.exit("%s (MSVC): the probe does not compile:\n%s" % (name, "\n".join(
             l for l in out.splitlines() if ": error" in l)[:3000]))

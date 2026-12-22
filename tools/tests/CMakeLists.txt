@@ -1,0 +1,53 @@
+# The tests of the port's own code that need no game files. Included by the repository's CMakeLists.txt (HD2_TESTS);
+# ctest runs them, each in a folder of its own in build/<preset>/tests.
+
+# port_test(name SOURCES ... [ARGS ...]): builds <name>.cpp with those files of src/ and runs it in its folder.
+function(port_test name)
+  cmake_parse_arguments(ARG "" "" "SOURCES;ARGS" ${ARGN})
+  list(TRANSFORM ARG_SOURCES PREPEND "${PROJECT_SOURCE_DIR}/src/")
+  add_executable(${name} ${name}.cpp ${ARG_SOURCES})
+  set(folder "${CMAKE_BINARY_DIR}/tests/${name}")
+  set_target_properties(${name} PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF
+                        MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>" RUNTIME_OUTPUT_DIRECTORY "${folder}")
+  target_include_directories(${name} PRIVATE "${PROJECT_SOURCE_DIR}/src")
+  if(MSVC)
+    target_compile_definitions(${name} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS)
+    target_compile_options(${name} PRIVATE /EHsc /W4 /WX $<IF:$<CONFIG:Debug>,/Od,/O2>)
+  else()
+    target_compile_options(${name} PRIVATE -g -Wall -Wextra $<IF:$<CONFIG:Debug>,-O0,-O2>)
+    target_link_options(${name} PRIVATE -pthread)
+  endif()
+  add_test(NAME ${name} COMMAND ${name} ${ARG_ARGS} WORKING_DIRECTORY "${folder}")
+  set_tests_properties(${name} PROPERTIES TIMEOUT 300)
+endfunction()
+
+# The dedicated server's management protocol.
+port_test(test_rpc SOURCES common/json.cpp net/rpc_protocol.cpp net/rpc_listener.cpp ARGS .)
+target_compile_definitions(test_rpc PRIVATE HD2_DEDICATED)
+if(WIN32)
+  target_link_libraries(test_rpc PRIVATE ws2_32.lib)
+endif()
+
+# The settings store, the portable builds' (32-bit Windows calls the registry itself).
+if(NOT WIN32 OR CMAKE_SIZEOF_VOID_P EQUAL 8)
+  port_test(test_settings_store ARGS .)
+  if(WIN32)
+    target_link_libraries(test_settings_store PRIVATE advapi32.lib)
+  endif()
+endif()
+
+# The crash report's signal handler (Windows' is dbghelp's: tools/harness/script_module/crash_test.cpp).
+if(NOT WIN32)
+  port_test(test_crash_report SOURCES game/crash_report.cpp)
+  # -O1, with frame information for the unwinder; -rdynamic: the test's functions named in the call stack.
+  target_compile_options(test_crash_report PRIVATE -O1)
+  target_link_options(test_crash_report PRIVATE -rdynamic)
+  target_link_libraries(test_crash_report PRIVATE ${CMAKE_DL_LIBS})
+endif()
+
+# The code of each engine that belongs in a backend stays there.
+if(NOT Python3_EXECUTABLE)
+  find_package(Python3 REQUIRED COMPONENTS Interpreter)
+endif()
+add_test(NAME ls3df_boundaries COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/ls3df/tools/check.py")
+add_test(NAME ls3drf_boundaries COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/ls3drf/tools/check.py")

@@ -1,5 +1,5 @@
 ; Import definitions for rw_data.dll (the names LS3DF.dll imports, and dtaCreate for the tests that
-; mount the game's archives; build.py makes the .lib with MinGW dlltool: "Sym@N == _Sym@N" keeps the
+; mount the game's archives; the build makes the .lib with dlltool: "Sym@N == _Sym@N" keeps the
 ; decorated __stdcall export name).
 LIBRARY rw_data.dll
 EXPORTS

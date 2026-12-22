@@ -1,6 +1,6 @@
 #!/bin/sh
 # Fetches the headers LS3DF's portable backends compile against (SDL3, OpenAL Soft, FFmpeg) into one
-# folder, at the versions the Windows build ships, and prints the variables ls3df/build.py reads.
+# folder, at the versions the Windows build ships, and prints the variables ls3df/CMakeLists.txt reads.
 # Headers only: the engine loads the libraries themselves at run time.
 #
 #   sh tools/build/engine_headers.sh DIR     (then: export SDL3_DIR=DIR/sdl3 OPENAL_DIR=... FFMPEG_DIR=...)

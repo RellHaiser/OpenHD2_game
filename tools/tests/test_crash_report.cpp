@@ -1,4 +1,4 @@
-// The crash report off Windows (src/game/crash_report.cpp's signal handler). Built and run by test_crash_report.py;
+// The crash report off Windows (src/game/crash_report.cpp's signal handler). CMakeLists.txt builds it, ctest runs it;
 // exit code 0 = passed.
 //
 // It runs itself as a child that really crashes, three ways (a write through a null pointer, abort(), a stack

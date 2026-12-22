@@ -2,12 +2,12 @@
 
     python tools/debug/client_coverage.py [--exe EXE] [--out DIR] COV_FILE [COV_FILE ...]
 
-EXE: the coverage build (default %TEMP%\\hd2_game_cov\\HD2_Port.exe; build_game.py --coverage), with its
+EXE: the coverage build (the preset windows-x86-coverage, default build/windows-x86-coverage/bin/HD2_Port.exe), with its
 .map beside it. COV_FILE: HD2_Port.cov files the runs wrote (several are ORed; each must be of this
 exe: its header names the image's TimeDateStamp and SizeOfImage).
 
 The functions: every function symbol ('f') of the map, public or static, whose object is a source of
-src/ (not the C runtime, the DLLs' import stubs or penter.obj). Each is checked in the exe for the
+src/ (not the C runtime, the DLLs' import stubs or penter.cpp.obj). Each is checked in the exe for the
 `call __penter` /Gh puts first:
   instrumented     the call is there: entered or not entered is measured
   not instrumented the call is missing (naked functions, thunks the compiler made): never measured,
@@ -28,7 +28,6 @@ import os
 import re
 import struct
 import sys
-import tempfile
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 SRC = os.path.join(ROOT, "src")
@@ -65,7 +64,7 @@ def source_objects():
         for f in fns:
             if f.endswith(".cpp"):
                 rel = os.path.relpath(os.path.join(dp, f), ROOT).replace(os.sep, "/")
-                objs[os.path.splitext(f)[0].lower() + ".obj"] = rel
+                objs[f.lower() + ".obj"] = rel      # (CMake: actor.cpp.obj)
     return objs
 
 
@@ -103,7 +102,7 @@ def kind(sym):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("cov", nargs="+")
-    ap.add_argument("--exe", default=os.path.join(tempfile.gettempdir(), "hd2_game_cov", "HD2_Port.exe"))
+    ap.add_argument("--exe", default=os.path.join(ROOT, "build", "windows-x86-coverage", "bin", "HD2_Port.exe"))
     ap.add_argument("--out")
     a = ap.parse_args()
 

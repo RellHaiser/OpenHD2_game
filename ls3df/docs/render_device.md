@@ -50,7 +50,7 @@ lost devices). It asks the device for the facts in Direct3D 8's terms (`GetDevic
 and `IDirect3DDevice8` pointers belong to the backend. They keep the names `ls3d::ig::g_pD3D` and
 `g_pDevice`, which the tests use to put their fake devices in.
 
-**The boundary is checked.** `python build.py` (and `check`) fails when a file outside `src/dx`
+**The boundary is checked.** `python tools/check.py` fails when a file outside `src/dx`
 and `src/gfx/d3d8` includes the Direct3D interfaces or the backend, names an `IDirect3D*8`
 interface, or uses `g_pD3D` / `g_pDevice`.
 
@@ -120,7 +120,7 @@ the device fills from its states, follow Direct3D's documented rules:
 A stage that reads a texture it does not have is off, as Direct3D's drivers treat it; the frame
 captures showed that. Every stage's texture is sampled outside any branch: Vulkan's drivers give a
 sample in a branch no reliable mip level. The engine's one vertex shader (the sky's: `dp4` into
-`oPos`, `mov oD0`) is read and run as a mode of the same shader. `build.py` compiles the shaders
+`oPos`, `mov oD0`) is read and run as a mode of the same shader. `tools/shaders.py` compiles them
 with `dxc`: DXIL for Direct3D 12 with the Windows SDK's, SPIR-V for Vulkan with the Vulkan SDK's.
 
 **Pipelines.** What an SDL_GPU pipeline fixes makes the pipeline, cached by those settings:
@@ -263,7 +263,7 @@ scaled frames rely on without `NORMALIZENORMALS`). `F_PERPIXEL` in the vertex fl
 say a draw is lit so. The lighting is the vertex block's first part (`S_lighting`), so the pixel stage can have the
 same bytes: OpenGL's pixel stage declares the whole vertex block and shares its binding; SDL_GPU's has a second
 uniform buffer (b1, space3), pushed with the vertex block when the option is on (once a pass otherwise, unread).
-`build.py` compiles each of the ubershader's entry points with its stage alone defined, as OpenGL does. With the
+`tools/shaders.py` compiles each of the ubershader's entry points with its stage alone defined, as OpenGL does. With the
 option off, the pictures are the same as before, byte for byte, on Direct3D 12, Vulkan and OpenGL.
 `test_render_replay --per-pixel` replays the captures so: on the game's, 8 of 14 frames change, by at most 56 of 255,
 on soldiers, a lamp-lit door, rock faces and tree trunks (the scene's lightmapped surfaces do not change); Direct3D
@@ -534,7 +534,7 @@ V3D stops at OpenGL 3.1) the window is made again without OpenGL and SDL_GPU dra
 
 **One shader source.** The driver compiles the same
 [`fixed_function.hlsl`](../src/gfx/sdlgpu/shaders/fixed_function.hlsl) as GLSL 3.30: a few macros
-cover the differences, and the source keeps to what both languages take. `build.py` embeds the
+cover the differences, and the source keeps to what both languages take. The build embeds the
 text, so building needs no OpenGL tools.
 
 **Direct3D's conventions.** The GLSL `main` moves clip depth to OpenGL's -w to w and turns y over.

@@ -16,16 +16,14 @@ The Sabre Squadron dedicated server. It links the engine without sound
 
 The server is the client's game code compiled again with server branches, so it is built from the game's
 [src/](../src) with `HD2_DEDICATED` defined. Server code goes into `src/` in `#ifdef HD2_DEDICATED` blocks; this
-folder holds only the build script and the stand-ins for the client files the server does not have.
+folder holds only its `CMakeLists.txt` and the stand-ins for the client files the server does not have.
 
 ```
-python hd2ds_sabresquadron/build.py [--all] [--copy DIR]
+cmake --build --preset windows-x86 --target dedicated_server
 ```
 
-It uses `tools/build/build_game.py`'s compiler and linker flags, puts its objects in `%TEMP%\hd2ds_game` (the client
-build's objects stay) and links `HD2DS_Port.exe` against `ls3drf/build/msvc/LS3DRF.lib` (build it first with
-`python ls3drf/build.py dll`) and `rw_data.lib`. `--keep-client` builds every `src/` file and no stand-ins, to see
-what the link needs without them; `--unresolved FILE` lists a failed link's missing symbols.
+It has the game's compiler and linker flags, and links `HD2DS_Port.exe` against `LS3DRF.dll` and `rw_data.dll`, which the
+same command builds ([how to build](../tools/build/README.md)).
 
 ## Management protocol
 
@@ -36,12 +34,12 @@ manage the server over TCP: JSON-RPC 2.0, a JSON value per line. The port's own,
 
 ```
 HD2DS_Port.exe -cmd -exec ServerConfigs\NAME.cfg -rpc 127.0.0.1:11004 -rpctokenfile rpc_token.txt
-python tools/tests/test_rpc.py
+ctest --preset windows-x64 -R test_rpc
 ```
 
 ## Client-only files
 
-`build.py`'s `CLIENT_ONLY` lists 19 `src/game` files that are not built: human poses (body, dead, hold, ragdoll,
+`client_only` in `CMakeLists.txt` lists the `src/game` files that are not built: human poses (body, dead, hold, ragdoll,
 seats, weapon), the weapon pose, stains, the car effects, the vehicle sounds / lamps / effects / damage visuals and the
 in-game interface. None of their mapped functions matches a server function, and none pairs with a changed server
 function (MEDIUM: only about half of the client's functions are mapped to a `src/` file). Three more files with no

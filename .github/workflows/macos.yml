@@ -33,12 +33,6 @@ jobs:
         run: cmake --preset macos
       - name: Build
         run: cmake --build --preset macos
-      - name: rw_data's tests
+      - name: Tests
         if: ${{ !cancelled() }}
-        run: python tools/build/build_rw_data.py --toolchain apple-clang --arch arm64 --library build/macos/bin/librw_data.dylib
-      - name: Crash report (a child crashes; its report is checked)
-        if: ${{ !cancelled() }}
-        run: python tools/tests/test_crash_report.py --toolchain apple-clang --arch arm64
-      - name: Management protocol (JSON, requests, the listener over the loopback)
-        if: ${{ !cancelled() }}
-        run: python tools/tests/test_rpc.py --toolchain apple-clang --arch arm64
+        run: ctest --preset macos

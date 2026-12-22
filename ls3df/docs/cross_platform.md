@@ -40,7 +40,7 @@ with the original DLL, and each new backend is checked against it before the old
 
 Each seam keeps the original API's vocabulary, holds opaque handles where the API pointers were
 (the game reads the engine's structures, so layouts stay), puts the API calls in one Windows
-backend, and is enforced by `python build.py`. The DLL makes the same API calls as before; the
+backend, and is enforced by `python tools/check.py`. The DLL makes the same API calls as before; the
 differential tests showed no change.
 
 | Seam | Interface | Windows backend | Commit | Details |

@@ -37,7 +37,7 @@ position in exclusive mode, swapped buttons and the timer. The window-message ke
 (`IGKEY_WINDOW_MESSAGES`, from `WM_KEYDOWN` / `WM_CHAR`) belongs to the window: the
 [platform](platform.md) turns the messages into keys, and `compare_window` tests it.
 
-**The boundary is checked.** `python build.py` (and `check`) fails when code outside `src/dx` and
+**The boundary is checked.** `python tools/check.py` fails when code outside `src/dx` and
 `src/input/dinput` includes `dinput.h` or the backend, or names a DirectInput interface or
 `DirectInput8Create`, and when code outside the SDL3 backends uses SDL.
 

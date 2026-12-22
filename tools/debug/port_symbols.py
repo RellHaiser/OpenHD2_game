@@ -3,7 +3,7 @@
     python tools/debug/port_symbols.py [--exe EXE] [--out FILE.json] [--show N]
 
 For every function symbol of the port's own objects in EXE's map (default the coverage build,
-%TEMP%\\hd2_game_cov\\HD2_Port.exe; any build_game.py build works) the PDB gives the source file and
+build/windows-x86-coverage/bin/HD2_Port.exe; any MSVC build of the game works) the PDB gives the source file and
 line of its first instruction (dbghelp, offline: nothing runs). The original address(es) it ports are
 taken from the `0x00XXXXXX` comments, looked for in this order, the first that has any:
 
@@ -25,7 +25,6 @@ import json
 import os
 import re
 import sys
-import tempfile
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 SRC = os.path.join(ROOT, "src")
@@ -174,7 +173,7 @@ def map_functions(exe):
     objs = set()
     for dp, dirs, fns in os.walk(SRC):
         dirs[:] = [d for d in dirs if d != "tier1"]
-        objs |= {os.path.splitext(f)[0].lower() + ".obj" for f in fns if f.endswith(".cpp")}
+        objs |= {f.lower() + ".obj" for f in fns if f.endswith(".cpp")}
     out = {}
     for l in open(exe[:-4] + ".map", encoding="latin-1"):
         m = re.match(r"\s*[0-9a-f]{4}:[0-9a-f]{8}\s+(\S+)\s+([0-9a-f]{8})\s+f\s+(?:i\s+)?(\S+)\s*$", l)
@@ -191,7 +190,7 @@ def port_symbols(exe, base=0x400000):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--exe", default=os.path.join(tempfile.gettempdir(), "hd2_game_cov", "HD2_Port.exe"))
+    ap.add_argument("--exe", default=os.path.join(ROOT, "build", "windows-x86-coverage", "bin", "HD2_Port.exe"))
     ap.add_argument("--out")
     ap.add_argument("--show", type=int, default=0, help="print N functions without an address")
     a = ap.parse_args()

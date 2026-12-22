@@ -1,5 +1,5 @@
-; Import definitions for vorbisfile.dll (the names LS3DF.dll imports; build.py makes the .lib with
-; MinGW dlltool: "Sym@N == _Sym@N" keeps the decorated __stdcall export name).
+; Import definitions for vorbisfile.dll (the names LS3DF.dll imports; the build makes the .lib with
+; dlltool: "Sym@N == _Sym@N" keeps the decorated __stdcall export name).
 LIBRARY vorbisfile.dll
 EXPORTS
     ov_clear

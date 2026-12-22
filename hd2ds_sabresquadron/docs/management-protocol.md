@@ -123,7 +123,7 @@ converted both ways; a byte that cannot be converted is sent as U+FFFD.
 
 ## Tests
 
-`python tools/tests/test_rpc.py [--toolchain msvc|gcc|clang] [--arch x86|x64]` builds and runs
+`ctest --preset windows-x64 -R test_rpc` (or another preset, once built) runs
 [tools/tests/test_rpc.cpp](../../tools/tests/test_rpc.cpp): the JSON reader and writer, every method and error code over a
 server that is not the game, the tokens, the command line's switches, and the listener over the loopback (several
 connections, the line limit, the hello deadline, events, `server.quit`). The game's side is not in it: that was

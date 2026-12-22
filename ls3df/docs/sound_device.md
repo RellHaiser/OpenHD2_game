@@ -50,7 +50,7 @@ backend hands it the sound device's own object (`Native()`, through `video::Devi
 [the video device](video_device.md)). A new video backend will play its sound through the sound
 device instead.
 
-**The boundary is checked.** `python build.py` (and `check`) fails when code outside `src/dx` and
+**The boundary is checked.** `python tools/check.py` fails when code outside `src/dx` and
 `src/audio/dsound` includes `dsound.h` or the backend, or names a DirectSound interface or
 function, and when code outside `src/audio/openal` includes OpenAL's headers or calls its
 functions. Comments may still name them.
@@ -128,7 +128,7 @@ DirectSound cannot be created.
   - `Native` has no DirectSound object to give, so Bink opens its own DirectSound for a movie's
     sound. The video seam's next backend (FFmpeg) plays it through the sound device instead.
 
-**Building.** `build.py` needs OpenAL Soft's headers (1.23 or later, 32-bit) in `%OPENAL_DIR%`, by
+**Building.** The build needs OpenAL Soft's headers (1.23 or later, 32-bit) in `%OPENAL_DIR%`, by
 default `deps\openal-soft-x86` next to the checkout. It copies the library next to the DLL and
 the tests as `soft_oal.dll`. To build it from source with Visual Studio's CMake, run in an x86
 developer prompt:
@@ -144,7 +144,7 @@ cmake --install deps\openal-soft\build-x86
 ```
 
 (The static C runtime spares the game folder Visual C++'s runtime DLLs.) A binary release from
-openal-soft.org works too: point `OPENAL_DIR` at it, and `build.py` takes its `bin\Win32\soft_oal.dll`.
+openal-soft.org works too: point `OPENAL_DIR` at it, and the build takes its `bin\Win32\soft_oal.dll`.
 
 ## Tests
 

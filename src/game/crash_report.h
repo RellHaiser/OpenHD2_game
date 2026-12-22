@@ -18,7 +18,7 @@
 // stack from the unwinder (_Unwind_Backtrace), each frame with its module and offset and, when the module exports it, its
 // symbol (no line or local variables: addr2line finds the line from the offset). It hands the report to
 // g_fatalErrorHandler as the filter does, then lets the signal end the process (the server exits). OnFatalError appends
-// to <exe>.RPT: the executable has no extension there, so .RPT is added. tools/tests/test_crash_report.py tests it.
+// to <exe>.RPT: the executable has no extension there, so .RPT is added. tools/tests/test_crash_report.cpp tests it.
 #pragma once
 
 #include "common/win_shim.h"

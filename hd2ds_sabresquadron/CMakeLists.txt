@@ -1,7 +1,7 @@
 # The dedicated server: the game's sources with HD2_DEDICATED, and LS3DRF for the engine. Included by the
 # repository's CMakeLists.txt.
 
-# The game's files with no counterpart in HD2DS_SabreSquadron.exe (build.py explains how they were chosen); the
+# The game's files with no counterpart in HD2DS_SabreSquadron.exe (README.md explains how they were chosen); the
 # *_ds.cpp files here stand in for them.
 set(client_only
   car_effects human_pose_body human_pose_dead human_pose_hold human_pose_ragdoll human_pose_seats human_pose_weapon

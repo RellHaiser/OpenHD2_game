@@ -22,7 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, "tools", "build"))
 sys.path.insert(0, os.path.join(ROOT, "rw_data", "tools"))
-from toolchain import Toolchain                     # noqa: E402
+import msvc                                         # noqa: E402
 import dta_pack                                     # noqa: E402
 
 # The archives that hold missions, in the game's search order.
@@ -63,16 +63,14 @@ def collision_files(game):
 
 
 def build(arch, work):
-    tc = Toolchain.select("msvc", arch).require()
     exe = os.path.join(work, "test_collision_%s.exe" % arch)
     objs = os.path.join(work, "obj_%s" % arch)
     os.makedirs(objs, exist_ok=True)
-    flags = '/nologo /std:c++17 /EHsc /W3 /O2 /MT /D_CRT_SECURE_NO_WARNINGS /I"%s"' % os.path.join(ROOT, "src")
-    line = 'cl %s /Fe"%s" /Fo"%s\\\\" "%s" "%s" || exit /b 1' % (
-        flags, exe, objs, os.path.join(HERE, "test_collision.cpp"), os.path.join(ROOT, "src", "game", "collision_file.cpp"))
-    r = tc.run_bat(os.path.join(work, "build_%s.bat" % arch), [line])
+    r = msvc.cl(arch, ["/nologo", "/std:c++17", "/EHsc", "/W3", "/O2", "/MT", "/D_CRT_SECURE_NO_WARNINGS",
+                       "/I" + os.path.join(ROOT, "src"), "/Fe" + exe, os.path.join(HERE, "test_collision.cpp"),
+                       os.path.join(ROOT, "src", "game", "collision_file.cpp")], objs)
     if r.returncode != 0:
-        print(r.stdout + r.stderr)
+        print(r.stdout)
         sys.exit("test_collision: the %s build failed" % arch)
     return exe
 

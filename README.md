@@ -48,11 +48,11 @@ You need an installed copy of the game, *Hidden & Dangerous 2: Sabre Squadron* v
 [LS3DF](https://github.com/RellHaiser/LS3DF), the engine port (its `main` branch is in `ls3df/`). Work in a
 copy of the game's folder.
 
-1. Build `LS3DF.dll` (`python ls3df/build.py`, below) and put it in the folder. **The game's original
+1. Build the port (below) and put its `LS3DF.dll` in the folder. **The game's original
    `LS3DF.dll` does not work with the port**: it writes 16 bytes through 12-byte results, which a modern
    compiler's stack layout does not survive, so it crashes loading a mission. An older LS3DF build lacks
    the fixes for rain, loading a saved game and the sky.
-2. Build the port (below) and put `HD2_Port.exe` in the folder, with `HD2_Port.pdb` if you want crash
+2. Put `HD2_Port.exe` in the folder too, with `HD2_Port.pdb` if you want crash
    reports with names.
 3. Run `HD2_Port.exe`. It uses the folder's `rw_data.dll`, Bink and Vorbis libraries, and the installed
    game's settings and data as they are.
@@ -64,65 +64,31 @@ copy of the game's folder.
 
 ## Building
 
-Needs Visual Studio with the C++ x86 tools, and Python; the engine DLLs also need MinGW's 32-bit `dlltool`
-(MSYS2's mingw32 package, for instance). From the repository root, the DLLs the executable links against
-first, then the executable:
+The port builds with CMake and Ninja on Windows, Linux and FreeBSD. On Windows it needs Visual Studio with the C++ x86
+tools, Python 3, and `dlltool` from LLVM or MinGW. In Visual Studio's *x86 Native Tools* prompt, from the repository
+root:
 
 ```bash
-python ls3df/build.py
+cmake --preset windows-x86
 ```
 
 ```bash
-python tools/build/build_rw_data.py
+cmake --build --preset windows-x86
 ```
+
+The game, the dedicated server and their DLLs land in `build/windows-x86/bin`. To copy what the game needs into its
+folder (`--component server` for the server's):
 
 ```bash
-python tools/build/build_game.py
+cmake --install build/windows-x86 --prefix "C:\Games\Hidden and Dangerous 2 copy" --component game
 ```
 
-`ls3df/build.py` makes `ls3df\build\msvc\LS3DF.dll` and `build_rw_data.py` makes `rw_data\build\msvc\rw_data.dll`,
-each with its import library; `build_game.py` links against those, or against sibling clones of the two
-repositories (`..\LS3DF`, `..\RW_DATA`) when they are not built here. `python ls3drf/build.py` makes
-`LS3DRF.dll`, the dedicated server's engine (not needed by the game).
-
-The executable and its symbols land in `%TEMP%\hd2_game`; add `--copy DIR` to copy them to the game's
-folder. Only changed sources are compiled, so use `--all` after a header change. A full build takes about a
-minute.
-
-- The default build, `/O2 /MT` with x87 floats (`/arch:IA32`), is the one to play: the game's math depends
-  on the x87 floats.
-- `--checked` builds `/Od /MTd /RTC1` in `%TEMP%\hd2_game_checked`. It stops at wrong call conventions and
-  stack overruns, and is the first thing to try when something goes wrong.
-- The window title and the icon are added at link time. The icon, `src/resources/hd2.ico`, is the port's own,
-  not the original game's. The dedicated server has the same icon.
-
-`python tools/build/build_check.py` and `python tools/build/link_check.py` are the quick checks: every source
-compiled with diagnostics, then the link.
-
-### CMake
-
-The whole port also builds with CMake and Ninja, on Windows, Linux, macOS and FreeBSD, and makes the same code as the
-scripts above, which it is replacing. CI and the release packages use it. For example, on Linux:
-
-```bash
-cmake --preset linux
-```
-
-```bash
-cmake --build --preset linux
-```
-
-The binaries land in `build/linux/bin`. [tools/build/README.md](tools/build/README.md) has the other presets and what
-each needs.
-
-### The scripts' toolchains
-
-The build scripts share one toolchain module, `tools/build/toolchain.py`, and one data file,
-`tools/build/targets.json`, which holds every target's sources, flags and dependencies. The default is still
-the 32-bit MSVC x87 build above, with the same command lines as before. `--toolchain`
-(`msvc`, `clang-cl`, `gcc`, `clang`, `apple-clang`) and `--arch` (`x86`, `x64`, `arm64`) pick another compiler
-for `build_game.py`, `hd2ds_sabresquadron/build.py`, `build_rw_data.py` and `build_check.py`. Each builds
-into a folder of its own.
+- `windows-x86` is the build to play: the game's math depends on its x87 floats.
+- `windows-x86-debug` stops at wrong call conventions and stack overruns, and is the first thing to try when something
+  goes wrong.
+- On Linux use the preset `linux` or `linux-gcc`. [tools/build/README.md](tools/build/README.md) has the other presets,
+  what each needs, and how to run the tests.
+- The icon, `src/resources/hd2.ico`, is the port's own, not the original game's.
 
 ### CI
 
@@ -162,9 +128,9 @@ archived). The game's joystick DLL, `IJoy.dll`, is not needed: nothing in the po
 | `src/script` | The mission script language |
 | `src/tier1` | Generated code (see above), not built into the executable |
 | `tools` | Build scripts, tests, test harness, checks, debugging tools, and model and animation (`.4ds`, `.5ds`) tools ([index](tools/README.md)) |
-| `ls3df` | The LS3D engine DLL, `LS3DF.dll` ([RellHaiser/LS3DF](https://github.com/RellHaiser/LS3DF), kept in sync with `git subtree --prefix=ls3df`); built and tested with its own `build.py` |
-| `rw_data` | The virtual file system DLL, `rw_data.dll` ([RellHaiser/rw_data](https://github.com/RellHaiser/rw_data), kept in sync with `git subtree --prefix=rw_data`); `src/ls3d/rw_data.h` forwards to its header; built by `tools/build/build_rw_data.py` |
-| `ls3drf` | The dedicated server's engine DLL, `LS3DRF.dll`: LS3DF's port without sound, video, input or the render device (began as [readher/LS3DRF](https://github.com/readher/LS3DRF), now archived: this folder is its source); built and tested with its own `build.py`. Its code began as a copy of LS3DF's, so LS3DF's fixes are carried over by hand ([how](ls3drf/README.md#source-and-ls3df)) |
+| `ls3df` | The LS3D engine DLL, `LS3DF.dll` ([RellHaiser/LS3DF](https://github.com/RellHaiser/LS3DF), kept in sync with `git subtree --prefix=ls3df`); builds on its own too, and has its own tests |
+| `rw_data` | The virtual file system DLL, `rw_data.dll` ([RellHaiser/rw_data](https://github.com/RellHaiser/rw_data), kept in sync with `git subtree --prefix=rw_data`); `src/ls3d/rw_data.h` forwards to its header; builds on its own too |
+| `ls3drf` | The dedicated server's engine DLL, `LS3DRF.dll`: LS3DF's port without sound, video, input or the render device (began as [readher/LS3DRF](https://github.com/readher/LS3DRF), now archived: this folder is its source). Its code began as a copy of LS3DF's, so LS3DF's fixes are carried over by hand ([how](ls3drf/README.md#source-and-ls3df)) |
 | `hd2ds_sabresquadron` | The dedicated server, `HD2DS_SabreSquadron.exe`: built from `src/` with `HD2_DEDICATED`; hosts maps and a client has played on it ([status](hd2ds_sabresquadron/README.md#status)) |
 | `docs` | [Mission scripting language reference](docs/HD2_Mission_Scripting_Language.md) |
 

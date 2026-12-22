@@ -3,7 +3,7 @@
 // The structures, flags and result codes ISND and IShow describe sound in (DSBUFFERDESC,
 // WAVEFORMATEX, DS3DLISTENER, DSBCAPS_*, DSERR_* ...). On Windows they come from the SDK's
 // dsound.h, which also declares DirectSound's COM interfaces: only the DirectSound backend
-// (audio/dsound) uses those (build.py checks it). Elsewhere this header declares the ones the
+// (audio/dsound) uses those (tools/check.py checks it). Elsewhere this header declares the ones the
 // engine uses, with the SDK's values.
 #pragma once
 

@@ -3,7 +3,7 @@
 // The key codes (DIK_*, which the game also stores in its key bindings), device states
 // (DIMOUSESTATE2), data formats, cooperative levels and result codes IGraph describes input in. On
 // Windows they come from the SDK's dinput.h, which also declares DirectInput's COM interfaces:
-// only the DirectInput backend (input/dinput) uses those (build.py checks it). Elsewhere this header
+// only the DirectInput backend (input/dinput) uses those (tools/check.py checks it). Elsewhere this header
 // declares the ones the engine uses, with the SDK's values.
 #pragma once
 

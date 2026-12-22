@@ -15,7 +15,7 @@
 // direction (rain: an unset local; snow: a word past a 3-float result) and of the shapes' rows.
 //
 // Usage: compare_weather.exe [original LS3DF.dll] [port LS3DF.dll] [frames] [seed]
-//   Empty arguments take the defaults (the original as test_paths.h finds it, build\msvc\LS3DF.dll
+//   Empty arguments take the defaults (the original as test_paths.h finds it, the build's LS3DF.dll
 //   with its PDB). COMPARE_WEATHER_TRACE set in the environment prints each step (for a crash).
 //
 // test-libs: dbghelp.lib
@@ -306,11 +306,7 @@ void Compare()
 int main(int argc, char **argv)
 {
     const char *origPath = OriginalDllPath(argc > 1 ? argv[1] : nullptr);
-    char exe[MAX_PATH];
-    GetModuleFileNameA(nullptr, exe, MAX_PATH);
-    std::string exeDir = exe;
-    exeDir = exeDir.substr(0, exeDir.find_last_of('\\'));
-    const std::string portPath = argc > 2 && *argv[2] ? argv[2] : exeDir + "\\msvc\\LS3DF.dll";
+    const std::string portPath = argc > 2 && *argv[2] ? argv[2] : PORT_DLL;
     const long frames = argc > 3 && *argv[3] ? std::atol(argv[3]) : 20000;
     const uint32_t seed = argc > 4 ? static_cast<uint32_t>(std::strtoul(argv[4], nullptr, 0)) : 1;
     g_rng.seed(seed);

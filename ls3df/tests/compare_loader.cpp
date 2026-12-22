@@ -24,7 +24,7 @@
 // it compared as one object.
 //
 // Usage: compare_loader.exe [original LS3DF.dll] [port LS3DF.dll] [first file] [count] [filter] [all]
-//   Empty arguments take the defaults (the original as test_paths.h finds it, build\msvc\LS3DF.dll
+//   Empty arguments take the defaults (the original as test_paths.h finds it, the build's LS3DF.dll
 //   with its PDB). The archives are mounted from the original's folder; the file names come from
 //   the unpacked data (test_paths.h: UnpackedDir): MODELS, then MISSIONS\*\. `filter` keeps the
 //   names containing it; `all` (triage) goes on after a value difference and lists every one.
@@ -1287,14 +1287,6 @@ void SetUpRules()
 
 // ---------------------------------------------------------------- set-up
 
-std::string ExeDir()
-{
-    char path[MAX_PATH];
-    GetModuleFileNameA(nullptr, path, MAX_PATH);
-    std::string s = path;
-    return s.substr(0, s.find_last_of('\\'));
-}
-
 void MountArchives(const std::string &dir)
 {
     // The game's archives in its priority order, with its keys (src/game/app.cpp).
@@ -1671,7 +1663,7 @@ int main(int argc, char **argv)
 {
     SetUnhandledExceptionFilter(&CrashFilter);
     const char *origPath = OriginalDllPath(argc > 1 ? argv[1] : nullptr);
-    const std::string portPath = argc > 2 && *argv[2] ? argv[2] : ExeDir() + "\\msvc\\LS3DF.dll";
+    const std::string portPath = argc > 2 && *argv[2] ? argv[2] : PORT_DLL;
     const long first = argc > 3 ? std::atol(argv[3]) : 0;
     const long count = argc > 4 ? std::atol(argv[4]) : 1000000;
     const char *filter = argc > 5 && *argv[5] ? argv[5] : nullptr;

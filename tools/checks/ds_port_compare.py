@@ -1,12 +1,14 @@
 """Which functions of the port compile differently for the dedicated server.
 
-Compiles every src/ file the server builds (hd2ds_sabresquadron/build.py's list, without its stand-ins) twice, with
-build_game.py's release flags, once as the client and once with /DHD2_DEDICATED, to assembly listings (/FAs), and
-compares the listings function by function (labels renumbered, comments dropped). A function that compiles the same
+Compiles every src/ file the server builds twice, with the commands of the CMake build for the client and for the
+server (HD2_DEDICATED), to assembly listings (/FAs), and compares the listings function by function (labels
+renumbered, comments dropped). A function that compiles the same
 in both runs is the client's code on the server: what the client's suites test of it holds there too. Header
 changes under the define (i3d.h's LS3DRF slots and offsets) show up here as well.
 
-Usage: python ds_port_compare.py [--work DIR] [--compare-only]
+Usage: python ds_port_compare.py [--build DIR] [--work DIR] [--compare-only]
+    --build  a build folder configured with MSVC for x86 (default build/windows-x86); it need not be built.
+    --work   where the listings go (default %TEMP%\\ds_port_compare).
 Writes DIR/port_diff.json: {function: {"verdict": same|differs|client_only|server_only, "file", "lines": [a, b],
 "marks": [client addresses written in the source within its lines]}}.
 """
@@ -16,28 +18,46 @@ import json
 import os
 import re
 import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, "tools", "build"))
-import build_game  # noqa: E402
-
-SRC = os.path.join(ROOT, "src")
-sys.path.insert(0, os.path.join(ROOT, "hd2ds_sabresquadron"))
-import build as ds_build  # noqa: E402
+import msvc  # noqa: E402
 
 ADDR = re.compile(r"0x(00[4-8][0-9a-fA-F]{5})")
 
 
-def compile_all(files, out, defines):
+def compile_commands(build):
+    """{target: {source: command}} of the two executables, from the build folder's compile_commands.json."""
+    path = os.path.join(build, "compile_commands.json")
+    if not os.path.exists(path):
+        sys.exit("%s not found: configure it first (cmake --preset windows-x86)" % path)
+    commands = {"game": {}, "dedicated_server": {}}
+    for entry in json.load(open(path)):
+        for target, files in commands.items():
+            if "/%s.dir/" % target in entry["output"].replace("\\", "/"):
+                files[os.path.normpath(entry["file"])] = entry["command"]
+    return commands
+
+
+def compile_all(files, out, commands, build):
+    """Compiles `files` as the build does, to assembly listings in `out`."""
     os.makedirs(out, exist_ok=True)
-    rsp = os.path.join(out, "files.rsp")
-    with open(rsp, "w") as fh:
-        fh.write("\n".join('"%s"' % f for f in files))
-    flags = build_game.COMMON + build_game.RELEASE + defines + ["/FAs"]
-    r = build_game.run_bat(os.path.join(out, "build.bat"),
-                           ['cl %s /Fo"%s\\\\" /Fa"%s\\\\" @"%s"' % (" ".join(flags), out, out, rsp)])
-    errors = [l for l in (r.stdout + r.stderr).splitlines() if ": error" in l or "fatal error" in l]
+    msvc.environment("x86")
+
+    def one(path):
+        # The build's command without the compiler, its object and its PDB (/Z7: no PDB).
+        line = re.sub(r'^(?:"[^"]*"|\S+)\s+', "", commands[path])
+        line = re.sub(r"(?<=\s)/F[od]\S+", "", line)
+        line = re.sub(r"(?<=\s)[/-]Zi(?=\s)", "/Z7", line)
+        output = os.path.join(out, os.path.splitext(os.path.basename(path))[0])
+        r = msvc.cl("x86", '/FAs /Fa"%s.asm" /Fo"%s.obj" %s' % (output, output, line), build)
+        return [] if r.returncode == 0 else [l for l in r.stdout.splitlines() if "error" in l] or [r.stdout]
+
+    with ThreadPoolExecutor(os.cpu_count() or 4) as pool:
+        errors = [l for lines in pool.map(one, files) for l in lines]
     print(out, "compiled", len(files), "errors", len(errors))
     for l in errors[:20]:
         print(l)
@@ -87,15 +107,17 @@ def functions(asm):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--work", default=r"T:\mutwork\ds0\port")
+    ap.add_argument("--build", default=os.path.join(ROOT, "build", "windows-x86"))
+    ap.add_argument("--work", default=os.path.join(tempfile.gettempdir(), "ds_port_compare"))
     ap.add_argument("--compare-only", action="store_true")
     args = ap.parse_args()
-    skip = {os.path.normcase(os.path.join(SRC, *f.split("/"))) for f in ds_build.CLIENT_ONLY}
-    files = [f for f in ds_build.collect([]) if os.path.normcase(f) not in skip]
+    args.work = os.path.abspath(args.work)
+    commands = compile_commands(args.build)
+    files = sorted(set(commands["game"]) & set(commands["dedicated_server"]))
     cdir, ddir = os.path.join(args.work, "client"), os.path.join(args.work, "server")
     if not args.compare_only:
-        compile_all(files, cdir, [])
-        compile_all(files, ddir, ds_build.DEFINES)
+        compile_all(files, cdir, commands["game"], args.build)
+        compile_all(files, ddir, commands["dedicated_server"], args.build)
 
     result = {}
     counts = collections.Counter()
