@@ -207,6 +207,17 @@ float SightsFov(float fov)
 #endif
 }
 
+bool SightsTilt()
+{
+#ifdef HD2_DEDICATED
+    return false;   // (no view on the server)
+#else
+    static bool on;
+    static unsigned seen;
+    return Cached(on, seen, [] { return ReadOption("Graphics", "SightsTilt", 0) != 0; });
+#endif
+}
+
 bool MenuBars()
 {
 #ifdef HD2_DEDICATED

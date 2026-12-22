@@ -1,6 +1,7 @@
 // The first-person view (see first_person_view.h): the hands and the weapon in front of the camera.
 #include "game/first_person_view.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstring>
@@ -56,6 +57,51 @@ constexpr float SWAY_SCALE_AIM = 0.0005f;
 // The animations blend in / out at 5 weight per second; the muzzle flash stays 50 ms.
 constexpr float BLEND_SPEED = 5.0f;
 constexpr float FLASH_TIME = 50.0f;
+
+// (1.12-improved, [Graphics] SightsTilt) The weapon tilts in and out within this time (ms), as the fields of view ease.
+constexpr float SIGHTS_TILT_TIME = 140.0f;
+
+// The tip of a weapon's front sight, aimed: how far before the eye (m), on the view's axis (the "Aim" animations put it
+// there), read from the game's models and animations. `degrees`: the weapon's tilt.
+// Not the launchers: their sights have ranges, or stand beside the tube.
+struct S_FrontSight {
+    int itemType;
+    float distance;
+    float degrees;
+};
+constexpr float SIGHTS_TILT = 3.0f;   // (clears the rear sight; more hides the weapon's own shape)
+constexpr S_FrontSight FRONT_SIGHTS[] = {
+    {4, 0.797f, SIGHTS_TILT},      // Karabiner 98K
+    {6, 0.699f, SIGHTS_TILT},      // Enfield Mk. 4
+    {7, 0.642f, SIGHTS_TILT},      // De Lisle
+    {8, 0.714f, SIGHTS_TILT},      // Mosin-Nagant
+    {10, 0.782f, SIGHTS_TILT},     // M1 Garand
+    {11, 0.627f, SIGHTS_TILT},     // M1 Carbine
+    {12, 0.784f, SIGHTS_TILT},     // Arisaka
+    {14, 0.702f, SIGHTS_TILT},     // Springfield
+    {18, 0.602f, SIGHTS_TILT},     // MP 40
+    {19, 0.918f, SIGHTS_TILT},     // ZB 26
+    {20, 0.488f, SIGHTS_TILT},     // M1 Thompson
+    {21, 0.517f, SIGHTS_TILT},     // Sten
+    {22, 0.517f, 2.0f},            // Sten with the silencer, which lies past the sight and would rise above it
+    {23, 0.704f, SIGHTS_TILT},     // Side by side shotgun (the barrels' end)
+    {24, 0.493f, SIGHTS_TILT},     // PPSh ("Spagin")
+    {25, 0.544f, SIGHTS_TILT},     // PPS-1943
+    {26, 0.712f, SIGHTS_TILT},     // MP 44
+    {28, 0.970f, SIGHTS_TILT},     // BAR
+    {29, 0.917f, SIGHTS_TILT},     // Bren
+    {31, 0.710f, SIGHTS_TILT},     // Degtyarev
+    {262, 0.668f, SIGHTS_TILT},    // G43
+    {263, 0.707f, SIGHTS_TILT},    // MAS 36
+};
+const S_FrontSight *FindFrontSight(int itemType)
+{
+    for (const S_FrontSight &sight : FRONT_SIGHTS) {
+        if (sight.itemType == itemType)
+            return &sight;
+    }
+    return nullptr;
+}
 
 const char *const ANIM_TABLE_FILE = "tables\\FpvAnims.sav";
 const char *const DEFAULT_HANDS = "FPV_hands";
@@ -315,6 +361,7 @@ void C_FirstPersonView::SetWeaponView(I3D_model *weapon, I3D_frame *magazine, in
     m_weapon = weapon;
     m_magazine = magazine;
     m_itemType = itemType;
+    m_sightsTilt = 0.0f;
     if (!weapon) {
         m_flash = nullptr;
         m_flashTime = -1.0f;
@@ -536,6 +583,7 @@ void C_FirstPersonView::ResetAimView()
     if (!IsClient() || !m_initialized)
         return;
     m_aimView = false;
+    m_sightsTilt = 0.0f;
     GetGame()->GetCameraModule()->SetSpecialMode(CAMERA_MODE_AIM, false, nullptr);
     m_fov = GetGame()->GetCutsceneFOV();
     m_fov2 = FOV2_NORMAL;
@@ -631,7 +679,8 @@ void C_FirstPersonView::UpdateView(int timeDelta)
     C_CameraModule *camera = GetGame()->GetCameraModule();
     S_vector4 cameraPos;
     camera->GetCameraPos(0, &cameraPos);
-    m_model->SetPos(S_vector(cameraPos.x + offset.x, cameraPos.y + offset.y, cameraPos.z + offset.z));
+    const S_vector pos(cameraPos.x + offset.x, cameraPos.y + offset.y, cameraPos.z + offset.z);
+    m_model->SetPos(pos);
     S_vector4 cameraDir;
     GetGame()->GetCameraModule()->GetCameraDir(0, &cameraDir);
 
@@ -699,6 +748,7 @@ void C_FirstPersonView::UpdateView(int timeDelta)
         NormalizeBy(dir, (dir.z * dir.z + dir.x * dir.x) + dir.y * dir.y);
     }
     m_model->SetDir(dir, 0.0f);
+    TiltSights(timeDelta, pos, dir);
 
     // The fields of view (Ghidra: C_CameraModule slots 0x50..0x60).
     float fov = GetCameraModule()->GetFov();
@@ -727,6 +777,35 @@ void C_FirstPersonView::UpdateView(int timeDelta)
             fov2 = m_fov2;
     }
     GetCameraModule()->SetNearSectorFov(fov2);
+}
+
+// (1.12-improved, [Graphics] SightsTilt) The rear sight and the receiver drop under the line of sight, so they hide less,
+// and the front sight's tip stays where it is, on the view's axis: a shot goes from the camera along it, not from the
+// model, so it still hits where the tip points.
+void C_FirstPersonView::TiltSights(int timeDelta, const S_vector &pos, const S_vector &dir)
+{
+    const S_FrontSight *sight = improved::SightsTilt() ? FindFrontSight(m_itemType) : nullptr;
+    if (!sight) {
+        m_sightsTilt = 0.0f;
+        return;
+    }
+    const float step = static_cast<float>(timeDelta) / SIGHTS_TILT_TIME;
+    if (m_aimView && m_human->GetPlayerViewMode() == C_PlayerController::VIEW_IRON_SIGHTS)
+        m_sightsTilt = std::min(m_sightsTilt + step, 1.0f);
+    else
+        m_sightsTilt = std::max(m_sightsTilt - step, 0.0f);
+    // (The view's pitch stays within 80 degrees, so the tilted weapon's within 83: never past the vertical.)
+    const float level = std::sqrt(dir.x * dir.x + dir.z * dir.z);
+    if (m_sightsTilt == 0.0f || level < 0.01f)
+        return;
+    const float angle = sight->degrees * m_sightsTilt * (PI / 180.0f);
+    const float c = std::cos(angle), s = std::sin(angle);
+    // The view's up, square to `dir`.
+    const S_vector up(-dir.x * dir.y / level, level, -dir.z * dir.y / level);
+    const S_vector tilted(dir.x * c + up.x * s, dir.y * c + up.y * s, dir.z * c + up.z * s);
+    m_model->SetPos(S_vector(pos.x + (dir.x - tilted.x) * sight->distance, pos.y + (dir.y - tilted.y) * sight->distance,
+                             pos.z + (dir.z - tilted.z) * sight->distance));
+    m_model->SetDir(tilted, 0.0f);
 }
 
 // When the animation playing ends within this frame: what follows it.
