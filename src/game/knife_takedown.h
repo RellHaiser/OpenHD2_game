@@ -4,7 +4,7 @@
 // The original asks one ray along the aim, 1 m long, for a standing human whose facing is within 37 degrees of the aim,
 // its pitch included: looking down at a near back misses, an ally is stabbed as an enemy is, and no wall is asked for.
 // Here the places of the two decide, on the ground: the attacker behind the victim, near it, turned to it, with nothing
-// solid between them.
+// solid between them. The victim may crouch too.
 #pragma once
 
 struct S_vector;
@@ -40,8 +40,11 @@ bool IsBlocked(const S_vector &from, const S_vector &victim);
 bool IsKnife(const C_Item *item);
 // The attacker is free for it: on its feet or crouching, alone and out of the water, no ladder, seat or work going on.
 bool CanAttack(const C_Human *attacker);
-// An enemy standing upright who has not given up.
+// An enemy standing or crouching who has not given up.
 bool CanBeVictim(const C_Human *attacker, const C_Human *victim);
+// The takedown of `victim` is done crouching: it crouches itself (the game has an animation for it, "(podrezKL02", which
+// the original never plays: there a stab in the back is always done standing).
+bool IsLow(const C_Human *victim);
 
 // The best victim of `attacker`, who aims along `aim`; null: none.
 C_Human *FindVictim(const C_Human *attacker, const S_vector &aim);

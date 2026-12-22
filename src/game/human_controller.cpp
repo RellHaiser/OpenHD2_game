@@ -28,6 +28,7 @@
 #include "game/interface.h"
 #include "game/item_defs.h"
 #include "game/items.h"
+#include "game/knife_takedown.h"
 #include "game/pending.h"
 #include "game/sound_module.h"
 #include "game/team.h"
@@ -1244,8 +1245,10 @@ bool C_HumanController::ExecuteCommand(const S_HumanCommand &command)
         if (m_interactionTarget) {
             m_interaction = command.type;
             m_interactionTime = 1000;
-            m_human->ExecuteBodyCommand(Interact(INTERACT_BACKSTAB, m_interactionTarget));
-            static_cast<C_Human *>(m_interactionTarget)->ExecuteBodyCommand(Interact(INTERACT_BE_BACKSTABBED, m_human));
+            // (Port: asked once for both, before the victim's stance changes.)
+            const int low = knife_takedown::IsLow(static_cast<C_Human *>(m_interactionTarget)) ? 1 : 0;
+            m_human->ExecuteBodyCommand(Interact(INTERACT_BACKSTAB, m_interactionTarget, low));
+            static_cast<C_Human *>(m_interactionTarget)->ExecuteBodyCommand(Interact(INTERACT_BE_BACKSTABBED, m_human, low));
             ShowAction(m_human, m_interactionTime, TEXT_ACTION_BACKSTAB);
             return true;
         }

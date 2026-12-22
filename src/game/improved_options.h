@@ -61,7 +61,7 @@
 // The game options change how single player plays, and nothing in a multiplayer game:
 //
 //   [Game]
-//   KnifeTakedown=1      ; the knife's stab in the back goes by where the two stand: behind a standing enemy, near and
+//   KnifeTakedown=1      ; the knife's stab in the back goes by where the two stand: behind an enemy on its feet, near and
 //                        ; turned to it, nothing between them. On the fire key, else an ordinary stab, and alone on
 //                        ; the second fire key; the knife need not be raised first (default 0: the original's ray
 //                        ; along the aim, which looking down misses with)

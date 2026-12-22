@@ -8,7 +8,9 @@
 #include "game/controller_internal.h"
 #include "game/human.h"
 #include "game/human_controller.h"
+#include "game/human_internal.h"
 #include "game/human_movement.h"
+#include "game/improved_options.h"
 #include "game/item_defs.h"
 #include "game/items.h"
 #include "game/world.h"
@@ -102,12 +104,17 @@ bool CanBeVictim(const C_Human *attacker, const C_Human *victim)
 {
     // (Its frame off: out of the world for now.)
     if (victim == attacker || !victim->GetFrame() || !victim->GetFrame()->IsOn() || !victim->IsAlive() || !victim->GetController() || victim->IsUnconscious() ||
-        victim->IsSurrendered() || victim->GetVehicle() || victim->GetStance() != HUMAN_STANCE_STAND ||
+        victim->IsSurrendered() || victim->GetVehicle() || victim->GetStance() > HUMAN_STANCE_CROUCH ||
         victim->GetBodyClimbState() != 0 || victim->IsInWater())
         return false;
     // (A soldier in disguise is still the enemy's enemy. A neutral one the mission made hostile is only so from its side.)
     return attacker->IsHostileTo(victim) ||
            (victim->GetRole() == HUMAN_ROLE_NEUTRAL && victim->IsHostileTo(attacker));
+}
+
+bool IsLow(const C_Human *victim)
+{
+    return IsLocalGame() && improved::KnifeTakedown() && victim->GetStance() == HUMAN_STANCE_CROUCH;
 }
 
 C_Human *FindVictim(const C_Human *attacker, const S_vector &aim)

@@ -391,8 +391,8 @@ void TestVictim()
     };
     CHECK(with([](C_Human *) {}));
     CHECK(!with([](C_Human *h) { h->m_stats[STAT_HEALTH] = 0; }));
-    CHECK(!with([](C_Human *h) { State(h).stance = 1; }));
-    CHECK(!with([](C_Human *h) { State(h).stance = 2; }));
+    CHECK(with([](C_Human *h) { State(h).stance = HUMAN_STANCE_CROUCH; }));
+    CHECK(!with([](C_Human *h) { State(h).stance = HUMAN_STANCE_PRONE; }));
     CHECK(!with([](C_Human *h) { State(h).unconscious = true; }));
     CHECK(!with([](C_Human *h) { State(h).surrendered = true; }));
     CHECK(!with([](C_Human *h) { State(h).water = true; }));
@@ -416,6 +416,29 @@ void TestVictim()
     }));
     // In disguise the player is the enemy's friend; the enemy is still the player's enemy.
     CHECK(with([](C_Human *h) { State(h).friendOfPlayers = true; }));
+}
+
+// ---- done crouching: a crouching victim's, with the option, in single player
+void TestLow()
+{
+    Clear();
+    C_Human *enemy = Enemy(7, 0.0f, 1.0f);
+    CHECK(!knife_takedown::IsLow(enemy));
+    State(enemy).stance = HUMAN_STANCE_PRONE;
+    CHECK(!knife_takedown::IsLow(enemy));
+    State(enemy).stance = HUMAN_STANCE_CROUCH;
+    CHECK(knife_takedown::IsLow(enemy));
+    State(g_player).stance = HUMAN_STANCE_CROUCH;       // the attacker's own does not matter
+    CHECK(knife_takedown::IsLow(enemy));
+    State(enemy).stance = HUMAN_STANCE_STAND;
+    CHECK(!knife_takedown::IsLow(enemy));
+    State(enemy).stance = HUMAN_STANCE_CROUCH;
+    g_option = false;
+    CHECK(!knife_takedown::IsLow(enemy));
+    g_option = true;
+    g_gameRole = GAME_ROLE_SERVER;
+    CHECK(!knife_takedown::IsLow(enemy));
+    Clear();
 }
 
 void TestAttacker()
@@ -573,6 +596,7 @@ int main()
     TestPlace();
     TestChoice();
     TestVictim();
+    TestLow();
     TestAttacker();
     TestWalls();
     TestKeys();
