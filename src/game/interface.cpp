@@ -17,6 +17,8 @@
 #include "game/game.h"
 #include "game/game_internal.h"
 #include "game/human.h"
+#include "game/human_controller.h"
+#include "game/improved_options.h"
 #include "game/item_defs.h"
 #include "game/items.h"
 #include "game/pending.h"
@@ -954,6 +956,16 @@ void C_Interface::UpdateCrosshair()
     m_crosshair.Show(viewMode < 1 || viewMode > 3);
 }
 
+// (Port) Whether to say under the crosshair that the knife's takedown would work now.
+static bool CanTakeDown(const C_Human *human)
+{
+    if (!human || !improved::TakedownCue())
+        return false;
+    const C_HumanController *controller = human->GetController();
+    return controller && controller->GetType() == HUMAN_CONTROLLER_PLAYER &&
+           static_cast<const C_PlayerController *>(controller)->FindTakedownVictim() != nullptr;
+}
+
 void C_Interface::UpdatePick(int timeDelta)
 {
     UpdateCrosshair();
@@ -965,6 +977,8 @@ void C_Interface::UpdatePick(int timeDelta)
     m_pickTime = 0;
     C_Actor *picked = nullptr;
     C_Human *human = PlayerTeam()->GetActivePlayer();
+    // (Port) The knife's takedown.
+    m_crosshair.ShowTakedown(CanTakeDown(human));
     // Fix: the original went on without an active soldier.
     if (!human)
         return;

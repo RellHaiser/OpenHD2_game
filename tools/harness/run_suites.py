@@ -102,6 +102,7 @@ SUITES = [
     T("room_reverb", "room_reverb/build.bat", TMP + r"\room_reverb_test.exe"),
     T("shots", "shots/build.bat", TMP + r"\shots_test.exe"),
     T("actors", "actors/build.bat", TMP + r"\actors_test.exe", needs=("mingw",)),
+    T("knife_takedown", "knife_takedown/build.bat", TMP + r"\knife_takedown_test.exe"),
     T("physics", "physics/build.bat", TMP + r"\physics_test.exe", needs=("mingw",)),
     suite("net_quantization", "net_quantization/build.bat", "net_quantization/quant_test.exe", "run",
           ["mingw"], args=[], summary=r"(\d+) cases, (\d+) failures", timeout=600),

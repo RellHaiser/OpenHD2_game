@@ -554,6 +554,9 @@ public:
     // (The command module's combat orders to the squad.)
     void SetSquadCombatOrder(int order) { m_squadCombatOrder = order; }
 
+    // (Port) Single player with [Game] KnifeTakedown: the soldier the knife's takedown would kill now, null for none
+    // (game/knife_takedown.h; the crosshair asks too).
+    C_Human *FindTakedownVictim() const;
 private:
     // --- player_controller.cpp ---------------------------------------------------------------
     // Holds the breath (the scope steadies) or lets it go; 3.5 s at most.
@@ -575,6 +578,7 @@ private:
     // The throw being charged: released, it goes (true: the charge is going on or ended).
     bool UpdateCharge(int timeDelta);                   // 0x00542e20
     void MeleeStrike();                                 // 0x00542b80 (__fastcall)
+    void Takedown(C_Human *victim);                     // (Port) FindTakedownVictim's
     void ApplySpread(S_vector &dir);                    // 0x00545140 (DS 0x0053b090)
     void ApplyRecoil(S_vector4 &view);                  // 0x005454d0 (DS 0x0053b4d0)
     // --- player_net.cpp ----------------------------------------------------------------------

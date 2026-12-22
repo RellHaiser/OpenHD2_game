@@ -760,6 +760,8 @@ public:
     void SetTarget(C_Actor *actor, bool usable);        // 0x004a9f50
     void Update(int timeDelta);                         // 0x004aa840
     void Render();                                      // 0x004aaab0
+    // (Port) The knife's takedown would work now: its word in the name's place ([Game] TakedownCue).
+    void ShowTakedown(bool show) { m_takedownShown = show; }
 
 private:
     void SetColor(const float *color);                  // 0x004aa760
@@ -777,6 +779,9 @@ private:
     bool m_shown = false;                               // +0x35
     C_TextBox *m_name = nullptr;                        // +0x38 on "cross_name" (else the cross)
     uint8_t m_unused3C[4] = {};
+    // (Port)
+    C_TextBox *m_takedown = nullptr;                    // on the same frame
+    bool m_takedownShown = false;
 };
 
 class C_WeaponPanel {                                   // +0x107E0, 0x3C bytes ("tabl02": the hands' and the

@@ -57,6 +57,15 @@
 //                        ; below the slider's slowest, and finer than its steps
 //   ZoomMatched=1        ; through the iron sights, a scope and the binoculars the view moves across the screen as fast
 //                        ; as without (default 0: the original's fixed thirds and sixths, whatever the zoom)
+//
+// The game options change how single player plays, and nothing in a multiplayer game:
+//
+//   [Game]
+//   KnifeTakedown=1      ; the knife's stab in the back goes by where the two stand: behind a standing enemy, near and
+//                        ; turned to it, nothing between them. On the fire key, else an ordinary stab, and alone on
+//                        ; the second fire key; the knife need not be raised first (default 0: the original's ray
+//                        ; along the aim, which looking down misses with)
+//   TakedownCue=0        ; with it, no "Silent Kill" under the crosshair while it would work (default 1: shown)
 #pragma once
 
 namespace improved {
@@ -82,6 +91,9 @@ float WeaponViewFov(float fov, float aspect);
 float SightsFov(float fov);
 // Weapons are tilted out of the way through their iron sights (SightsTilt).
 bool SightsTilt();
+// Single player: the knife's takedown (KnifeTakedown; game/knife_takedown.h), and its word under the crosshair.
+bool KnifeTakedown();
+bool TakedownCue();
 bool MenuBars();
 bool CutsceneFill();
 // The menus' part of the screen, in pixels. The menu state sets it while it runs (with the screen's size; false: the
