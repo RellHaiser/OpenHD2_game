@@ -1,0 +1,109 @@
+# The CMake + Ninja build (CMakeLists.txt, CMakePresets.json) on every platform, beside build.yml, which still makes the
+# packages with the Python scripts. The Windows jobs build with both and compare the binaries: the same code and data,
+# byte for byte. When build.yml moves to CMake, this workflow goes.
+name: CMake
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cmake-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  windows:
+    name: Windows ${{ matrix.arch }} MSVC, compared with the scripts
+    runs-on: windows-2025
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: x86, vcvars: vcvars32.bat, out: msvc, suffix: ""}
+          - {arch: x64, vcvars: vcvars64.bat, out: msvc_x64, suffix: _msvc_x64}
+    env:
+      DLLTOOL: C:\Program Files\LLVM\bin\llvm-dlltool.exe
+      # (Added to every link: the PDB's name without its path, whose length would move the data behind it.)
+      LINK: /PDBALTPATH:%_PDB%
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Engine headers (SDL3, OpenAL Soft, FFmpeg)
+        shell: bash
+        run: sh tools/build/engine_headers.sh "$RUNNER_TEMP/engine-headers" >> "$GITHUB_ENV"
+      - name: CMake
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set VS=%%i
+          call "%VS%\VC\Auxiliary\Build\${{ matrix.vcvars }}" || exit /b 1
+          cmake --preset windows-${{ matrix.arch }} || exit /b 1
+          cmake --build --preset windows-${{ matrix.arch }} || exit /b 1
+      - name: The scripts
+        shell: cmd
+        run: |
+          python tools/build/build_rw_data.py --arch ${{ matrix.arch }} || exit /b 1
+          python ls3df/build.py dll --arch ${{ matrix.arch }} || exit /b 1
+          python ls3drf/build.py dll --arch ${{ matrix.arch }} || exit /b 1
+          python tools/build/build_game.py --arch ${{ matrix.arch }} || exit /b 1
+          python hd2ds_sabresquadron/build.py --arch ${{ matrix.arch }} || exit /b 1
+      - name: The same code
+        shell: cmd
+        run: |
+          set BIN=build\windows-${{ matrix.arch }}\bin
+          python tools/build/compare_builds.py ^
+            rw_data\build\${{ matrix.out }}\rw_data.dll %BIN%\rw_data.dll ^
+            ls3df\build\${{ matrix.out }}\LS3DF.dll %BIN%\LS3DF.dll ^
+            ls3drf\build\${{ matrix.out }}\LS3DRF.dll %BIN%\LS3DRF.dll ^
+            "%TEMP%\hd2_game${{ matrix.suffix }}\HD2_Port.exe" %BIN%\HD2_Port.exe ^
+            "%TEMP%\hd2ds_game${{ matrix.suffix }}\HD2DS_Port.exe" %BIN%\HD2DS_Port.exe
+
+  portable:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: Linux x86_64 Clang, os: ubuntu-24.04, preset: linux}
+          - {name: Linux x86_64 GCC, os: ubuntu-24.04, preset: linux-gcc}
+          - {name: Linux arm64 Clang, os: ubuntu-24.04-arm, preset: linux}
+          - {name: macOS arm64 Apple Clang, os: macos-15, preset: macos}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Packages
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then
+            brew install --quiet ninja libvorbis
+          else
+            sudo apt-get update -qq && sudo apt-get install -y -qq ninja-build libvorbis-dev > /dev/null
+          fi
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }}
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }}
+
+  freebsd:
+    name: FreeBSD x86_64 Clang
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build in a FreeBSD VM
+        uses: vmactions/freebsd-vm@v1
+        with:
+          usesh: true
+          prepare: pkg install -y cmake ninja python3 curl libvorbis
+          run: |
+            cmake --preset freebsd && cmake --build --preset freebsd

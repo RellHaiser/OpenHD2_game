@@ -1,0 +1,86 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": {"major": 3, "minor": 21, "patch": 0},
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {"CMAKE_BUILD_TYPE": "Release", "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"}
+    },
+    {
+      "name": "clang",
+      "hidden": true,
+      "inherits": "base",
+      "cacheVariables": {"CMAKE_CXX_COMPILER": "clang++"}
+    },
+    {
+      "name": "linux",
+      "displayName": "Linux, Clang",
+      "inherits": "clang",
+      "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux"}
+    },
+    {
+      "name": "linux-debug",
+      "displayName": "Linux, Clang, no optimisation",
+      "inherits": "linux",
+      "cacheVariables": {"CMAKE_BUILD_TYPE": "Debug"}
+    },
+    {
+      "name": "linux-gcc",
+      "displayName": "Linux, GCC",
+      "inherits": "linux",
+      "cacheVariables": {"CMAKE_CXX_COMPILER": "g++"}
+    },
+    {
+      "name": "macos",
+      "displayName": "macOS, Apple Clang",
+      "inherits": "clang",
+      "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin"}
+    },
+    {
+      "name": "freebsd",
+      "displayName": "FreeBSD, Clang",
+      "inherits": "clang",
+      "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "FreeBSD"}
+    },
+    {
+      "name": "windows",
+      "hidden": true,
+      "inherits": "base",
+      "cacheVariables": {"CMAKE_CXX_COMPILER": "cl"},
+      "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows"}
+    },
+    {
+      "name": "windows-x86",
+      "displayName": "Windows x86, MSVC (the reference)",
+      "inherits": "windows",
+      "architecture": {"value": "x86", "strategy": "external"},
+      "cacheVariables": {"HD2_POINTER_BITS": "32"}
+    },
+    {
+      "name": "windows-x86-debug",
+      "displayName": "Windows x86, MSVC, checked",
+      "inherits": "windows-x86",
+      "cacheVariables": {"CMAKE_BUILD_TYPE": "Debug"}
+    },
+    {
+      "name": "windows-x64",
+      "displayName": "Windows x64, MSVC",
+      "inherits": "windows",
+      "architecture": {"value": "x64", "strategy": "external"},
+      "cacheVariables": {"HD2_POINTER_BITS": "64"}
+    }
+  ],
+  "buildPresets": [
+    {"name": "linux", "configurePreset": "linux"},
+    {"name": "linux-debug", "configurePreset": "linux-debug"},
+    {"name": "linux-gcc", "configurePreset": "linux-gcc"},
+    {"name": "macos", "configurePreset": "macos"},
+    {"name": "freebsd", "configurePreset": "freebsd"},
+    {"name": "windows-x86", "configurePreset": "windows-x86"},
+    {"name": "windows-x86-debug", "configurePreset": "windows-x86-debug"},
+    {"name": "windows-x64", "configurePreset": "windows-x64"}
+  ]
+}

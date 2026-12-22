@@ -110,6 +110,9 @@ python build.py test     rem the tests: build\compare_*.exe
 python build.py --debug  rem a debug build
 ```
 
+`CMakeLists.txt` builds the same DLL with CMake and Ninja, and `libls3df.so` or `.dylib` on other systems. The tests and
+the checks are `build.py`'s.
+
 Intermediate files go to `%TEMP%\ls3df_build` (a synced source folder such as Google Drive or
 OneDrive locks freshly written files and breaks the compiler).
 

@@ -1,0 +1,46 @@
+# The folders of SDL3, OpenAL Soft and FFmpeg, whose headers LS3DF compiles against (it loads the libraries at run
+# time): SDL3_DIR, OPENAL_DIR and FFMPEG_DIR, given to CMake or in the environment, else deps/<name>-<x86|x64> beside
+# the checkout. When one is missing, tools/build/engine_headers.sh downloads the three, headers only, into the build
+# folder.
+if(CMAKE_SIZEOF_VOID_P EQUAL 4)
+  set(arch x86)
+else()
+  set(arch x64)
+endif()
+set(probe_SDL3 include/SDL3/SDL.h)
+set(probe_OPENAL include/AL/alext.h)
+set(probe_FFMPEG include/libavformat/avformat.h)
+set(deps_SDL3 sdl3)
+set(deps_OPENAL openal-soft)
+set(deps_FFMPEG ffmpeg)
+
+set(missing "")
+foreach(name SDL3 OPENAL FFMPEG)
+  set(${name}_DIR "$ENV{${name}_DIR}" CACHE PATH "The folder whose include/ has ${name}'s headers")
+  if(NOT ${name}_DIR AND EXISTS "${CMAKE_SOURCE_DIR}/../deps/${deps_${name}}-${arch}/${probe_${name}}")
+    get_filename_component(found "${CMAKE_SOURCE_DIR}/../deps/${deps_${name}}-${arch}" ABSOLUTE)
+    set(${name}_DIR "${found}" CACHE PATH "" FORCE)
+  endif()
+  if(NOT ${name}_DIR)
+    list(APPEND missing ${name})
+  endif()
+endforeach()
+
+if(missing AND HD2_FETCH_HEADERS)
+  # (Git for Windows brings an sh.)
+  find_program(HD2_SH sh HINTS "$ENV{ProgramFiles}/Git/bin" "$ENV{ProgramFiles}/Git/usr/bin")
+  if(NOT HD2_SH)
+    message(FATAL_ERROR "The headers of ${missing} were not found, and there is no sh to run "
+                        "tools/build/engine_headers.sh: set SDL3_DIR, OPENAL_DIR and FFMPEG_DIR.")
+  endif()
+  message(STATUS "Downloading the headers of SDL3, OpenAL Soft and FFmpeg")
+  execute_process(COMMAND "${HD2_SH}" "${CMAKE_SOURCE_DIR}/tools/build/engine_headers.sh" "${CMAKE_BINARY_DIR}/engine-headers"
+                  OUTPUT_VARIABLE folders RESULT_VARIABLE failed)
+  if(failed)
+    message(FATAL_ERROR "tools/build/engine_headers.sh failed: set SDL3_DIR, OPENAL_DIR and FFMPEG_DIR.")
+  endif()
+  foreach(name ${missing})
+    string(REGEX MATCH "${name}_DIR=([^\r\n]+)" _ "${folders}")
+    set(${name}_DIR "${CMAKE_MATCH_1}" CACHE PATH "" FORCE)
+  endforeach()
+endif()
