@@ -332,14 +332,14 @@ void TestReverb()
 
     // Outside a mission nothing happens.
     g_rays = 0;
-    room_reverb::Set(true);
+    room_reverb::Set(room_reverb::MODE_MISSING);
     CHECK(g_rays == 0 && bare->sets == 0);
     room_reverb::Stop();
 
     // Off, then on during the mission.
-    room_reverb::Start(false);
+    room_reverb::Start(room_reverb::MODE_OFF);
     CHECK(g_rays == 0 && bare->sets == 0);
-    room_reverb::Set(true);
+    room_reverb::Set(room_reverb::MODE_MISSING);
     CHECK(bare->sets > 0 && wood->sets > 0);
     CHECK(std::memcmp(own, &ownBefore, sizeof *own) == 0);
     // The engine's formulas for the values (LS3DF's SetSoundEnvironment).
@@ -362,44 +362,70 @@ void TestReverb()
 
     // Every frame the same: no work.
     const int rays = g_rays, sets = bare->sets, enums = g_enums;
-    room_reverb::Set(true);
+    room_reverb::Set(room_reverb::MODE_MISSING);
     CHECK(g_rays == rays && bare->sets == sets && g_enums == enums);
     // Off again: as the mission had it. And on once more.
-    room_reverb::Set(false);
+    room_reverb::Set(room_reverb::MODE_OFF);
     CHECK(std::memcmp(bare->params, bareBefore.params, sizeof bareBefore.params) == 0);
-    room_reverb::Set(true);
+    room_reverb::Set(room_reverb::MODE_MISSING);
     CHECK(bare->params[11] != 0);
+
+    // All rooms: the mission's own is replaced too, with nothing left of its echo; the room's own again afterwards.
+    room_reverb::Set(room_reverb::MODE_MISSING);
+    const S_Sector bareMissing = *bare;
+    for (int k = 0; k < 20; ++k)
+        own->params[k] = 1000 + k;      // (whatever the mission has)
+    const S_Sector ownSet = *own;
+    S_Sector *nowhere = AddSector(S_vector(500, 0, 500), S_vector(505, 3, 505));     // (no walls, no floor: not measured)
+    nowhere->params[11] = 7;
+    room_reverb::Set(room_reverb::MODE_ALL);
+    CHECK(std::memcmp(bare->params, bareMissing.params, sizeof bare->params) == 0);
+    for (int k = 0; k < NUM_PARAMS; ++k)
+        CHECK(k == 9 || own->params[k] == bare->params[k]);     // (the same box; 9: how long the engine fades into it)
+    CHECK(own->params[9] == 1009 && nowhere->params[11] == 7 && nowhere->sets == 0);
+    CHECK(FloatOf(own->params[0]) == 1.0f && FloatOf(own->params[8]) == 1.0f && own->params[12] == 250 && own->params[13] == 0 &&
+          own->params[14] == 250 && own->params[15] == 0 && own->params[16] == 0 && FloatOf(own->params[17]) == 0.949999988f &&
+          FloatOf(own->params[18]) == 0.210526317f && FloatOf(own->params[19]) == 0.234693885f);
+    room_reverb::Set(room_reverb::MODE_MISSING);
+    CHECK(std::memcmp(own->params, ownSet.params, sizeof own->params) == 0);
+    CHECK(std::memcmp(bare->params, bareMissing.params, sizeof bare->params) == 0);
+    room_reverb::Set(room_reverb::MODE_ALL);
+    room_reverb::Set(room_reverb::MODE_OFF);
+    CHECK(std::memcmp(own->params, ownSet.params, sizeof own->params) == 0);
+    CHECK(std::memcmp(bare->params, bareBefore.params, sizeof bare->params) == 0);
+    room_reverb::Set(room_reverb::MODE_ALL);
 
     // The mission ends, the module still updates, the next one starts on with other rooms.
     room_reverb::Stop();
     CHECK(std::memcmp(bare->params, bareBefore.params, sizeof bareBefore.params) == 0);
-    room_reverb::Set(true);
+    CHECK(std::memcmp(own->params, ownSet.params, sizeof own->params) == 0);
+    room_reverb::Set(room_reverb::MODE_MISSING);
     CHECK(bare->params[11] == 0);
     EndScene();
-    room_reverb::Set(false);
-    room_reverb::Set(true);
+    room_reverb::Set(room_reverb::MODE_OFF);
+    room_reverb::Set(room_reverb::MODE_MISSING);
     S_Sector *second = AddSector(S_vector(0, 0, 0), size);
-    room_reverb::Start(true);
+    room_reverb::Start(room_reverb::MODE_MISSING);
     CHECK(second->params[11] != 0);
     room_reverb::Stop();
     CHECK(second->params[11] == 0);
 
     // A mission that never stopped: its rooms, gone with their scene, are left alone.
-    room_reverb::Start(true);
+    room_reverb::Start(room_reverb::MODE_MISSING);
     EndScene();
     second = AddSector(S_vector(0, 0, 0), size);
-    room_reverb::Start(true);
+    room_reverb::Start(room_reverb::MODE_MISSING);
     CHECK(second->params[11] != 0);
     room_reverb::Stop();
     CHECK(second->params[11] == 0);
 
     // Without a level's collision, without a game.
     g_collisionWorld.m_mesh = nullptr;
-    room_reverb::Start(true);
+    room_reverb::Start(room_reverb::MODE_MISSING);
     CHECK(second->params[11] == 0);
     room_reverb::Stop();
     g_haveGame = false;
-    room_reverb::Start(true);
+    room_reverb::Start(room_reverb::MODE_MISSING);
     room_reverb::Stop();
     CHECK(second->params[11] == 0);
 }

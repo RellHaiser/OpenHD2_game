@@ -260,7 +260,7 @@ void C_SoundModule::StartMission(bool server)
     StopAll(true, true);
     g_soundTable.Load();
     InitSectorAcoustics();
-    room_reverb::Start(improved::RoomReverb());
+    room_reverb::Start(static_cast<room_reverb::E_Mode>(improved::RoomReverb()));
     m_listenerSector = nullptr;
     m_fadeInTime = FADE_IN_TIME;
 #ifndef HD2_DEDICATED   // no sounds on the server
@@ -429,7 +429,7 @@ void C_SoundModule::Update(int timeDelta)
         s_wallMuffling = muffling;
         m_listenerSector = nullptr;     // (the sound frames' factors are set again below)
     }
-    room_reverb::Set(improved::RoomReverb());
+    room_reverb::Set(static_cast<room_reverb::E_Mode>(improved::RoomReverb()));
 
     // Moving sound frames are checked for a sector change once a second.
     s_sectorUpdateTimer += timeDelta;

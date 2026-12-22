@@ -105,7 +105,7 @@ it on, the speaker choices turn it off, and the Windows setting leaves it to Ope
 it on when Windows says the output is headphones. `log.txt` says whether it is on.
 
 The game's own `[Sound] WallMuffling` (sounds behind walls; `docs/HD2_1.12_Improved_Fixes.md`) needs OpenAL too, and so does
-`[Sound] RoomReverb` (reverb in the rooms a mission sets none for).
+`[Sound] RoomReverb` (reverb by the rooms' size and materials).
 
 ## Video
 

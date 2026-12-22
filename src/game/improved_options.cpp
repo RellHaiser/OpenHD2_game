@@ -128,14 +128,17 @@ bool WallMuffling()
 #endif
 }
 
-bool RoomReverb()
+int RoomReverb()
 {
 #ifdef HD2_DEDICATED
-    return false;   // (no sounds on the server)
+    return 0;   // (no sounds on the server)
 #else
-    static bool on;
+    static int mode;
     static unsigned seen;
-    return Cached(on, seen, [] { return ReadOption("Sound", "RoomReverb", 0) != 0; });
+    return Cached(mode, seen, [] {
+        const int value = ReadOption("Sound", "RoomReverb", 0);
+        return value < 0 ? 0 : value > 2 ? 2 : value;
+    });
 #endif
 }
 
