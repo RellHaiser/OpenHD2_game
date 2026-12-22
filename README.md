@@ -102,7 +102,7 @@ compiled with diagnostics, then the link.
 ### CMake
 
 The whole port also builds with CMake and Ninja, on Windows, Linux, macOS and FreeBSD, and makes the same code as the
-scripts. CMake is to replace them. For example, on Linux:
+scripts above, which it is replacing. CI and the release packages use it. For example, on Linux:
 
 ```bash
 cmake --preset linux
@@ -115,15 +115,19 @@ cmake --build --preset linux
 The binaries land in `build/linux/bin`. [tools/build/README.md](tools/build/README.md) has the other presets and what
 each needs.
 
-### Toolchains and CI
+### The scripts' toolchains
 
 The build scripts share one toolchain module, `tools/build/toolchain.py`, and one data file,
 `tools/build/targets.json`, which holds every target's sources, flags and dependencies. The default is still
 the 32-bit MSVC x87 build above, with the same command lines as before. `--toolchain`
 (`msvc`, `clang-cl`, `gcc`, `clang`, `apple-clang`) and `--arch` (`x86`, `x64`, `arm64`) pick another compiler
-for `build_game.py`, `hd2ds_sabresquadron/build.py`, `build_rw_data.py` and `build_check.py`. Those builds
-only compile, for now, into a folder of their own. `.github/workflows/build.yml` runs the reference build as
-the required job, and the x64, Linux, macOS and FreeBSD compiles as jobs that may fail.
+for `build_game.py`, `hd2ds_sabresquadron/build.py`, `build_rw_data.py` and `build_check.py`. Each builds
+into a folder of its own.
+
+### CI
+
+`.github/workflows/build.yml` builds the reference as the required job, and Windows x64, Linux and FreeBSD as jobs that
+may fail. It also makes the packages, which `release.yml` publishes for a tag.
 
 ## Approach
 

@@ -1,7 +1,7 @@
 # Building the port
 
-There are two builds: CMake with Ninja, and the Python scripts it is replacing. Both make the same code. The scripts
-still make the packages that CI uploads.
+The port builds with CMake and Ninja: CI and the release packages use nothing else. The Python scripts it replaces are
+still here, and make the same code, but nothing checks that any more: a flag changed in CMake does not reach them.
 
 ## CMake
 
@@ -47,12 +47,24 @@ Options, added to the first command as `-DNAME=ON` or `-DNAME=OFF`:
 ### Keeping the reference build the same
 
 The 32-bit MSVC build must not change its code. `cmake/PlainFlags.cmake` leaves out the flags CMake adds by itself, and
-the objects link in the scripts' order. `compare_builds.py` compares two builds of a binary, section by section, and
-`.github/workflows/cmake.yml` runs it on the MSVC builds:
+the objects link in a fixed order. `compare_builds.py` compares two builds of a binary, section by section: run it on
+builds from before and after a change to the CMake files.
 
 ```bash
 python tools/build/compare_builds.py A/HD2_Port.exe B/HD2_Port.exe
 ```
+
+### Packages
+
+`package.py` gathers a build into a folder and an archive, to be copied into an installed game's folder:
+
+```bash
+python tools/build/package.py build/linux-gcc
+```
+
+It makes `build/linux-gcc/package/hd2-port-linux-x64.tar.gz`, or `hd2-port-windows-x86.7z` from `build/windows-x86`.
+`--bundle DIR` adds the libraries that `linux_bundle.sh` or `windows_bundle.py` gathered (SDL3, FFmpeg, and OpenAL Soft
+on Windows).
 
 ## The scripts
 
@@ -76,9 +88,8 @@ These scripts use the toolchain module:
 
 `ls3df/build.py` and `ls3drf/build.py` keep their own toolchain code for now. `targets.json` lists both
 as external libraries: their import libraries and how they are built. Their `gcc` target builds the
-POSIX shared library; the CI's Ubuntu, macOS and FreeBSD jobs run it, with the SDL3, OpenAL Soft and
-FFmpeg headers that `engine_headers.sh` fetches (the versions the Windows build ships; headers only,
-since the engine loads those libraries at run time).
+POSIX shared library, with the SDL3, OpenAL Soft and FFmpeg headers that `engine_headers.sh` fetches (the
+versions the Windows build ships; headers only, since the engine loads those libraries at run time).
 
 ### Using them
 
@@ -132,15 +143,19 @@ compare them.
 
 ## CI
 
-`.github/workflows/build.yml` runs these jobs. None of them needs game files. The harness suites run apart, in
-`tests.yml` ([tools/harness](../harness/README.md)), and the CMake build in `cmake.yml`.
+`.github/workflows/build.yml` builds everything with the CMake presets, and `release.yml` runs it for a tag. None of its
+jobs needs game files.
 
-| Job | Runner | What it does |
-|---|---|---|
-| Windows x86 MSVC (required) | `windows-2025` | Builds rw_data.dll (compile and link), compiles the game and the dedicated server, and runs the compile check. |
-| Windows x64 MSVC | `windows-2025` | rw_data, game and server with `--arch x64`. Compile only, may fail. |
-| Ubuntu x86_64 GCC and Clang, Ubuntu arm64 GCC, macOS arm64 Apple Clang | `ubuntu-24.04`, `ubuntu-24.04-arm`, `macos-15` | Syntax check, then rw_data, game and server. Compile only, may fail. |
-| FreeBSD x86_64 Clang | `vmactions/freebsd-vm` on `ubuntu-24.04` | The same four steps in a FreeBSD VM. Compile only, may fail. |
+| Job | Preset | Also | Package |
+|---|---|---|---|
+| Windows x86 MSVC (required) | `windows-x86` | rw_data's tests, the compile check | `hd2-port-windows-x86.7z` |
+| Windows x64 MSVC | `windows-x64` | rw_data's tests, the engine layouts, the management protocol | |
+| Ubuntu GCC, x86_64 and arm64 | `linux-gcc` | rw_data's tests, the crash report, the management protocol | `hd2-port-linux-<arch>.tar.gz` |
+| Ubuntu Clang, x86_64 and arm64 | `linux` | the same | |
+| FreeBSD x86_64 Clang, in a VM | `freebsd` | the same | `hd2-port-server-freebsd-x64.tar.gz` |
 
-The game and the server are compiled there but not linked (`--compile-only`): their link needs the engines'
-shared libraries with rw_data and Vorbis resolved, which CI does not build yet.
+Only the Windows x86 job must pass for a release: another one that fails leaves its package out.
+
+- `macos.yml` builds the `macos` preset, on `main` and by hand (Actions, macOS, Run workflow). macOS is not supported
+  yet, and GitHub often has no Mac free.
+- `tests.yml` runs the harness suites ([tools/harness](../harness/README.md)).
