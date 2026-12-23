@@ -57,13 +57,16 @@ jobs:
     runs-on: windows-2025
     needs: ffmpeg-win32
     timeout-minutes: 60
-    continue-on-error: ${{ matrix.arch != 'x86' }}
+    continue-on-error: ${{ matrix.preset != 'windows-x86' }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {name: Windows x86 MSVC (reference), arch: x86, vcvars: vcvars32.bat}
-          - {name: Windows x64 MSVC, arch: x64, vcvars: vcvars64.bat}
+          - {name: Windows x86 MSVC (reference), preset: windows-x86, vcvars: vcvars32.bat}
+          - {name: Windows x64 MSVC, preset: windows-x64, vcvars: vcvars64.bat}
+          # (Experimental: tools/build/README.md, Clang on Windows.)
+          - {name: Windows x86 Clang, preset: windows-x86-clang, vcvars: vcvars32.bat, clang: true}
+          - {name: Windows x64 Clang, preset: windows-x64-clang, vcvars: vcvars64.bat, clang: true}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -82,34 +85,45 @@ jobs:
         run: |
           for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set VS=%%i
           call "%VS%\VC\Auxiliary\Build\${{ matrix.vcvars }}" || exit /b 1
-          cmake --preset windows-${{ matrix.arch }} || exit /b 1
-          cmake --build --preset windows-${{ matrix.arch }} || exit /b 1
+          rem Visual Studio's own Clang: its C++ library refuses the runner's older LLVM.
+          if "${{ matrix.clang }}"=="true" set "PATH=%VS%\VC\Tools\Llvm\x64\bin;%PATH%"
+          cmake --preset ${{ matrix.preset }} || exit /b 1
+          cmake --build --preset ${{ matrix.preset }} || exit /b 1
       - name: Tests
         if: ${{ !cancelled() }}
-        run: ctest --preset windows-${{ matrix.arch }}
+        run: ctest --preset ${{ matrix.preset }}
       - name: The game's engine mirror against the engines' layouts (x86 and x64)
-        if: ${{ !cancelled() && matrix.arch == 'x64' }}
+        if: ${{ !cancelled() && matrix.preset == 'windows-x64' }}
         run: python tools/checks/engine_layout.py
       # The Windows release: HD2_Port.exe, LS3DF.dll and rw_data.dll with their PDBs, and the DLLs LS3DF's optional
       # backends load (SDL3, OpenAL Soft, FFmpeg) with their licences.
       - name: FFmpeg x86 DLLs
-        if: ${{ matrix.arch == 'x86' }}
+        if: ${{ matrix.preset == 'windows-x86' }}
         uses: actions/download-artifact@v4
         with:
           name: ffmpeg-win32
           path: ${{ runner.temp }}/ffmpeg-win32
       - name: SDL3, OpenAL Soft and FFmpeg to bring along
-        if: ${{ matrix.arch == 'x86' }}
+        if: ${{ matrix.preset == 'windows-x86' }}
         run: python tools/build/windows_bundle.py --ffmpeg "${{ runner.temp }}\ffmpeg-win32" "${{ runner.temp }}\bundle"
       - name: Package
-        if: ${{ matrix.arch == 'x86' }}
+        if: ${{ matrix.preset == 'windows-x86' }}
         run: python tools/build/package.py build/windows-x86 --bundle "${{ runner.temp }}\bundle"
       - name: Upload the package
-        if: ${{ matrix.arch == 'x86' }}
+        if: ${{ matrix.preset == 'windows-x86' }}
         uses: actions/upload-artifact@v4
         with:
           name: hd2-port-windows-x86
           path: build/windows-x86/package/*.7z
+          if-no-files-found: error
+          retention-days: 14
+      # Clang's, to try in the game. (Not named hd2-port-*: release.yml publishes those.)
+      - name: Upload the Clang build
+        if: ${{ matrix.preset == 'windows-x86-clang' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-windows-x86-clang
+          path: build/windows-x86-clang/bin
           if-no-files-found: error
           retention-days: 14
 

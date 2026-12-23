@@ -11,6 +11,15 @@ function(hd2_compile_flags target)
     if(CMAKE_SIZEOF_VOID_P EQUAL 4)
       target_compile_options(${target} PRIVATE /arch:IA32)       # x87 floats: the game's math depends on them
     endif()
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+      # clang-cl. Signed overflow wraps and null checks stay, as with MSVC. (Like MSVC it never optimises on aliasing.)
+      # i686: /arch:IA32 alone is an i386, without the instructions atomics need.
+      target_compile_options(${target} PRIVATE -fwrapv -fno-delete-null-pointer-checks -Wno-invalid-offsetof
+                             -Wno-inconsistent-missing-override)
+      if(CMAKE_SIZEOF_VOID_P EQUAL 4)
+        target_compile_options(${target} PRIVATE /clang:-march=i686)
+      endif()
+    endif()
     # (Debug's checked iterators change sizes, which the layout assertions see: off.)
     target_compile_options(${target} PRIVATE $<IF:$<CONFIG:Debug>,/Od;/RTC1;/D_ITERATOR_DEBUG_LEVEL=0,/O2;/GS->)
   else()

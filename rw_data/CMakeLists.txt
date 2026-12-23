@@ -30,6 +30,11 @@ target_compile_definitions(rw_data PRIVATE RW_DATA_BUILD _CRT_SECURE_NO_WARNINGS
 
 if(MSVC)
   target_compile_options(rw_data PRIVATE /EHsc /W3 $<IF:$<CONFIG:Debug>,/Od,/O2> /Z7)
+  if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    # clang-cl: what MSVC does by itself. (i686: /arch:IA32 alone is an i386, without the instructions atomics need.)
+    target_compile_options(rw_data PRIVATE -fwrapv -fno-delete-null-pointer-checks
+                           $<$<EQUAL:${CMAKE_SIZEOF_VOID_P},4>:/clang:-march=i686>)
+  endif()
   # The original's exports and ordinals (and the port's own, dtaModsMounted).
   set(def "${CMAKE_CURRENT_SOURCE_DIR}/rw_data.def")
   if(CMAKE_SIZEOF_VOID_P EQUAL 4)
