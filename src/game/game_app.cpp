@@ -18,6 +18,7 @@
 #include "game/game.h"
 #include "game/game_internal.h"
 #include "game/game_menu.h"
+#include "game/improved_options.h"
 #include "game/pending.h"
 #include "game/port_texts.h"
 #include "game/profile.h"
@@ -227,6 +228,9 @@ bool C_GameApp::StartIntro()                            // 0x006c0fc0 (DS 0x0070
     if (StartFromCommandLine())
         return false;
 #ifndef HD2_DEDICATED   // DS 0x00706bb0: no movie
+    // (Port: the menu at once, as after the last movie.)
+    if (improved::SkipIntro())
+        return StartStep(nullptr, 0);
     auto *movie = new C_MovieState();
     m_state = movie;
     movie->Play("Logo1.bik", 1);

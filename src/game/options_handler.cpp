@@ -809,6 +809,7 @@ const S_PortLabel PORT_LABELS[] = {
     {"Game", "TakedownCue", 24097, "TAKEDOWN CUE"},
     {"Game", "CarryBodies", 24098, "CARRY BODIES IN CO-OP"},
     {"Game", "CoopDisguise", 24099, "DISGUISE IN CO-OP"},
+    {"Game", "SkipIntro", 24108, "SKIP INTRO MOVIES"},
     {"Graphics", "TrilinearFiltering", 24077, "TRILINEAR FILTERING"},
     {"Graphics", "TrueColorTextures", 24078, "32-BIT IMAGE TEXTURES"},
     {"Graphics", "TrueColorLightmaps", 24079, "32-BIT LIGHTMAPS"},
@@ -1448,7 +1449,7 @@ void C_OptionsHandler::BuildPageRows(S_ScreenDesc *desc, const S_PortTemplates &
                 {"Mouse/SensitivityPercent", "Mouse/FullTurns", "Mouse/ZoomMatched"}, t, false);
     AddPageRows(desc, 0xA00000, "gameoptions", GAME_ROWS, "PO", {"subtitles", "parental lock"},
                 {"Fixes/Simulation", "Game/KnifeTakedown", "Game/TakedownCue", "Game/CarryBodies",
-                 "Game/CoopDisguise"}, t, true);
+                 "Game/CoopDisguise", "Game/SkipIntro"}, t, true);
 }
 
 void C_OptionsHandler::AddSliderBoxes(S_ScreenDesc *desc, const S_PortTemplates &t)
