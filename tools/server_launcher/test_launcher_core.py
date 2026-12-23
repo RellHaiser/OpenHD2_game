@@ -90,6 +90,33 @@ class ConfigFormat(unittest.TestCase):
         lines = core.format_config(c).splitlines()
         self.assertEqual(lines[-4:], ["spawnonstart 1", 'rpctoken "abc"', "dedicated 1", "server"])
 
+    def test_port_settings(self):
+        """The port's settings: written only when set, on or off, before the keywords not known."""
+        c, unknown = core.parse_config("compass 1\nspawnonstart 1\nCarryBodies 0\nknifetakedowns x\n")
+        self.assertEqual(unknown, ["spawnonstart"])
+        self.assertEqual((c.compass, c.knifetakedowns, c.carrybodies, c.coopdisguise), (True, None, False, None))
+        lines = core.format_config(c).splitlines()
+        self.assertEqual(lines[-6:], ["teamlives 1", "compass 1", "carrybodies 0", "spawnonstart 1", "dedicated 1",
+                                      "server"])
+        c.extra = []
+        self.assertEqual(core.parse_config(core.format_config(c)), (c, []))
+
+    def test_start_config(self):
+        """The original servers get a copy without the port's settings; the config itself keeps them."""
+        port, datadisk = core.KIND_BY_KEY["port"], core.KIND_BY_KEY["datadisk"]
+        with tempfile.TemporaryDirectory() as d:
+            c = core.default_config()
+            self.assertEqual(core.start_config(d, "a.cfg", c, datadisk), "a.cfg")
+            c.compass = False
+            core.write_config(c, core.config_path(d, "a.cfg"))
+            self.assertEqual(core.start_config(d, "a.cfg", c, port), "a.cfg")
+            self.assertFalse(os.path.exists(os.path.join(d, core.CONFIG_DIR, core.ORIGINALS_DIR)))
+            self.assertEqual(core.start_config(d, "a.cfg", c, datadisk), "ForOriginals\\a.cfg")
+            copy, _ = core.read_config(os.path.join(d, core.CONFIG_DIR, core.ORIGINALS_DIR, "a.cfg"))
+            self.assertEqual(copy, core.default_config())
+            self.assertEqual(core.read_config(core.config_path(d, "a.cfg"))[0], c)
+            self.assertEqual(core.list_configs(d), ["a.cfg"])
+
     def test_scan_int(self):
         self.assertEqual(core.scan_int("010"), 8)
         self.assertEqual(core.scan_int(" -5 x"), -5)
