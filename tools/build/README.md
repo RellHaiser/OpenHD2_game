@@ -96,6 +96,11 @@ What was compared without the game's files (2026-12-23, Clang 22.1 against MSVC 
 - **The arithmetic the game's code is made of** (`tools/tests/compiler_floats.cpp`), at the 24-bit x87 precision the
   game sets: the same bits, but for the three exceptions below. The 64-bit builds' are the same without exception.
 
+- **The files:** the same exports and ordinals. The executables import the engine and rw_data by name, where MSVC's
+  import by number. Windows XP has not been tried.
+- **Tests that need no game:** `ctest`, the crash report's test (`tools/harness/script_module/crash_test.cpp`) and the
+  sound, window, level-of-detail and other tests of LS3DF have the same results.
+
 The exceptions:
 
 - An integer beyond 2^24 turned into a float: MSVC rounds it to a float first, Clang only with the next operation. The
