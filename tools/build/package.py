@@ -3,7 +3,7 @@
 
 Usage: python tools/build/package.py BUILD [--bundle DIR] [--server-only] [--out DIR]
 
-    BUILD       a CMake build folder with everything built: build/windows-x86-clang, build/linux-gcc...
+    BUILD       a CMake build folder with everything built: build/windows-x86-clang, build/linux...
     --bundle DIR  libraries to bring along (below).
     --server-only  the dedicated server alone (OpenHD2DS, libls3drf.so, librw_data.so): the systems where only the
                 server has been tried (FreeBSD). The folder and tarball are OpenHD2-server-<os>-<arch>.
