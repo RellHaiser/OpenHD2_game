@@ -53,6 +53,10 @@ def main():
     ap.add_argument("--compile", action="store_true", help="with Apple's compiler too")
     args = ap.parse_args()
     failed = 0
+    if args.compile and subprocess.run(["xcrun", "-sdk", "macosx", "--find", "metal"], capture_output=True).returncode:
+        print("no Metal compiler here (Xcode's; from Xcode 26 on: xcodebuild -downloadComponent MetalToolchain): NOT COMPILED")
+        args.compile = False
+        failed += 1
     if not shaders.stamped(shaders.MSL_KEPT, shaders.shader_sources_hash()):
         print("the kept MSL is not of the shader sources in the tree: build with spirv-cross installed (ls3df/tools/shaders.py)")
         failed += 1
