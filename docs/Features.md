@@ -104,7 +104,7 @@ Unless a table says otherwise, a setting is off by default, and off is how the o
 | Color key mipmaps | `[Graphics] ColorKeyMipmaps` | With the one above: less shimmer on distant leaves |
 | Trilinear filtering | `[Graphics] TrilinearFiltering` | No visible steps between a texture's sizes |
 | 32-bit image textures, 32-bit lightmaps | `[Graphics] TrueColorTextures`, `TrueColorLightmaps` | Full colour depth |
-| 32-bit, half-size and compressed textures | `[Display] TrueColorTextures`, `HalfSizeTextures`, `CompressedTextures` | The texture choices of the original's set-up |
+| 32-bit, half-size and compressed textures | `[Display] TrueColorTextures`, `HalfSizeTextures`, `CompressedTextures` | The texture choices of the original's set-up. Compressed ones are on by default |
 
 ### Advanced
 
@@ -125,7 +125,7 @@ Unless a table says otherwise, a setting is off by default, and off is how the o
 
 | Setting | Key | What it does |
 |---|---|---|
-| Speakers | `[Sound] Speakers` | With headphones, OpenAL places sounds around, above and below you (HRTF) |
+| Speakers | `[Sound] Speakers` | Headphones, stereo, quad, 5.1 or, by default, as set in Windows. With headphones, OpenAL places sounds around, above and below you (HRTF) |
 | Walls muffle sounds | `[Sound] WallMuffling` | Sounds behind walls and closed doors are quieter and duller. What the AI hears is unchanged |
 | Room reverb | `[Sound] RoomReverb` | Rooms get a reverb by their size and material: where the mission has none, or everywhere |
 | Sound off | `[Sound] Disabled` | No sound at all |
