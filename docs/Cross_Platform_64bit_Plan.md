@@ -739,6 +739,10 @@ notarisation.)*
 each library of an unsigned download as it is loaded, so the engine loads the sound's and the videos' before its window. Open: an Intel
 Mac, network games with a Mac, and the rest of the list above.)*
 
+*(2026-12-23, Metal: the MSL shaders are made from the SPIR-V by spirv-cross (`ls3df/tools/shaders.py`) and kept in the tree
+(`gfx/sdlgpu/msl`), and `[Render] SDLGPU=1`, or METAL in the Setup menu, draws with them; OpenGL stays the default. `macos.yml`
+compiles them and starts the game with them where the runner's GPU allows. Open: the game's picture with Metal on a Mac.)*
+
 ## Verification
 
 1. **32-bit reference.** Every change keeps the 32-bit Windows build passing the differential tests

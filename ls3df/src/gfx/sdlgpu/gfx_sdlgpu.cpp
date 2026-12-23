@@ -46,6 +46,20 @@ constexpr int kNextFrameSlot = 4;
 // shadow map, the scene's depth); the reflection's target, one sample a pixel (LS3DF.ini WaterReflections).
 enum E_pass { PASS_FRAME, PASS_DEPTH, PASS_REFLECTION };
 
+// A shader in each format it was built in (sdlgpu_shaders.h; a format left out has no bytes): DXIL for Direct3D 12,
+// SPIR-V for Vulkan, MSL for Metal. SHADER_CODE(kPresentVS): that shader's.
+struct S_shaderCode {
+    struct S_format {
+        SDL_GPUShaderFormat format;
+        const uint8_t *code;
+        size_t size;
+    } formats[3];
+};
+#define SHADER_CODE(name)                                                                                              \
+    S_shaderCode{{{SDL_GPU_SHADERFORMAT_DXIL, name##Dxil, name##DxilSize},                                             \
+                  {SDL_GPU_SHADERFORMAT_SPIRV, name##Spirv, name##SpirvSize},                                          \
+                  {SDL_GPU_SHADERFORMAT_MSL, name##Msl, name##MslSize}}}
+
 SDL_GPUBlendFactor Blend(DWORD d3d)
 {
     switch (d3d) {
@@ -128,6 +142,8 @@ public:
             formats |= SDL_GPU_SHADERFORMAT_DXIL;
         if (kFixedFunctionVSSpirvSize > 1)
             formats |= SDL_GPU_SHADERFORMAT_SPIRV;
+        if (kFixedFunctionVSMslSize > 1)
+            formats |= SDL_GPU_SHADERFORMAT_MSL;
         const char *driver = Enhancements().sdlGpuDriver[0] ? Enhancements().sdlGpuDriver : nullptr;
         gpu = api.SDL_CreateGPUDevice(formats, Enhancements().sdlGpuDebug, driver);
         if (!gpu && Enhancements().sdlGpuDebug) {
@@ -157,55 +173,47 @@ public:
             ownWindow = false;
             return false;
         }
-        const bool dxil = (api.SDL_GetGPUShaderFormats(gpu) & SDL_GPU_SHADERFORMAT_DXIL) != 0;
-        auto shader = [&](const uint8_t *dxilCode, size_t dxilSize, const uint8_t *spirvCode, size_t spirvSize,
-                          const char *entry, SDL_GPUShaderStage stage, Uint32 samplerCount, Uint32 uniformBuffers = 1) {
+        const SDL_GPUShaderFormat offered = api.SDL_GetGPUShaderFormats(gpu);
+        auto shader = [&](const S_shaderCode &code, const char *entry, SDL_GPUShaderStage stage, Uint32 samplerCount,
+                          Uint32 uniformBuffers = 1) {
             SDL_GPUShaderCreateInfo info = {};
-            info.code = dxil ? dxilCode : spirvCode;
-            info.code_size = dxil ? dxilSize : spirvSize;
+            for (const S_shaderCode::S_format &f : code.formats) {
+                if (!(offered & f.format) || f.size <= 1)
+                    continue;
+                info.code = f.code;
+                info.code_size = f.size;
+                info.format = f.format;
+                break;
+            }
             info.entrypoint = entry;
-            info.format = dxil ? SDL_GPU_SHADERFORMAT_DXIL : SDL_GPU_SHADERFORMAT_SPIRV;
             info.stage = stage;
             info.num_samplers = samplerCount;
             info.num_uniform_buffers = uniformBuffers;
             return api.SDL_CreateGPUShader(gpu, &info);
         };
-        vertexShader = shader(kFixedFunctionVSDxil, kFixedFunctionVSDxilSize, kFixedFunctionVSSpirv,
-                              kFixedFunctionVSSpirvSize, "VSMain", SDL_GPU_SHADERSTAGE_VERTEX, 0);
-        pixelShader = shader(kFixedFunctionPSDxil, kFixedFunctionPSDxilSize, kFixedFunctionPSSpirv,
-                             kFixedFunctionPSSpirvSize, "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 3);
-        presentVS = shader(kPresentVSDxil, kPresentVSDxilSize, kPresentVSSpirv, kPresentVSSpirvSize, "VSMain",
-                           SDL_GPU_SHADERSTAGE_VERTEX, 0, 0);
-        presentPS = shader(kPresentPSDxil, kPresentPSDxilSize, kPresentPSSpirv, kPresentPSSpirvSize, "PSMain",
-                           SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 0);
+        vertexShader = shader(SHADER_CODE(kFixedFunctionVS), "VSMain", SDL_GPU_SHADERSTAGE_VERTEX, 0);
+        pixelShader = shader(SHADER_CODE(kFixedFunctionPS), "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 3);
+        presentVS = shader(SHADER_CODE(kPresentVS), "VSMain", SDL_GPU_SHADERSTAGE_VERTEX, 0, 0);
+        presentPS = shader(SHADER_CODE(kPresentPS), "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 0);
         if (Enhancements().occlusion) {
-            occlusionVS = shader(kOcclusionVSDxil, kOcclusionVSDxilSize, kOcclusionVSSpirv, kOcclusionVSSpirvSize, "VSMain",
-                                 SDL_GPU_SHADERSTAGE_VERTEX, 0, 0);
-            occlusionPS[0] = shader(kOcclusionPSDxil, kOcclusionPSDxilSize, kOcclusionPSSpirv, kOcclusionPSSpirvSize, "PSOcclusion",
-                                    SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 1);
-            occlusionPS[1] = shader(kOcclusionBlurPSDxil, kOcclusionBlurPSDxilSize, kOcclusionBlurPSSpirv, kOcclusionBlurPSSpirvSize, "PSBlur",
-                                    SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 1);
-            occlusionPS[2] = shader(kOcclusionApplyPSDxil, kOcclusionApplyPSDxilSize, kOcclusionApplyPSSpirv, kOcclusionApplyPSSpirvSize, "PSApply",
-                                    SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 1);
+            occlusionVS = shader(SHADER_CODE(kOcclusionVS), "VSMain", SDL_GPU_SHADERSTAGE_VERTEX, 0, 0);
+            occlusionPS[0] = shader(SHADER_CODE(kOcclusionPS), "PSOcclusion", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 1);
+            occlusionPS[1] = shader(SHADER_CODE(kOcclusionBlurPS), "PSBlur", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 1);
+            occlusionPS[2] = shader(SHADER_CODE(kOcclusionApplyPS), "PSApply", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 1);
             if (!occlusionVS || !occlusionPS[0] || !occlusionPS[1] || !occlusionPS[2])
                 EnhancementLog("LS3DF.ini AmbientOcclusion: the shaders do not load (%s), drawing without", api.SDL_GetError());
         }
         if (SceneScaleWanted()) {
-            resampleVS = shader(kResampleVSDxil, kResampleVSDxilSize, kResampleVSSpirv, kResampleVSSpirvSize, "VSMain",
-                                SDL_GPU_SHADERSTAGE_VERTEX, 0, 0);
-            resamplePS = shader(kResamplePSDxil, kResamplePSDxilSize, kResamplePSSpirv, kResamplePSSpirvSize, "PSMain",
-                                SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 1);
+            resampleVS = shader(SHADER_CODE(kResampleVS), "VSMain", SDL_GPU_SHADERSTAGE_VERTEX, 0, 0);
+            resamplePS = shader(SHADER_CODE(kResamplePS), "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 1);
             if (!resampleVS || !resamplePS)
                 EnhancementLog("LS3DF.ini RenderScale, Sharpening, Bloom, ToneCurve: the shaders do not load (%s), drawing without",
                                api.SDL_GetError());
         }
         if (BloomWanted()) {
-            bloomVS = shader(kBloomVSDxil, kBloomVSDxilSize, kBloomVSSpirv, kBloomVSSpirvSize, "VSMain",
-                             SDL_GPU_SHADERSTAGE_VERTEX, 0, 0);
-            bloomPS[0] = shader(kBloomDownPSDxil, kBloomDownPSDxilSize, kBloomDownPSSpirv, kBloomDownPSSpirvSize, "PSDown",
-                                SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 1);
-            bloomPS[1] = shader(kBloomUpPSDxil, kBloomUpPSDxilSize, kBloomUpPSSpirv, kBloomUpPSSpirvSize, "PSUp",
-                                SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 1);
+            bloomVS = shader(SHADER_CODE(kBloomVS), "VSMain", SDL_GPU_SHADERSTAGE_VERTEX, 0, 0);
+            bloomPS[0] = shader(SHADER_CODE(kBloomDownPS), "PSDown", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 1);
+            bloomPS[1] = shader(SHADER_CODE(kBloomUpPS), "PSUp", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 1);
             if (!bloomVS || !bloomPS[0] || !bloomPS[1])
                 EnhancementLog("LS3DF.ini Bloom: the shaders do not load (%s), drawing without", api.SDL_GetError());
         }

@@ -131,5 +131,5 @@ builds it for ARM64.
 ### Phase 5: other systems
 
 Linux, then macOS, each as both amd64 and ARM64 builds: SDL_GPU on Vulkan (Linux) and Metal (macOS),
-OpenGL 3.3 on both. Metal is not there yet: it needs the shaders in its own language, so macOS draws with OpenGL.
+OpenGL 3.3 on both (the default). Metal has not drawn the game on a Mac yet.
 How far each system is: [the plan for the whole repository](../../docs/Cross_Platform_64bit_Plan.md).

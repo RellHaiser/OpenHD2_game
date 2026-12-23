@@ -83,8 +83,11 @@ jobs:
           path: build/macos-${{ matrix.arch }}/package/*.tar.gz
           if-no-files-found: error
           retention-days: 14
-      - name: The package's libraries load, and the server and the game start
+      - name: The package's libraries load, and the server and the game (OpenGL, Metal) start
         run: python tools/checks/macos_package.py build/macos-${{ matrix.arch }}/package/OpenHD2-macos-${{ matrix.arch }}
       - name: The engines' classes are laid out as on x86_64
         if: ${{ !cancelled() && matrix.arch == 'arm64' }}
         run: python tools/checks/macos_layout.py build/macos-arm64
+      - name: The shaders for Metal compile
+        if: ${{ !cancelled() }}
+        run: python tools/checks/metal_shaders.py --compile

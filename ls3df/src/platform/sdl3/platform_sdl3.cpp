@@ -148,7 +148,7 @@ public:
 #if LS3D_PORTABLE
         if (openGl && !OpenGl33(window)) {
             // The portable builds have no Direct3D 8 to fall back on: SDL_GPU draws instead (Vulkan;
-            // Direct3D 12 on Windows), in a window made again without OpenGL.
+            // Direct3D 12 on Windows, Metal on macOS), in a window made again without OpenGL.
             if (window)
                 api.SDL_DestroyWindow(window);
             S_enhancements options = Enhancements();
