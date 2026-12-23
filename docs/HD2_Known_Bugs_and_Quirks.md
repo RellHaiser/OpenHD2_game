@@ -4,7 +4,7 @@ As of 10 December 2026.
 
 ## Scope and classification
 
-This is the list of bugs and oddities in the Sabre Squadron game client that a modernization pass could fix, drawn from the port as of commit `423c027c`. The port's main branch keeps the original's behaviour, bugs included, so most items below are in both the original and the port; fixes are meant for a separate branch or repository.
+This is the list of bugs and oddities in the Sabre Squadron game client that a modernization pass could fix, drawn from the port as of commit `423c027c`. The port's main branch keeps the original's behaviour, bugs included, so most items below are in both the original and the port; fixes are meant for a separate branch or repository. *(The list was made in the decompilation, [HD2_SabreSquadron](https://github.com/RellHaiser/HD2_SabreSquadron), which "main" and "this repository" mean here. OpenHD2 fixes many of them: [the fixes](HD2_1.12_Improved_Fixes.md).)*
 
 **What was reviewed.** The original is `HD2_SabreSquadron.exe` v1.12 (2,277,376 bytes as shipped, SHA-1 `a29293e0…b020`, 18 October 2004), read through its unpacked copy `HD2_SabreSquadron_unpacked.exe`. The port builds it as `OpenHD2.exe` from `src/` without `HD2_DEDICATED`, against the engine port `LS3DF.dll`. It is runnable and has been played through several missions and in multiplayer; 10,777 of the original's functions are ported and no live game logic is known to be missing.
 

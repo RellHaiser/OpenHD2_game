@@ -4,7 +4,7 @@ As of 10 December 2026.
 
 ## Scope and classification
 
-This is the list of bugs and oddities in the Sabre Squadron dedicated server that a modernization pass could fix, drawn from the port as of commit `f847a5ff` (Server review part 4a). The port reproduces the original's behaviour by design, so most items below are present in both the original and the port. Fixes are meant for a separate branch or repository; this repository's main branch keeps the original's behaviour, bugs included.
+This is the list of bugs and oddities in the Sabre Squadron dedicated server that a modernization pass could fix, drawn from the port as of commit `f847a5ff` (Server review part 4a). The port reproduces the original's behaviour by design, so most items below are present in both the original and the port. Fixes are meant for a separate branch or repository; this repository's main branch keeps the original's behaviour, bugs included. *(The list was made in the decompilation, [HD2_SabreSquadron](https://github.com/RellHaiser/HD2_SabreSquadron), which "main" and "this repository" mean here. OpenHD2 fixes many of them: [the fixes](HD2_1.12_Improved_Fixes.md).)*
 
 **What was reviewed.** The original is `HD2DS_SabreSquadron.exe` v1.12 (5,214,242 bytes, SHA-1 `8974c911…b4c9`, built 18 October 2004). The port builds it as `OpenHD2DS.exe` from the game's shared `src/` with `HD2_DEDICATED` defined, the stand-ins in `hd2ds_sabresquadron/src/*_ds.cpp`, and the server engine `LS3DRF.dll` from `ls3drf/`. About 89% of the server's own game functions are ported.
 

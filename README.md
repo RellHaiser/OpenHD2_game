@@ -48,7 +48,8 @@ repository builds on it with improvements and new features, most of them optiona
 
 - **Modern renderers:** Direct3D 12, Vulkan and OpenGL, with sun shadows, water reflections, ambient occlusion and more.
 - **Made for today's screens:** real widescreen, a field-of-view setting and any resolution.
-- **Quick to react:** a low latency mode shows your input sooner. Measured on a fast PC: 6 ms from input to screen instead of 24.
+- **Quick to react:** a low latency mode shows your input sooner. On a fast PC the screen shows it 6 to 7 ms after the game reads it,
+  instead of 24 to 26.
 - **64-bit and Linux:** native builds, with the settings in the game's own menu.
 - **Better sound:** 3D sound for headphones, walls that muffle, and rooms that echo.
 - **Fuller co-op:** the host can allow what only single player had: carrying bodies, and uniforms as a disguise. Knife takedowns
@@ -94,9 +95,10 @@ repository builds on it with improvements and new features, most of them optiona
 
 OpenGL is the default. The renderer can be changed in the game's Setup menu, with the other settings.
 
-**macOS** has test packages for Apple silicon and Intel Macs, with macOS 11 or later: `test-macos-arm64` and `test-macos-x64` in the
-[macOS builds](https://github.com/RellHaiser/OpenHD2_game/actions/workflows/macos.yml) (needs a GitHub account). They start on a Mac,
-but have not been played yet. They are not signed by an Apple developer: `README-port.txt` in them says how to allow them.
+**macOS** has test packages for Apple silicon and Intel Macs, with macOS 11 or later. Open the newest run with a green tick in the
+[macOS builds](https://github.com/RellHaiser/OpenHD2_game/actions/workflows/macos.yml) and take `test-macos-arm64` or `test-macos-x64`
+under Artifacts (it needs a GitHub account, and they are kept for 14 days). They start on a Mac without the game's files, but have not
+been played yet. They are not signed by an Apple developer: `README-port.txt` in them says how to allow them.
 
 ## Mods
 

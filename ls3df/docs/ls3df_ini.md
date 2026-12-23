@@ -205,8 +205,9 @@ MSAA and most of the options above on. About 1,900 frames for each row; the medi
 
 - The input's time is the game's own (`[Diagnostics] Events`), the screen's is PresentMon's, frame by frame on the same clock. The
   mouse's own delay, the monitor's, and the time a movement waits for the next frame's input (5 ms on average) are not in it.
-- What is left with `LowLatency` is the frame's own work on the CPU and the GPU. No frame waited in a queue, and `PresentMode=immediate`
-  gave the same times as `vsync`: the game is held at 100 frames a second, below the monitor's rate.
+- What is left with `LowLatency` is the frame's own work on the CPU and the GPU: no frame waited in a queue. With `LowLatency` on,
+  `PresentMode=immediate` gave the same times as `vsync` on Direct3D 12 and Vulkan (not tried on OpenGL): the game is held at 100 frames a
+  second, below the monitor's rate.
 - Not measured this way: a window, where the desktop's compositor comes between the game and the screen, and other PCs.
 
 ## Diagnostics
