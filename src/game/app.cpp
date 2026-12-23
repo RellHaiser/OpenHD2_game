@@ -25,6 +25,7 @@
 #include "game/game.h"
 #include "game/human.h"
 #include "game/human_anim_tables.h"
+#include "game/improved_options.h"
 #include "game/module.h"
 #include "game/pending.h"
 #include "game/profile.h"
@@ -807,7 +808,13 @@ int RunGame()
     diag::S_hitchConfig hitches;
     if (diag::Enabled() && diag::ConfiguredHitches(&hitches)) {
         hitches.captures = 0;       // (the engine's recorder asks for captures)
-        diag::StartHitches(hitches, "game", diag::EV_LOOP_BEGIN, "HD2_hitches.jsonl", "\"loop_floor_ms\":10");
+        char metadata[40];
+#ifdef HD2_DEDICATED
+        std::snprintf(metadata, sizeof metadata, "\"maxfreq\":%d", g_netMaxFreq);
+#else
+        std::snprintf(metadata, sizeof metadata, "\"loop_floor_ms\":%.3f", 1000.0 / improved::FrameLimit());
+#endif
+        diag::StartHitches(hitches, "game", diag::EV_LOOP_BEGIN, "HD2_hitches.jsonl", metadata);
     }
     uint32_t iteration = 0;
 #ifndef HD2_DEDICATED
@@ -859,7 +866,7 @@ int RunGame()
             pollInput();
 
         diag::Mark(diag::EV_FRAME_FLOOR_BEGIN);
-        int timeDelta = static_cast<int>(LimitFrameTime(10000, 100));
+        int timeDelta = static_cast<int>(LimitFrameTime(static_cast<uint32_t>(1000000 / improved::FrameLimit()), 100));
         diag::Mark(diag::EV_FRAME_FLOOR_END, 0, static_cast<uint32_t>(timeDelta));
         if (lateRender)
             pollInput();

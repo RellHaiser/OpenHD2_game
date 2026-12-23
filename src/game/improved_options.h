@@ -38,6 +38,7 @@
 //   SightsTilt=1         ; through iron sights the weapon is tilted a little (3 degrees), the muzzle up, about the tip
 //                        ; of its front sight: the rear sight and the receiver drop out of the way, the tip stays
 //                        ; where the shots go (default 0: the original's aligned sights)
+//   FrameLimit=144       ; the most frames a second, 40 - 240 (default 100: the original's)
 //
 // The sound options change only what this machine plays, not what the AI hears:
 //
@@ -114,6 +115,8 @@ bool Compass();
 // The game starts in the main menu, without the logos and the intro (SkipIntro). Asked once, at the start: not cached.
 bool SkipIntro();
 bool MenuBars();
+// The most frames a second (FrameLimit).
+int FrameLimit();
 bool CutsceneFill();
 // The menus' part of the screen, in pixels. The menu state sets it while it runs (with the screen's size; false: the
 // whole screen again): with MenuBars on a screen wider than 4:3, a 4:3 band in the middle as tall as the screen.

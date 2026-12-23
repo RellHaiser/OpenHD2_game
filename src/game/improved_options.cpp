@@ -19,6 +19,10 @@ namespace improved {
 
 namespace {
 
+// (The original's limit; the highest: a frame of 4 ms, the shortest that was tested.)
+constexpr int FRAME_LIMIT_DEFAULT = 100;
+[[maybe_unused]] constexpr int FRAME_LIMIT_MIN = 40, FRAME_LIMIT_MAX = 240;
+
 // The port's settings file: settings.ini, or HD2_Improved.ini in the executable's folder until the game's first run has
 // taken it in (ls3d::platform::SettingsPath). The dedicated server keeps to its HD2_Improved.ini: its folder may be a
 // client's, and its [Fixes] are the server's rule, not a player's choice.
@@ -285,6 +289,19 @@ bool Compass()
 bool SkipIntro()
 {
     return ReadOption("Game", "SkipIntro", 0) != 0;
+}
+
+int FrameLimit()
+{
+#ifdef HD2_DEDICATED
+    return FRAME_LIMIT_DEFAULT;   // (not asked: the server's limit is its maxfreq)
+#else
+    static int limit;
+    static unsigned seen;
+    return Cached(limit, seen, [] {
+        return std::clamp(ReadOption("Graphics", "FrameLimit", FRAME_LIMIT_DEFAULT), FRAME_LIMIT_MIN, FRAME_LIMIT_MAX);
+    });
+#endif
 }
 
 bool MenuBars()
