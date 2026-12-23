@@ -27,6 +27,7 @@ constexpr int MAX_MISSIONS = 99;                        // (saved games' names: 
 constexpr int MAX_ITEM_COUNT = 9999;
 // The description's task list: its heading ("Mission Objectives:") and at most this many lines.
 constexpr int TEXT_OBJECTIVES = 4504, MAX_TASKS = 5;
+constexpr int CAMOUFLAGES = 2;
 // The equipment screens: with the mission's items, or with what the squad brought back.
 constexpr int EQUIPMENT_FULL = C_CampaignScreen::KIND_EQUIPMENT,
               EQUIPMENT_CHANGE = C_CampaignScreen::KIND_EQUIPMENT_CHANGE;
@@ -179,6 +180,9 @@ private:
     bool ReadOperation(const C_XmlNode *node, S_CampaignPack &pack);
     bool ReadMission(const C_XmlNode *node, S_PackMission &mission);
     bool ReadEquipment(const C_XmlNode *node, S_PackMission &mission);
+    // An item and its count (`known`: the element's attributes). False: neither good, noted.
+    bool ReadItem(const C_XmlNode *node, const char *known, S_CampaignItem &item);
+    void ReadKit(const C_XmlNode *node, S_PackMission &mission);
     void ReadNumberedTexts(const char *language);
     // Attributes that are not among `known` ("a b c "), and elements nobody reads, are only noted: a slip of the pen.
     void CheckAttributes(const C_XmlNode *node, const char *known);
@@ -281,6 +285,55 @@ void C_PacksReader::ReadNumberedTexts(const char *language)
     }
 }
 
+bool C_PacksReader::ReadItem(const C_XmlNode *node, const char *known, S_CampaignItem &item)
+{
+    CheckAttributes(node, known);
+    const char *id = node->GetAttribute("item_id"), *count = node->GetAttribute("item_num");
+    item.itemId = id ? std::atoi(id) : -1;
+    item.count = count ? std::atoi(count) : 1;
+    item.ammo = -1;
+    item.ammunition = node->IsNamed("AMMO");
+    if (id && std::isdigit(static_cast<unsigned char>(*id)) && item.count >= 1 && item.count <= MAX_ITEM_COUNT)
+        return true;
+    Note(std::string("an ") + node->GetName().c_str() + " without a good item_id and item_num is left out.");
+    return false;
+}
+
+void C_PacksReader::ReadKit(const C_XmlNode *node, S_PackMission &mission)
+{
+    CheckAttributes(node, "head uniform hands long_gun backpack ");
+    S_PackKit kit;
+    const auto place = [this, node](const char *name, int &type) {
+        const char *value = node->GetAttribute(name);
+        if (!value)
+            return;
+        if (std::isdigit(static_cast<unsigned char>(*value)))
+            type = std::atoi(value);
+        else
+            Note(std::string("KIT ") + name + "=\"" + value + "\" is not an item's number.");
+    };
+    place("head", kit.head);
+    place("uniform", kit.uniform);
+    place("hands", kit.hands);
+    place("long_gun", kit.longGun);
+    place("backpack", kit.backpack);
+    for (int i = 0; i < node->NumChildren(); ++i) {
+        const C_XmlNode *child = node->GetChild(i);
+        if (!child->IsNamed("ITEM") && !child->IsNamed("AMMO")) {
+            NoteElement(child, node);
+            continue;
+        }
+        S_CampaignItem item = {};
+        if (!ReadItem(child, "item_id item_num in ", item))
+            continue;
+        const char *in = child->GetAttribute("in");
+        if (in && std::strcmp(in, "belt") != 0 && std::strcmp(in, "backpack") != 0)
+            Note(std::string("in=\"") + in + "\" is neither \"belt\" nor \"backpack\".");
+        (in && std::strcmp(in, "backpack") == 0 ? kit.backpackItems : kit.belt).push_back(item);
+    }
+    mission.kits.push_back(std::move(kit));
+}
+
 bool C_PacksReader::ReadEquipment(const C_XmlNode *node, S_PackMission &mission)
 {
     CheckAttributes(node, "kind ");
@@ -292,30 +345,29 @@ bool C_PacksReader::ReadEquipment(const C_XmlNode *node, S_PackMission &mission)
         return Fail(std::string("EQUIPMENT kind=\"") + kind + "\" is neither \"full\" nor \"change\".");
     for (int i = 0; i < node->NumChildren(); ++i) {
         const C_XmlNode *child = node->GetChild(i);
-        const bool ammunition = child->IsNamed("AMMO");
-        if (!ammunition && !child->IsNamed("ITEM")) {
+        if (child->IsNamed("KIT")) {
+            ReadKit(child, mission);
+            continue;
+        }
+        const bool required = child->IsNamed("REQUIRED");
+        if (!required && !child->IsNamed("ITEM") && !child->IsNamed("AMMO")) {
             NoteElement(child, node);
             continue;
         }
-        CheckAttributes(child, "item_id item_num ");
-        const char *id = child->GetAttribute("item_id"), *count = child->GetAttribute("item_num");
         S_CampaignItem item = {};
-        item.itemId = id ? std::atoi(id) : -1;
-        item.count = count ? std::atoi(count) : 1;
-        item.ammo = -1;
-        item.ammunition = ammunition;
-        if (!id || !std::isdigit(static_cast<unsigned char>(*id)) || item.count < 1 || item.count > MAX_ITEM_COUNT) {
-            Note(std::string("an ") + child->GetName().c_str() + " without a good item_id and item_num is left out.");
+        if (!ReadItem(child, "item_id item_num ", item))
             continue;
-        }
-        mission.items.push_back(item);
+        if (required)
+            mission.required.emplace_back(item.itemId, item.count);
+        else
+            mission.items.push_back(item);
     }
     return true;
 }
 
 bool C_PacksReader::ReadMission(const C_XmlNode *node, S_PackMission &mission)
 {
-    CheckAttributes(node, "dir name title date image briefing movie squad ");
+    CheckAttributes(node, "dir name title date image briefing movie squad solo hidden cold camouflage ");
     const char *directory = node->GetAttribute("dir");
     if (!directory || !*directory)
         return Fail("a MISSION has no dir.");
@@ -336,6 +388,17 @@ bool C_PacksReader::ReadMission(const C_XmlNode *node, S_PackMission &mission)
     mission.briefing = File(node, "briefing");
     mission.movie = File(node, "movie");
     mission.changeSquad = IsSet(node, "squad");
+    mission.solo = IsSet(node, "solo");
+    mission.hidden = IsSet(node, "hidden");
+    if (node->GetAttribute("cold"))
+        mission.cold = IsSet(node, "cold");
+    if (const char *camouflage = node->GetAttribute("camouflage")) {
+        const int number = std::atoi(camouflage);
+        if (std::isdigit(static_cast<unsigned char>(*camouflage)) && number <= CAMOUFLAGES)
+            mission.camouflage = number;
+        else
+            Note(std::string("camouflage=\"") + camouflage + "\" is none of 0, 1 and 2.");
+    }
 
     std::string description, loading;
     std::vector<std::string> tasks;
@@ -363,6 +426,9 @@ bool C_PacksReader::ReadMission(const C_XmlNode *node, S_PackMission &mission)
     }
     if (mission.objectives.empty())
         Note(std::string("mission ") + directory + " has no OBJECTIVE: it cannot be won.");
+    // (He is picked when leaving the equipment screen.)
+    if (mission.solo && !mission.equipment && !m_pack->standalone)
+        Note(std::string("mission ") + directory + " is solo without EQUIPMENT: in the campaign the whole squad goes.");
 
     mission.name = AddText(name);
     mission.loading = AddText(loading.empty() ? description : loading);
@@ -381,13 +447,20 @@ bool C_PacksReader::ReadMission(const C_XmlNode *node, S_PackMission &mission)
 
 bool C_PacksReader::ReadOperation(const C_XmlNode *node, S_CampaignPack &pack)
 {
-    CheckAttributes(node, "name intro ");
+    CheckAttributes(node, "name intro end_image ");
     S_PackOperation operation;
     const std::string name = AttributeText(node, "name");
     operation.name = name.empty() ? pack.name : AddText(name);
     operation.intro = File(node, "intro");
+    operation.endImage = File(node, "end_image");
+    operation.end = !operation.endImage.IsEmpty();
     for (int i = 0; i < node->NumChildren(); ++i) {
         const C_XmlNode *child = node->GetChild(i);
+        if (child->IsNamed("END_TEXT")) {
+            operation.end = true;
+            operation.endText = AddText(Text(child->GetText().c_str()));
+            continue;
+        }
         if (!child->IsNamed("MISSION")) {
             NoteElement(child, node);
             continue;

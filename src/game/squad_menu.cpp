@@ -119,10 +119,7 @@ bool C_SquadMenu::IsOneSoldier()
         return true;
     if (mode->singleMission != 1)
         return false;
-    C_Campaign *campaign = g_gameProfile.m_campaign;
-    const int current = campaign->GetCurrentIndex();
-    const int mission = campaign->GetMissionNumber(current);
-    return current == 0 && (mission == 2 || mission == 15);
+    return g_gameProfile.m_campaign->IsSoloMission();
 }
 
 bool C_SquadMenu::OnStart(void *)

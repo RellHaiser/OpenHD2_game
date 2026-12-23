@@ -4,6 +4,7 @@
 #pragma once
 
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include "common/c_str.h"
@@ -14,6 +15,12 @@
 struct S_PackObjective {
     int text = -1;
     bool bonus = false;
+};
+
+// What one soldier gets by the automatic equipping (-1: nothing; the items not checked: C_EquipmentMenu::SetupKits).
+struct S_PackKit {
+    int head = -1, uniform = -1, hands = -1, longGun = -1, backpack = -1;
+    std::vector<S_CampaignItem> belt, backpackItems;
 };
 
 struct S_PackMission {
@@ -28,12 +35,21 @@ struct S_PackMission {
     // The equipment screen's kind (0: none) and items.
     int equipment = 0;
     std::vector<S_CampaignItem> items;
+    std::vector<std::pair<int, int>> required;          // what the squad must carry: (type, count)
+    std::vector<S_PackKit> kits;                        // one a soldier (none: made of the store's items)
     std::vector<S_PackObjective> objectives;
+    bool solo = false;                                  // one soldier goes
+    bool hidden = false;                                // not among the missions to play on their own
+    int cold = -1;                                      // the soldiers' breath seen (-1: by the folder's name)
+    int camouflage = -1;                                // their painted faces: 0 none, 1, 2 (-1: by the folder's name)
 };
 
 struct S_PackOperation {
     int name = -1;
     C_str intro;                                        // a video before it (empty: none)
+    bool end = false;                                   // the screen after its last mission: a picture and a text
+    C_str endImage;                                     // (empty: the screen's own)
+    int endText = -1;                                   // (-1: the operation's name)
     std::vector<S_PackMission> missions;
 };
 

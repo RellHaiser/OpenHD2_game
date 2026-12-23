@@ -125,11 +125,16 @@ public:
 
     S_MissionItems *GetRecord(int index) const { return m_records[index]; }
     int GetFirstRecord(int campaign, int operation) const { return m_first[operation + campaign * CAMPAIGN_STRIDE]; }
-    // The current campaign's record of a mission (its number; none past the records).
+    // The current campaign's record of a mission (its number; none past the records, a custom campaign's an empty one).
     S_MissionItems *GetMissionRecord(int mission) const;   // 0x0067e620
 
 private:
     int m_first[MAX_OPERATIONS];                        // +0x000 (-1)
     S_MissionItems *m_records[MAX_RECORDS] = {};        // +0x0C8
     int m_campaign = 0;                                 // +0x2A8
+    // A folder's campaign's (what it requires; its kits: C_EquipmentMenu::SetupKits), all of its missions; the empty
+    // one. (Not the original's.)
+    std::vector<S_MissionItems> m_packRecords;
+    mutable S_MissionItems m_none;
+    bool m_custom = false;
 };

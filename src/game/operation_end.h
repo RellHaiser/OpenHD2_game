@@ -38,6 +38,7 @@ public:
     bool OnInput(float *held, float *pressed) override; // 0x44 0x0068c070 (DS 0x006c9a60)
 
     // The row of the campaign played (the first two campaigns' operations 0 .. 7; else the first).
+    // (Port) A custom campaign's: the first's screen, a folder's text, else the operation's name.
     static const S_OperationEnd *GetOperationEnd();     // 0x0068c000
     // The model's file of it (0x0068c0c0, inline).
     static const char *GetModelFile() { return GetOperationEnd()->model; }
@@ -46,4 +47,6 @@ private:
     // The title (its style, the text, the colour), the bar's "Press space to continue ...", the
     // history (the colour) where the model has their frames. True.
     bool DescribeScreen(S_ScreenDesc *desc, I3D_frame *model);   // 0x0068c3e0
+    // (Port) A folder's campaign's picture of the operation over the screen's photo.
+    void AddPicture(I3D_frame *model);
 };

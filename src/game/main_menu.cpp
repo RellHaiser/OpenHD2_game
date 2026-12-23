@@ -1537,9 +1537,15 @@ void C_MainMenu::ShowCustomScreen(uint32_t screen)
         if (count <= 0)
             continue;
         const int first = campaign->GetFirstMissionIndex(c);
+        const size_t heading = lines.size();
         lines.push_back({CampaignName(c), -1});
-        for (int m = 0; m < count; ++m)
-            lines.push_back({g_texts.Get(campaign->GetMissionId(c, m)), first + m});
+        for (int m = 0; m < count; ++m) {
+            const S_PackMission *mission = campaign->GetPackMission(c, m);
+            if (!mission || !mission->hidden)
+                lines.push_back({g_texts.Get(campaign->GetMissionId(c, m)), first + m});
+        }
+        if (lines.size() == heading + 1)
+            lines.pop_back();
     }
     FillLines(base | CUSTOM_LIST, lines);
     if (!lines.empty())

@@ -3,6 +3,8 @@
   <TEXT>Two nights and a day behind the lines in Libya, and a landing to prepare in Sicily.</TEXT>
 
   <OPERATION name="LIBYA">
+    <!-- The screen after its last mission. -->
+    <END_TEXT>The bomber's crew is on its way to Cairo, and the tanks from the canyon will not be missed by anyone but Rommel. The squad has a week to sleep. Then somebody will ask who of them can swim.</END_TEXT>
     <MISSION dir="Libye1" name="LIBYA - THE PRISONERS" title="The Prisoners" image="Libye1.bmp"
              date="Darnis Zarine - 11 October 1942 - 05:11">
       <TEXT>The crew of a bomber is held in the town. Get in, open the prison, and be gone before the guard changes.</TEXT>
@@ -62,6 +64,16 @@
         <ITEM item_id="53" item_num="2"/>
         <ITEM item_id="54" item_num="8"/>
         <ITEM item_id="123" item_num="8"/>
+        <ITEM item_id="228" item_num="4"/>
+        <!-- Dynamite, one for each gun: handed out, and not left behind. -->
+        <REQUIRED item_id="68" item_num="3"/>
+        <!-- What "Recommended selection" gives: two men a Sten and bandages, two a Thompson and a first aid kit. -->
+        <KIT uniform="123" hands="21" backpack="228">
+          <AMMO item_id="21" item_num="7"/> <ITEM item_id="54" item_num="2"/>
+        </KIT>
+        <KIT uniform="123" hands="20" backpack="228">
+          <AMMO item_id="20" item_num="6"/> <ITEM item_id="53"/>
+        </KIT>
       </EQUIPMENT>
     </MISSION>
   </OPERATION>

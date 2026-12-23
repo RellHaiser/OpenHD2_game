@@ -68,6 +68,14 @@ too; it has no name, so its file's name is shown.
 
 `name`, and `intro`: a video before it. The player picks a new squad for every operation.
 
+An operation can end with a screen, after its last mission's debriefing. It has one when at least one of these is there:
+
+- `END_TEXT`, a tag in `OPERATION`: its text, room for about 600 letters (left out: the operation's name).
+- `end_image`: the photo on it, any `.bmp` about 1.46 times as wide as high (the place for it is 403 x 277 at 1024 x 768);
+  it is only the photo, not a whole screen like a mission's picture. Left out: the training's.
+
+Its heading, "CAMPAIGN COMPLETED", is the game's own for every operation.
+
 ### MISSION
 
 | Attribute | |
@@ -80,6 +88,13 @@ too; it has no name, so its file's name is shown.
 | `briefing` | A video before the equipment; a single mission has it too. |
 | `movie` | A video right before the mission; not in a single mission. |
 | `squad` | `1`: the squad's screen before the mission, to replace the dead (not an operation's first mission). |
+| `solo` | `1`: one man goes; the player picks him when leaving the equipment screen. In a campaign it needs `EQUIPMENT`: without that screen the whole squad goes. |
+| `hidden` | `1`: not in **CUSTOM MISSIONS**. |
+| `cold` | `1`: breath can be seen, `0`: not. |
+| `camouflage` | The paint on the squad's faces: `0` none, `1` or `2` the game's two sets. |
+
+`cold` and `camouflage` left out: by the first letters of the mission's folder, as the game does for its own (`Arctic`,
+`Norway`, ...).
 
 In it:
 
@@ -91,6 +106,30 @@ In it:
   `kind`) offers the items in it; in a later mission the squad also keeps what it carries. `kind="change"` offers what the squad brought back from the mission before; items in it
   only count when the mission is played on its own.
 - `ITEM` and `AMMO`: `item_id` and `item_num` (left out: 1). `AMMO` is ammunition for the weapon `item_id`.
+- `REQUIRED`, in `EQUIPMENT`: `item_id` and `item_num` of what the mission cannot be done without. The squad is given it, from
+  outside the store too, the screen lists it, and is not left without it. In a solo mission one man gets it all, and he has to
+  be the one who goes, or be relieved of it. Ask for no more than one man can carry: in Lone Wolf there is only one.
+- `KIT`, in `EQUIPMENT`: what `RECOMMENDED SELECTION` gives a soldier. Up to four are used, one for each soldier; with fewer it
+  starts again from the first. Who gets which is the game's choice: a kit with a rifle goes to a good shot, a heavy one to a
+  strong man. **Without any the game makes them up from the store**: a rifle or a submachine gun, its ammunition, a
+  uniform and what else there is of use.
+
+```xml
+<EQUIPMENT>
+  <ITEM item_id="21" item_num="4"/>  <AMMO item_id="21" item_num="86"/>
+  <REQUIRED item_id="68" item_num="3"/>
+  <KIT uniform="123" hands="21" backpack="228">
+    <AMMO item_id="21" item_num="7"/>
+    <ITEM item_id="54" item_num="2" in="backpack"/>
+  </KIT>
+</EQUIPMENT>
+```
+
+`KIT` has `head`, `uniform`, `hands`, `long_gun` (on the shoulder) and `backpack`, each an item's number, and in it `ITEM`
+and `AMMO` with `in="belt"` (as if left out) or `in="backpack"`. Give all kits of a mission the same uniform: a
+uniform does not always go to the man who gets the rest of its kit. What the store does not have is replaced by something like
+it, or left out. A soldier who joins the squad in a later mission (`squad="1"`) comes with his kit, whatever the store has; without a
+`KIT` he takes his from the store.
 
 At most 99 missions.
 
@@ -118,11 +157,12 @@ menu's background with the photo on it, at about 12, 100 to 438, 370. Take one o
 ## Saved games
 
 They go by the `id`. New missions at the end keep them valid; missions put in between, or in another order, do not, nor
-do videos, equipment or squad screens (`squad`) added to a mission or taken out. Texts and pictures can change at any time, and
+do videos, equipment or squad screens (`squad`) added to a mission or taken out. An operation's end screen can be added later.
+Texts, pictures, kits and required items can change at any time, and
 other campaigns can come and go. See
 [HD2_Hardcoded_Game_Data.md](HD2_Hardcoded_Game_Data.md), section "Two campaigns are assumed in places".
 
 ## Not yet
 
-- A picture and text at an operation's end; recommended and required equipment.
+- How strongly footprints show (by the first letters of the mission's folder only), and a mission without the wheels' dust.
 - Folders inside `.dta` files.

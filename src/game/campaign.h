@@ -242,6 +242,7 @@ protected:
 // A campaign file's root (vtable 0x00815b60, type 1; 0x24 bytes): the operations, videos and
 // screens of the campaign.
 struct S_CampaignPack;
+struct S_PackMission;
 
 class C_CampaignRoot : public C_CampaignContainer {
 public:
@@ -440,6 +441,12 @@ public:
     C_str GetKey(int campaign) const;
     // The folder a campaign was read from: its name, picture, modes ... (null: one of the .gdt files').
     const S_CampaignPack *GetPack(int campaign) const;
+    // A mission of a folder's campaign as its file has it (null: another campaign's, none); the current one.
+    const S_PackMission *GetPackMission(int campaign, int missionNumber);
+    const S_PackMission *GetCurrentPackMission() { return GetPackMission(m_current, GetMissionNumber(m_current)); }
+    // One soldier plays the current mission: the first campaign's missions 2 and 15 (a test of both the squad's and the
+    // equipment screen in the original), a folder's campaign's that says so.
+    bool IsSoloMission();
     // The index of the custom campaign `key` (-1: not installed, or without missions).
     int FindKey(const char *key);
     // Number of the current mission in campaign `campaign` (-1: none).

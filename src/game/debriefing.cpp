@@ -275,7 +275,8 @@ void C_DebriefingMenu::AwardMedal(S_SoldierProfile *profile, S_SquadSoldier *sol
         if (due)
             medal = 5;
     }
-    if (operation != 2 && !profile->HasUnknown28(4)) {
+    // (The first campaign's desert. Fix: not a custom campaign's third operation too.)
+    if ((operation != 2 || !campaign->GetKey(current).IsEmpty()) && !profile->HasUnknown28(4)) {
         bool due = false;
         switch (profile->unknown3C) {
         case 5: due = RankAtLeast(profile, 3); break;
@@ -306,7 +307,8 @@ void C_DebriefingMenu::ApplyResults()
         const int next = profile->unknown24 + 1;
         if (next < RANKS && g_rankExperience[profile->unknown24] < profile->unknown38)
             soldier->unknown34 = next;
-        if (mission > 0)
+        // (None for the tutorial, nor Sabre Squadron's first mission; a custom campaign's first is one like the others.)
+        if (mission > 0 || (mission == 0 && !campaign->GetKey(campaign->GetCurrentIndex()).IsEmpty()))
             AwardMedal(profile, soldier);
     }
 }

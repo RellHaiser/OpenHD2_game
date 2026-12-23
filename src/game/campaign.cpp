@@ -1012,6 +1012,8 @@ C_CampaignRoot *C_Campaign::MakePackCampaign(const S_CampaignPack &pack)
             operation->AddChild(mission);
             first = false;
         }
+        if (source.end)
+            addScreen(operation, 6);
         root->AddChild(operation);
     }
     addVideo(root, pack.outro, false);
@@ -1303,6 +1305,24 @@ const S_CampaignPack *C_Campaign::GetPack(int campaign) const
     return campaign >= 0 && campaign < GetCount() ? m_campaigns[campaign]->m_pack : nullptr;
 }
 
+const S_PackMission *C_Campaign::GetPackMission(int campaign, int missionNumber)
+{
+    const S_CampaignPack *pack = GetPack(campaign);
+    int operation = 0;
+    int mission = 0;
+    if (!pack || !FindMission(campaign, missionNumber, &operation, &mission))
+        return nullptr;
+    return &pack->operations[static_cast<size_t>(operation)].missions[static_cast<size_t>(mission)];
+}
+
+bool C_Campaign::IsSoloMission()
+{
+    if (const S_PackMission *mission = GetCurrentPackMission())
+        return mission->solo;
+    const int number = GetMissionNumber(m_current);
+    return m_current == 0 && (number == 2 || number == 15);
+}
+
 int C_Campaign::FindKey(const char *key)
 {
     if (!key || !*key)
@@ -1476,9 +1496,9 @@ bool C_Campaign::SetupSingleMission(int campaign, int missionNumber)   // 0x006b
     auto *screen = new C_CampaignScreen();
     screen->m_kind = 2;
     m_singleMission.AddChild(screen);
-    // (The number is a mission of the game's own; a folder's campaign has the screen if the mission has.)
+    // (The number is a mission of the game's own; a custom campaign's has the screen if it has it in the campaign.)
     bool equipment = missionNumber != MISSION_WITHOUT_EQUIPMENT;
-    if (GetPack(campaign)) {
+    if (!GetKey(campaign).IsEmpty()) {
         equipment = false;
         for (int i = 0; i < source->GetChildCount(); ++i) {
             C_CampaignNode *child = source->GetChild(i);

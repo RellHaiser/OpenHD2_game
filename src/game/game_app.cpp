@@ -7,6 +7,7 @@
 
 #include "common/chunk.h"
 #include "game/campaign.h"
+#include "game/campaign_pack.h"
 #include "game/console.h"
 #include "game/debriefing.h"
 #include "game/equipment_screen.h"
@@ -317,6 +318,12 @@ bool C_GameApp::StartStep(C_CampaignNode *step, int /*unused*/)   // 0x006c1210 
         delete m_state;
         // Dropped: the copy protection sent a campaign whose check failed back to its start
         // (from its third mission on: the campaign files again, the squad's items gone).
+        // (The equipment screen says who goes. A folder's campaign can have a mission without one, after a solo one's.)
+        const S_PackMission *mission = g_campaign->GetCurrentPackMission();
+        if (mission && !mission->equipment) {
+            for (S_SquadSoldier *soldier : g_missionSquad->states)
+                soldier->deployed = true;
+        }
         auto *game = new C_game();
         m_state = game;
         return game->Start(g_campaign->GetCurrentMission());
