@@ -97,6 +97,7 @@ inline const S_Text kTexts[] = {
     {24093, {"RAUMHALL", "ECHO DES PIECES", "RIVERBERO STANZE", "ECO DE SALAS", "OZV\314NA M\315STNOST\315"}},
     {24094, {"FEHLENDE ERG\304NZEN", "AJOUTER SI ABSENT", "AGGIUNGI MANCANTI", "A\321ADIR SI FALTA", "DOPLNIT CHYB\314J\315C\315"}},
     {24095, {"ALLE ERSETZEN", "TOUT REMPLACER", "SOSTITUISCI TUTTI", "REEMPLAZAR TODO", "NAHRADIT V\212E"}},
+    {24100, {"Die Kampagne dieses Spielstands ist nicht installiert.", "La campagne de cette sauvegarde n'est pas install\351e.", "La campagna di questo salvataggio non \350 installata.", "La campa\361a de esta partida guardada no est\341 instalada.", "Kampa\362 t\351to ulo\236en\351 hry nen\355 nainstalov\341na."}},
 };
 
 // The text of `id` in the game's language `language` (a folder of Text: case ignored); none: nullptr.

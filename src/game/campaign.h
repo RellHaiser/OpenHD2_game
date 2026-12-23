@@ -247,6 +247,12 @@ public:
     bool Save(C_chunk &chunk) override;                 // 0x006be590
     bool LoadProgress(C_chunk &chunk) override;         // 0x006bfc90
     bool SaveProgress(C_chunk &chunk) override;         // 0x006bfb30 (DS 0x00705150)
+
+private:
+    friend class C_Campaign;
+
+    // What the campaign is known by outside the game's run (C_Campaign::GetKey; not the original's).
+    C_str m_key;
 };
 
 // An operation (vtable 0x00815b94, type 2; 0x28 bytes): its missions, videos and screens.
@@ -377,6 +383,8 @@ class C_Campaign final {
 public:
     // The version the .gdt files must have to load completely (else their definitions).
     static constexpr int VERSION = 2;
+    // The game's own campaigns (H&D2, Sabre Squadron): the first files.
+    static constexpr int STOCK_COUNT = 2;
 
     C_Campaign() = default;                             // (inline in C_GameProfile's constructor)
     ~C_Campaign();                                      // 0x006b6420
@@ -386,6 +394,9 @@ public:
     // The progress (chunks 0x50 .. 0x54).
     virtual bool LoadGame(C_chunk &chunk);              // 0x00 0x006bff30
     virtual bool SaveGame(C_chunk &chunk);              // 0x04 0x006c02f0
+
+    // The index of the campaign played in a saved game's campaign part (-1: none; the chunk is read on).
+    static int ReadSavedIndex(C_chunk &chunk);
 
     // GameData\Gamedata%02d.gdt, from 00 on until one does not open.
     bool LoadFiles();                                   // 0x006bb860
@@ -414,6 +425,11 @@ public:
     int GetCurrentIndex() const { return m_current; }   // +0xE8 the campaign played
     void SetCurrentIndex(int index) { m_current = index; }
     int GetCount() const { return static_cast<int>(m_campaigns.size()); }
+    // A custom campaign's key: small letters and digits, in its saved games, their names and the player's progress (its
+    // index changes with the campaigns installed). Empty: one of the game's own, known by its index, or none.
+    C_str GetKey(int campaign) const;
+    // The index of the custom campaign `key` (-1: not installed, or without missions).
+    int FindKey(const char *key);
     // Number of the current mission in campaign `campaign` (-1: none).
     int GetMissionNumber(int campaign);                 // 0x006b91e0
     int GetOperationIndex(int campaign);                // 0x006b92b0
@@ -425,6 +441,9 @@ public:
     // an index (false: none).
     int GetFirstMissionIndex(int campaign);
     bool FindMissionIndex(int index, int *campaign, int *missionNumber);
+    // The number saved games and the player's save slots keep of a mission: its index; a custom campaign's its number in
+    // the campaign (whatever else is installed).
+    int GetSavedNumber(int campaign, int missionNumber);
     int CountOperationMissions(int campaign, int operation);   // 0x006b93c0
     int GetOperationId(int campaign, int operation);    // 0x006b8f60
     const C_str &GetOperationName(int campaign, int operation);   // 0x006b8fa0
@@ -444,6 +463,9 @@ private:
     // Mission number `missionNumber` of campaign `campaign` <-> operation / mission index.
     bool FindMission(int campaign, int missionNumber, int *operation, int *mission);   // 0x006b8980
     bool GetMissionNumberOf(int campaign, int *number, int operation, int mission);   // 0x006b88f0
+    // Whether a saved game of the campaign played has `campaign`'s progress: a custom campaign's has its own, the
+    // game's own campaigns' has theirs (as the original's, by their places).
+    bool IsSavedWithCurrent(int campaign) const;
     // The campaign the flow walks (single mission: m_singleMission).
     C_CampaignContainer *GetFlowNode();
     // Appends the equipment of missions `mission` down to 0 of `operation` to `screen`.

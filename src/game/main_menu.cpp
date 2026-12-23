@@ -997,11 +997,12 @@ void C_MainMenu::ShowSaveSlot(int mission)
             return;
     }
     bool resumable = false;
-    if (slot >= 0) {
+    int campaign = 0, number = 0;
+    if (slot >= 0 && g_gameProfile.m_campaign->FindMissionIndex(mission, &campaign, &number)) {
         const C_PlayerProfile *player = g_gameProfile.GetPlayerProfile();
-        m_saveName = player->GetSaveSlotFile(slot);
-        const int saved = player->GetSaveSlotMission(slot);
-        resumable = saved != -1 && mission == saved;
+        m_saveName = player->GetSaveSlotFile(campaign, slot);
+        const int saved = player->GetSaveSlotMission(campaign, slot);
+        resumable = saved != -1 && g_gameProfile.m_campaign->GetSavedNumber(campaign, number) == saved;
     }
     PostTo(MISSIONS_LOAD_LAST, resumable ? CONTROL_MSG_ACTIVATE : CONTROL_MSG_DEACTIVATE, 0);
 }

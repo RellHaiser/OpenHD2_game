@@ -303,12 +303,23 @@ behaviour.
 equipment screen, hidden from the single-mission list) in the mission folder or the campaign `.gdt`.
 Per-operation data (medal soldiers, end screen) in the `.gdt`.
 
-**Two campaigns are assumed in places.** Any number of them loads, and the menu's mission lists and the mission numbers
-in saved games count through all of them (`C_Campaign::GetFirstMissionIndex`, `FindMissionIndex`). Still for two:
-the buttons (`SINGLE_MODES` in `src/game/main_menu.cpp`), progress and diaries (`m_progress[2][4]`, `m_diaries[2]` in
-`src/game/profile.h`) and the last missions in `src/game/game_app.cpp`. A saved game names its campaign by its place
-among the files. `miss_itm.def` has 30 missions for each of four campaigns; a mission past them has no recommended or
-required equipment.
+**Two campaigns are assumed in places.** Any number of them loads, and the menu's mission lists count through all of them
+(`C_Campaign::GetFirstMissionIndex`, `FindMissionIndex`). Still for two: the buttons (`SINGLE_MODES` in
+`src/game/main_menu.cpp`), the medals (`src/game/squad_menu.cpp`) and the end screens (`src/game/operation_end.cpp`).
+`miss_itm.def` has 30 missions for each of four campaigns; a mission past them has no recommended or required equipment.
+
+**Saved games of a custom campaign** (the third file on) go by its key, not its place: `gamedata02` for `Gamedata02.gdt`.
+
+| What | The game's own two campaigns | A custom one |
+|---|---|---|
+| After a mission | `CAM_<campaign><mission>.sav` (`LOW_`, `CAR_`) | `CAM_<key>_<mission>.sav` |
+| Quick save | `CAM_quick.sav`, shared by the two | `CAM_<key>_quick.sav` |
+| In the file | the campaign's index, the progress of both | chunk 0x4B0 with the key, first in chunk 1000; the index -1; its own progress |
+| Mission number (chunk 2999) | through both campaigns | in the campaign |
+| Progress, last quick saves | `profile.sav` | `campaigns.sav` in the profile's folder, by key, also of campaigns not installed |
+
+`profile.sav` and the two campaigns' saved games are as the original writes them. A saved game whose campaign is not
+installed is refused. Missions added at a campaign's end keep its saved games valid; put in between, they do not.
 
 ---
 

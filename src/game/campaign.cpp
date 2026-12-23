@@ -508,10 +508,14 @@ bool C_CampaignContainer::LoadCursorProgress(C_chunk &chunk)
     uint16_t id = 0xFFFF;
     while (chunk.HasMore()) {
         chunk.Descend(id);
-        if (id == CHUNK_NODE_CURSOR)
+        if (id == CHUNK_NODE_CURSOR) {
             ReadValue(chunk, m_cursor);
-        else if (id == CHUNK_NODE_CHILDREN)
+            // Fix: a cursor past the end (the campaign has fewer steps than when it was saved) was used as it is.
+            if (m_cursor > GetChildCount())
+                m_cursor = GetChildCount();
+        } else if (id == CHUNK_NODE_CHILDREN) {
             LoadChildrenProgress(chunk);
+        }
         chunk.Ascend();
     }
     return true;
@@ -897,6 +901,8 @@ bool C_Campaign::LoadFiles()                            // 0x006bb860
         if (!chunk.Open(path, false))
             break;
         auto *root = new C_CampaignRoot();
+        if (index >= STOCK_COUNT)
+            root->m_key = C_fstr("gamedata%02d", index);
         bool current = false;
         chunk.Descend(id);
         if (id == CHUNK_DEF_FILE_VERSION) {
@@ -1198,6 +1204,27 @@ int C_Campaign::GetFirstMissionIndex(int campaign)
     return first;
 }
 
+C_str C_Campaign::GetKey(int campaign) const
+{
+    return campaign >= 0 && campaign < GetCount() ? m_campaigns[campaign]->m_key : C_str();
+}
+
+int C_Campaign::FindKey(const char *key)
+{
+    if (!key || !*key)
+        return -1;
+    for (int c = 0; c < GetCount(); ++c) {
+        if (m_campaigns[c]->m_key.EqualsNoCase(key) && CountMissions(c) > 0)
+            return c;
+    }
+    return -1;
+}
+
+int C_Campaign::GetSavedNumber(int campaign, int missionNumber)
+{
+    return GetKey(campaign).IsEmpty() ? GetFirstMissionIndex(campaign) + missionNumber : missionNumber;
+}
+
 bool C_Campaign::FindMissionIndex(int index, int *campaign, int *missionNumber)
 {
     if (index < 0)
@@ -1405,6 +1432,27 @@ bool C_Campaign::SetupMultiplayerMission()              // 0x006b8a20
     return true;
 }
 
+int C_Campaign::ReadSavedIndex(C_chunk &chunk)
+{
+    uint16_t id = 0xFFFF;
+    while (chunk.HasMore()) {
+        if (!chunk.Descend(id) || chunk.RemainingSize() < 0)
+            return -1;
+        int index = -1;
+        if (id == CHUNK_CAMPAIGN_CURRENT) {
+            ReadValue(chunk, index);
+            return index;
+        }
+        chunk.Ascend();
+    }
+    return -1;
+}
+
+bool C_Campaign::IsSavedWithCurrent(int campaign) const
+{
+    return GetKey(m_current).IsEmpty() ? GetKey(campaign).IsEmpty() : campaign == m_current;
+}
+
 bool C_Campaign::LoadGame(C_chunk &chunk)               // 0x006bff30
 {
     m_singleMissionNumber = -1;
@@ -1412,9 +1460,14 @@ bool C_Campaign::LoadGame(C_chunk &chunk)               // 0x006bff30
     while (chunk.HasMore()) {
         chunk.Descend(id);
         switch (id) {
-        case CHUNK_CAMPAIGN_CURRENT:
-            ReadValue(chunk, m_current);
+        case CHUNK_CAMPAIGN_CURRENT: {
+            // (-1: a custom campaign's, found by its key before: C_GameProfile::SelectSavedCampaign.)
+            int current = m_current;
+            ReadValue(chunk, current);
+            if (current != -1)
+                m_current = current;
             break;
+        }
         case CHUNK_CAMPAIGN_VERSION:
             ReadValue(chunk, m_version);
             break;
@@ -1427,7 +1480,10 @@ bool C_Campaign::LoadGame(C_chunk &chunk)               // 0x006bff30
                 SetupSingleMission(m_current, m_singleMissionNumber);
             break;
         case CHUNK_CAMPAIGN_FILES:
-            for (C_CampaignRoot *campaign : m_campaigns) {
+            for (int c = 0; c < GetCount(); ++c) {
+                if (!IsSavedWithCurrent(c))
+                    continue;
+                C_CampaignRoot *campaign = m_campaigns[c];
                 if (chunk.RemainingSize() == 0)
                     break;
                 uint16_t fileId = 0xFFFF;
@@ -1453,16 +1509,18 @@ bool C_Campaign::LoadGame(C_chunk &chunk)               // 0x006bff30
 
 bool C_Campaign::SaveGame(C_chunk &chunk)               // 0x006c02f0
 {
-    chunk.WriteChunk(CHUNK_CAMPAIGN_CURRENT, m_current);
+    chunk.WriteChunk(CHUNK_CAMPAIGN_CURRENT, GetKey(m_current).IsEmpty() ? m_current : -1);
     chunk.WriteChunk(CHUNK_CAMPAIGN_VERSION, m_version);
     chunk.WriteChunk(CHUNK_CAMPAIGN_SINGLE_NUMBER, m_singleMissionNumber);
     chunk.Begin(CHUNK_CAMPAIGN_SINGLE_MISSION);
     m_singleMission.SaveProgress(chunk);
     chunk.Ascend();
     chunk.Begin(CHUNK_CAMPAIGN_FILES);
-    for (C_CampaignRoot *campaign : m_campaigns) {
+    for (int c = 0; c < GetCount(); ++c) {
+        if (!IsSavedWithCurrent(c))
+            continue;
         chunk.Begin(CHUNK_CAMPAIGN_FILE);
-        campaign->SaveProgress(chunk);
+        m_campaigns[c]->SaveProgress(chunk);
         chunk.Ascend();
     }
     chunk.Ascend();

@@ -48,6 +48,17 @@ enum : uint16_t {
     CHUNK_PROFILE_DIFFICULTY = 0x1EFF,
     CHUNK_PROFILE_PROGRESS = 0x1F05,                    // and 0x1F06 for the second campaign
     // Options.bin.
+    // (Port) campaigns.sav.
+    CHUNK_CUSTOM = 0x1F40,
+    CHUNK_CUSTOM_LAST_SAVE = 0x1F41,                    // the save made last, its text, profile.sav's then
+    CHUNK_CUSTOM_LAST_SAVE_TEXT = 0x1F42,
+    CHUNK_CUSTOM_STOCK_SAVE = 0x1F43,
+    CHUNK_CUSTOM_CAMPAIGN = 0x1F44,                     // a campaign: its key, progress and slots
+    CHUNK_CUSTOM_KEY = 0x1F45,
+    CHUNK_CUSTOM_PROGRESS = 0x1F46,
+    CHUNK_CUSTOM_SLOT_MISSIONS = 0x1F47,
+    CHUNK_CUSTOM_SLOT_FILE = 0x1F4A,                    // .. 0x1F4E
+
     CHUNK_OPTIONS_VERSION = 0x25A0,
     CHUNK_OPTIONS = 0x25A5,
     CHUNK_OPTIONS_KEY_BINDINGS = 0x25A6,
@@ -431,6 +442,9 @@ void C_PlayerProfile::Reset()                           // 0x006af6d0
     m_lastSaveText = "";
     for (S_SaveSlotInfo &slot : m_saveSlots)
         slot.mission = -1;
+    m_customCampaigns.clear();
+    m_customLastSave = "";
+    m_customLastSaveText = "";
     m_movies.Reset();
 }
 
@@ -461,6 +475,7 @@ bool C_PlayerProfile::LoadOldProfile()                  // 0x006af740
             m_difficulty = OLD_PROFILE_DIFFICULTY;
     }
     SetWorkingDirectory(nullptr);
+    LoadCustomCampaigns();
     CheckSaves();
     return loaded;
 }
@@ -475,6 +490,7 @@ bool C_PlayerProfile::Load()                            // 0x006afdb0
     uint16_t id = 0;
     if (!chunk.Descend(id) || id != CHUNK_PROFILE) {
         chunk.Close();
+        LoadCustomCampaigns();                          // (else the next save would lose them)
         return false;
     }
     bool oldSaveText = false;
@@ -540,6 +556,7 @@ bool C_PlayerProfile::Load()                            // 0x006afdb0
             break;
         }
     }
+    LoadCustomCampaigns();
     CheckSaves();
     chunk.Ascend();
     chunk.Close();
@@ -570,7 +587,103 @@ bool C_PlayerProfile::Save()                            // 0x006b0cc0
     chunk.Ascend();
     chunk.Ascend();
     chunk.Close();
+    SaveCustomCampaigns();
     return true;
+}
+
+C_PlayerProfile::S_CustomCampaign::S_CustomCampaign()
+{
+    std::fill_n(progress, 4, -1);
+    for (S_SaveSlotInfo &slot : slots)
+        slot.mission = -1;
+}
+
+void C_PlayerProfile::LoadCustomCampaigns()
+{
+    C_chunk chunk;
+    const C_str directory = GetProfileDirectoryName(m_name);
+    if (!chunk.Open(C_fstr("%s\\%s\\campaigns.sav", PROFILES_DIRECTORY, directory.c_str()).c_str(), false))
+        return;
+    uint16_t id = 0;
+    if (!chunk.Descend(id) || id != CHUNK_CUSTOM)
+        return;
+    C_str stockSave;
+    // (A damaged file: a chunk smaller than its header would be read again and again.)
+    while (chunk.RemainingSize() > 0) {
+        if (!chunk.Descend(id) || chunk.RemainingSize() < 0)
+            break;
+        if (id == CHUNK_CUSTOM_LAST_SAVE) {
+            m_customLastSave = ReadRemainingString(chunk);
+        } else if (id == CHUNK_CUSTOM_LAST_SAVE_TEXT) {
+            m_customLastSaveText = ReadRemainingString(chunk);
+        } else if (id == CHUNK_CUSTOM_STOCK_SAVE) {
+            stockSave = ReadRemainingString(chunk);
+        } else if (id == CHUNK_CUSTOM_CAMPAIGN) {
+            C_str key;
+            S_CustomCampaign custom;
+            while (chunk.RemainingSize() > 0) {
+                if (!chunk.Descend(id) || chunk.RemainingSize() < 0)
+                    break;
+                if (id == CHUNK_CUSTOM_KEY) {
+                    key = ReadRemainingString(chunk);
+                    continue;
+                }
+                if (id >= CHUNK_CUSTOM_SLOT_FILE && id < CHUNK_CUSTOM_SLOT_FILE + SAVE_SLOT_COUNT) {
+                    custom.slots[id - CHUNK_CUSTOM_SLOT_FILE].file = ReadRemainingString(chunk);
+                    continue;
+                }
+                if (id == CHUNK_CUSTOM_PROGRESS) {
+                    for (int &progress : custom.progress)
+                        chunk.Read(progress);
+                } else if (id == CHUNK_CUSTOM_SLOT_MISSIONS) {
+                    for (S_SaveSlotInfo &slot : custom.slots)
+                        chunk.Read(slot.mission);
+                }
+                chunk.Ascend();
+            }
+            if (!key.IsEmpty())
+                m_customCampaigns[key.c_str()] = custom;
+            chunk.Ascend();
+        } else {
+            chunk.Ascend();
+        }
+    }
+    // Another version of the game has saved since: that one is the last.
+    if (stockSave != C_fstr("%s|%s", m_lastSave.c_str(), m_lastSaveText.c_str())) {
+        m_customLastSave = "";
+        m_customLastSaveText = "";
+    }
+}
+
+void C_PlayerProfile::SaveCustomCampaigns()
+{
+    // (No file for a player without custom campaigns.)
+    if (m_customCampaigns.empty() && m_customLastSave.IsEmpty())
+        return;
+    C_chunk chunk;
+    const C_str directory = GetProfileDirectoryName(m_name);
+    if (!chunk.Open(C_fstr("%s\\%s\\campaigns.sav", PROFILES_DIRECTORY, directory.c_str()).c_str(), true))
+        return;
+    chunk.Begin(CHUNK_CUSTOM);
+    if (!m_customLastSave.IsEmpty()) {
+        chunk.WriteStringChunk(CHUNK_CUSTOM_LAST_SAVE, m_customLastSave.c_str());
+        chunk.WriteStringChunk(CHUNK_CUSTOM_LAST_SAVE_TEXT, m_customLastSaveText.c_str());
+        chunk.WriteStringChunk(CHUNK_CUSTOM_STOCK_SAVE, C_fstr("%s|%s", m_lastSave.c_str(), m_lastSaveText.c_str()));
+    }
+    for (const auto &[key, custom] : m_customCampaigns) {
+        chunk.Begin(CHUNK_CUSTOM_CAMPAIGN);
+        chunk.WriteStringChunk(CHUNK_CUSTOM_KEY, key.c_str());
+        chunk.WriteChunk(CHUNK_CUSTOM_PROGRESS, custom.progress, sizeof(custom.progress));
+        chunk.Begin(CHUNK_CUSTOM_SLOT_MISSIONS);
+        for (const S_SaveSlotInfo &slot : custom.slots)
+            chunk.Write(slot.mission);
+        chunk.Ascend();
+        for (int i = 0; i < SAVE_SLOT_COUNT; ++i)
+            chunk.WriteStringChunk(static_cast<uint16_t>(CHUNK_CUSTOM_SLOT_FILE + i), custom.slots[i].file.c_str());
+        chunk.Ascend();
+    }
+    chunk.Ascend();
+    chunk.Close();
 }
 
 bool C_PlayerProfile::CheckSaves()                      // 0x006b0660
@@ -583,6 +696,20 @@ bool C_PlayerProfile::CheckSaves()                      // 0x006b0660
             slot.mission = -1;
             slot.file = "";
         }
+    }
+    for (auto &[key, custom] : m_customCampaigns) {
+        for (S_SaveSlotInfo &slot : custom.slots) {
+            if (slot.mission != -1 && !app->GetQuickSaveMission(slot.file, nullptr)) {
+                slot.mission = -1;
+                slot.file = "";
+            }
+        }
+    }
+    // (A custom campaign's last save that is gone: the game's own campaigns' again.)
+    if (!m_customLastSave.IsEmpty() &&
+        !FileExists(C_fstr("%s%s", g_gameProfile.GetProfileDirectory().c_str(), m_customLastSave.c_str()).c_str())) {
+        m_customLastSave = "";
+        m_customLastSaveText = "";
     }
     if (!m_lastSave.IsEmpty() && std::strstr(m_lastSave.c_str(), "quick")) {
         int mission = -1;
@@ -905,50 +1032,83 @@ void C_PlayerProfile::SetDifficulty(int difficulty)    // 0x006b1730
         m_difficulty = difficulty;
 }
 
+const int *C_PlayerProfile::GetProgressOf(int campaign) const
+{
+    const C_str key = g_campaign->GetKey(campaign);
+    if (key.IsEmpty())
+        return campaign >= 0 && campaign < C_Campaign::STOCK_COUNT ? m_progress[campaign] : nullptr;
+    const auto custom = m_customCampaigns.find(key.c_str());
+    return custom != m_customCampaigns.end() ? custom->second.progress : nullptr;
+}
+
+int C_PlayerProfile::GetSaveSlotMission(int campaign, int slot) const
+{
+    const C_str key = g_campaign->GetKey(campaign);
+    if (key.IsEmpty())
+        return m_saveSlots[slot].mission;
+    const auto custom = m_customCampaigns.find(key.c_str());
+    return custom != m_customCampaigns.end() ? custom->second.slots[slot].mission : -1;
+}
+
+C_str C_PlayerProfile::GetSaveSlotFile(int campaign, int slot) const
+{
+    const C_str key = g_campaign->GetKey(campaign);
+    if (key.IsEmpty())
+        return m_saveSlots[slot].file;
+    const auto custom = m_customCampaigns.find(key.c_str());
+    return custom != m_customCampaigns.end() ? custom->second.slots[slot].file : C_str();
+}
+
 bool C_PlayerProfile::SetProgress(int campaign, int mission)   // 0x006b15f0
 {
-    if (campaign < 0 || campaign >= 2 || g_playMode->singleMission != 0)
+    const C_str key = g_campaign->GetKey(campaign);
+    if (campaign < 0 || (campaign >= C_Campaign::STOCK_COUNT && key.IsEmpty()) || g_playMode->singleMission != 0)
         return false;
     const int mode = g_playMode->mode;
     if (mode != PLAY_MODE_CAMPAIGN && mode != PLAY_MODE_LONE_WOLF && mode != PLAY_MODE_CARNAGE)
         return false;
-    m_progress[campaign][mode] = mission;
-    if (m_progress[campaign][0] < mission)
-        m_progress[campaign][0] = mission;
+    int *progress = key.IsEmpty() ? m_progress[campaign] : m_customCampaigns[key.c_str()].progress;
+    progress[mode] = mission;
+    if (progress[0] < mission)
+        progress[0] = mission;
     return true;
 }
 
 bool C_PlayerProfile::HasProgress(int campaign) const  // 0x006b1660
 {
-    if (campaign < 0 || campaign >= 2 || g_playMode->singleMission != 0)
+    const int *progress = GetProgressOf(campaign);
+    if (!progress || g_playMode->singleMission != 0)
         return false;
     const int mode = g_playMode->mode;
     if (mode != PLAY_MODE_CAMPAIGN && mode != PLAY_MODE_LONE_WOLF && mode != PLAY_MODE_CARNAGE)
         return false;
-    return m_progress[campaign][mode] >= 0;
+    return progress[mode] >= 0;
 }
 
 int C_PlayerProfile::GetBestProgress(int campaign) const   // 0x006b16c0
 {
-    if (campaign < 0 || campaign >= 2)
-        return -1;
-    return m_progress[campaign][0];
+    const int *progress = GetProgressOf(campaign);
+    return progress ? progress[0] : -1;
 }
 
 int C_PlayerProfile::GetProgress(int campaign) const   // 0x006b16e0
 {
-    if (campaign < 0 || campaign >= 2 || g_playMode->singleMission != 0)
+    const int *progress = GetProgressOf(campaign);
+    if (!progress || g_playMode->singleMission != 0)
         return -1;
     const int mode = g_playMode->mode;
     if (mode != PLAY_MODE_CAMPAIGN && mode != PLAY_MODE_LONE_WOLF && mode != PLAY_MODE_CARNAGE)
         return -1;
-    return m_progress[campaign][mode];
+    return progress[mode];
 }
 
 // --- diary, movies ------------------------------------------------------------------------
 
 C_Diary *C_PlayerProfile::GetDiary()                    // 0x006ae7c0
 {
+    const C_str key = g_campaign->GetKey(g_campaign->GetCurrentIndex());
+    if (!key.IsEmpty())
+        return &m_customDiaries[key.c_str()];           // (a map's elements keep their addresses)
     return g_campaign->GetCurrentIndex() == 1 ? &m_diaries[1] : &m_diaries[0];
 }
 
@@ -967,6 +1127,8 @@ void C_PlayerProfile::SetMovieSeen(const char *file, bool seen)   // 0x006b15b0
 
 const C_str *C_PlayerProfile::GetLastSave()             // 0x006b3ec0
 {
+    if (!m_customLastSave.IsEmpty())
+        return &m_customLastSave;
     if (const char *slash = std::strrchr(m_lastSave.c_str(), '\\'))
         m_lastSave = C_str(slash + 1);
     return &m_lastSave;
@@ -975,18 +1137,26 @@ const C_str *C_PlayerProfile::GetLastSave()             // 0x006b3ec0
 void C_PlayerProfile::SetLastSave(const C_str &name)    // 0x006b3fb0
 {
     const char *slash = std::strrchr(name.c_str(), '\\');
-    m_lastSave = slash ? C_str(slash + 1) : name;
-    UpdateLastSaveText(m_lastSave);
+    const C_str file = slash ? C_str(slash + 1) : name;
+    if (g_campaign->GetKey(g_campaign->GetCurrentIndex()).IsEmpty()) {
+        m_lastSave = file;
+        m_customLastSave = "";
+        m_customLastSaveText = "";
+    } else {
+        m_customLastSave = file;
+    }
+    UpdateLastSaveText(file);
     Save();
 }
 
 bool C_PlayerProfile::GetLastSaveText(C_str *mode, C_str *mission, C_str *date) const   // 0x006b3de0
 {
-    if (m_lastSaveText.IsEmpty())
+    const C_str &saved = m_customLastSave.IsEmpty() ? m_lastSaveText : m_customLastSaveText;
+    if (saved.IsEmpty())
         return false;
     // Fix: the text was copied into a 1 KB buffer without a size check.
     char text[1024];
-    std::strncpy(text, m_lastSaveText.c_str(), sizeof(text) - 1);
+    std::strncpy(text, saved.c_str(), sizeof(text) - 1);
     text[sizeof(text) - 1] = '\0';
     char *first = std::strchr(text, '$');
     if (!first)
@@ -1007,7 +1177,10 @@ void C_PlayerProfile::UpdateLastSaveText(const C_str &file)   // 0x006b4020
     C_MissionDef *mission = g_campaign->GetCurrentMission();
     if (!mission)
         return;
-    m_lastSaveText = "";
+    const int campaign = g_campaign->GetCurrentIndex();
+    const C_str key = g_campaign->GetKey(campaign);
+    C_str &saveText = key.IsEmpty() ? m_lastSaveText : m_customLastSaveText;
+    saveText = "";
     C_str format;
     int number = -1;
     if (!std::strstr(file.c_str(), "quick")) {
@@ -1015,8 +1188,7 @@ void C_PlayerProfile::UpdateLastSaveText(const C_str &file)   // 0x006b4020
     } else {
         // A quick save also fills the play mode's slot with the mission's number.
         format = GetText(TEXT_LAST_QUICK_SAVE);
-        const int campaign = g_campaign->GetCurrentIndex();
-        number = g_campaign->GetFirstMissionIndex(campaign) + g_campaign->GetMissionNumber(campaign);
+        number = g_campaign->GetSavedNumber(campaign, g_campaign->GetMissionNumber(campaign));
     }
     C_str modeText;
     int slot = -1;
@@ -1050,15 +1222,16 @@ void C_PlayerProfile::UpdateLastSaveText(const C_str &file)   // 0x006b4020
         }
     }
     if (slot >= 0 && number != -1) {
-        m_saveSlots[slot].mission = number;
-        m_saveSlots[slot].file = file;
+        S_SaveSlotInfo &info = key.IsEmpty() ? m_saveSlots[slot] : m_customCampaigns[key.c_str()].slots[slot];
+        info.mission = number;
+        info.file = file;
     }
     const C_str name = GetText(mission->GetId());
     const char *date = nullptr;
     GetDateString(&date, false);
     if (format.IsEmpty() || modeText.IsEmpty() || name.IsEmpty() || !date)
         return;
-    m_lastSaveText = C_fstr(format.c_str(), modeText.c_str(), name.c_str(), date);
+    saveText = C_fstr(format.c_str(), modeText.c_str(), name.c_str(), date);
 }
 
 bool C_PlayerProfile::SaveGame(C_chunk &chunk)          // 0x006b4570
