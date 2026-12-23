@@ -1,7 +1,7 @@
 # Builds the port on macOS, for Apple silicon (arm64) and Intel (x64) Macs, runs its tests and makes its packages, each
 # on a Mac of its own kind.
 #
-# macOS is not supported yet, so on main and by hand only: GitHub's Mac runners are often all busy, and a job that gets
+# On main and by hand only: GitHub's Mac runners are often all busy, and a job that gets
 # none is cancelled and shows as a failure on the pull request.
 name: macOS
 
@@ -75,11 +75,11 @@ jobs:
         run: ctest --preset macos-${{ matrix.arch }}
       - name: Package
         run: python tools/build/package.py build/macos-${{ matrix.arch }} --bundle "$RUNNER_TEMP/bundle"
-      # (Not named OpenHD2-*: release.yml publishes those, and macOS is not released yet.)
+      # (Not named OpenHD2-*: release.yml publishes those, and macOS is not in the releases yet.)
       - name: Upload the package
         uses: actions/upload-artifact@v4
         with:
-          name: test-macos-${{ matrix.arch }}
+          name: macos-${{ matrix.arch }}
           path: build/macos-${{ matrix.arch }}/package/*.tar.gz
           if-no-files-found: error
           retention-days: 14

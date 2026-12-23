@@ -735,6 +735,10 @@ window with OpenGL 4.1 and keeps running without data, and the classes are laid 
 Open: the game with its data on a Mac, the MSL shaders (OpenGL is the only renderer there), a `.app` bundle, and signing and
 notarisation.)*
 
+*(2026-12-23, later: the game runs with its data on an M1 Mac, in the menu and in a mission, full screen, with OpenGL, and the server runs there too. macOS asks about
+each library of an unsigned download as it is loaded, so the engine loads the sound's and the videos' before its window. Open: an Intel
+Mac, network games with a Mac, and the rest of the list above.)*
+
 ## Verification
 
 1. **32-bit reference.** Every change keeps the 32-bit Windows build passing the differential tests

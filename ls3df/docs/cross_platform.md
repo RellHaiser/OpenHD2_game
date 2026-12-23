@@ -34,7 +34,7 @@ with the original DLL, and each new backend is checked against it before the old
 | 2 | SDL3 (window, input, time), OpenAL Soft (sound) and FFmpeg (video) backends, still rendering with Direct3D 8 | **done**: OpenAL Soft, FFmpeg and SDL3 each work in the game, chosen in LS3DF.ini |
 | 3 | SDL_GPU and OpenGL 3.3 render backends on Windows, their output compared pixel by pixel with the Direct3D 8 backend's | **done**: frame captures and their replay; SDL_GPU (Direct3D 12 and Vulkan) and OpenGL 3.3 both work in the game, chosen in LS3DF.ini, and draw the same pictures on the captures |
 | 4 | A 64-bit build, together with the game's port | **done** on Windows |
-| 5 | Linux, then macOS, each on amd64 and ARM64 | Linux **done**, played on both; macOS: test packages, OpenGL only |
+| 5 | Linux, then macOS, each on amd64 and ARM64 | Linux **done**, played on both; macOS: played on ARM64, with OpenGL only |
 
 ### Phase 1: the seams (done)
 

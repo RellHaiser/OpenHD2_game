@@ -68,7 +68,7 @@ repository builds on it with improvements and new features, most of them optiona
    package from the latest [build of `main`](https://github.com/RellHaiser/OpenHD2_game/actions/workflows/build.yml?query=branch%3Amain)
    (needs a GitHub account), or [build it](#building).
 3. **Extract all of it** into the copied folder, and replace the files that are there.
-4. **Run** `OpenHD2.exe`, or `./OpenHD2` on Linux.
+4. **Run** `OpenHD2.exe`, or `./OpenHD2` on Linux and macOS. On a Mac, [allow the files](#macos) first.
 
 <details>
 <summary><b>Tips and troubleshooting</b></summary>
@@ -91,15 +91,19 @@ repository builds on it with improvements and new features, most of them optiona
 | **Windows** | `x64` | ✅ | ✅ | OpenGL · Direct3D 12 · Vulkan |
 | **Linux** | `x64` `arm64` | ✅ | ✅ | OpenGL · Vulkan |
 | **FreeBSD** | `x64` | untested | ✅ | – |
-| **macOS** | `arm64` `x64` | in testing | in testing | OpenGL |
+| **macOS** | `arm64` (Apple silicon) | ✅ | ✅ | OpenGL |
+| **macOS** | `x64` (Intel) | untested | untested | OpenGL |
 
 OpenGL is the default. The renderer can be changed in the game's Setup menu, with the other settings.
 
-**macOS** has test packages for Apple silicon and Intel Macs, with macOS 11 or later. Open the newest run with a green tick in the
-[macOS builds](https://github.com/RellHaiser/OpenHD2_game/actions/workflows/macos.yml) and take `test-macos-arm64` or `test-macos-x64`
-under Artifacts (it needs a GitHub account, and they are kept for 14 days). The game runs on an M1 Mac, though little of it has been
-played there. The packages are not signed by an Apple developer, so macOS stops each file with a warning. To allow them, copy them
-into the game's folder and run this there in Terminal, once, before the first start:
+### macOS
+
+OpenHD2 needs macOS 11 or later. Its packages are in the [macOS builds](https://github.com/RellHaiser/OpenHD2_game/actions/workflows/macos.yml):
+open the newest run with a green tick and take `macos-arm64` (Apple silicon) or `macos-x64` (Intel) under Artifacts. This needs a
+GitHub account, and they are kept for 14 days.
+
+The packages are not signed by an Apple developer, so macOS stops their files with a warning. To allow them, extract the package
+into the copied game folder and run this there in Terminal, once, before the first start:
 
 ```bash
 xattr -dr com.apple.quarantine .

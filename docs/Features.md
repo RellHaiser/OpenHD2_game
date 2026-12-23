@@ -151,8 +151,8 @@ are the same for every profile.
 
 ## Without a setting
 
-- **64-bit:** the game and the server as 64-bit programs, for Windows and Linux; the server also for FreeBSD. macOS has
-  [test packages](../README.md#platforms).
+- **64-bit:** the game and the server as 64-bit programs, for Windows, Linux and [macOS](../README.md#macos); the server also for
+  FreeBSD.
 - **Videos** play through FFmpeg, without Bink's DLL.
 - **Cutscenes** show on screens wider than 16:9. In the original only the subtitles do.
 - **Bug fixes:** crashes, hangs and network faults of the original ([list](HD2_1.12_Improved_Fixes.md#fixes-that-are-always-on)). Clients and
