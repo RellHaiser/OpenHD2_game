@@ -965,7 +965,8 @@ void DrawMeshItem(I3D_object *v, const S_renderItem *item)
     }
 
     EnableLights(item->sector->ambientColor, v->lights.count, v->lights.indices);
-    g_pGfx->SetTransform(D3DTS_WORLD, reinterpret_cast<const D3DMATRIX *>(matrix));
+    S_matrix swayed;
+    g_pGfx->SetTransform(D3DTS_WORLD, reinterpret_cast<const D3DMATRIX *>(&SwayMatrix(original, *matrix, swayed)));
     SetVertexFormat(static_cast<int>(vb->buffer->format));
     g_pGfx->SetStreamSource(0, vb->vb, vb->buffer->stride);
     g_pGfx->SetIndices(fg->faces.ib, vb->offset);

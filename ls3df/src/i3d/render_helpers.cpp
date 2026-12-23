@@ -10,6 +10,7 @@
 #include "i3d/light.h"
 #include "i3d/mirror.h"
 #include "i3d/sector.h"
+#include "i3d/sway.h"
 #include "i3d/tex_scroll.h"
 #include "i3d/visual.h"
 #include "igraph/igraph_state.h"
@@ -459,5 +460,30 @@ bool BeginTextureScroll(int stage, const char *props)
 }
 
 void EndTextureScroll(int stage) { g_pGfx->SetTextureStageState(stage, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE); }
+
+const S_matrix &SwayMatrix(I3D_visual *original, const S_matrix &matrix, S_matrix &made)
+{
+    S_sway sway;
+    if (!sway.Read(original->userProps))
+        return matrix;
+    const S_lean lean = SwayLean(static_cast<int>(sway.path), sway.seconds, g_driverTime);
+    const float x = lean.x * sway.x / (sway.top - sway.bottom), z = lean.z * sway.z / (sway.top - sway.bottom);
+    S_matrix m;
+    m.Identity();
+    m.m[1][0] = x;
+    m.m[1][2] = z;
+    m.m[3][0] = -x * sway.bottom;
+    m.m[3][2] = -z * sway.bottom;
+    if (original->visualFlags & VISF_WORLD_SPACE) {
+        // The vertices are in the world's space, the key's numbers in the mesh's own.
+        const S_matrix &world = original->GetMatrix();
+        S_matrix own;
+        if (!own.Inverse(world))
+            return matrix;
+        m = own * m * world;
+    }
+    made = m * matrix;
+    return made;
+}
 
 }  // namespace ls3d::i3d
