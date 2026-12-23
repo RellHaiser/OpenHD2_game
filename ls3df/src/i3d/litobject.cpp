@@ -872,7 +872,8 @@ void I3D_lit_object::Draw(const S_renderItem *item)
         }
     }
     const S_matrix &m = (visualFlags & VISF_WORLD_SPACE) ? kIdentityMatrix : GetMatrix();
-    g_pGfx->SetTransform(D3DTS_WORLD, reinterpret_cast<const D3DMATRIX *>(&m));
+    S_matrix swayed;
+    g_pGfx->SetTransform(D3DTS_WORLD, reinterpret_cast<const D3DMATRIX *>(&SwayMatrix(src, m, swayed)));
     SetVertexFormat(static_cast<int>(l->vertices.buffer->format), false);
     g_pGfx->SetStreamSource(0, l->vertices.vb, l->vertices.buffer->stride);
     g_pGfx->SetIndices(ib->ib, l->vertices.offset);
