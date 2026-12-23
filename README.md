@@ -97,8 +97,13 @@ OpenGL is the default. The renderer can be changed in the game's Setup menu, wit
 
 **macOS** has test packages for Apple silicon and Intel Macs, with macOS 11 or later. Open the newest run with a green tick in the
 [macOS builds](https://github.com/RellHaiser/OpenHD2_game/actions/workflows/macos.yml) and take `test-macos-arm64` or `test-macos-x64`
-under Artifacts (it needs a GitHub account, and they are kept for 14 days). They start on a Mac without the game's files, but have not
-been played yet. They are not signed by an Apple developer: `README-port.txt` in them says how to allow them.
+under Artifacts (it needs a GitHub account, and they are kept for 14 days). The game runs on an M1 Mac, though little of it has been
+played there. The packages are not signed by an Apple developer, so macOS stops each file with a warning. To allow them, copy them
+into the game's folder and run this there in Terminal, once, before the first start:
+
+```bash
+xattr -dr com.apple.quarantine .
+```
 
 ## Mods
 
