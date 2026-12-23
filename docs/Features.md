@@ -167,11 +167,11 @@ are the same for every profile.
 
 The engine draws these when a map asks for them. There is no setting, and no map of the game uses them. The first three are written in the
 user properties of a mesh's frame in the `.4ds` file ([format](../ls3df/docs/4ds_format.md)); [render_device.md](../ls3df/docs/render_device.md)
-explains their numbers.
+explains their numbers. Every renderer draws all four.
 
 | What | How | Example |
 |---|---|---|
 | A texture that moves: rivers, drifting clouds | `uvscroll <u> <v>`, in textures a second | `uvscroll 0.04 -0.01` |
-| Ripples on water that has a reflection texture | `ripples <bend> <growth> <speed>` | `ripples 0.1 0.1 -0.75` |
+| Ripples that bend the reflection on water. The material needs a texture and an environment texture, multiplied × 2 (operation 4) and read by the reflection vector (source 0 or 1); without these the key does nothing. Water Reflections does not mirror the scene in it | `ripples <bend> <growth> <speed>` | `ripples 0.1 0.1 -0.75` |
 | Trees and bushes that sway in the wind | `sway <x> <z> <bottom> <top> <path> <seconds>` | `sway 0.04 0.03 0 6 1 1.3` |
-| A reflection that stays in its place while the player looks around | the material's environment coordinates, source 1 | |
+| A reflection that stays in its place while the player looks around | the material's [flags](../ls3df/docs/4ds_format.md): environment coordinates from source 1 (the bits `0x00007000`) | `0x00001000` |

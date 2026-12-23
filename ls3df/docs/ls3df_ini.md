@@ -191,8 +191,8 @@ CaptureFrames=1
 
 ### Low latency, measured
 
-In the game, in full screen, on 23 December 2026: a GeForce RTX 5070 Ti and a Ryzen 7 7800X3D, 3840x2160 at 240 Hz with G-Sync, 8x
-MSAA and most of the options above on. About 1,900 frames for each row; the median, in ms.
+In the game, in full screen, on 23 December 2026: a GeForce RTX 5070 Ti and a Ryzen 7 7800X3D, 3840x2160 at 240 Hz with G-Sync, with the
+settings below. About 1,900 frames for each row; the median, in ms.
 
 | Renderer | `LowLatency` | Input read to present | Present to screen | Input to screen |
 |---|---|---|---|---|
@@ -202,6 +202,46 @@ MSAA and most of the options above on. About 1,900 frames for each row; the medi
 | | 1 | 2.6 | 3.8 | **6.5** |
 | OpenGL | 0 | 22.1 | 3.9 | **26.0** |
 | | 1 | 3.1 | 3.9 | **7.1** |
+
+The settings, the same in every run but for the renderer and `LowLatency`:
+
+```ini
+[Graphics]
+DetailLevel=2
+HorPlus=1
+FieldOfView=95
+WeaponFieldOfView=95
+AnisotropicFiltering=16
+ImprovedMipmaps=1
+VehicleLighting=1
+SoldierLighting=1
+
+[Display]
+Fullscreen=1
+Width=3840
+Height=2160
+
+[Render]
+PresentMode=vsync
+MSAA=8
+AlphaToCoverage=1
+AmbientOcclusion=1
+BicubicLightmaps=1
+SoftParticles=1
+PerPixelLighting=1
+SunShadows=1
+DetailedShadows=1
+WaterReflections=1
+WaterShoreline=1
+WaterMotion=1
+WaterGlint=1
+WaterFrameBlend=1
+LodFades=1
+
+[Diagnostics]
+Events=1
+Hitches=1
+```
 
 - The input's time is the game's own (`[Diagnostics] Events`), the screen's is PresentMon's, frame by frame on the same clock. The
   mouse's own delay, the monitor's, and the time a movement waits for the next frame's input (5 ms on average) are not in it.
