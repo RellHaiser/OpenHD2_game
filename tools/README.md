@@ -14,6 +14,7 @@ engines' boundary checks ([build/README.md](build/README.md#tests)). The others 
 | Test | What it tests |
 |---|---|
 | `test_collision.py` | The level collision loader, on an installed game's archives (`--game`) |
+| `compiler_floats.cpp`, `compare_compilers.py` | Two compilers' floating-point results, bit for bit ([build/README.md](build/README.md#clang-on-windows)) |
 | `x87_vs_sse2.bat` | The 32-bit build's x87 arithmetic against SSE2 (32-bit MSVC) |
 
 ## Test harness (`harness/`)
