@@ -81,11 +81,10 @@ class Sources:
         return self.cache[path]
 
     def class_bodies(self):
-        """Class -> [(header, first line, last line)] of every class / struct body in src (not tier1)."""
+        """Class -> [(header, first line, last line)] of every class / struct body in src."""
         if self.headers is None:
             self.headers = collections.defaultdict(list)
             for dp, dirs, fns in os.walk(SRC):
-                dirs[:] = [d for d in dirs if d != "tier1"]
                 for f in fns:
                     if not f.endswith(".h"):
                         continue
@@ -172,7 +171,6 @@ def map_functions(exe):
     """rva -> decorated symbol of every function of the port's own objects (as client_coverage.py)."""
     objs = set()
     for dp, dirs, fns in os.walk(SRC):
-        dirs[:] = [d for d in dirs if d != "tier1"]
         objs |= {f.lower() + ".obj" for f in fns if f.endswith(".cpp")}
     out = {}
     for l in open(exe[:-4] + ".map", encoding="latin-1"):

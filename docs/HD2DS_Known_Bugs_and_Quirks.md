@@ -132,7 +132,7 @@ By trigger: 190 by map or script data, 140 by internal state, 47 by save, config
 - `net_search.cpp:200/436`, `gamespy_gcd.cpp:231`: unauthenticated GameSpy queries read past the players table or copy unbounded names.
 - `game_rounds.cpp:1044`: a co-op respawn request with no lives left leaks the soldier state every time.
 
-Every site is marked `Fix:` in `src/`; `grep -rn "Fix:" src --exclude-dir=tier1` lists them all.
+Every site is marked `Fix:` in `src/`; `grep -rn "Fix:" src` lists them all.
 
 ## Port gaps and port-specific issues
 

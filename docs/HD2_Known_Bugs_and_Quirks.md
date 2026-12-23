@@ -181,7 +181,7 @@ By what triggers them: 267 by map or script data, 236 in normal play, 65 by save
 - `ai_controller.cpp:686`, `checkpoint_network.cpp:308`, `script_module_save.cpp:272/425`: a save game with a chunk cut short looped forever or read stale data.
 - `checkpoint_search.cpp:76`, `mission_loader.cpp:112/219/330/659`: fixed 10,000-point arrays overran on large AI networks, and map object names were used as `printf` formats: custom maps could crash the game.
 
-Every site is marked `Fix:` in `src/`; `grep -rn "Fix:" src --exclude-dir=tier1` lists them all.
+Every site is marked `Fix:` in `src/`; `grep -rn "Fix:" src` lists them all.
 
 ### Fixes that change what players see
 

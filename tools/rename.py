@@ -2,7 +2,7 @@
 
   python rename.py OLD NEW [OLD NEW ...]
 
-Word-boundary replacement in src/**/*.h|cpp (except src/tier1).
+Word-boundary replacement in src/**/*.h|cpp.
 Qualified names (A::B) are matched literally. Use this when a placeholder such as
 fn_4d6900 or C_Class_8111e0 gets its real name.
 """
@@ -17,7 +17,7 @@ SRC = os.path.join(ROOT, "src")
 
 def files():
     for p in glob.glob(os.path.join(SRC, "**", "*.*"), recursive=True):
-        if os.sep + "tier1" + os.sep in p or not p.endswith((".h", ".cpp")):
+        if not p.endswith((".h", ".cpp")):
             continue
         yield p
 
