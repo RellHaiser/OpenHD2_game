@@ -8,7 +8,7 @@ The port builds with CMake and Ninja, here, in CI and for the release packages.
 | Preset | Compiler | Also needed |
 |---|---|---|
 | `linux`, `linux-debug` | Clang | libvorbisfile (`libvorbis-dev`) |
-| `macos` | Apple Clang | `brew install ninja libvorbis` |
+| `macos-arm64`, `macos-x64` | Apple Clang, for Apple silicon and for Intel Macs; either Mac builds both | `brew install ninja`, and libvorbisfile ([macos_bundle.sh](#packages), or on Apple silicon `brew install libvorbis`) |
 | `freebsd` | Clang | `pkg install cmake ninja python3 curl libvorbis` |
 | `windows-x86`, `windows-x86-debug` | MSVC, 32-bit: **the reference build** | Visual Studio's *x86 Native Tools* prompt; LLVM or MinGW, for `dlltool` |
 | `windows-x86-coverage` | the same, recording which functions of the game run ([client_coverage.py](../debug/client_coverage.py)) | the same |
@@ -145,12 +145,25 @@ dedicated server.
 `--bundle DIR` adds the libraries that `linux_bundle.sh` or `windows_bundle.py` gathered (SDL3, FFmpeg, and OpenAL Soft
 on Windows). Windows x64 needs it: the game's `vorbisfile.dll` is 32-bit, so its bundle has a 64-bit one.
 
+macOS needs it too. Its libraries are built first, because LS3DF links one of them (`x64` instead of `arm64` for Intel Macs, which
+also needs `nasm`):
+
+```bash
+sh tools/build/macos_bundle.sh arm64 build/bundle-arm64
+cmake --preset macos-arm64 -DVORBISFILE_LIBRARY="$PWD/build/bundle-arm64/libvorbisfile.3.dylib"
+cmake --build --preset macos-arm64
+python3 tools/build/package.py build/macos-arm64 --bundle build/bundle-arm64
+python3 tools/checks/macos_package.py build/macos-arm64/package/OpenHD2-macos-arm64
+```
+
+The last line loads every library of the package and starts the server and the game without data.
+
 ## Files here
 
 | File | What it is |
 |---|---|
 | `package.py` | Makes the packages. |
-| `linux_bundle.sh`, `windows_bundle.py`, `ffmpeg_windows.sh`, `vorbis_win64.sh` | Gather or build the libraries a package brings along. |
+| `linux_bundle.sh`, `macos_bundle.sh`, `windows_bundle.py`, `ffmpeg_windows.sh`, `vorbis_win64.sh` | Gather or build the libraries a package brings along. |
 | `engine_headers.sh` | Downloads the headers of SDL3, OpenAL Soft and FFmpeg. |
 | `compare_builds.py` | Compares two builds of a binary. |
 | `penter.cpp` | Records the functions that run, for `HD2_COVERAGE`. |
@@ -171,6 +184,7 @@ jobs needs game files.
 
 Only the two Windows x86 jobs must pass for a release: another one that fails leaves its package out.
 
-- `macos.yml` builds the `macos` preset, on `main` and by hand (Actions, macOS, Run workflow). macOS is not supported
-  yet, and GitHub often has no Mac free.
+- `macos.yml` builds, tests and packages the `macos-arm64` and `macos-x64` presets, on `main` and by hand (Actions, macOS,
+  Run workflow). Its packages are the artifacts `test-macos-arm64` and `test-macos-x64`: macOS is not supported yet, and
+  GitHub often has no Mac free.
 - `tests.yml` runs the harness suites ([tools/harness](../harness/README.md)).

@@ -24,11 +24,18 @@ Other systems:
     librw_data.so), in OpenHD2-<os>-<arch>.tar.gz. The executables find those beside themselves ($ORIGIN rpath), and
     LS3DF loads SDL3, OpenAL Soft and FFmpeg from beside the executable before the system's: --bundle DIR copies DIR's
     shared libraries (*.so*, links kept as links) in with them, for the systems that have no such versions of their own.
+
+macOS:
+
+    The same files (.dylib) for the build's architecture, in OpenHD2-macos-arm64.tar.gz or -x64. It needs --bundle DIR
+    (macos_bundle.sh): nothing in the package may come from Homebrew, which players do not have. Every file is checked for
+    that and for its architecture, and signed ad hoc, which Apple silicon asks of all code.
 """
 import argparse
 import glob
 import os
 import platform
+import re
 import shutil
 import struct
 import subprocess
@@ -50,6 +57,26 @@ $XDG_DATA_HOME/HD2SabreSquadron, else ~/.local/share/HD2SabreSquadron).
 
 Needed from the system: libvorbisfile (libvorbisfile3), OpenAL Soft (libopenal1), and a Vulkan or
 OpenGL 3.3 driver. SDL3 3.x and FFmpeg 7 are here when the package brings them ({bundled}).
+Mods: every .dta archive in a Mods folder beside the executable is mounted ahead of the game's own, so its
+files replace the game's (Mods/load_order.txt sets the order; RW_DATA_MODS_DIR names another folder).
+"""
+README_MACOS = """\
+Hidden & Dangerous 2: Sabre Squadron, the port (macOS, {arch})
+
+A test build: macOS is not supported yet. It is for {macs}, macOS {minimum} or later.
+
+Copy every file here into a copy of an installed game's folder (the one with HD2_SabreSquadron.exe and its Maps, Missions
+and *.dta files). The build is not signed by an Apple developer, so macOS blocks it when a browser downloaded it. In
+Terminal, in that folder, allow it once:
+
+    xattr -dr com.apple.quarantine .
+
+Then run ./OpenHD2 there (./OpenHD2 -window for a window), or ./OpenHD2DS -c ServerConfigs/<file>.cfg for the dedicated
+server. The settings go to settings.ini in that folder (if it can be written; otherwise ~/Library/Application
+Support/HD2SabreSquadron). Everything else it needs is here: {bundled}.
+
+When something goes wrong, please send log.txt, OpenHD2.RPT (after a crash) and what Terminal showed.
+
 Mods: every .dta archive in a Mods folder beside the executable is mounted ahead of the game's own, so its
 files replace the game's (Mods/load_order.txt sets the order; RW_DATA_MODS_DIR names another folder).
 """
@@ -80,8 +107,13 @@ def main():
     executables, libraries = (SERVER_EXECUTABLES, SERVER_LIBRARIES) if args.server_only else (EXECUTABLES, LIBRARIES)
     suffix = ".dylib" if sys.platform == "darwin" else ".so"
     files = built(args.build, executables + ["lib" + name + suffix for name in libraries])
-    osname = platform.system().lower()          # linux, darwin, freebsd
-    arch = "arm64" if platform.machine().lower() in ("arm64", "aarch64") else "x64"
+    macos = sys.platform == "darwin"
+    if macos and not args.bundle:
+        sys.exit("package: a macOS package needs --bundle (macos_bundle.sh)")
+    osname = "macos" if macos else platform.system().lower()          # linux, freebsd
+    # (macOS: the build's, which need not be this Mac's.)
+    machine = output("lipo", "-archs", files[0]).strip() if macos else platform.machine().lower()
+    arch = "arm64" if machine in ("arm64", "aarch64") else "x64"
     stem = "OpenHD2-%s%s-%s" % ("server-" if args.server_only else "", osname, arch)
     folder = os.path.join(out, stem)
     shutil.rmtree(folder, ignore_errors=True)
@@ -97,9 +129,16 @@ def main():
             else:
                 shutil.copy2(f, dst)
             bundled.append(os.path.basename(f))
+        if os.path.isdir(os.path.join(args.bundle, "licenses")):
+            shutil.copytree(os.path.join(args.bundle, "licenses"), os.path.join(folder, "licenses"))
+    if macos:
+        minimum = finish_macos(folder, machine)
     with open(os.path.join(folder, "README-port.txt"), "w", newline="\n") as fh:
         if args.server_only:
             fh.write(README_SERVER.format(os=osname, arch=arch))
+        elif macos:
+            fh.write(README_MACOS.format(arch=arch, bundled=", ".join(bundled), minimum=minimum,
+                                         macs="Macs with Apple silicon" if arch == "arm64" else "Intel Macs"))
         else:
             fh.write(README.format(os=osname, arch=arch, bundled=", ".join(bundled) if bundled else "none bundled"))
     tarball = os.path.join(out, stem + ".tar.gz")
@@ -118,6 +157,37 @@ def built(build, names):
     if missing:
         sys.exit("package: not built: " + ", ".join(missing))
     return files
+
+
+def output(*command):
+    """What a command prints; stops when it fails."""
+    return subprocess.run(command, check=True, capture_output=True, text=True).stdout
+
+
+def finish_macos(folder, machine):
+    """Checks every binary of a macOS package and signs it ad hoc. The oldest macOS the executables run on."""
+    minimum = {}
+    for name in sorted(os.listdir(folder)):
+        path = os.path.join(folder, name)
+        if not os.path.isfile(path):
+            continue
+        archs = output("lipo", "-archs", path).strip()
+        if archs != machine:
+            sys.exit("package: %s is for %s, not %s" % (name, archs, machine))
+        # The libraries it loads (the first line is the file's name): macOS' own, or the package's.
+        for line in output("otool", "-L", path).splitlines()[1:]:
+            library = line.split(" (")[0].strip()
+            if library.startswith(("/usr/lib/", "/System/")):
+                continue
+            if not library.startswith("@") or not os.path.exists(os.path.join(folder, os.path.basename(library))):
+                sys.exit("package: %s loads %s, which is not in the package" % (name, library))
+        minimum[name] = re.search(r"minos ([0-9.]+)", output("vtool", "-show-build", path)).group(1)
+        subprocess.run(["codesign", "--force", "--sign", "-", path], check=True)
+    version = {name: tuple(int(n) for n in m.split(".")) for name, m in minimum.items()}
+    newer = [name for name in version if version[name] > version["OpenHD2DS"]]
+    if newer:
+        sys.exit("package: they need a newer macOS than OpenHD2DS's %s: %s" % (minimum["OpenHD2DS"], ", ".join(newer)))
+    return minimum["OpenHD2DS"]
 
 
 def windows_arch(binary):

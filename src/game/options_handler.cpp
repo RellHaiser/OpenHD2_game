@@ -1165,17 +1165,17 @@ std::vector<C_OptionsHandler::S_PortChoice> RendererChoices()
     if (!gpu || !openGl || !driver)
         return {};
     std::vector<C_OptionsHandler::S_PortChoice> choices = {{"OPENGL", {{gpu, "0", true}, {openGl, "1", false}}}};
+#ifndef __APPLE__       // (LS3DF has no shaders for Metal yet, and ignores [Render] SDLGPU there)
     const char *const drivers[][2] = {
         {"", "SDL_GPU"},
 #ifdef _WIN32
         {"direct3d12", "SDL_GPU: DIRECT3D 12"},
 #endif
-#ifndef __APPLE__
         {"vulkan", "SDL_GPU: VULKAN"},
-#endif
     };
     for (const auto &d : drivers)
         choices.push_back({d[1], {{gpu, "1", true}, {openGl, "0", false}, {driver, d[0], true}}});
+#endif
     return choices;
 }
 
