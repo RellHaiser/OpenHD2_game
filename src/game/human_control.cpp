@@ -5,6 +5,7 @@
 #include "game/human.h"
 
 #include "game/actors_module.h"
+#include "game/carry_bodies.h"
 #include "game/game.h"
 #include "game/human_body.h"
 #include "game/human_internal.h"
@@ -222,6 +223,7 @@ bool C_Human::IsInPlay() const
 
 void C_Human::DetachFromWorld()
 {
+    carry_bodies::LetGo(this);                          // (Port)
     if (m_vehicle)
         m_vehicle->LeaveSeat(m_seat);
     if (m_sightId != -1) {

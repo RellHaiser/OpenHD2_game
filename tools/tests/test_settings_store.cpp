@@ -539,7 +539,7 @@ void TestKeyTable()
         }
     }
     Check(setupKeys == 18, "Keys: 18 set-up keys");
-    Check(std::size(kKeys) == 100, "Keys: 100 rows", std::to_string(std::size(kKeys)));
+    Check(std::size(kKeys) == 101, "Keys: 101 rows", std::to_string(std::size(kKeys)));
     const S_SettingKey *sharp = Find("render", "sharpening");
     Check(sharp && Clamped(*sharp, 7) == 7 && Clamped(*sharp, 250) == 100 && Clamped(*sharp, -3) == 0,
           "Keys: Clamped, a typed number kept exact in its range");

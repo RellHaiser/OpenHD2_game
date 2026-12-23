@@ -189,6 +189,7 @@ extern C_TemporaryActorsList g_temporaryActors;         // 0x0089b5d0
 // the Ex variant is C_NetGame::CreateMessageEx's.
 C_BitStream *CreateActorMessage(int id, bool reliable);             // 0x00475530
 C_BitStream *CreateActorMessageEx(int id, bool reliable);           // 0x00475570
+C_BitStream *CreateActorMessageTo(int connection, int id);          // (Port) to one player, reliably
 void SendActorMessage(C_BitStream *msg);                            // 0x004755b0
 
 // Temporary-list network messages (module channel MODULE_TEMP_ACTORS): a command

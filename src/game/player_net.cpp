@@ -20,6 +20,7 @@
 #include <cstdint>
 
 #include "game/actors_module.h"
+#include "game/carry_bodies.h"
 #include "game/controller_internal.h"
 #include "game/controller_messages.h"
 #include "game/controller_net.h"
@@ -863,6 +864,12 @@ void C_PlayerController::OnMessage2(C_BitStream *stream)
                 message->arg = command.param2;
                 if (C_Item *knife = m_human->GetHandsItem())
                     static_cast<C_WeaponItem *>(knife)->PlayShotSound(m_human, knife->GetFrame(0), false);
+            }
+            // (Port: a body only as the server sees it. The original's menu never asks for one in a network game.)
+            if (network && command.type == HUMAN_COMMAND_PICK_UP_BODY && !carry_bodies::Allows(m_human, command.param1)) {
+                delete message;
+                activity = true;
+                break;
             }
             if (ExecuteCommand(command) && network)
                 SendToClients(message);

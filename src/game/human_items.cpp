@@ -7,6 +7,7 @@
 #include <cstring>
 
 #include "game/actors_module.h"
+#include "game/carry_bodies.h"
 #include "game/game.h"
 #include "game/human_internal.h"
 #include "game/interface.h"
@@ -899,8 +900,13 @@ void C_Human::GetSoldierState(S_SoldierState &state) const
 
 void C_Human::DropCarried()
 {
-    if (!IsLocalGame() || !m_carried)
+    if (!m_carried)
         return;
+    if (!IsLocalGame()) {
+        // (Port: the original does nothing here.)
+        carry_bodies::AskToDrop(this);
+        return;
+    }
     S_HumanCommand command;
     command.category = HUMAN_COMMAND_VEHICLE;
     command.type = HUMAN_COMMAND_LEAVE_VEHICLE;

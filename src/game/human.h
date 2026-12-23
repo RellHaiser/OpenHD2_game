@@ -729,6 +729,7 @@ public:
     C_Actor *GetVehicle() const { return m_vehicle; }
     int GetVehicleSeat() const { return m_seat; }       // 0 = driver
     C_Actor *GetCarried() const { return m_carried; }
+    void ClearCarried() { m_carried = nullptr; }        // (Port)
     // The seat the human is in (C_HumanIdle::UpdateInteraction).
     void SetVehicle(C_Actor *vehicle, int seat)
     {
