@@ -2048,10 +2048,12 @@ bool C_OptionsHandler::PictureFillsDisplay() const
     }
     if (w <= 0 || h <= 0)
         return false;
-    // The picture as the engine fits it (gfx/fixed PictureRectangle): the bars together at most a pixel wide, so
-    // 1366 x 768 counts as 1920 x 1080's shape.
+    // The picture as the engine fits it (gfx/fixed PictureRectangle: in whole pixels, rounded): the bars together at
+    // most a pixel wide, so 1366 x 768 counts as the shape of 1920 x 1080 and of 3840 x 2160.
     const long long across = display[0] * h, down = display[1] * w;
-    return across > down ? across - down <= h : down - across <= w;
+    if (across > down)
+        return display[0] - (down + h / 2) / h <= 1;
+    return display[1] - (across + w / 2) / w <= 1;
 }
 
 void C_OptionsHandler::RefreshPortRows()
