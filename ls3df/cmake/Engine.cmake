@@ -66,7 +66,7 @@ function(engine_library target file_name)
     target_compile_options(${target}_objects PRIVATE /EHsc /W4 /permissive- /Zi $<IF:$<CONFIG:Debug>,/Od,/O2> /wd4100)
     if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
       # clang-cl: signed overflow wraps and null checks stay, as MSVC does by itself.
-      target_compile_options(${target}_objects PRIVATE -fwrapv -fno-delete-null-pointer-checks -ffp-contract=off)
+      target_compile_options(${target}_objects PRIVATE -fwrapv -fno-delete-null-pointer-checks -Wno-invalid-offsetof)
     endif()
     set(def "${ARG_DEF}")
     if(CMAKE_SIZEOF_VOID_P EQUAL 8)

@@ -12,9 +12,10 @@ function(hd2_compile_flags target)
       target_compile_options(${target} PRIVATE /arch:IA32)       # x87 floats: the game's math depends on them
     endif()
     if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
-      # clang-cl. Signed overflow wraps and null checks stay, as with MSVC. (It has no strict aliasing, like MSVC, and
-      # its char is signed.) i686: /arch:IA32 alone is an i386, without the instructions atomics need.
-      target_compile_options(${target} PRIVATE -fwrapv -fno-delete-null-pointer-checks -ffp-contract=off)
+      # clang-cl. Signed overflow wraps and null checks stay, as with MSVC. (Like MSVC it never optimises on aliasing.)
+      # i686: /arch:IA32 alone is an i386, without the instructions atomics need.
+      target_compile_options(${target} PRIVATE -fwrapv -fno-delete-null-pointer-checks -Wno-invalid-offsetof
+                             -Wno-inconsistent-missing-override)
       if(CMAKE_SIZEOF_VOID_P EQUAL 4)
         target_compile_options(${target} PRIVATE /clang:-march=i686)
       endif()
