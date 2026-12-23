@@ -76,6 +76,7 @@ TEXT_LIMITS = {"sessionname": 200, "password": 60, "adminlogin": 60, "adminpass"
                "maxfreq": 3, "maxinactivity": 5}
 
 CONFIG_DIR = "ServerConfigs"
+ORIGINALS_DIR = "ForOriginals"    # in CONFIG_DIR: the copies started on the original servers (start_config)
 DEFAULT_CONFIG = "Default.cfg"
 MAPLIST_FILE = "mpmaplist.txt"
 LOCALIZATION_FILE = "ServerLauncher.dat"
@@ -126,6 +127,7 @@ DEFAULT_TEXTS = {
     9011: "Server executable (empty: found in the game folder)", 9012: "Shared lives", 9013: "Number of Lives",
     9014: "Difficulty", 9015: "Up", 9016: "Down", 9017: "Server ended with code %i: %s", 9018: "Settings...",
     9019: "Python/tkinter re-implementation of the HD2 Server Launcher, for the original and ported servers.",
+    9020: "Knife takedowns", 9021: "Carry bodies", 9022: "Uniform disguise and stealth meter", 9023: "Compass",
 }
 
 
@@ -234,6 +236,11 @@ class ServerConfig:
     teamlives: bool = True
     cooplives: int = -1
     coopdifficulty: int = 3
+    # The port's own settings; None when the config does not give one, and the server's [Game] setting decides.
+    compass: bool | None = None
+    knifetakedowns: bool | None = None
+    carrybodies: bool | None = None
+    coopdisguise: bool | None = None
     sessionname: str = DEFAULT_SESSION_NAME
     password: str = ""
     adminlogin: str = ""
@@ -272,6 +279,9 @@ _BOOL_KEYS = {"friendlyfire": "friendlyfire", "autoteambalance": "autoteambalanc
               "3rdpersonview": "thirdpersonview", "fallingdmg": "fallingdmg", "allowvehicles": "allowvehicles",
               "allowrespawn": "allowrespawn", "autorestart": "autorestart", "allowcrosshair": "allowcrosshair",
               "teamlives": "teamlives"}
+# The port's keywords, which the original servers do not have; written only when set.
+PORT_KEYS = ("compass", "knifetakedowns", "carrybodies", "coopdisguise")
+_BOOL_KEYS.update((key, key) for key in PORT_KEYS)
 _STRING_KEYS = ("sessionname", "password", "adminlogin", "adminpass")
 _TABLE_KEYS = {"style": STYLES, "domain": DOMAINS, "voicechat": VOICE_CODECS}
 _IGNORED_KEYS = ("dedicated", "server")
@@ -374,6 +384,7 @@ def format_config(config: ServerConfig) -> str:
               if getattr(c, key)]
     lines += ["autorestart %d" % c.autorestart, "coopdifficulty %d" % c.coopdifficulty,
               "cooplives %d" % c.cooplives, "allowcrosshair %d" % c.allowcrosshair, "teamlives %d" % c.teamlives]
+    lines += ["%s %d" % (key, getattr(c, key)) for key in PORT_KEYS if getattr(c, key) is not None]
     lines += c.extra
     lines += ["dedicated 1", "server"]
     return "\n".join(lines) + "\n"
@@ -384,6 +395,16 @@ def write_config(config: ServerConfig, path: str) -> None:
     # Text mode: CRLF on Windows, as the original's ofstream wrote.
     with open(path, "w", encoding=ANSI_ENCODING, errors="replace") as f:
         f.write(format_config(config))
+
+
+def start_config(game_dir: str, name: str, config: ServerConfig, kind: ServerKind) -> str:
+    """The config a server is started on, by its path in ServerConfigs: the config itself, but for an original server
+    a copy without the port's settings when it has any."""
+    if kind.key == "port" or all(getattr(config, key) is None for key in PORT_KEYS):
+        return name
+    plain = dataclasses.replace(config, **dict.fromkeys(PORT_KEYS))
+    write_config(plain, os.path.join(game_dir, CONFIG_DIR, ORIGINALS_DIR, name))
+    return ORIGINALS_DIR + "\\" + name       # (these servers are Windows programs, under Wine too)
 
 
 def list_configs(game_dir: str) -> list[str]:

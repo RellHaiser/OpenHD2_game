@@ -210,6 +210,7 @@ class Launcher:
         self.server_var = tk.StringVar()
         self.server_combo = ttk.Combobox(left, textvariable=self.server_var, state="readonly")
         self.server_combo.grid(row=3, column=0, columnspan=2, sticky="we", pady=(8, 2))
+        self.server_combo.bind("<<ComboboxSelected>>", lambda e: self.update_enabled())
         self.start_button = ttk.Button(left, command=self.start_server)
         self.start_button.grid(row=4, column=0, columnspan=2, sticky="we", pady=2)
 
@@ -310,6 +311,9 @@ class Launcher:
             box.grid(row=row, column=column, sticky="w", padx=8, pady=1)
             self.checks[key] = (var, box)
             self.check_texts[key] = text_id
+        # The port's settings: "1", "0", or "" (a dash) for one the config does not give.
+        self.port_checks = {}
+        self._port_check(checks, "compass", 3, 1)
 
         timing = ttk.LabelFrame(page, padding=4)
         timing.grid(row=2, column=0, sticky="we")
@@ -320,6 +324,12 @@ class Launcher:
         s["inversedamage"] = Slider(timing, 3, "", "inversedamage", fmt=lambda v: "%i %%" % v, texts=tx)
         self.slider_texts = {"maxclients": 2020, "pointlimit": 2021, "roundlimit": 2022, "roundcount": 2023,
                              "respawntime": 2030, "spawnprotection": 2031, "warmup": 2032, "inversedamage": 2033}
+
+    def _port_check(self, frame, key: str, row: int, column: int, columnspan: int = 1):
+        var = tk.StringVar()
+        box = ttk.Checkbutton(frame, variable=var, onvalue="1", offvalue="0")
+        box.grid(row=row, column=column, columnspan=columnspan, sticky="w", padx=8, pady=1)
+        self.port_checks[key] = (var, box)
 
     def _build_advanced(self):
         """Dialog 117: passwords, the port, the network limits, autorestart, the admin, voice."""
@@ -361,7 +371,7 @@ class Launcher:
         self.voice_combo.grid(row=9, column=1, sticky="w", pady=(6, 0))
 
     def _build_coop(self):
-        """Dialog 118: the cooperative game's difficulty and lives."""
+        """Dialog 118: the cooperative game's difficulty and lives; the port's cooperative settings."""
         page = ttk.Frame(self.tabs, padding=8)
         self.tabs.add(page, text="Coop")
         self.coop_page = page
@@ -377,6 +387,10 @@ class Launcher:
         self.teamlives_var = tk.BooleanVar()
         self.teamlives_box = ttk.Checkbutton(frame, variable=self.teamlives_var)
         self.teamlives_box.grid(row=2, column=0, columnspan=3, sticky="w", padx=8, pady=(4, 0))
+        self.port_coop_frame = ttk.LabelFrame(page, padding=6)
+        self.port_coop_frame.grid(row=1, column=0, sticky="we", pady=(8, 0))
+        for row, key in enumerate(("knifetakedowns", "carrybodies", "coopdisguise")):
+            self._port_check(self.port_coop_frame, key, row, 0)
 
     def apply_texts(self):
         """The window's texts from ServerLauncher.dat (SL 0x004069f0, 0x00409ba0)."""
@@ -409,6 +423,10 @@ class Launcher:
         self.difficulty_label.configure(text=tx(9014))
         self.difficulty_combo.configure(values=[tx(2120 + i) for i in range(4)])
         self.teamlives_box.configure(text=tx(9012))
+        self.port_coop_frame.configure(text=tx(9000))
+        for key, text_id in (("compass", 9023), ("knifetakedowns", 9020), ("carrybodies", 9021),
+                             ("coopdisguise", 9022)):
+            self.port_checks[key][1].configure(text=tx(text_id))
         self.server_combo.configure(values=[tx(k.text_id) for k in core.SERVER_KINDS])
         self.file_menu.entryconfigure(0, label=tx(9018))
         self.help_menu.entryconfigure(0, label=tx(1002))
@@ -519,6 +537,10 @@ class Launcher:
             s[key].set(getattr(c, key))
         for key, (var, _) in self.checks.items():
             var.set(getattr(c, key))
+        for key, (var, box) in self.port_checks.items():
+            value = getattr(c, key)
+            var.set("" if value is None else str(int(value)))
+            box.state(["alternate" if value is None else "!alternate"])
         self.password_var.set(c.password)
         self.port_var.set(str(c.port))
         self.maxping_var.set(str(c.maxping))
@@ -545,6 +567,8 @@ class Launcher:
             setattr(c, key, self.sliders[key].get())
         for key, (var, _) in self.checks.items():
             setattr(c, key, bool(var.get()))
+        for key, (var, _) in self.port_checks.items():
+            setattr(c, key, var.get() == "1" if var.get() else None)
         c.password = self.password_var.get()
         c.port = to_int(self.port_var.get())
         c.maxping = to_int(self.maxping_var.get())
@@ -571,7 +595,8 @@ class Launcher:
 
     def update_enabled(self):
         """The controls each style uses (SL 0x00406ff0) and those that hang on another (SL 0x00406730): inverse
-        damage on friendly fire, the respawn's times on respawn; the port for an internet server only."""
+        damage on friendly fire, the respawn's times on respawn; the port for an internet server only; the port
+        server's settings with that server chosen."""
         style = max(self.style_combo.current(), 0)
         enable = {"pointlimit": style in (core.OCCUPATION, core.DEATHMATCH),
                   "friendlyfire": style != core.DEATHMATCH,
@@ -586,6 +611,9 @@ class Launcher:
         self.sliders["respawntime"].enable(respawn)
         self.sliders["spawnprotection"].enable(respawn)
         self.tabs.tab(self.coop_page, state="normal" if style == core.COOPERATIVE else "disabled")
+        port_server = self.selected_kind().key == "port"
+        for _, box in self.port_checks.values():
+            box.state(["!disabled" if port_server else "disabled"])
         self.port_entry.state(["!disabled" if self.domain_var.get() == core.INTERNET else "disabled"])
 
     def change_style(self):
@@ -725,7 +753,12 @@ class Launcher:
             wanted = override or " / ".join(kind.names)
             messagebox.showerror(self.texts(1001), self.texts(9004, wanted, self.game_dir), parent=self.root)
             return
-        plan = core.plan_launch(self.game_dir, exe, name, kind, wine=self.settings.get("wine", "wine"),
+        try:
+            started = core.start_config(self.game_dir, name, config, kind)
+        except OSError as e:
+            messagebox.showerror(self.texts(1001), str(e), parent=self.root)
+            return
+        plan = core.plan_launch(self.game_dir, exe, started, kind, wine=self.settings.get("wine", "wine"),
                                 terminal=self.settings.get("terminal", True))
         try:
             process = core.launch(plan)

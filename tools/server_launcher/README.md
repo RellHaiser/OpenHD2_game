@@ -52,6 +52,12 @@ They are kept in `%APPDATA%\hd2_server_launcher.json`, or `$XDG_CONFIG_HOME/hd2_
 
 - It saves a config only when its values changed, so a config edited by hand keeps its comments and layout until
   it is changed here. Keywords it does not know are kept, before `dedicated 1`.
+- It has the port's own settings: Compass on the General tab (every style), and Knife takedowns, Carry bodies and
+  Uniform disguise and stealth meter on the Coop tab. They can be changed with HD2 Port chosen as the server.
+  A tick writes `compass 1`, `knifetakedowns 1`, `carrybodies 1` or `coopdisguise 1`, and an empty box writes a
+  `0`. A dash (a shaded box in some themes) means the config does not give the setting, so the server's own
+  `[Game]` setting decides. The original servers do not have these keywords: a config with any of them is started
+  there from a copy without them, `ServerConfigs\ForOriginals\<name>`.
 - It can start the port's server. On Windows that server gets its own console window.
 - Off Windows, the original servers run under Wine with the config as `ServerConfigs\<name>`, and the port's
   server runs as `<program> -cmd -exec ServerConfigs/<name>`. The port's server runs in a terminal window so its
