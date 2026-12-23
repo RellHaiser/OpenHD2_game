@@ -73,13 +73,13 @@
     },
     {
       "name": "windows-x86-clang",
-      "displayName": "Windows x86, Clang (experimental)",
+      "displayName": "Windows x86, Clang (the releases)",
       "inherits": "windows-x86",
       "cacheVariables": {"CMAKE_CXX_COMPILER": "clang-cl", "CMAKE_CXX_COMPILER_TARGET": "i686-pc-windows-msvc"}
     },
     {
       "name": "windows-x64-clang",
-      "displayName": "Windows x64, Clang (experimental)",
+      "displayName": "Windows x64, Clang",
       "inherits": "windows-x64",
       "cacheVariables": {"CMAKE_CXX_COMPILER": "clang-cl", "CMAKE_CXX_COMPILER_TARGET": "x86_64-pc-windows-msvc"}
     },

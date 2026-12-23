@@ -48,8 +48,8 @@ Written 2026-12-14 from a survey of `devel64` at `d2bf31b6`.
    the reference: `tools/build/README.md`. The `build.py` scripts, `toolchain.py` and
    `targets.json` that this document mentions are gone; the boundary checks are each engine's
    `tools/check.py`.)*
-   *(2026-12-23: Clang builds the Windows port too, x86 and x64, as an experiment beside MSVC's:
-   `tools/build/README.md`, Clang on Windows.)*
+   *(2026-12-23: Clang builds the Windows port too, x86 and x64, and makes the Windows releases. MSVC's
+   x86 build is still the reference: `tools/build/README.md`, Clang on Windows.)*
 7. **What 64-bit builds ship:** only the portable backends (SDL3, OpenAL Soft, FFmpeg,
    SDL_GPU/GL). Direct3D 8, DirectSound/EAX, DirectInput, DirectShow and Bink stay in the 32-bit
    reference build only. Bink 1's `binkw32` has no 64-bit version anyway.

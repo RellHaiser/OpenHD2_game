@@ -3,13 +3,13 @@
 
 Usage: python tools/build/package.py BUILD [--bundle DIR] [--server-only] [--out DIR]
 
-    BUILD       a CMake build folder with everything built: build/windows-x86, build/linux-gcc...
+    BUILD       a CMake build folder with everything built: build/windows-x86-clang, build/linux-gcc...
     --bundle DIR  libraries to bring along (below).
     --server-only  the dedicated server alone (HD2DS_Port, libls3drf.so, librw_data.so): the systems where only the
                 server has been tried (FreeBSD). The folder and tarball are hd2-port-server-<os>-<arch>.
     --out DIR   where the folder and the archive go (default: BUILD/package).
 
-Windows, 32-bit only (the reference, the Windows release):
+Windows, 32-bit only (the Windows release is build/windows-x86-clang's):
 
     HD2_Port.exe, LS3DF.dll and rw_data.dll (the original's exports and ordinals, and the Mods folder: it replaces the
     game's), each with its PDB, in hd2-port-windows-x86.7z (.zip without 7-Zip). --bundle DIR adds DIR's *.dll and its

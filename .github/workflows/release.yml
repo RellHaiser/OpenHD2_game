@@ -1,7 +1,8 @@
 # Makes a draft GitHub Release for a tag (v*, e.g. v2026-12-17) from build.yml's packages.
 #
 # The build is build.yml itself (workflow_call), so a change to how the port is built is made there
-# once and this file stays as it is. A release goes out only if build.yml's required job (Windows x86) passes.
+# once and this file stays as it is. A release goes out only if build.yml's required jobs (Windows x86, Clang's and
+# MSVC's) pass.
 #
 # What it publishes: HD2_Community_<tag>.7z (the Windows release: HD2_Port.exe,
 # LS3DF.dll and rw_data.dll with their PDBs, the SDL3, OpenAL Soft and FFmpeg DLLs, and their licences), the
