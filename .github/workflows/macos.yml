@@ -1,5 +1,5 @@
-# Builds the port on macOS, for Apple silicon (arm64) and Intel (x64) Macs, runs its tests and makes its packages. Both on
-# an Apple silicon runner: the x64 build's programs run there through Rosetta.
+# Builds the port on macOS, for Apple silicon (arm64) and Intel (x64) Macs, runs its tests and makes its packages, each
+# on a Mac of its own kind.
 #
 # macOS is not supported yet, so on main and by hand only: GitHub's Mac runners are often all busy, and a job that gets
 # none is cancelled and shows as a failure on the pull request.
@@ -23,12 +23,14 @@ env:
 jobs:
   macos:
     name: macOS ${{ matrix.arch }} Apple Clang
-    runs-on: macos-15
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        arch: [arm64, x64]
+        include:
+          - { arch: arm64, runner: macos-15 }
+          - { arch: x64, runner: macos-15-intel }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
