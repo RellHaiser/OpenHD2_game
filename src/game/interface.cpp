@@ -985,6 +985,7 @@ void C_Interface::UpdatePick(int timeDelta)
     m_pickTime += timeDelta;
     if (IsLocalGame() && m_pickTime < PICK_INTERVAL)
         return;
+    const bool step = m_pickSteps.Advance(m_pickTime);
     m_pickTime = 0;
     C_Actor *picked = nullptr;
     C_Human *human = PlayerTeam()->GetActivePlayer();
@@ -1027,7 +1028,7 @@ void C_Interface::UpdatePick(int timeDelta)
         m_pickMisses = 0;
     } else {
         // The last actor stays for a few misses.
-        if (m_pickedActor && ++m_pickMisses < PICK_MISSES)
+        if (m_pickedActor && (!step || ++m_pickMisses < PICK_MISSES))
             return;
         distance = 0.0f;
     }

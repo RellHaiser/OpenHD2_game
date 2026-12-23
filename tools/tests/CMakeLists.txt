@@ -30,6 +30,8 @@ endif()
 
 # The main loop's clock and frame limit.
 port_test(test_frame_clock)
+# What is done once a frame, at more than 100 frames a second.
+port_test(test_frame_steps)
 
 # The settings store, the portable builds' (32-bit Windows calls the registry itself).
 if(NOT WIN32 OR CMAKE_SIZEOF_VOID_P EQUAL 8)

@@ -8,6 +8,7 @@
 #include <string>
 
 #include "game/equipment_frames.h"
+#include "game/frame_steps.h"
 #include "game/game.h"
 #include "game/geffects.h"
 #include "game/human_weapon_pose.h"
@@ -695,7 +696,7 @@ void C_MenuSoldier::Tick(int time)
 {
     if (!m_scene || !m_model)
         return;
-    m_angle += TURN_SPEED;
+    m_angle += TURN_SPEED * FrameStepPart(time);
     S_quat rot;
     rot.Make(m_axis, m_angle);
     m_model->SetRot(rot);

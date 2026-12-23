@@ -13,6 +13,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "game/frame_steps.h"
 #include "ls3d/i3d.h"
 #include "ls3d/math.h"
 #include "ls3d/layout.h"
@@ -355,7 +356,8 @@ public:
     I3D_frame *m_3fc = nullptr;                          // +0x3FC
     I3D_frame *m_400 = nullptr;                          // +0x400
     I3D_frame *m_groundFrame = nullptr;                  // +0x404 frame used for the ground sector test
-    uint8_t pad408[8] = {};                              // to +0x410
+    C_FrameStepCounter m_steps;                          // +0x408 (the port's, in the padding) for m_240 and m_airSteps
+    uint8_t pad40C[4] = {};                              // to +0x410
 };
 LS3D_LAYOUT32(offsetof(C_MeleeTrackerMovement, m_mixer) == 0x10, "C_MeleeTrackerMovement.m_mixer");
 LS3D_LAYOUT32(offsetof(C_MeleeTrackerMovement, m_meleeTracker) == 0x160, "C_MeleeTrackerMovement.m_meleeTracker");

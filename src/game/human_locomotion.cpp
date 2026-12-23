@@ -907,7 +907,8 @@ bool C_HumanLocomotion::MoveOnGround(int time)
                                        anim == ANIM_LADDER_TOP_OFF || anim == ANIM_LADDER_TOP_ON;
                 ProcessMoveContacts(m_owner->GetMovement(), &contacts, openDoors, &touched);
             }
-            if (std::fabs(delta.y) * 0.5f + std::fabs(delta.x) + std::fabs(delta.z) >= 0.001f && simulated) {
+            // (Under a millimetre does not count as a move: of a step, so that a slow crawl does not stop in short frames.)
+            if (std::fabs(delta.y) * 0.5f + std::fabs(delta.x) + std::fabs(delta.z) >= 0.001f * FrameStepPart(time) && simulated) {
                 if (!movement->m_onDynamicGround) {
                     m_owner->SetPosition4(contacts.pos);
                     movement->m_stillTime = 0;
@@ -2163,7 +2164,9 @@ void C_HumanLocomotion::AlignDeadBody(int time)
     // A change of the pitch's way holds the pitch for a while (6 updates the same way to
     // turn, then about 50 / 90 updates).
     const float current = m_owner->GetDirection4().y;
-    if (!(dir.y <= current)) {
+    if (!movement->m_pitchHoldSteps.Advance(time)) {
+        // (Port: the updates are counted at most 100 times a second.)
+    } else if (!(dir.y <= current)) {
         // Pitching up.
         if (movement->m_unknownA14 == 1) {
             if (static_cast<float>(++movement->m_unknownA18) >= 6.0f)

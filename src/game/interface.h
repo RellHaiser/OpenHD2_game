@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "game/frame_steps.h"
 #include "game/text_box.h"
 #include "ls3d/math.h"
 
@@ -1558,6 +1559,7 @@ private:
     C_TextBox m_debugText;                              // +0x6B85C "Camera pos: 0,0,0" on "Border"
     C_Actor *m_pickedActor = nullptr;                   // +0x6B8F8 under the crosshair
     C_Actor *m_usableActor = nullptr;                   // +0x6B8FC near enough to use
+    C_FrameStepCounter m_pickSteps;                     // (the port's) for m_pickMisses
 };
 
 // The interface's click ("button.wav"; the panels play it).
