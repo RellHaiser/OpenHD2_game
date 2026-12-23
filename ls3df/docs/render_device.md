@@ -435,6 +435,17 @@ tiles a second (0 to 0.3, more is taken as 0.3), and `speed` how many waves a se
 No file of the game uses the key. `test_ripples` checks the key, that the tile moves smoothly and does not repeat, that its
 edges meet and how steep it is.
 
+**Swaying meshes** (no option: a map asks for it). A mesh whose frame's user properties have
+`sway <x> <z> <bottom> <top> <path> <seconds>` leans to and fro, as a tree in the wind (`i3d/sway.h`): what is `bottom` high in
+the mesh's own space stays, what is `top` high moves by up to `x` and `z` along those axes, and the rest in proportion (`top` need
+not be a height it has). It goes from one random place to the next in `seconds` on average (1.3 when left out), by a smooth curve
+that stays within `x` and `z`; meshes with the same `path` (0 when left out) and `seconds` lean together. The place depends on the
+driver's time alone, so it stops with the game and takes nothing from the game's random numbers. It is one matrix for the draw
+(`SwayMatrix`), so every backend has it, and each level of detail, a mirror's copy and a lightmapped mesh lean alike. Its bounds
+and its collision stay where they are, and so does what a projector draws on it (a bullet hole): it is for a few centimetres. No
+file of the game uses the key. `test_sway` checks the key, that the lean keeps within its room and uses it, and that it has no
+jumps.
+
 **Level-of-detail fades** (`[Render] LodFades`, `LodFadeTime`: both backends). A mesh draws one level of detail,
 chosen by its distance (`I3D_object::SelectLevel`): level k up to `sqrt(lodDistance)` of its own, in the units the
 LOD scale and the frame's world scale give, so the whole model changes at once. With the option, when that choice

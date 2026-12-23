@@ -75,6 +75,10 @@ void MirrorLights(const S_visualLights &src, S_visualLights &dst);
 bool BeginTextureScroll(int stage, const char *props);
 void EndTextureScroll(int stage);
 
+// (Port enhancement: i3d/sway.h.) `matrix`, which `original` (a mirror's copy: what it copies) is drawn with, or `made` from
+// it: leaning as the user properties of `original` say.
+const S_matrix &SwayMatrix(I3D_visual *original, const S_matrix &matrix, S_matrix &made);
+
 // (Port enhancement: i3d/ripples.h.) The bump map of `ripples` at the driver's time (RIPPLE_SIZE texels a side; its bend is
 // the caller's); null: none could be made.
 gfx::Texture *RippleTexture(const S_ripples &ripples);
