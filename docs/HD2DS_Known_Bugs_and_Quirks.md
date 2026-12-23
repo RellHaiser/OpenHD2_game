@@ -150,7 +150,7 @@ The port's server hosts and has been played on by one remote client, but about 1
 | G8 | `game/controls.cpp:994`, `:1343`, `:2660` | The server's inline cursor writes nothing, so the original reads unwritten stack slots in `C_Slider::Drag`, `C_ScrollBar::StepToCursor` and `C_SelectList::OnInput05`. The port mirrors those slots under `HD2_DEDICATED`. | Low |
 | G9 | `game/pending.h:434` | `GAME_ROLE_CLIENT_TEST` is 0 on the server (86 sites), as in the original. The server's `join` console keyword would make it a client whose client branches never run. Untested. | Low |
 | G10 | `net/net_console_commands.cpp:193` | Config file lines are cut at 99 characters and the rest becomes the next command; the original overran its buffer instead. | Low |
-| G11 | `ls3drf/` | LS3DRF's loaders and most of its scene and driver are not compared with the original. `PickFrame`, `TestRay` and `IntersectFrame` ignore `I3DCOL_FILTER`, as the original does, so server hit tests can differ from the client's. LS3DF fixes are carried over by hand (`LS3DF_CARRIED` in `build.py`). | Low |
+| G11 | `ls3drf/` | LS3DRF's loaders and most of its scene and driver are not compared with the original. `PickFrame`, `TestRay` and `IntersectFrame` ignore `I3DCOL_FILTER`, as the original does, so server hit tests can differ from the client's. LS3DF fixes are carried over by hand (`LS3DF_CARRIED` in `ls3drf/tools/check.py`). | Low |
 
 **Not yet run on the port's server:** a public GameSpy qr2 listing, voice, `-autorestart` end to end, and hosting several players at once.
 

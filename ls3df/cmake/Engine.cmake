@@ -64,6 +64,10 @@ function(engine_library target file_name)
     target_compile_definitions(${target}_objects PRIVATE _CRT_SECURE_NO_WARNINGS WIN32_LEAN_AND_MEAN NOMINMAX)
     # (/wd4100: the interfaces' methods have unreferenced parameters.)
     target_compile_options(${target}_objects PRIVATE /EHsc /W4 /permissive- /Zi $<IF:$<CONFIG:Debug>,/Od,/O2> /wd4100)
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+      # clang-cl: signed overflow wraps and null checks stay, as MSVC does by itself.
+      target_compile_options(${target}_objects PRIVATE -fwrapv -fno-delete-null-pointer-checks -ffp-contract=off)
+    endif()
     set(def "${ARG_DEF}")
     if(CMAKE_SIZEOF_VOID_P EQUAL 8)
       # The exports by the names x64 gives them, looked up in the objects.

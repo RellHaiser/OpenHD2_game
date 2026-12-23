@@ -51,3 +51,14 @@ if(NOT Python3_EXECUTABLE)
 endif()
 add_test(NAME ls3df_boundaries COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/ls3df/tools/check.py")
 add_test(NAME ls3drf_boundaries COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/ls3drf/tools/check.py")
+
+# Not a test: the arithmetic the game's code is made of, built with the game's flags and with the engines', to compare
+# two compilers (compare_compilers.py). The default build leaves it out.
+add_custom_target(compiler_floats)
+foreach(flags game engine)
+  add_executable(compiler_floats_${flags} EXCLUDE_FROM_ALL compiler_floats.cpp)
+  set_target_properties(compiler_floats_${flags} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+  add_dependencies(compiler_floats compiler_floats_${flags})
+endforeach()
+hd2_compile_flags(compiler_floats_game)
+engine_test_flags(compiler_floats_engine ls3df)
