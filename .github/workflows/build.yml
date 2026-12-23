@@ -1,7 +1,7 @@
 # Builds the port with CMake and Ninja (CMakeLists.txt, CMakePresets.json), runs its tests and makes its packages.
 # Needs no game files: nothing here runs the game or reads the original's data.
 #
-# Two jobs are required. Windows x86 Clang makes the Windows release (hd2-port-windows-x86). Windows x86 MSVC is the
+# Two jobs are required. Windows x86 Clang makes the Windows release (OpenHD2-windows-x86). Windows x86 MSVC is the
 # reference the port's code is compared with. Every other job is allowed to fail (continue-on-error), so that release.yml
 # can still make a release without that system's package. The Linux packages are GCC's, FreeBSD's has the dedicated
 # server only.
@@ -113,11 +113,11 @@ jobs:
         if: ${{ matrix.preset == 'windows-x86-clang' }}
         uses: actions/upload-artifact@v4
         with:
-          name: hd2-port-windows-x86
+          name: OpenHD2-windows-x86
           path: build/windows-x86-clang/package/*.7z
           if-no-files-found: error
           retention-days: 14
-      # MSVC's, to see whether a bug in the release is Clang's doing. (Not named hd2-port-*: release.yml publishes those.)
+      # MSVC's, to see whether a bug in the release is Clang's doing. (Not named OpenHD2-*: release.yml publishes those.)
       - name: Upload the MSVC build
         if: ${{ matrix.preset == 'windows-x86' }}
         uses: actions/upload-artifact@v4
@@ -170,7 +170,7 @@ jobs:
         if: ${{ matrix.preset == 'linux-gcc' }}
         uses: actions/upload-artifact@v4
         with:
-          name: hd2-port-linux-${{ matrix.arch }}
+          name: OpenHD2-linux-${{ matrix.arch }}
           path: build/${{ matrix.preset }}/package/*.tar.gz
           if-no-files-found: error
           retention-days: 14
@@ -200,6 +200,6 @@ jobs:
         if: ${{ !cancelled() && hashFiles('package/*.tar.gz') != '' }}
         uses: actions/upload-artifact@v4
         with:
-          name: hd2-port-server-freebsd-x64
+          name: OpenHD2-server-freebsd-x64
           path: package/*.tar.gz
           retention-days: 14

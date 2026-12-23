@@ -4,9 +4,9 @@
 # once and this file stays as it is. A release goes out only if build.yml's required jobs (Windows x86, Clang's and
 # MSVC's) pass.
 #
-# What it publishes: hd2-port-<tag>-windows-x86.7z (the Windows release: OpenHD2.exe,
+# What it publishes: OpenHD2-<tag>-windows-x86.7z (the Windows release: OpenHD2.exe,
 # LS3DF.dll and rw_data.dll with their PDBs, the SDL3, OpenAL Soft and FFmpeg DLLs, and their licences), the
-# Linux tarballs (hd2-port-<tag>-linux-x64, -arm64), the FreeBSD server's (hd2-port-<tag>-server-freebsd-x64), and
+# Linux tarballs (OpenHD2-<tag>-linux-x64, -arm64), the FreeBSD server's (OpenHD2-<tag>-server-freebsd-x64), and
 # SHA256SUMS.txt. The draft's text is for you to finish
 # before you publish it.
 #
@@ -58,7 +58,7 @@ jobs:
       - name: Download the packages
         uses: actions/download-artifact@v4
         with:
-          pattern: hd2-port-*
+          pattern: OpenHD2-*
           path: ${{ runner.temp }}/artifacts
           merge-multiple: true
 
@@ -66,22 +66,22 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: |
           mkdir assets
-          if [ -e artifacts/hd2-port-windows-x86.7z ]; then
-            cp artifacts/hd2-port-windows-x86.7z "assets/hd2-port-${TAG}-windows-x86.7z"
+          if [ -e artifacts/OpenHD2-windows-x86.7z ]; then
+            cp artifacts/OpenHD2-windows-x86.7z "assets/OpenHD2-${TAG}-windows-x86.7z"
           else
-            echo "::error::No Windows package (hd2-port-windows-x86.7z) from build.yml."
+            echo "::error::No Windows package (OpenHD2-windows-x86.7z) from build.yml."
             exit 1
           fi
-          for f in artifacts/hd2-port-*.tar.gz; do
+          for f in artifacts/OpenHD2-*.tar.gz; do
             [ -e "$f" ] || continue
             base=$(basename "$f")
-            cp "$f" "assets/hd2-port-${TAG}-${base#hd2-port-}"
+            cp "$f" "assets/OpenHD2-${TAG}-${base#OpenHD2-}"
           done
           (cd assets && sha256sum * > SHA256SUMS.txt)
           ls -l assets
           cat assets/SHA256SUMS.txt
           for pkg in linux-x64 linux-arm64 server-freebsd-x64; do
-            [ -e "assets/hd2-port-${TAG}-${pkg}.tar.gz" ] || echo "::warning::No ${pkg} package: its build failed."
+            [ -e "assets/OpenHD2-${TAG}-${pkg}.tar.gz" ] || echo "::warning::No ${pkg} package: its build failed."
           done
 
       - name: Create or update the draft release
