@@ -15,8 +15,11 @@ namespace ls3d::i3d {
 
 struct S_ripples {
     float bend = 0.1f;          // how far the steepest slope moves the reflection, in its texture's widths
-    float growth = 0.1f;        // how much wider a ring's radius gets, tiles per second
+    float growth = 0.1f;        // how much wider a ring's radius gets, tiles per second (0 to FASTEST)
     float speed = -0.75f;       // the waves inside a ring, per second: outwards; negative: towards its middle
+
+    // (Rings much wider than the tile lie over themselves many times: no new look, and slow to work out.)
+    static constexpr float FASTEST = 0.3f;
 
     // Reads the key (numbers left out keep their values above); false: `props` (may be null) has none.
     bool Read(const char *props)
@@ -34,7 +37,10 @@ struct S_ripples {
             *value = read;
             at = end;
         }
-        return std::isfinite(bend) && std::isfinite(growth) && std::isfinite(speed) && growth >= 0.0f && growth <= 1.0f;
+        if (!std::isfinite(bend) || !std::isfinite(growth) || !std::isfinite(speed) || growth < 0.0f)
+            return false;
+        growth = std::min(growth, FASTEST);
+        return true;
     }
 };
 

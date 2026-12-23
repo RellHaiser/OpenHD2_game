@@ -57,7 +57,9 @@ void Key()
     r = {};
     Check(r.Read("ripples 0.3 uvscroll 1 1") && r.bend == 0.3f && r.growth == 0.1f, "before another key");
     r = {};
-    Check(!r.Read("ripples nan") && !r.Read("ripples 0.1 1e9") && !r.Read("ripples 0.1 -1"), "numbers that cannot be");
+    Check(!r.Read("ripples nan") && !r.Read("ripples 0.1 -1"), "numbers that cannot be");
+    r = {};
+    Check(r.Read("ripples 0.1 1e9") && r.growth == S_ripples::FASTEST, "a growth beyond the fastest: the fastest");
 }
 
 void Motion(const S_ripples &r, const char *name)
@@ -121,6 +123,8 @@ int main()
     S_ripples fast;
     fast.growth = 0.2f, fast.speed = -1.0f;
     Motion(fast, "wider, faster");
+    fast.growth = S_ripples::FASTEST;
+    Motion(fast, "the widest");
     std::printf("test_ripples: %s\n", g_failures ? "FAILED" : "all passed");
     return g_failures ? 1 : 0;
 }

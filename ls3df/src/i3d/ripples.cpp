@@ -55,11 +55,13 @@ gfx::Texture *RippleTexture(const S_ripples &ripples)
         gfx::Texture *texture;
         if (g_pGfx->CreateTexture(RIPPLE_SIZE, RIPPLE_SIZE, 1, 0, ig::g_fmtBump, D3DPOOL_MANAGED, &texture) < 0)
             return nullptr;
-        s_tiles.push_back({ripples.growth, ripples.speed, g_driverTime, texture});
+        s_tiles.push_back({ripples.growth, ripples.speed, ~g_driverTime, texture});     // (any other time: not drawn yet)
         tile = &s_tiles.back();
     }
+    if (!Fill(tile->texture, ripples, g_driverTime))
+        return nullptr;
     tile->time = g_driverTime;
-    return Fill(tile->texture, ripples, g_driverTime) ? tile->texture : nullptr;
+    return tile->texture;
 }
 
 void ReleaseRippleTextures()

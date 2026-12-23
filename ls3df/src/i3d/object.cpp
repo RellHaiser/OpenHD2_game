@@ -1001,7 +1001,7 @@ void DrawMeshItem(I3D_object *v, const S_renderItem *item)
         SetColorOp(2, D3DTOP_DISABLE);
         g_pGfx->SetTexture(2, nullptr);
     }
-    if (restore & RESTORE_RIPPLES)
+    if (restore & RESTORE_RIPPLES)          // (every draw sets stage 1's texture and operation itself)
         g_pGfx->SetTextureStageState(1, D3DTSS_TEXCOORDINDEX, 1);
     if (restore & RESTORE_STAGE2)
         SetColorOp(2, D3DTOP_DISABLE);
