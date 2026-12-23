@@ -72,6 +72,8 @@
 //                        ; the original, only there)
 //   CoopDisguise=1       ; co-op: uniforms can be swapped with a tied enemy and disguise their wearer as in single player
 //                        ; (default 0: as in the original, only there)
+//   SkipIntro=1          ; this machine's: the game starts in the main menu, without the three logos and the intro film
+//                        ; (default 0: played; the menu's FILMS has the intro either way)
 #pragma once
 
 namespace improved {
@@ -105,6 +107,8 @@ bool TakedownCue();
 bool CarryBodies();
 // This machine's CoopDisguise (whether uniforms disguise in the co-op game that runs: coop_disguise::IsOn).
 bool CoopDisguise();
+// The game starts in the main menu, without the logos and the intro (SkipIntro). Asked once, at the start: not cached.
+bool SkipIntro();
 bool MenuBars();
 bool CutsceneFill();
 // The menus' part of the screen, in pixels. The menu state sets it while it runs (with the screen's size; false: the
