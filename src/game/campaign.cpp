@@ -8,6 +8,8 @@
 #include <cstring>
 
 #include "common/chunk.h"
+#include "game/campaign_pack.h"
+#include "game/game_texts.h"
 #include "game/pending.h"
 #include "game/profile.h"
 
@@ -873,6 +875,8 @@ void C_MpMissionDef::AddMpObjective(S_MissionObjective *objective)   // 0x006b5c
 
 C_Campaign::~C_Campaign()                               // 0x006b6420
 {
+    // (The packs may be gone already at the program's end, and the texts are still read after this.)
+    g_texts.SetMoreTexts(nullptr);
     for (size_t i = m_campaigns.size(); i-- > 0;)
         delete m_campaigns[i];
     m_campaigns.clear();
@@ -881,6 +885,7 @@ C_Campaign::~C_Campaign()                               // 0x006b6420
 
 void C_Campaign::Clear()                                // 0x006b8c60
 {
+    g_texts.SetMoreTexts(nullptr);
     for (C_CampaignRoot *campaign : m_campaigns)
         delete campaign;
     m_campaigns.clear();
@@ -933,7 +938,91 @@ bool C_Campaign::LoadFiles()                            // 0x006bb860
         chunk.Close();
     }
     chunk.Close();
+#ifndef HD2_DEDICATED   // no campaigns on the server
+    AddPacks();
+#endif
+    SetCurrentIndex(m_current);
     return loaded;
+}
+
+void C_Campaign::AddPacks()
+{
+    for (const auto &pack : GetCampaignPacks()) {
+        // (A .gdt file's key.)
+        if (FindKey(pack->key) != -1)
+            continue;
+        // (Without Sabre Squadron its place stays empty.)
+        while (GetCount() < STOCK_COUNT)
+            m_campaigns.push_back(new C_CampaignRoot());
+        m_campaigns.push_back(MakePackCampaign(*pack));
+    }
+}
+
+C_CampaignRoot *C_Campaign::MakePackCampaign(const S_CampaignPack &pack)
+{
+    const auto addVideo = [](C_CampaignContainer *parent, const C_str &file, bool briefing) {
+        if (file.IsEmpty())
+            return;
+        auto *video = new C_CampaignVideo();
+        video->m_fileName = file;
+        video->m_briefing = briefing;
+        parent->AddChild(video);
+    };
+    const auto addScreen = [](C_CampaignContainer *parent, int kind) {
+        auto *screen = new C_CampaignScreen();
+        screen->m_kind = kind;
+        screen->m_unknown15 = kind != 1;                // (as the stock campaigns')
+        parent->AddChild(screen);
+        return screen;
+    };
+    auto *root = new C_CampaignRoot();
+    root->m_key = pack.key;
+    root->m_pack = &pack;
+    for (const S_PackOperation &source : pack.operations) {
+        auto *operation = new C_CampaignOperation();
+        operation->m_id = source.name;
+        addVideo(operation, source.intro, false);
+        addScreen(operation, 2);
+        bool first = true;
+        for (const S_PackMission &entry : source.missions) {
+            auto *mission = new C_MissionDef();
+            mission->m_id = entry.name;
+            mission->m_name = entry.directory;
+            mission->m_image = entry.image;
+            mission->m_texts[0] = entry.loading;
+            mission->m_texts[1] = entry.title;
+            for (const S_PackObjective &goal : entry.objectives) {
+                auto *objective = new S_MissionObjective();
+                objective->m_id = goal.text;
+                objective->bonus = goal.bonus;
+                mission->AddObjective(objective);
+            }
+            if (entry.changeSquad && !first)
+                addScreen(mission, 1);
+            addVideo(mission, entry.briefing, true);
+            if (entry.equipment) {
+                C_CampaignScreen *screen = addScreen(mission, entry.equipment);
+                // (Back from the first mission's equipment to the squad's screen.)
+                screen->m_backAcross = first;
+                screen->m_items = entry.items;
+            }
+            addVideo(mission, entry.movie, false);
+            mission->AddChild(new C_CampaignPlay());
+            addScreen(mission, 5);
+            operation->AddChild(mission);
+            first = false;
+        }
+        root->AddChild(operation);
+    }
+    addVideo(root, pack.outro, false);
+    return root;
+}
+
+void C_Campaign::SetCurrentIndex(int index)
+{
+    m_current = index;
+    const S_CampaignPack *pack = GetPack(index);
+    g_texts.SetMoreTexts(pack ? &pack->texts : nullptr);
 }
 
 bool C_Campaign::LoadRootDefinition(C_chunk *chunk, C_CampaignRoot *root)   // 0x006bbcd0
@@ -1209,6 +1298,11 @@ C_str C_Campaign::GetKey(int campaign) const
     return campaign >= 0 && campaign < GetCount() ? m_campaigns[campaign]->m_key : C_str();
 }
 
+const S_CampaignPack *C_Campaign::GetPack(int campaign) const
+{
+    return campaign >= 0 && campaign < GetCount() ? m_campaigns[campaign]->m_pack : nullptr;
+}
+
 int C_Campaign::FindKey(const char *key)
 {
     if (!key || !*key)
@@ -1382,7 +1476,20 @@ bool C_Campaign::SetupSingleMission(int campaign, int missionNumber)   // 0x006b
     auto *screen = new C_CampaignScreen();
     screen->m_kind = 2;
     m_singleMission.AddChild(screen);
-    if (missionNumber != MISSION_WITHOUT_EQUIPMENT) {
+    // (The number is a mission of the game's own; a folder's campaign has the screen if the mission has.)
+    bool equipment = missionNumber != MISSION_WITHOUT_EQUIPMENT;
+    if (GetPack(campaign)) {
+        equipment = false;
+        for (int i = 0; i < source->GetChildCount(); ++i) {
+            C_CampaignNode *child = source->GetChild(i);
+            if (!child || child->GetType() != CAMPAIGN_NODE_SCREEN)
+                continue;
+            const int kind = static_cast<C_CampaignScreen *>(child)->GetKind();
+            if (kind == C_CampaignScreen::KIND_EQUIPMENT || kind == C_CampaignScreen::KIND_EQUIPMENT_CHANGE)
+                equipment = true;
+        }
+    }
+    if (equipment) {
         screen = new C_CampaignScreen();
         screen->m_kind = C_CampaignScreen::KIND_EQUIPMENT;
         screen->m_backAcross = true;
@@ -1465,7 +1572,7 @@ bool C_Campaign::LoadGame(C_chunk &chunk)               // 0x006bff30
             int current = m_current;
             ReadValue(chunk, current);
             if (current != -1)
-                m_current = current;
+                SetCurrentIndex(current);
             break;
         }
         case CHUNK_CAMPAIGN_VERSION:

@@ -1,5 +1,6 @@
 #include "game/xml_node.h"
 
+#include <algorithm>
 #include <cctype>
 #include <cstring>
 
@@ -67,7 +68,12 @@ bool C_XmlNode::Load(const char *fileName)
     }
     buffer[size] = '\0';
     const char *text = buffer.data();
+    if (const char *open = std::strchr(text, '<'); open && open[1] == '?')
+        if (const char *close = std::strstr(open, "?>"))
+            text = close + 2;
     const bool parsed = ParseElement(&text);
+    if (!parsed)
+        m_errorLine = 1 + static_cast<int>(std::count(static_cast<const char *>(buffer.data()), text, '\n'));
     dtaClose(file);
     m_walk = m_unknown0C = -1;
     return parsed;

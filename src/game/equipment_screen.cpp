@@ -155,6 +155,9 @@ bool C_EquipmentMenu::OnStart(void *arg)
         return true;
     stock->Reset();
     for (const S_CampaignItem &item : static_cast<const C_CampaignScreen *>(arg)->GetItems()) {
+        // Fix: an item there is not (a custom campaign's file can name any number) was counted, and its definition used.
+        if (!GetItemDef(item.itemId))
+            continue;
         if (!item.ammunition) {
             stock->Add(item.itemId, item.count);
         } else if (C_ItemDef *def = GetItemDef(item.itemId)) {

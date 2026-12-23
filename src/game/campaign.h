@@ -121,6 +121,7 @@ public:
     // 5 after each mission, 6 at the end of an operation (Sabre Squadron).
     enum : int {
         KIND_EQUIPMENT = 3,                             // the squad's equipment: m_items
+        KIND_EQUIPMENT_CHANGE = 4,                      // the same with what the squad brought back
     };
 
     C_CampaignScreen() : C_CampaignNode(CAMPAIGN_NODE_SCREEN) {}
@@ -177,6 +178,8 @@ struct S_MissionObjective : public C_CampaignNode {
     bool rewarded = false;                              // +0x15 completed once: the experience was given
 
 protected:
+    friend class C_Campaign;
+
     explicit S_MissionObjective(E_CampaignNodeType type) : C_CampaignNode(type) {}
 };
 
@@ -238,6 +241,8 @@ protected:
 
 // A campaign file's root (vtable 0x00815b60, type 1; 0x24 bytes): the operations, videos and
 // screens of the campaign.
+struct S_CampaignPack;
+
 class C_CampaignRoot : public C_CampaignContainer {
 public:
     C_CampaignRoot() : C_CampaignContainer(CAMPAIGN_NODE_ROOT) {}
@@ -253,6 +258,8 @@ private:
 
     // What the campaign is known by outside the game's run (C_Campaign::GetKey; not the original's).
     C_str m_key;
+    // The folder it was read from (null: a .gdt file; not the original's).
+    const S_CampaignPack *m_pack = nullptr;
 };
 
 // An operation (vtable 0x00815b94, type 2; 0x28 bytes): its missions, videos and screens.
@@ -269,6 +276,8 @@ public:
     const C_str &GetName() const { return m_name; }
 
 private:
+    friend class C_Campaign;
+
     C_str m_name;                                       // +0x24
 };
 
@@ -398,7 +407,8 @@ public:
     // The index of the campaign played in a saved game's campaign part (-1: none; the chunk is read on).
     static int ReadSavedIndex(C_chunk &chunk);
 
-    // GameData\Gamedata%02d.gdt, from 00 on until one does not open.
+    // GameData\Gamedata%02d.gdt, from 00 on until one does not open; then the folders' (game/campaign_pack.h; not
+    // on the server).
     bool LoadFiles();                                   // 0x006bb860
     // Deletes the campaigns.
     void Clear();                                       // 0x006b8c60
@@ -423,11 +433,13 @@ public:
 
     // --- queries (the menus') -------------------------------------------------------------
     int GetCurrentIndex() const { return m_current; }   // +0xE8 the campaign played
-    void SetCurrentIndex(int index) { m_current = index; }
+    void SetCurrentIndex(int index);
     int GetCount() const { return static_cast<int>(m_campaigns.size()); }
     // A custom campaign's key: small letters and digits, in its saved games, their names and the player's progress (its
     // index changes with the campaigns installed). Empty: one of the game's own, known by its index, or none.
     C_str GetKey(int campaign) const;
+    // The folder a campaign was read from: its name, picture, modes ... (null: one of the .gdt files').
+    const S_CampaignPack *GetPack(int campaign) const;
     // The index of the custom campaign `key` (-1: not installed, or without missions).
     int FindKey(const char *key);
     // Number of the current mission in campaign `campaign` (-1: none).
@@ -460,6 +472,9 @@ private:
     // a chunk or a node.
     bool LoadRootDefinition(C_chunk *chunk, C_CampaignRoot *root);   // 0x006bbcd0
     bool LoadOperationDefinition(C_chunk *chunk, C_CampaignOperation *operation);   // 0x006bc060
+    // A campaign for each folder's (its steps those the .gdt files' campaigns have).
+    void AddPacks();
+    static C_CampaignRoot *MakePackCampaign(const S_CampaignPack &pack);
     // Mission number `missionNumber` of campaign `campaign` <-> operation / mission index.
     bool FindMission(int campaign, int missionNumber, int *operation, int *mission);   // 0x006b8980
     bool GetMissionNumberOf(int campaign, int *number, int operation, int mission);   // 0x006b88f0

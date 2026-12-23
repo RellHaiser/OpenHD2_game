@@ -1,0 +1,68 @@
+<!-- A campaign of two operations on Sabre Squadron's maps. docs/Custom_Campaigns.md describes the file. -->
+<CAMPAIGN id="example.desert" name="Desert Nights" modes="campaign,lonewolf,carnage" image="Libye2.bmp">
+  <TEXT>Two nights and a day behind the lines in Libya, and a landing to prepare in Sicily.</TEXT>
+
+  <OPERATION name="LIBYA">
+    <MISSION dir="Libye1" name="LIBYA - THE PRISONERS" title="The Prisoners" image="Libye1.bmp"
+             date="Darnis Zarine - 11 October 1942 - 05:11">
+      <TEXT>The crew of a bomber is held in the town. Get in, open the prison, and be gone before the guard changes.</TEXT>
+      <LOADING>We are at the gates of the town. The LRDG waits outside it for the prisoners, and for us.</LOADING>
+      <!-- In the order of the numbers the mission's scripts use. -->
+      <OBJECTIVE text="Free the prisoners."/>
+      <OBJECTIVE text="Take the prisoners to the LRDG unit."/>
+      <OBJECTIVE text="Leave the town before the guard changes."/>
+      <OBJECTIVE text="Destroy the radio station." bonus="1"/>
+      <OBJECTIVE text="Damage the supply vehicles." bonus="1"/>
+      <OBJECTIVE text="Everybody survives." bonus="1"/>
+      <OBJECTIVE text="Eliminate all enemies." listed="0"/>
+      <EQUIPMENT kind="full">
+        <ITEM item_id="2" item_num="5"/>    <AMMO item_id="2" item_num="58"/>
+        <ITEM item_id="6" item_num="2"/>    <AMMO item_id="6" item_num="31"/>
+        <ITEM item_id="11" item_num="3"/>   <AMMO item_id="11" item_num="53"/>
+        <ITEM item_id="20" item_num="3"/>   <AMMO item_id="20" item_num="64"/>
+        <ITEM item_id="21" item_num="4"/>   <AMMO item_id="21" item_num="86"/>
+        <ITEM item_id="53" item_num="2"/>
+        <ITEM item_id="54" item_num="6"/>
+        <ITEM item_id="60" item_num="35"/>
+        <ITEM item_id="118" item_num="4"/>
+        <ITEM item_id="123" item_num="4"/>
+        <ITEM item_id="228" item_num="4"/>
+      </EQUIPMENT>
+    </MISSION>
+    <MISSION dir="Libye2" name="LIBYA - THE CANYON" title="The Canyon" image="Libye2.bmp"
+             date="Near Ain Mara - 11 October 1942 - 12:24">
+      <TEXT>The way home leads through a canyon full of tanks being made ready for the front. Few of them should get there.</TEXT>
+      <OBJECTIVE text="Get to the other end of the canyon."/>
+      <OBJECTIVE text="Reach the meeting point in a vehicle."/>
+      <OBJECTIVE text="Destroy as many vehicles as you can." bonus="1"/>
+      <OBJECTIVE text="Everybody survives." bonus="1"/>
+      <OBJECTIVE text="Eliminate all enemies." listed="0"/>
+      <!-- What the squad brought back from the first mission. -->
+      <EQUIPMENT kind="change"/>
+    </MISSION>
+  </OPERATION>
+
+  <OPERATION name="SICILY">
+    <MISSION dir="Sicily1" name="SICILY - THREE GUNS" title="Three Guns" image="Sicily1.bmp"
+             date="Syracuse Bay - 9 July 1943 - 21:23">
+      <TEXT>Three coastal guns cover the beach the landing needs. By the morning there must be none.</TEXT>
+      <OBJECTIVE text="Destroy the first gun."/>
+      <OBJECTIVE text="Destroy the second gun."/>
+      <OBJECTIVE text="Destroy the third gun."/>
+      <OBJECTIVE text="Leave the area."/>
+      <OBJECTIVE text="Blow up the ammunition store." bonus="1"/>
+      <OBJECTIVE text="Destroy the anti-aircraft guns." bonus="1"/>
+      <OBJECTIVE text="Destroy the anti-tank guns." bonus="1"/>
+      <OBJECTIVE text="Destroy the fuel." bonus="1"/>
+      <OBJECTIVE text="Eliminate all enemies." listed="0"/>
+      <EQUIPMENT>
+        <ITEM item_id="2" item_num="5"/>    <AMMO item_id="2" item_num="58"/>
+        <ITEM item_id="20" item_num="4"/>   <AMMO item_id="20" item_num="64"/>
+        <ITEM item_id="21" item_num="4"/>   <AMMO item_id="21" item_num="86"/>
+        <ITEM item_id="53" item_num="2"/>
+        <ITEM item_id="54" item_num="8"/>
+        <ITEM item_id="123" item_num="8"/>
+      </EQUIPMENT>
+    </MISSION>
+  </OPERATION>
+</CAMPAIGN>

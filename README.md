@@ -133,7 +133,7 @@ archived). The game's joystick DLL, `IJoy.dll`, is not needed: nothing in the po
 | `rw_data` | The virtual file system DLL, `rw_data.dll` ([RellHaiser/rw_data](https://github.com/RellHaiser/rw_data), kept in sync with `git subtree --prefix=rw_data`); `src/ls3d/rw_data.h` forwards to its header; builds on its own too |
 | `ls3drf` | The dedicated server's engine DLL, `LS3DRF.dll`: LS3DF's port without sound, video, input or the render device (began as [readher/LS3DRF](https://github.com/readher/LS3DRF), now archived: this folder is its source). Its code began as a copy of LS3DF's, so LS3DF's fixes are carried over by hand ([how](ls3drf/README.md#source-and-ls3df)) |
 | `hd2ds_sabresquadron` | The dedicated server, `HD2DS_SabreSquadron.exe`: built from `src/` with `HD2_DEDICATED`; hosts maps and a client has played on it ([status](hd2ds_sabresquadron/README.md#status)) |
-| `docs` | [Mission scripting language reference](docs/HD2_Mission_Scripting_Language.md) |
+| `docs` | [Mission scripting language reference](docs/HD2_Mission_Scripting_Language.md), [custom campaigns](docs/Custom_Campaigns.md) |
 
 ### The reverse-engineering workspace
 

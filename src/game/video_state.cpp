@@ -323,7 +323,8 @@ void C_VideoState::OpenStream(const char *file)
         ++g_creditsIntro;
         return;
     }
-    m_stream->Open(C_fstr("GameMovie\\%s", file).c_str(), STREAM_VIDEO);
+    // (A custom campaign's own video comes with its folder: game/campaign_pack.h.)
+    m_stream->Open(std::strchr(file, '\\') ? file : C_fstr("GameMovie\\%s", file).c_str(), STREAM_VIDEO);
 }
 
 void C_VideoState::FitVideo(int width, int height)
@@ -391,7 +392,9 @@ void C_VideoState::LoadScript(const char *file)
     const size_t dot = name.rfind('.');
     if (dot != std::string::npos)
         name.resize(dot);
-    const C_fstr path("%s\\text\\%s\\subtitles\\%s.txt", GetGameDirectory(), language.c_str(), name.c_str());
+    C_fstr path("%s\\text\\%s\\subtitles\\%s.txt", GetGameDirectory(), language.c_str(), name.c_str());
+    if (name.find('\\') != std::string::npos)           // (a custom campaign's: beside the video)
+        path = C_fstr("%s.txt", name.c_str());
     if (FileExists(path.c_str()))
         m_script.Load(path.c_str());
     if (!m_credits && !m_dataDiskOutro)

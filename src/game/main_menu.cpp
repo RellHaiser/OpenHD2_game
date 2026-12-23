@@ -847,6 +847,7 @@ constexpr uint32_t MAIN_MSG_START_MISSION = 0x200001E;
 // The description: its heading; a mission's texts from this id on have a title and lines; carnage's note.
 constexpr uint32_t TEXT_MISSION_HEADING = 0x8D7, TEXT_CARNAGE_NOTE = 0x189C;
 constexpr int FIRST_MISSION_TEXT = 0x1194, MISSION_EXTRA_LINES = 6;
+constexpr int MAX_LIST_LINES = 255;
 
 uintptr_t FloatBits(float value)
 {
@@ -926,8 +927,13 @@ void C_MainMenu::DescribeCampaignList(S_ScreenDesc *desc, I3D_frame *group, I3D_
     const auto self = reinterpret_cast<uintptr_t>(this);
     C_Campaign *campaign = g_gameProfile.m_campaign;
     int index = 0;
+    int lines = 0;
     for (int c = 0; c < campaign->GetCount(); ++c) {
         const int operations = campaign->CountOperations(c);
+        // (The lines have 255 numbers: a campaign that does not fit is left out, and those after it.)
+        lines += operations + campaign->CountMissions(c);
+        if (lines > MAX_LIST_LINES)
+            break;
         const int first = campaign->GetFirstMissionIndex(c);
         for (int op = 0; op < operations; ++op) {
             const C_fstr name("Campaign%02d", op + first);
@@ -957,6 +963,9 @@ void C_MainMenu::DescribeSingleList(S_ScreenDesc *desc, I3D_frame *group, I3D_fr
     const auto self = reinterpret_cast<uintptr_t>(this);
     C_Campaign *campaign = g_gameProfile.m_campaign;
     for (int c = 0; c < campaign->GetCount(); ++c) {
+        // (Only the game's own.)
+        if (!campaign->GetKey(c).IsEmpty())
+            continue;
         const int missions = campaign->CountMissions(c);
         const int first = campaign->GetFirstMissionIndex(c);
         // (The first campaign's first mission is not among them.)
@@ -1197,6 +1206,8 @@ void C_MainMenu::ShowSingleMissions()
     ResetMissionsScreen(title, SINGLE_LIST);
     C_Campaign *campaign = g_gameProfile.m_campaign;
     for (int c = 0; c < campaign->GetCount(); ++c) {
+        if (!campaign->GetKey(c).IsEmpty())
+            continue;
         if (m_progress != ALL_MISSIONS)
             m_progress = g_gameProfile.GetPlayerProfile()->GetBestProgress(c);
         const int missions = campaign->CountMissions(c);
