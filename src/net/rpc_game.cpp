@@ -179,6 +179,8 @@ std::vector<S_Row> ReadPlayers()
 enum E_Setting {
     SETTING_RULE,                       // a whole number, kept within its limits by the console
     SETTING_AUTO_RESTART,               // ... only before the session
+    SETTING_SWITCH,                     // 0 or 1
+    SETTING_LAUNCH_SWITCH,              // ... only before the session
     SETTING_MAX_PING,
     SETTING_MAX_FREQ,
     SETTING_MAX_INACTIVITY,
@@ -208,6 +210,8 @@ const struct {
     {"port", SETTING_PORT},            {"dedicated", SETTING_DEDICATED},    {"password", SETTING_PASSWORD},
     {"adminpass", SETTING_ADMIN_PASS}, {"sessionname", SETTING_SESSION_NAME}, {"style", SETTING_STYLE},
     {"domain", SETTING_DOMAIN},        {"voicechat", SETTING_VOICE},        {"rpctoken", SETTING_TOKEN},
+    {"compass", SETTING_SWITCH},       {"knifetakedowns", SETTING_LAUNCH_SWITCH}, {"carrybodies", SETTING_LAUNCH_SWITCH},
+    {"coopdisguise", SETTING_LAUNCH_SWITCH},
 };
 
 // A whole number that fits an int: a JSON number, or a string that is one.
@@ -496,6 +500,16 @@ Failure GameHost::SetSetting(const std::string &name, const json::Value &value)
                                            std::to_string(kept));
         break;
     }
+    case SETTING_LAUNCH_SWITCH:
+        if (hosted)
+            return beforeSession;
+        [[fallthrough]];
+    case SETTING_SWITCH:
+        if (!WholeNumber(value, &number))
+            return notWhole;
+        if (number != 0 && number != 1)
+            return Fail(kInvalidValue, std::string(keyword) + " is 0 or 1");
+        break;
     case SETTING_DEDICATED:
         if (!WholeNumber(value, &number))
             return notWhole;
@@ -572,7 +586,7 @@ Failure GameHost::SetSetting(const std::string &name, const json::Value &value)
     GetCommandProcessor()->Execute(line.c_str());
     // Read back: the console says nothing when it does not take a value. A rule as the console shows it
     // ("<keyword>  <value>"), the strings from the set-up.
-    if (*kind == SETTING_RULE || *kind == SETTING_AUTO_RESTART) {
+    if (*kind == SETTING_RULE || *kind == SETTING_AUTO_RESTART || *kind == SETTING_SWITCH || *kind == SETTING_LAUNCH_SWITCH) {
         std::vector<std::string> shown;
         GetConsole()->Capture(&shown);
         GetCommandProcessor()->Execute(keyword);

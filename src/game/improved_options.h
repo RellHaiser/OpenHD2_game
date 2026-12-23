@@ -58,9 +58,9 @@
 //   ZoomMatched=1        ; through the iron sights, a scope and the binoculars the view moves across the screen as fast
 //                        ; as without (default 0: the original's fixed thirds and sixths, whatever the zoom)
 //
-// The game options change how single player and co-op play, and nothing in the other multiplayer games. In co-op the
-// host's KnifeTakedown, CarryBodies and CoopDisguise count for every player with this build (the dedicated server: its
-// HD2_Improved.ini):
+// The game options change how single player and co-op play, and but for the compass nothing in the other multiplayer
+// games. The host's KnifeTakedown, CarryBodies and CoopDisguise (in co-op) and Compass (in every multiplayer game) count
+// for every player with this build (the dedicated server: its HD2_Improved.ini, or the console's commands before it):
 //
 //   [Game]
 //   KnifeTakedown=1      ; the knife's stab in the back goes by where the two stand: behind an enemy on its feet, near and
@@ -72,6 +72,8 @@
 //                        ; the original, only there)
 //   CoopDisguise=1       ; co-op: uniforms can be swapped with a tied enemy and disguise their wearer as in single player
 //                        ; (default 0: as in the original, only there)
+//   Compass=1            ; multiplayer: a soldier who carries the compass sees it, in co-op with its radar and its marks of
+//                        ; sounds, in the other games the needle alone (default 0: as in the original, single player only)
 #pragma once
 
 namespace improved {
@@ -105,6 +107,8 @@ bool TakedownCue();
 bool CarryBodies();
 // This machine's CoopDisguise (whether uniforms disguise in the co-op game that runs: coop_disguise::IsOn).
 bool CoopDisguise();
+// This machine's Compass (whether network games show it: net_compass::IsOn).
+bool Compass();
 bool MenuBars();
 bool CutsceneFill();
 // The menus' part of the screen, in pixels. The menu state sets it while it runs (with the screen's size; false: the

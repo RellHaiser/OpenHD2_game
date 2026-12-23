@@ -94,6 +94,8 @@ public:
     void Remove(C_Human *human);                        // 0x00493f40
     // The human's blips go at once: it is being deleted (not in the original, which kept them).
     void Forget(const C_Human *human);
+    // (Port) Network games: these humans have blips, new ones fading in, and the others' fade out.
+    void ShowOnly(const std::vector<C_Human *> &humans);
 
 private:
     I3D_frame *m_ally = nullptr;                        // "kul_us"
@@ -1481,7 +1483,7 @@ public:
     // The inventory screen (single player: the active soldier's, with `container` also its
     // contents; multiplayer: the selected member's, co-op containers asked from the server).
     void ShowInventory(bool show, C_Actor *container);  // 0x0049de90
-    // The compass shows while the active soldier carries one (single player, nothing open).
+    // The compass shows while the active soldier carries one (single player, port: and net_compass::IsOn; nothing open).
     void UpdateCompassShown();                          // 0x0049f1c0
 
 private:

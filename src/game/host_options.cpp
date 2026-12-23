@@ -1,4 +1,4 @@
-// (Port) The host's options in a co-op game (game/host_options.h).
+// (Port) The host's options in a network game (game/host_options.h).
 #include "game/host_options.h"
 
 #include "game/game_internal.h"
@@ -15,10 +15,14 @@ constexpr int RULE_ORIGINAL = 1;
 constexpr int RULE_MARK = 0x4B00;
 constexpr int RULE_BITS = 0xFF;
 
-int g_hosts = 0;                    // the options in the last rules read
+// Every network game's; the others are co-op's.
+constexpr int EVERY_GAMES = COMPASS;
 
-// This machine's options.
-int Own()
+int g_hosts = 0;                    // the options in the last rules read
+int g_set = 0, g_setOn = 0;         // the options the console has set, and those it has set on
+
+// This machine's settings.
+int Settings()
 {
     int options = 0;
     if (improved::KnifeTakedown())
@@ -27,22 +31,43 @@ int Own()
         options |= CARRY_BODIES;
     if (improved::CoopDisguise())
         options |= DISGUISE;
+    if (improved::Compass())
+        options |= COMPASS;
     return options;
+}
+
+// This machine's options for a session: the console's before the settings.
+int Own()
+{
+    return (Settings() & ~g_set) | g_setOn;
 }
 
 }  // namespace
 
 bool IsOn(E_HostOption option)
 {
-    if (!IsLocalGame() && !g_gameProfile.IsCooperativeGame())
+    if (IsLocalGame())
+        return (Settings() & option) != 0;
+    if (!(option & EVERY_GAMES) && !g_gameProfile.IsCooperativeGame())
         return false;
-    // (Single player is a server too.)
+    return ((IsServer() ? Own() : g_hosts) & option) != 0;
+}
+
+void Set(E_HostOption option, bool on)
+{
+    g_set |= option;
+    g_setOn = on ? g_setOn | option : g_setOn & ~option;
+}
+
+bool Get(E_HostOption option)
+{
+    // (Before a session the console's machine is a server too.)
     return ((IsServer() ? Own() : g_hosts) & option) != 0;
 }
 
 int WriteRule(int value, bool cooperative)
 {
-    const int options = cooperative ? Own() : 0;
+    const int options = cooperative ? Own() : Own() & EVERY_GAMES;
     return options ? RULE_MARK | options : value;
 }
 

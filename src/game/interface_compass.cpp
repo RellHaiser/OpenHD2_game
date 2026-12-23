@@ -1,6 +1,7 @@
 // The compass and its radar (see interface.h; the original's 0x00493680..0x00494950).
 #include "game/interface.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -232,6 +233,24 @@ void C_Radar::Remove(C_Human *human)
             return;
         }
     }
+}
+
+void C_Radar::ShowOnly(const std::vector<C_Human *> &humans)
+{
+    std::vector<C_Human *> missing = humans;
+    for (S_RadarBlip *blip : m_blips) {
+        const auto found = std::find(missing.begin(), missing.end(), blip->human);
+        if (found == missing.end()) {
+            blip->FadeOut();
+            continue;
+        }
+        blip->alpha = 1.0f;     // (one that was fading out comes back)
+        missing.erase(found);
+    }
+    if (!m_ally || !m_enemy)
+        return;
+    for (C_Human *human : missing)
+        m_blips.push_back(new S_RadarBlip(human, m_ally, m_enemy));
 }
 
 void C_Radar::Forget(const C_Human *human)

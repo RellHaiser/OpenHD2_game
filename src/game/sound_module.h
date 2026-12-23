@@ -214,6 +214,10 @@ private:
     int AllocSlot();
     void ReleaseSlotSound(S_SoundSlot *slot);           // 0x004361b0
     void NotifyListeners(int slot, bool occluded);      // 0x00435b00
+    // Whether a slot's sound reaches the listener, and how loud (`heard`'s listener and intensity).
+    static bool Reaches(const S_SoundSlot &slot, const S_Listener &listener, bool occluded, S_HeardSound &heard);
+    // (Port) Network games: a sound heard by the player's own soldier marks his compass (game/net_compass.h).
+    void MarkCompass(int slot, bool occluded);
     bool NotifyListenersForRequest(const S_SoundRequest &request);   // 0x00435dc0 (DS 0x0045a8a0)
     void InitSectorAcoustics();                         // 0x004328d0
     void FreeSectorAcoustics();                         // 0x00432860 (DS 0x00458280)
