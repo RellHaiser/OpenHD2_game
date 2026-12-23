@@ -100,6 +100,13 @@ public:
     void DetachModel(int place);                        // 0x00790980 (DS 0x007fe7d0)
     void SetModel(I3D_frame *model, int place, int uid, int time, int typeId);   // 0x007916f0
     I3D_frame *GetModel(int place) const;               // 0x007917d0
+    // (Port) A body about to be picked up stays where it lies (it is not held yet).
+    void ForgetBody()
+    {
+        m_specialModel = nullptr;
+        m_specialTime = NO_TIME;
+        m_specialPlace = EQUIPMENT_PLACE_NONE;
+    }
     // Puts the hands item away for an action (true) / takes it back.
     void PutAwayHandsItem(bool putAway);                // 0x007920c0 (DS 0x008004f0)
     bool ShowHandsItem(bool show, int unused, bool toggle);   // 0x00791f20

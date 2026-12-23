@@ -406,6 +406,10 @@ void C_HumanEquipment::Done()
         scene->UpdateFrameSector(m_specialModel, m_specialModel->GetWorldPos());
         m_specialModel->Update();
         m_specialModel->Release();
+    } else if (m_specialModel && m_specialPlace == EQUIPMENT_PLACE_CARRIED) {
+        // (Port) A body still on the shoulder: AttachModel's reference.
+        m_specialModel->Release();
+        m_specialPlace = EQUIPMENT_PLACE_NONE;
     }
     m_specialModel = nullptr;
     ReleaseHolsters();

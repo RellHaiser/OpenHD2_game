@@ -16,6 +16,7 @@
 #include "common/chunk.h"
 #include "game/actor.h"
 #include "game/actors_module.h"
+#include "game/carry_bodies.h"
 #include "game/collision.h"
 #include "game/game.h"
 #include "game/human.h"
@@ -1297,6 +1298,7 @@ void C_HumanMovement::OnDropBody(C_Human *body)
     equipment->SetUnknownD0(0.0f);
     equipment->OnAnimationEvent(EQUIPMENT_EVENT_SPECIAL_LAST - 1);
     if (body) {
+        carry_bodies::LayOnGround(body);                // (Port)
         C_HumanMovement *bodyMovement = body->GetMovement();
         bodyMovement->UpdateModelNames();
         if (bodyMovement->m_shadow)

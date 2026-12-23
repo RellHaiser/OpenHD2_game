@@ -48,6 +48,7 @@
 
 C_BitStream *CreateActorMessage(int id, bool reliable);
 C_BitStream *CreateActorMessageEx(int id, bool reliable);
+C_BitStream *CreateActorMessageTo(int connection, int id);
 void SendActorMessage(C_BitStream *msg);
 C_BitStream *CreateTempActorMessage(int id, bool reliable);
 C_BitStream *CreateTempActorCommand(int command, bool reliable);
@@ -226,6 +227,11 @@ alignas(16) unsigned char g_players[64 * sizeof(S_NetPlayerState)];
 C_BitStream *C_NetGame::CreateMessage(int type, int channel)
 {
     Log("netmsg " + std::to_string(type) + " " + std::to_string(channel));
+    return new C_NetMessage();
+}
+C_BitStream *C_NetGame::BeginMessage(int target, int type, bool reliable, int channel)
+{
+    Log("netmsgto " + std::to_string(target) + " " + std::to_string(type) + " " + std::to_string(reliable) + " " + std::to_string(channel));
     return new C_NetMessage();
 }
 C_BitStream *C_NetGame::CreateMessageEx(int type, int channel)
@@ -1193,6 +1199,11 @@ void TestModuleState()
     C_BitStream *m3 = CreateActorMessage(1024 + 3, false);
     m3->ResetPosition();
     CHECK(m3->ReadBits(10) == 3);
+    // To one player.
+    C_BitStream *m4 = CreateActorMessageTo(9, 701);
+    CHECK(Count("netmsgto 9 " + std::to_string(MODULE_ACTORS) + " 1 " + std::to_string(NET_DELIVERY_RELIABLE)) == 1);
+    m4->ResetPosition();
+    CHECK(m4->ReadBits(10) == 701);
     // Clear / FreeMissionData: every actor destroyed, the 32 empty slots back.
     g_log.clear();
     const size_t before = g_destroyed.size();

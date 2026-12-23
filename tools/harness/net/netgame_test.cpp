@@ -253,6 +253,10 @@ int C_Human::GetTeam(bool) const
     return it == g_humanTeams.end() ? 0 : it->second;
 }
 void C_PlayerController::SendSoldierClass(int soldierClass) { Log("rank %d", soldierClass); }
+// (Port: who carries whom, for a player who joins; carry_bodies_test.cpp has it.)
+namespace carry_bodies {
+void SendCarriers(int connection) { Log("carriers to %d", connection); }
+}
 std::map<int, C_Actor *> g_actors;
 C_Actor *C_ActorsModule::GetActor(int index) const
 {

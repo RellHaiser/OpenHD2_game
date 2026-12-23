@@ -1122,6 +1122,13 @@ C_BitStream *CreateActorMessageEx(int id, bool reliable)
     return msg;
 }
 
+C_BitStream *CreateActorMessageTo(int connection, int id)
+{
+    C_BitStream *msg = g_netGame.BeginMessage(connection, MODULE_ACTORS, true, NET_DELIVERY_RELIABLE);
+    msg->WriteBits(static_cast<uint32_t>(id), ACTOR_ID_BITS);
+    return msg;
+}
+
 void SendActorMessage(C_BitStream *msg)
 {
     g_netGame.SendNetMessage(msg);
