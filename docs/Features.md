@@ -41,7 +41,7 @@ Unless a table says otherwise, a setting is off by default, and off is how the o
 | Resolution | `[Display] Width`, `Height` | Any size, also one the display does not list |
 | Window mode | `[Display] Fullscreen` | In a window or full screen. A window opens where it was when the game was last left from its menu (`WindowX`, `WindowY`) |
 | Widescreen | `[Graphics] HorPlus`, `MenuBars`, `[Render] Pillarbox` | The view keeps its height and gains at the sides ("Hor+"), menus keep their 4:3 shape or are stretched, or the whole game is 4:3 with bars |
-| Stretch to the screen | `[Render] Stretch` | A picture of another shape fills the display instead of having bars |
+| Stretch to the screen | `[Render] Stretch` | A picture of another shape fills the display instead of having bars. Greyed out in a window, with 4:3 WITH BARS, when the resolution has the display's shape, and when another monitor is chosen (the game takes its size) |
 | VSync | `[Render] PresentMode` | `vsync`, `mailbox` (the newest whole frame, without waiting) or `immediate` |
 | Low latency | `[Render] LowLatency` | Shows a frame as soon after your input as it can |
 | Minimize on alt-tab | `[Render] MinimizeOnFocusLoss` | On by default. Off: full screen stays on the display when another window has the focus |
@@ -141,6 +141,7 @@ The reverb that some missions of Sabre Squadron have can be heard again too.
 | Carry bodies in co-op | `[Game] CarryBodies` | Dead enemies can be picked up, carried and put down in co-op too, by the host's setting |
 | Uniforms and disguise in co-op | `[Game] CoopDisguise` | Uniforms can be swapped with a tied enemy and disguise the player in co-op too, by the host's setting, on maps that do not lock the enemies' uniforms |
 | Multiplayer compass | `[Game] Compass` | A soldier who carries the compass sees it in multiplayer too, by the host's setting: all of it in co-op, only the needle in the other games. The map has to allow the item (9) in `mpmaplist.txt` |
+| Skip intro movies | `[Game] SkipIntro` | The game starts in the main menu, without the logos and the intro. The intro can still be watched from the menu's FILMS |
 | Simulation fixes | `[Fixes] Simulation` | Fixes to AI, vehicles, physics and timing ([list](HD2_1.12_Improved_Fixes.md#the-hd2_improvedini-option)). In multiplayer, everyone needs the same setting |
 | Language | `[Game] Language` | The language of the texts, of those installed |
 

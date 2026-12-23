@@ -809,7 +809,8 @@ const S_PortLabel PORT_LABELS[] = {
     {"Game", "TakedownCue", 24097, "TAKEDOWN CUE"},
     {"Game", "CarryBodies", 24098, "CARRY BODIES IN CO-OP"},
     {"Game", "CoopDisguise", 24099, "DISGUISE IN CO-OP"},
-    {"Game", "Compass", 24108, "MULTIPLAYER COMPASS"},
+    {"Game", "Compass", 24109, "MULTIPLAYER COMPASS"},
+    {"Game", "SkipIntro", 24108, "SKIP INTRO MOVIES"},
     {"Graphics", "TrilinearFiltering", 24077, "TRILINEAR FILTERING"},
     {"Graphics", "TrueColorTextures", 24078, "32-BIT IMAGE TEXTURES"},
     {"Graphics", "TrueColorLightmaps", 24079, "32-BIT LIGHTMAPS"},
@@ -1449,7 +1450,7 @@ void C_OptionsHandler::BuildPageRows(S_ScreenDesc *desc, const S_PortTemplates &
                 {"Mouse/SensitivityPercent", "Mouse/FullTurns", "Mouse/ZoomMatched"}, t, false);
     AddPageRows(desc, 0xA00000, "gameoptions", GAME_ROWS, "PO", {"subtitles", "parental lock"},
                 {"Fixes/Simulation", "Game/KnifeTakedown", "Game/TakedownCue", "Game/CarryBodies",
-                 "Game/CoopDisguise", "Game/Compass"}, t, true);
+                 "Game/CoopDisguise", "Game/Compass", "Game/SkipIntro"}, t, true);
 }
 
 void C_OptionsHandler::AddSliderBoxes(S_ScreenDesc *desc, const S_PortTemplates &t)
@@ -2022,6 +2023,41 @@ bool C_OptionsHandler::MonitorChanged() const
                        [](const S_PortRow &row) { return row.key == &MONITOR_KEY && row.value != row.stored; });
 }
 
+bool C_OptionsHandler::PictureFillsDisplay() const
+{
+    // (Another display: its desktop's size is written.)
+    if (MonitorChanged())
+        return true;
+    const settings_keys::S_SettingKey *adapter = settings_keys::Find("Display", "Adapter");
+    const settings_keys::S_SettingKey *width = settings_keys::Find("Display", "Width");
+    const settings_keys::S_SettingKey *height = settings_keys::Find("Display", "Height");
+    using T_modesOf = int (*)(int, int *, int);
+    const auto modesOf = reinterpret_cast<T_modesOf>(EngineExport("LS3DF_DisplayModesOf"));
+    int display[2] = {};
+    if (!adapter || !width || !height || !modesOf || modesOf(static_cast<int>(StoredValue(*adapter)), display, 1) < 1)
+        return false;
+    // (Not RowValue: the MONITOR row has these keys too, with its desktop's size.)
+    long long w = StoredValue(*width), h = StoredValue(*height);
+    for (const S_PortRow &row : m_rows) {
+        if (row.key != &RESOLUTION_KEY || row.value < 0 || static_cast<size_t>(row.value) >= row.choices.size())
+            continue;
+        for (const S_PortWrite &write : row.choices[static_cast<size_t>(row.value)].writes) {
+            if (write.key == width)
+                w = std::atol(write.value.c_str());
+            else if (write.key == height)
+                h = std::atol(write.value.c_str());
+        }
+    }
+    if (w <= 0 || h <= 0)
+        return false;
+    // The picture as the engine fits it (gfx/fixed PictureRectangle: in whole pixels, rounded): the bars together at
+    // most a pixel wide, so 1366 x 768 counts as the shape of 1920 x 1080 and of 3840 x 2160.
+    const long long across = display[0] * h, down = display[1] * w;
+    if (across > down)
+        return display[0] - (down + h / 2) / h <= 1;
+    return display[1] - (across + w / 2) / w <= 1;
+}
+
 void C_OptionsHandler::RefreshPortRows()
 {
     const auto valueOf = [&](const settings_keys::S_SettingKey *key) { return RowValue(*key); };
@@ -2035,14 +2071,16 @@ void C_OptionsHandler::RefreshPortRows()
     for (S_PortRow &row : m_rows) {
         const settings_keys::S_SettingKey &key = *row.key;
         // Inactive: a back end's option on another, an option whose parent is off, the sights' angles at 80 degrees,
-        // the stretch with the picture drawn at 4:3 (the engine keeps its shape); the gamma in a window, a detail switch but at the custom level (the morphing's in a game).
+        // the stretch with the picture drawn at 4:3 (the engine keeps its shape) or with nothing to stretch (the size
+        // has the display's shape); the gamma in a window, a detail switch but at the custom level (the morphing's in
+        // a game).
         bool active = (key.backends & m_backend) != 0;
         if (const settings_keys::S_SettingKey *parent = KeyByPath(key.parent))
             active = active && valueOf(parent) != 0;
         if (fov && std::strcmp(key.name, "OriginalSightsFov") == 0)
             active = active && valueOf(fov) != ORIGINAL_FOV;
         if (bars && std::strcmp(key.section, "Render") == 0 && std::strcmp(key.name, "Stretch") == 0)
-            active = active && valueOf(bars) == 0;
+            active = active && valueOf(bars) == 0 && !PictureFillsDisplay();
         if (&key == &RESOLUTION_KEY)
             active = active && !monitorChanged;
         if (row.profile == PROFILE_GAMMA)

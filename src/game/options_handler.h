@@ -165,6 +165,9 @@ private:
     void BuildPageRows(S_ScreenDesc *desc, const S_PortTemplates &t);
     // True while the MONITOR row shows another display than the file's (the RESOLUTION row then inactive, not written).
     bool MonitorChanged() const;
+    // True when the size chosen has the display's shape: full screen has no bars, and nothing to stretch. (Not known:
+    // false.)
+    bool PictureFillsDisplay() const;
     // The original sliders' number boxes (the volumes', the mouse's, the voice's): each at its title's line's right,
     // showing the slider's position and taking a typed one.
     void AddSliderBoxes(S_ScreenDesc *desc, const S_PortTemplates &t);
@@ -212,7 +215,7 @@ private:
     // The question whether to start the game again now (its yes: OPTIONS_MSG_RESTART).
     void OfferRestart();
     // The rows' controls: the inactive ones (another back end's options, an option whose parent is off, the sights'
-    // angles at 80 degrees).
+    // angles at 80 degrees, the stretch with nothing to stretch).
     void RefreshPortRows();
     // A key's value as the rows have it (a row of choices: its choice's), else as the file has it.
     long RowValue(const settings_keys::S_SettingKey &key) const;

@@ -282,6 +282,11 @@ bool Compass()
     return Cached(on, seen, [] { return ReadOption("Game", "Compass", 0) != 0; });
 }
 
+bool SkipIntro()
+{
+    return ReadOption("Game", "SkipIntro", 0) != 0;
+}
+
 bool MenuBars()
 {
 #ifdef HD2_DEDICATED

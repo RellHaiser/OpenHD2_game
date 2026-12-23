@@ -74,6 +74,8 @@
 //                        ; (default 0: as in the original, only there)
 //   Compass=1            ; multiplayer: a soldier who carries the compass sees it, in co-op with its radar and its marks of
 //                        ; sounds, in the other games the needle alone (default 0: as in the original, single player only)
+//   SkipIntro=1          ; this machine's: the game starts in the main menu, without the three logos and the intro film
+//                        ; (default 0: played; the menu's FILMS has the intro either way)
 #pragma once
 
 namespace improved {
@@ -109,6 +111,8 @@ bool CarryBodies();
 bool CoopDisguise();
 // This machine's Compass (whether network games show it: net_compass::IsOn).
 bool Compass();
+// The game starts in the main menu, without the logos and the intro (SkipIntro). Asked once, at the start: not cached.
+bool SkipIntro();
 bool MenuBars();
 bool CutsceneFill();
 // The menus' part of the screen, in pixels. The menu state sets it while it runs (with the screen's size; false: the
