@@ -1,6 +1,6 @@
 """Checks the engine's shaders for Metal (ls3df/src/gfx/sdlgpu/msl, made by ls3df/tools/shaders.py): they are of the shader
-sources in the tree, and each has the entry point and the bindings that the SDL_GPU backend loads it with. With --compile
-(a Mac with Xcode) Apple's compiler builds them too, for macOS 11.
+sources in the tree, and each has the entry point and the bindings that the SDL_GPU backend loads it with, in the slots
+the HLSL gives them. With --compile (a Mac with Xcode) Apple's compiler builds them too, for macOS 11.
 
 Usage: python tools/checks/metal_shaders.py [--compile]
 
@@ -31,16 +31,30 @@ def loads():
             for name, entry, stage, samplers, blocks in found}
 
 
-def check(text, entry, vertex, samplers, blocks):
-    """What is wrong with one shader's MSL."""
+def declared(source):
+    """The slots of the HLSL file `source`: {(kind, name): slot}, with the names that spirv-cross gives them."""
+    with open(os.path.join(shaders.SHADERS, source), encoding="utf-8") as fh:
+        text = fh.read()
+    slots = {}
+    for name, n in re.findall(r"\bTexture2D (\w+)\s*: register\(t(\d+)", text):
+        slots["texture", name] = slots["sampler", name + "Smplr"] = int(n)
+    for name, n in re.findall(r"^(?:cbuffer (?=\w+ :)|BLOCK\()(\w+)(?: : register\(|, )b(\d+)", text, re.M):
+        slots["buffer", name] = int(n)
+    return slots
+
+
+def check(text, slots, entry, vertex, samplers, blocks):
+    """What is wrong with one shader's MSL; `slots`: its source's."""
     wrong = []
     head = re.search(r"^(vertex|fragment) .*\b%s\((.*)\)$" % entry, text, re.M)
     if not head or (head.group(1) == "vertex") != vertex:
         return ["no %s function %s" % ("vertex" if vertex else "fragment", entry)]
     for kind, count in (("buffer", blocks), ("texture", samplers), ("sampler", samplers)):
-        for n in re.findall(r"\[\[%s\((\d+)\)\]\]" % kind, head.group(2)):
+        for name, n in re.findall(r"(\w+) \[\[%s\((\d+)\)\]\]" % kind, head.group(2)):
             if int(n) >= count:
                 wrong.append("%s %s, of %d" % (kind, n, count))
+            if slots.get((kind, name)) != int(n):
+                wrong.append("%s %s in slot %s, the HLSL's is %s" % (kind, name, n, slots.get((kind, name))))
     # (Data spirv-cross wants beside the shader's own: nothing would bind it.)
     wrong += ["takes %s" % n for n in re.findall(r"\b(spv\w+) \[\[(?:buffer|texture)", head.group(2))]
     if vertex and "[[point_size]]" not in text:
@@ -57,11 +71,11 @@ def main():
         print("no Metal compiler here (Xcode's; from Xcode 26 on: xcodebuild -downloadComponent MetalToolchain): NOT COMPILED")
         args.compile = False
         failed += 1
-    if not shaders.stamped(shaders.MSL_KEPT, shaders.shader_sources_hash()):
-        print("the kept MSL is not of the shader sources in the tree: build with spirv-cross installed (ls3df/tools/shaders.py)")
+    if not shaders.stamped(shaders.MSL_KEPT, shaders.msl_hash(shaders.shader_sources_hash())):
+        print("the kept MSL is not of the tree's shader sources and options: build with spirv-cross installed (ls3df/tools/shaders.py)")
         failed += 1
     loaded = loads()
-    for _, entry, _, name in shaders.SHADER_ENTRIES:
+    for source, entry, _, name in shaders.SHADER_ENTRIES:
         path = os.path.join(shaders.MSL_KEPT, "%sMsl.metal" % name)
         if name not in loaded or loaded[name][0] != entry:
             wrong = ["the backend does not load it as %s" % entry]
@@ -69,7 +83,7 @@ def main():
             wrong = ["missing"]
         else:
             with open(path, encoding="utf-8") as fh:
-                wrong = check(fh.read(), *loaded[name])
+                wrong = check(fh.read(), declared(source), *loaded[name])
         if not wrong and args.compile:
             r = subprocess.run(["xcrun", "-sdk", "macosx", "metal", "-std=macos-metal2.3", "-c", path, "-o", os.devnull],
                                capture_output=True, text=True)

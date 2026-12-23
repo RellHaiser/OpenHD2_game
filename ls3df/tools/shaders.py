@@ -118,6 +118,11 @@ def shader_sources_hash():
     return h.hexdigest()
 
 
+def msl_hash(current):
+    """The kept MSL's stamp: the sources' hash `current`, and spirv-cross's options."""
+    return hashlib.sha256("\0".join([current, *MSL_OPTIONS]).encode()).hexdigest()
+
+
 def add_code(lines, name, data):
     lines.append("inline const uint8_t %s[] = {%s};" % (name, ", ".join(str(b) for b in data) if data else "0"))
     lines.append("inline const size_t %sSize = %d;" % (name, len(data)))
@@ -167,12 +172,14 @@ def build_shaders(generated, force=False):
                 data = open(spirv[name], "rb").read()
             add_code(lines, name + suffix, data)
     # MSL, embedded on a Mac only: nothing else draws with Metal.
-    msl_kept = stamped(MSL_KEPT, current)
+    msl_kept = stamped(MSL_KEPT, msl_hash(current))
     tool = None if msl_kept else spirv_cross()
     msl_made = ok and not msl_kept and tool and len(spirv) == len(SHADER_ENTRIES)
     if not msl_kept and not msl_made:
-        print("shaders: the kept MSL (gfx/sdlgpu/msl) is of other shader sources and there is no spirv-cross (VULKAN_SDK, "
-              "SPIRV_CROSS, PATH) or no SPIR-V to remake it: SDL_GPU will not draw with Metal")
+        print("%sshaders: the kept MSL (gfx/sdlgpu/msl) is of other shader sources or options and there is no spirv-cross "
+              "(VULKAN_SDK, SPIRV_CROSS, PATH) or no SPIR-V to remake it: SDL_GPU will not draw with Metal"
+              % ("WARNING: " if sys.platform == "darwin" else ""))
+    made = {}       # (Written once all are made: an error leaves the kept files as they were.)
     for source, entry, profile, name in SHADER_ENTRIES:
         text = None
         path = os.path.join(MSL_KEPT, "%sMsl.metal" % name)
@@ -181,15 +188,17 @@ def build_shaders(generated, force=False):
             if text is None:
                 ok = False
                 continue
-            os.makedirs(MSL_KEPT, exist_ok=True)
-            with open(path, "w", newline="\n") as fh:
-                fh.write(text)
+            made[path] = text
         elif msl_kept:
             text = open(path, "rb").read().decode().replace("\r\n", "\n")
         add_code(lines, name + "Msl", text.encode() if text and sys.platform == "darwin" else b"")
     if ok and msl_made:
-        write_stamp(MSL_KEPT, current)
-        print("shaders: the kept MSL (gfx/sdlgpu/msl) remade for the changed sources: commit it")
+        os.makedirs(MSL_KEPT, exist_ok=True)
+        for path, text in made.items():
+            with open(path, "w", newline="\n") as fh:
+                fh.write(text)
+        write_stamp(MSL_KEPT, msl_hash(current))
+        print("shaders: the kept MSL (gfx/sdlgpu/msl) remade for the changed sources or options: commit it")
     # The sources themselves, for the OpenGL driver to compile (a terminating 0).
     for source, name in (("fixed_function.hlsl", "kFixedFunctionSource"), ("present.hlsl", "kPresentSource"), ("occlusion.hlsl", "kOcclusionSource"),
                          ("resample.hlsl", "kResampleSource"),

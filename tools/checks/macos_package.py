@@ -120,8 +120,11 @@ def start_metal(folder, seconds, work):
     # (The texture formats are listed once the device has its targets, after the line that names the driver.)
     if "drawing with SDL_GPU on metal" in logs and "Using texture formats:" in logs:
         print("  Metal: the device, the shaders and the targets are made")
-    elif "no GPU device" in logs:
+    elif "no GPU device (Device does not meet the hardware requirements" in logs:
+        # (GitHub's virtual GPUs. Any other reason, as a build without the shaders for Metal, is a fault.)
         print("  Metal: NOT CHECKED, SDL_GPU does not take this Mac's GPU")
+        if os.environ.get("GITHUB_ACTIONS"):
+            print("::warning::Metal not checked: SDL_GPU does not take this runner's GPU")
     else:
         print("  FAILED: the game did not get as far as Metal")
         return False
