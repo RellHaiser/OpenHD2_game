@@ -10,7 +10,7 @@ and a server started without `-rpc` opens no socket and behaves as before.
 ## Switches
 
 ```
-HD2DS_Port.exe -cmd -exec ServerConfigs\NAME.cfg -rpc 127.0.0.1:11004 -rpctokenfile rpc_token.txt
+OpenHD2DS.exe -cmd -exec ServerConfigs\NAME.cfg -rpc 127.0.0.1:11004 -rpctokenfile rpc_token.txt
 ```
 
 | | |

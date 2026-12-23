@@ -9,7 +9,7 @@ of the game and its data.
 
 ## Status
 
-**Runnable (2026-11-06).** The port builds into `HD2_Port.exe`, a drop-in replacement for the original
+**Runnable (2026-11-06).** The port builds into `OpenHD2.exe`, a drop-in replacement for the original
 executable, entirely from the hand-ported sources. It has been played from the main menu to the end of
 missions, in single player and as a multiplayer client. In play, its combat against the AI has so far
 seemed identical to the original's.
@@ -52,15 +52,15 @@ copy of the game's folder.
    `LS3DF.dll` does not work with the port**: it writes 16 bytes through 12-byte results, which a modern
    compiler's stack layout does not survive, so it crashes loading a mission. An older LS3DF build lacks
    the fixes for rain, loading a saved game and the sky.
-2. Put `HD2_Port.exe` in the folder too, with `HD2_Port.pdb` if you want crash
+2. Put `OpenHD2.exe` in the folder too, with `OpenHD2.pdb` if you want crash
    reports with names.
-3. Run `HD2_Port.exe`. It uses the folder's `rw_data.dll`, Bink and Vorbis libraries, and the installed
+3. Run `OpenHD2.exe`. It uses the folder's `rw_data.dll`, Bink and Vorbis libraries, and the installed
    game's settings and data as they are.
 
 - `-window` runs in a window whatever the game's setup says. This is the port's own switch.
 - Do not use `-c`: it is the console mode, and hides the window. The game looks for ` -c` and `-cmd` with a
   plain text search, so avoid them in folder names too.
-- A crash writes `HD2_Port.RPT` next to the executable, with the call stack. The next crash overwrites it.
+- A crash writes `OpenHD2.RPT` next to the executable, with the call stack. The next crash overwrites it.
 
 ## Building
 

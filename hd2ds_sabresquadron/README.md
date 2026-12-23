@@ -22,7 +22,7 @@ folder holds only its `CMakeLists.txt` and the stand-ins for the client files th
 cmake --build --preset windows-x86 --target dedicated_server
 ```
 
-It has the game's compiler and linker flags, and links `HD2DS_Port.exe` against `LS3DRF.dll` and `rw_data.dll`, which the
+It has the game's compiler and linker flags, and links `OpenHD2DS.exe` against `LS3DRF.dll` and `rw_data.dll`, which the
 same command builds ([how to build](../tools/build/README.md)).
 
 ## Management protocol
@@ -33,7 +33,7 @@ manage the server over TCP: JSON-RPC 2.0, a JSON value per line. The port's own,
 [docs/management-protocol.md](docs/management-protocol.md).
 
 ```
-HD2DS_Port.exe -cmd -exec ServerConfigs\NAME.cfg -rpc 127.0.0.1:11004 -rpctokenfile rpc_token.txt
+OpenHD2DS.exe -cmd -exec ServerConfigs\NAME.cfg -rpc 127.0.0.1:11004 -rpctokenfile rpc_token.txt
 ctest --preset windows-x64 -R test_rpc
 ```
 
@@ -61,7 +61,7 @@ body (a default return; `true` for `Init` / `Done` / `LoadGame` / `SaveGame`). `
   or window methods (IGraph keeps LS3DRF's 13 slots), and the scene's and light's inline accessors read LS3DRF's
   offsets. The game's calls to the removed methods are guarded in `src/`: the server gets no-ops, zero input and
   null textures, streams and windows. Without the define the client's code is unchanged.
-- Runs: `HD2DS_Port.exe -cmd -exec ServerConfigs\NAME.cfg` hosts a local deathmatch on Africa1, with the same console
+- Runs: `OpenHD2DS.exe -cmd -exec ServerConfigs\NAME.cfg` hosts a local deathmatch on Africa1, with the same console
   output and UDP ports as the original server, on the port's own [LS3DRF.dll](../ls3drf).
   Closing the console ends it. With no command line it waits at an empty console, as the original does. A client on
   another PC has joined and played on it (November 2026, after hosting was made to work on IPv4 without DPNSVR).

@@ -77,7 +77,7 @@ the objects link in a fixed order. `compare_builds.py` compares two builds of a 
 builds from before and after a change to the CMake files.
 
 ```bash
-python tools/build/compare_builds.py A/HD2_Port.exe B/HD2_Port.exe
+python tools/build/compare_builds.py A/OpenHD2.exe B/OpenHD2.exe
 ```
 
 ## Clang on Windows

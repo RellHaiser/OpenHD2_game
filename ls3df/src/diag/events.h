@@ -1,6 +1,6 @@
 // Diagnostic events: the one schema of the low-latency Stage A markers (docs: niche_engine_features
 // docs/latency). Two streams use it, one in each module: LS3DF.dll (the engine's markers) and
-// HD2_Port.exe (the game loop's), each with its own ring. Both stamp the high-resolution counter
+// OpenHD2.exe (the game loop's), each with its own ring. Both stamp the high-resolution counter
 // (platform::Counter: QueryPerformanceCounter on Windows, the clock std::chrono::steady_clock and the
 // game's MicrosecondsNow already use), so the two files merge by time exactly, with nothing passed
 // across the DLL boundary.
@@ -51,7 +51,7 @@ namespace ls3d::diag {
 // The event types. Values are the file format: never renumber, only add. "id" and "value" are what
 // the comment says; 0 otherwise. Game events are 1 - 63, engine events 64 - 127.
 enum E_event : uint16_t {
-    // ---- HD2_Port.exe, the main loop (src/game/app.cpp), one iteration
+    // ---- OpenHD2.exe, the main loop (src/game/app.cpp), one iteration
     EV_LOOP_BEGIN = 1,              // id: the iteration (1, 2, ...)
     EV_INPUT_POLL_BEGIN = 2,        // window messages and the keyboard snapshot (may wait while inactive)
     EV_INPUT_POLL_END = 3,

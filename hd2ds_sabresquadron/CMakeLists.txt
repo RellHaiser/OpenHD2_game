@@ -20,5 +20,5 @@ list(REMOVE_ITEM sources ${client_only})
 list(TRANSFORM sources PREPEND "${PROJECT_SOURCE_DIR}/")
 file(GLOB server_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
 
-hd2_executable(dedicated_server HD2DS_Port ENGINE ls3drf SOURCES ${sources} ${server_sources})
+hd2_executable(dedicated_server OpenHD2DS ENGINE ls3drf SOURCES ${sources} ${server_sources})
 target_compile_definitions(dedicated_server PRIVATE HD2_DEDICATED)

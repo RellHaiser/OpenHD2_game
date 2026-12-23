@@ -603,15 +603,15 @@ void TestTexts()
         Check(!line.empty() && line.size() <= 98, "every line fits");
 
     // The command line (§2).
-    rpc::Switches switches = rpc::FindSwitches("HD2DS_Port.exe -cmd -exec hd2sm_start.txt -rpc 127.0.0.1:11004 -rpctokenfile hd2sm_rpc_token.txt");
+    rpc::Switches switches = rpc::FindSwitches("OpenHD2DS.exe -cmd -exec hd2sm_start.txt -rpc 127.0.0.1:11004 -rpctokenfile hd2sm_rpc_token.txt");
     Check(switches.listen && switches.address == "127.0.0.1:11004" && switches.hasTokenFile && switches.tokenFile == "hd2sm_rpc_token.txt",
           "the switches hd2sm gives");
-    CheckEqual(rpc::StripSwitches("HD2DS_Port.exe -cmd -exec hd2sm_start.txt -rpc 127.0.0.1:11004 -rpctokenfile hd2sm_rpc_token.txt"),
-               "HD2DS_Port.exe -cmd -exec hd2sm_start.txt", "... are taken out: the console's command ends at the file's name");
-    switches = rpc::FindSwitches("\"C:\\Program Files\\HD2\\HD2DS_Port.exe\" -rpctokenfile \"C:\\My Files\\token file.txt\" -rpc 0.0.0.0:5000 -cmd -exec a.cfg");
+    CheckEqual(rpc::StripSwitches("OpenHD2DS.exe -cmd -exec hd2sm_start.txt -rpc 127.0.0.1:11004 -rpctokenfile hd2sm_rpc_token.txt"),
+               "OpenHD2DS.exe -cmd -exec hd2sm_start.txt", "... are taken out: the console's command ends at the file's name");
+    switches = rpc::FindSwitches("\"C:\\Program Files\\HD2\\OpenHD2DS.exe\" -rpctokenfile \"C:\\My Files\\token file.txt\" -rpc 0.0.0.0:5000 -cmd -exec a.cfg");
     Check(switches.listen && switches.address == "0.0.0.0:5000" && switches.tokenFile == "C:\\My Files\\token file.txt", "quoted values, before -cmd");
-    CheckEqual(rpc::StripSwitches("\"C:\\Program Files\\HD2\\HD2DS_Port.exe\" -rpctokenfile \"C:\\My Files\\token file.txt\" -rpc 0.0.0.0:5000 -cmd -exec a.cfg"),
-               "\"C:\\Program Files\\HD2\\HD2DS_Port.exe\" -cmd -exec a.cfg", "... taken out, the rest as it was");
+    CheckEqual(rpc::StripSwitches("\"C:\\Program Files\\HD2\\OpenHD2DS.exe\" -rpctokenfile \"C:\\My Files\\token file.txt\" -rpc 0.0.0.0:5000 -cmd -exec a.cfg"),
+               "\"C:\\Program Files\\HD2\\OpenHD2DS.exe\" -cmd -exec a.cfg", "... taken out, the rest as it was");
     CheckEqual(rpc::StripSwitches("server.exe -rpc 1.2.3.4:5 -window -autorestart"), "server.exe -window -autorestart", "a switch in the middle");
     CheckEqual(rpc::StripSwitches("server.exe -cmd -exec a.cfg "), "server.exe -cmd -exec a.cfg ", "a command line without them is unchanged");
     CheckEqual(rpc::StripSwitches("server.exe -rpc"), "server.exe", "a switch without its value");
