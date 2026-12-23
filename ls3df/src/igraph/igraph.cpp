@@ -20,6 +20,7 @@
 #include "gfx/trace/recorder.h"
 #include "dx/dxerr8.h"
 #include "i3d/i3d_links.h"
+#include "i3d/render_helpers.h"
 #include "i3d/vb_manager.h"
 #include "igraph/igraph_state.h"
 #include "igraph/ishow.h"
@@ -1676,6 +1677,7 @@ HRESULT __stdcall IGraph::Close()
             texture = nullptr;
         }
     }
+    ls3d::i3d::ReleaseRippleTextures();
     platform::ReleaseCursorClip();
     if ((g_init.flags & IG_TEXTURE_THREAD) && g_textureThreadRun) {
         g_textureThreadRun = false;
