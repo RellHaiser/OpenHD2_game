@@ -305,8 +305,8 @@ Per-operation data (medal soldiers, end screen) in the `.gdt`.
 
 **Two campaigns are assumed in places.** Any number of them loads, from `.gdt` files and from folders
 (`Campaigns\<folder>\campaign.xml`: [Custom_Campaigns.md](Custom_Campaigns.md), `src/game/campaign_pack.cpp`), and the menu's mission lists count through all of them
-(`C_Campaign::GetFirstMissionIndex`, `FindMissionIndex`). Still for two: the buttons (`SINGLE_MODES` in
-`src/game/main_menu.cpp`), the medals (`src/game/squad_menu.cpp`) and the end screens (`src/game/operation_end.cpp`).
+(`C_Campaign::GetFirstMissionIndex`, `FindMissionIndex`). Those after the second have two buttons and screens of their own
+(`DescribeCustomScreen` in `src/game/main_menu.cpp`). Still for two: the medals (`src/game/squad_menu.cpp`) and the end screens (`src/game/operation_end.cpp`).
 `miss_itm.def` has 30 missions for each of four campaigns; a mission past them has no recommended or required equipment.
 
 **Saved games of a custom campaign** (the third file on) go by its key, not its place: `gamedata02` for `Gamedata02.gdt`,

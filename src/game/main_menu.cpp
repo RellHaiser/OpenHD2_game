@@ -4,13 +4,16 @@
 #include "common/crt.h"
 #include "game/main_menu.h"
 
+#include <algorithm>
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <vector>
 
 #include "common/os_files.h"
 #include "game/campaign.h"
+#include "game/campaign_pack.h"
 #include "game/control.h"
 #include "game/controls.h"
 #include "game/cursor.h"
@@ -188,6 +191,9 @@ bool C_MainMenu::BuildScreens()
         case MAIN_SCREEN_GAME_INFO: DescribeGameInfoScreen(desc, model); break;
         case MAIN_SCREEN_CONNECT: DescribeConnectScreen(desc, model); break;
         case MAIN_SCREEN_ADD_SERVER: DescribeAddServerScreen(desc, model); break;
+        case MAIN_SCREEN_SINGLEPLAYER: DescribeSingleplayerScreen(desc, model); break;
+        case MAIN_SCREEN_CUSTOM_CAMPAIGNS:
+        case MAIN_SCREEN_CUSTOM_MISSIONS: DescribeCustomScreen(desc, model); break;
         default: break;
         }
         auto *screen = new C_Screen(m_scene, model);
@@ -354,6 +360,8 @@ S_MenuDesc *C_MainMenu::Describe()
     menu->AddScreen("Game info", "gameinfo");
     menu->AddScreen("MP Connect console", "confirm");
     menu->AddScreen("ADD SERVER", "password");
+    menu->AddScreen("CUSTOM CAMPAIGNS", "single mission 2");
+    menu->AddScreen("CUSTOM MISSIONS", "single mission 2");
     return menu;
 }
 
@@ -768,8 +776,55 @@ const S_SingleMode SINGLE_MODES[] = {
     {0xCA00000, 6, 0x8A4, 1, PLAY_MODE_LONE_WOLF},      // "blone wolf01"
     {0xCB00000, 7, 0x8A5, 1, PLAY_MODE_CARNAGE},        // "carnage01"
 };
+// (Port) The custom campaigns' and missions' buttons (after the original's controls); their descriptions. Until they
+// have pictures of their own, the campaign's and the single mission's.
+constexpr uint32_t SINGLE_CUSTOM_CAMPAIGNS = 0xD000000, SINGLE_CUSTOM_MISSIONS = 0xD100000;
+constexpr int FRAME_CUSTOM_CAMPAIGNS = 0, FRAME_CUSTOM_MISSIONS = 3;
+constexpr int TEXT_CUSTOM_CAMPAIGNS = 24101, TEXT_CUSTOM_MISSIONS = 24102, TEXT_CUSTOM_CAMPAIGNS_MODE = 24103,
+              TEXT_CUSTOM_MISSIONS_MODE = 24104, TEXT_NO_CUSTOM_CAMPAIGNS = 24105, TEXT_NO_CUSTOM_MISSIONS = 24106,
+              TEXT_CAMPAIGN_LIST = 24107;
+
+C_str CustomTitle(bool missions)
+{
+    return missions ? PortText(TEXT_CUSTOM_MISSIONS, "CUSTOM MISSIONS") : PortText(TEXT_CUSTOM_CAMPAIGNS, "CUSTOM CAMPAIGNS");
+}
+
+// A button's face (its state "normal*").
+I3D_frame *Face(I3D_frame *button)
+{
+    return button ? button->FindChildFrame("normal*", 0x10000 | FRAME_MASK_VISUAL) : nullptr;
+}
+
+// The frame moved by `offset` in the world.
+void MoveFrame(I3D_frame *frame, const S_vector &offset)
+{
+    frame->SetPos(frame->GetWorldPos() + offset);
+    frame->Update();
+}
 
 } // namespace
+
+void C_MainMenu::DescribeSingleplayerScreen(S_ScreenDesc *desc, I3D_frame *model)
+{
+    // Copies of the last mode's button, as far below it as it is below the one before it.
+    I3D_frame *above = model->FindChildFrame("bsingle mission", FRAME_MASK_DUMMY);
+    I3D_frame *last = model->FindChildFrame("bsingle mission- carnage", FRAME_MASK_DUMMY);
+    I3D_frame *aboveFace = Face(above), *lastFace = Face(last);
+    if (!aboveFace || !lastFace)
+        return;
+    above->Update();
+    last->Update();
+    const S_vector step = lastFace->GetWorldPos() - aboveFace->GetWorldPos();
+    const auto self = reinterpret_cast<uintptr_t>(this);
+    const char *const names[] = {"bcustom campaigns", "bcustom missions"};
+    for (int i = 0; i < 2; ++i) {
+        MoveFrame(CloneFrame(C_str(names[i]), model, last), step * static_cast<float>(i + 1));
+        S_ControlDesc *control = desc->AddControl(CONTROL_BUTTON, names[i]);
+        AddDescMessage(control, 0, CONTROL_MSG_SET_TEXT, STYLE_BUTTON, CustomTitle(i == 1));
+        AddDescMessage(control, 0, CONTROL_MSG_ADD_CALLBACK, CONTROL_NOTIFY_ENTER, self, Callback(&OnSingleplayerButton));
+        AddDescMessage(control, 0, CONTROL_MSG_ADD_CALLBACK, CONTROL_NOTIFY_CLICK, self, Callback(&OnSingleplayerButton));
+    }
+}
 
 bool C_MainMenu::OnSingleplayerShown(void *menu, void *, C_Control *, uint32_t, uintptr_t)
 {
@@ -786,6 +841,26 @@ bool C_MainMenu::OnSingleplayerButton(void *, void *, C_Control *control, uint32
         return false;
     PostTo(SINGLE_TEXT, CONTROL_MSG_CLEAR, 0);
     const uint32_t id = control->GetId() & CONTROL_ID_CHILD_MASK;
+    if (id == SINGLE_CUSTOM_CAMPAIGNS || id == SINGLE_CUSTOM_MISSIONS) {
+        const bool missions = id == SINGLE_CUSTOM_MISSIONS;
+        if (notification == CONTROL_NOTIFY_ENTER) {
+            PostTo(SINGLE_SIDE, CONTROL_MSG_SELECT_FRAME, missions ? FRAME_CUSTOM_MISSIONS : FRAME_CUSTOM_CAMPAIGNS);
+            PostTo(SINGLE_TEXT, CONTROL_MSG_ADD_TEXT_ID, STYLE_MODE_HEADING, TEXT_MODE_HEADING);
+            PostTo(SINGLE_TEXT, CONTROL_MSG_ADD_TEXT_ID, STYLE_MODE_HEADING, TEXT_EMPTY);
+            PostText(SINGLE_TEXT, CONTROL_MSG_ADD_TEXT, STYLE_MODE_TEXT,
+                     missions ? PortText(TEXT_CUSTOM_MISSIONS_MODE, "CUSTOM MISSIONS: Single missions by other authors, and the "
+                                                                    "missions of custom campaigns that you have completed.")
+                              : PortText(TEXT_CUSTOM_CAMPAIGNS_MODE, "CUSTOM CAMPAIGNS: Campaigns by other authors, each in a "
+                                                                     "folder of its own in \"Campaigns\" in the game's folder."));
+            return true;
+        }
+        if (notification != CONTROL_NOTIFY_CLICK)
+            return false;
+        PostTo(SINGLE_SIDE, CONTROL_MSG_HIDE_FRAME, 0);
+        g_mpSettings->sessionType = SESSION_NONE;
+        Post(MENU_MSG_OPEN_SCREEN, missions ? MAIN_SCREEN_CUSTOM_MISSIONS : MAIN_SCREEN_CUSTOM_CAMPAIGNS);
+        return true;
+    }
     const S_SingleMode *mode = nullptr;
     for (const S_SingleMode &known : SINGLE_MODES)
         if (known.button == id)
@@ -843,6 +918,7 @@ constexpr uint32_t STYLE_OPERATION = 0xD, STYLE_MISSION = 0xC;
 // The missions screen's controls (by their order in its description: screen 5's).
 constexpr uint32_t MISSIONS_PICTURE = 0x200000, MISSIONS_TEXT = 0x300000, MISSIONS_LOAD = 0x400000;
 constexpr uint32_t MISSIONS_LOAD_LAST = 0x14B00000;
+constexpr const char *CUSTOM_LIST_NAME = "GB_Custom";
 constexpr uint32_t MAIN_MSG_START_MISSION = 0x200001E;
 // The description: its heading; a mission's texts from this id on have a title and lines; carnage's note.
 constexpr uint32_t TEXT_MISSION_HEADING = 0x8D7, TEXT_CARNAGE_NOTE = 0x189C;
@@ -917,7 +993,34 @@ bool C_MainMenu::DescribeMissionsScreen(S_ScreenDesc *desc, I3D_frame *model)
     AddDescMessage(last, 0, CONTROL_MSG_DEACTIVATE, 0);
     AddDescMessage(last, 0, FROM_SCREEN | MAIN_MSG_LOAD_GAME, 0);
     AddDescMessage(AddButton(desc, "bexit01", 0x8D0), 0, CONTROL_MSG_HIDE, 0);
+    // (Port) A custom campaign's missions: lines for the longest one's.
+    C_Campaign *campaign = g_gameProfile.m_campaign;
+    int lines = 0;
+    for (int c = 0; c < campaign->GetCount(); ++c) {
+        if (!campaign->GetKey(c).IsEmpty())
+            lines = std::max(lines, campaign->CountOperations(c) + campaign->CountMissions(c));
+    }
+    I3D_frame *custom = AddFrame(C_str(CUSTOM_LIST_NAME), FRAME_DUMMY, model, S_vector(0.0f, 0.0f, 0.0f));
+    if (custom)
+        DescribeLines(desc, CUSTOM_LIST_NAME, MISSION_LIST_SCROLL, custom, operationTemplate, lines, &OnMissionPick);
     return true;
+}
+
+S_ControlDesc *C_MainMenu::DescribeLines(S_ScreenDesc *desc, const char *name, uint32_t scroll, I3D_frame *group,
+                                         I3D_frame *lineTemplate, int count, ControlCallback pick)
+{
+    group->Update();
+    lineTemplate->LinkTo(group, 1);
+    S_ControlDesc *list = AddMissionList(desc, name, scroll, lineTemplate);
+    const auto self = reinterpret_cast<uintptr_t>(this);
+    for (int i = 0; i < std::min(count, MAX_LIST_LINES); ++i) {
+        const C_fstr line("Line%03d", i);
+        CloneFrame(line, group, lineTemplate);
+        AddDescMessage(list->AddChild(CONTROL_LIST_ITEM, line.c_str()), 0, CONTROL_MSG_ADD_CALLBACK, CONTROL_NOTIFY_CLICK, self,
+                       Callback(pick));
+    }
+    AddDescMessage(list, 0, CONTROL_MSG_REFRESH, 0);
+    return list;
 }
 
 void C_MainMenu::DescribeCampaignList(S_ScreenDesc *desc, I3D_frame *group, I3D_frame *operationTemplate,
@@ -927,13 +1030,11 @@ void C_MainMenu::DescribeCampaignList(S_ScreenDesc *desc, I3D_frame *group, I3D_
     const auto self = reinterpret_cast<uintptr_t>(this);
     C_Campaign *campaign = g_gameProfile.m_campaign;
     int index = 0;
-    int lines = 0;
     for (int c = 0; c < campaign->GetCount(); ++c) {
+        // (Only the game's own: a custom campaign's are in a list filled when it is shown.)
+        if (!campaign->GetKey(c).IsEmpty())
+            continue;
         const int operations = campaign->CountOperations(c);
-        // (The lines have 255 numbers: a campaign that does not fit is left out, and those after it.)
-        lines += operations + campaign->CountMissions(c);
-        if (lines > MAX_LIST_LINES)
-            break;
         const int first = campaign->GetFirstMissionIndex(c);
         for (int op = 0; op < operations; ++op) {
             const C_fstr name("Campaign%02d", op + first);
@@ -1028,7 +1129,6 @@ bool C_MainMenu::OnMissionPick(void *menu, void *, C_Control *control, uint32_t,
     int campaignIndex = 0, missionNumber = 0;
     if (!campaign->FindMissionIndex(index, &campaignIndex, &missionNumber))
         return false;
-    const C_str image = campaign->GetMissionImage(campaignIndex, missionNumber);
     self->m_operationPicked = false;
     self->m_mission = index;
 #ifndef HD2_DEDICATED   // the server has only the server's side
@@ -1036,11 +1136,18 @@ bool C_MainMenu::OnMissionPick(void *menu, void *, C_Control *control, uint32_t,
 #endif
     const uint32_t base = screen << SCREEN_INDEX_SHIFT;
     PostTo(base | MISSIONS_LOAD, CONTROL_MSG_ACTIVATE, 0);
+    self->ShowMission(base, campaignIndex, missionNumber);
+    return true;
+}
+
+void C_MainMenu::ShowMission(uint32_t base, int campaignIndex, int missionNumber)
+{
+    C_Campaign *campaign = g_gameProfile.m_campaign;
     PostTo(base | MISSIONS_TEXT, CONTROL_MSG_CLEAR, 0);
-    PostText(base | MISSIONS_PICTURE, CONTROL_MSG_LOAD_TEXTURE, 0, image);
+    PostText(base | MISSIONS_PICTURE, CONTROL_MSG_LOAD_TEXTURE, 0, campaign->GetMissionImage(campaignIndex, missionNumber));
     const int text = campaign->GetMissionText(campaignIndex, missionNumber, 1) - 1;
     if (text < FIRST_MISSION_TEXT)
-        return true;
+        return;
     const uint32_t description = base | MISSIONS_TEXT;
     PostTo(description, CONTROL_MSG_ADD_TEXT_ID, STYLE_MODE_HEADING, TEXT_MISSION_HEADING);
     PostTo(description, CONTROL_MSG_ADD_TEXT_ID, STYLE_BUTTON, static_cast<uintptr_t>(text + 1));
@@ -1055,9 +1162,9 @@ bool C_MainMenu::OnMissionPick(void *menu, void *, C_Control *control, uint32_t,
             break;
         PostTo(description, CONTROL_MSG_ADD_TEXT_ID, STYLE_MODE_HEADING, static_cast<uintptr_t>(id));
     }
-    if (g_gameProfile.m_playMode->mode == PLAY_MODE_CARNAGE)
+    // (On the custom missions' screen the mode is chosen after the mission.)
+    if (g_gameProfile.m_playMode->mode == PLAY_MODE_CARNAGE && base >> SCREEN_INDEX_SHIFT == MAIN_SCREEN_MISSIONS)
         PostTo(description, CONTROL_MSG_ADD_TEXT_ID, STYLE_MODE_HEADING, TEXT_CARNAGE_NOTE);
-    return true;
 }
 
 // ---- the missions screen's messages and lists shown (part 9h-ix) ----------------------------------------
@@ -1070,7 +1177,9 @@ constexpr uint32_t MAIN_MSG_SET_SINGLE_MISSION = 0x2000031, MAIN_MSG_SET_PLAY_MO
 // The missions screen's controls (absolute): its title, the campaigns' and the single missions' lists.
 constexpr uint32_t MISSIONS_SCREEN = static_cast<uint32_t>(MAIN_SCREEN_MISSIONS) << SCREEN_INDEX_SHIFT;
 constexpr uint32_t MISSIONS_TITLE = MISSIONS_SCREEN | 0x100000, CAMPAIGN_LIST = MISSIONS_SCREEN | 0x700000,
-                   SINGLE_LIST = MISSIONS_SCREEN | 0x800000;
+                   SINGLE_LIST = MISSIONS_SCREEN | 0x800000, MISSIONS_LABEL = MISSIONS_SCREEN | 0x900000,
+                   MISSIONS_CUSTOM_LIST = MISSIONS_SCREEN | 0xD00000;   // (port: a custom campaign's)
+constexpr uint32_t TEXT_MISSIONS_LABEL = 0x8D2;
 // A list's line by its place (from 1).
 constexpr uint32_t LINE_INDEX_SHIFT = 12, LINE_INDEX_MASK = 0xFF;
 // Every mission shown (the secret key's; else the player's progress).
@@ -1091,11 +1200,54 @@ void ResetMissionsScreen(uint32_t title, uint32_t list)
     PostTo(MISSIONS_TITLE, CONTROL_MSG_SET_TEXT_ID, STYLE_TITLE, title);
     PostTo(CAMPAIGN_LIST, CONTROL_MSG_HIDE_ALL, 0);
     PostTo(SINGLE_LIST, CONTROL_MSG_HIDE_ALL, 0);
+    PostTo(MISSIONS_CUSTOM_LIST, CONTROL_MSG_HIDE_ALL, 0);
+    PostTo(MISSIONS_LABEL, CONTROL_MSG_SET_TEXT_ID, STYLE_LABEL, TEXT_MISSIONS_LABEL);
     PostTo(MISSION_LIST_SCROLL, CONTROL_MSG_SET_VALUE, list);
     PostTo(MISSIONS_SCREEN | MISSIONS_PICTURE, CONTROL_MSG_RESTORE_TEXTURE, 0);
     PostTo(MISSIONS_SCREEN | MISSIONS_TEXT, CONTROL_MSG_CLEAR, 0);
     PostTo(MISSIONS_SCREEN | MISSIONS_LOAD, CONTROL_MSG_DEACTIVATE, 0);
     PostTo(MISSIONS_LOAD_LAST, CONTROL_MSG_DEACTIVATE, 0);
+}
+
+// (Port) A line of a list described by DescribeLines.
+constexpr uint32_t STYLE_HEADING = 7;                   // (smaller than a mission's)
+struct S_Line {
+    C_str text;
+    int index;                                          // (-1: a heading, not to be picked)
+};
+
+// The list filled with the lines, from its first on (as many as it has); it is hidden meanwhile, or it would be laid out
+// again for each line.
+void FillLines(uint32_t list, const std::vector<S_Line> &lines)
+{
+    PostTo(list, CONTROL_MSG_HIDE, 0);
+    PostTo(list, CONTROL_MSG_HIDE_ALL, 0);
+    const int count = std::min(static_cast<int>(lines.size()), MAX_LIST_LINES);
+    for (int i = 0; i < count; ++i) {
+        const S_Line &line = lines[i];
+        const uint32_t id = LineId(list, i + 1);
+        const bool heading = line.index < 0;
+        PostText(id, CONTROL_MSG_SET_TEXT, heading ? STYLE_HEADING : STYLE_MISSION, line.text);
+        PostTo(id, CONTROL_MSG_SET_INDEX, static_cast<uint32_t>(line.index));
+        PostTo(id, heading ? CONTROL_MSG_IGNORE_INPUT : CONTROL_MSG_TAKE_INPUT, 0);
+        PostTo(list, CONTROL_MSG_ITEM_COUNTED, id);
+    }
+    PostTo(list, CONTROL_MSG_SHOW, 0);
+    PostTo(list, CONTROL_MSG_REFRESH, 0);
+}
+
+// A custom campaign's name (one from a .gdt file has none: its key).
+C_str CampaignName(int campaign)
+{
+    const S_CampaignPack *pack = g_gameProfile.m_campaign->GetPack(campaign);
+    return pack ? g_texts.Get(pack->name) : g_gameProfile.m_campaign->GetKey(campaign);
+}
+
+// The modes a custom campaign is made for (1 << PLAY_MODE_*; one from a .gdt file: all).
+unsigned CampaignModes(int campaign)
+{
+    const S_CampaignPack *pack = g_gameProfile.m_campaign->GetPack(campaign);
+    return pack ? pack->modes : 1u << PLAY_MODE_CAMPAIGN | 1u << PLAY_MODE_LONE_WOLF | 1u << PLAY_MODE_CARNAGE;
 }
 
 } // namespace
@@ -1165,6 +1317,10 @@ bool C_MainMenu::OnMissionsMessage(S_ControlMessage *message)
             (g_menuScreens.back()->GetId() >> SCREEN_INDEX_SHIFT & SCREEN_INDEX_MASK) == MAIN_SCREEN_MISSIONS) {
             m_progress = m_progress != ALL_MISSIONS ? ALL_MISSIONS : -1;
             ShowSingleMissions();
+        } else if (!g_menuScreens.empty() &&
+                   (g_menuScreens.back()->GetId() >> SCREEN_INDEX_SHIFT & SCREEN_INDEX_MASK) == MAIN_SCREEN_CUSTOM_MISSIONS) {
+            m_progress = m_progress != ALL_MISSIONS ? ALL_MISSIONS : -1;
+            ShowCustomScreen(MAIN_SCREEN_CUSTOM_MISSIONS);
         }
         return true;
     default:
@@ -1178,10 +1334,25 @@ void C_MainMenu::ShowCampaignMissions()
     C_Campaign *campaign = g_gameProfile.m_campaign;
     const int mode = g_gameProfile.m_playMode->mode;
     const uint32_t title = mode >= PLAY_MODE_CAMPAIGN && mode <= PLAY_MODE_CARNAGE ? TEXT_CAMPAIGN_TITLES[mode - 1] : 0;
-    ResetMissionsScreen(title, CAMPAIGN_LIST);
     const int current = campaign->GetCurrentIndex();
+    const bool custom = !campaign->GetKey(current).IsEmpty();
+    ResetMissionsScreen(title, custom ? MISSIONS_CUSTOM_LIST : CAMPAIGN_LIST);
     m_progress = g_gameProfile.GetPlayerProfile()->GetProgress(current);
     const int operations = campaign->CountOperations(current);
+    if (custom) {
+        // Its name, its operations, their missions up to the one after the progress.
+        PostText(MISSIONS_LABEL, CONTROL_MSG_SET_TEXT, STYLE_LABEL, CampaignName(current));
+        const int first = campaign->GetFirstMissionIndex(current);
+        std::vector<S_Line> lines;
+        for (int op = 0, number = 0; op < operations && number <= m_progress + 1; ++op) {
+            lines.push_back({g_texts.Get(campaign->GetOperationId(current, op)), -1});
+            const int missions = campaign->CountOperationMissions(current, op);
+            for (int m = 0; m < missions && number <= m_progress + 1; ++m, ++number)
+                lines.push_back({g_texts.Get(campaign->GetMissionId(current, number)), first + number});
+        }
+        FillLines(MISSIONS_CUSTOM_LIST, lines);
+        return;
+    }
     // The lines before the campaign's: the operations and missions of the campaigns before it.
     int base = campaign->GetFirstMissionIndex(current);
     for (int c = 0; c < current; ++c)
@@ -1232,6 +1403,222 @@ bool C_MainMenu::OnOperationPick(void *menu, void *, C_Control *control, uint32_
     PostTo(base | MISSIONS_LOAD, CONTROL_MSG_ACTIVATE, 0);
     PostTo(base | MISSIONS_TEXT, CONTROL_MSG_CLEAR, 0);
     PostText(base | MISSIONS_PICTURE, CONTROL_MSG_LOAD_TEXTURE, 0, name);
+    return true;
+}
+
+// ---- the custom campaigns' and missions' screens (port; not the original's) ----------------------------------
+
+namespace {
+
+// Their controls (by their order in the description, the first ones as the missions screen's).
+constexpr uint32_t CUSTOM_BUTTON = 0x400000, CUSTOM_BUTTON_STEP = 0x100000,
+                   CUSTOM_SCROLL = 0x800000, CUSTOM_LIST = 0x900000;
+constexpr int CUSTOM_BUTTONS = 3;                       // (but back)
+constexpr uint32_t TEXT_START = 0x935, TEXT_RESUME = 0x839, TEXT_BACK = 0x8D0, TEXT_DESCRIPTION = 0x8D1;
+// The campaigns' buttons' modes.
+constexpr int CUSTOM_MODES[CUSTOM_BUTTONS] = {PLAY_MODE_CAMPAIGN, PLAY_MODE_LONE_WOLF, PLAY_MODE_CARNAGE};
+
+// A mission's last quick save as a single mission (empty: none), of either mode: when both have one, the last save if it
+// is the carnage one's.
+C_str SingleMissionSave(int campaign, int missionNumber)
+{
+    C_PlayerProfile *player = g_gameProfile.GetPlayerProfile();
+    const int number = g_gameProfile.m_campaign->GetSavedNumber(campaign, missionNumber);
+    C_str file;
+    for (const int slot : {SAVE_SLOT_SINGLE_MISSION, SAVE_SLOT_SINGLE_CARNAGE}) {
+        if (player->GetSaveSlotMission(campaign, slot) != number)
+            continue;
+        const C_str saved = player->GetSaveSlotFile(campaign, slot);
+        const C_str *last = player->GetLastSave();
+        if (file.IsEmpty() || (last && std::strcmp(last->c_str(), saved.c_str()) == 0))
+            file = saved;
+    }
+    return file;
+}
+
+} // namespace
+
+bool C_MainMenu::DescribeCustomScreen(S_ScreenDesc *desc, I3D_frame *model)
+{
+    const bool missions = desc->id >> SCREEN_INDEX_SHIFT == MAIN_SCREEN_CUSTOM_MISSIONS;
+    for (const char *name : {"video", "bexit", "bexit01", "bshort"}) {
+        if (I3D_frame *frame = model->FindChildFrame(name, FRAME_MASK_VISUAL | FRAME_MASK_DUMMY))
+            frame->SetOn(false);
+    }
+    if (auto *shot = static_cast<I3D_object_visual *>(model->FindChildFrame("screen_shot", FRAME_MASK_VISUAL))) {
+        shot->DuplicateMesh();
+        shot->GetVisualMesh()->DuplicateMaterials();
+    }
+    I3D_frame *lineTemplate = model->FindChildFrame("blong", FRAME_MASK_DUMMY);
+    I3D_frame *left = model->FindChildFrame("bload mission", FRAME_MASK_DUMMY);
+    I3D_frame *right = model->FindChildFrame("bload lastsave", FRAME_MASK_DUMMY);
+    I3D_frame *back = model->FindChildFrame("bexit", FRAME_MASK_DUMMY);
+    I3D_frame *group = AddFrame(C_str(CUSTOM_LIST_NAME), FRAME_DUMMY, model, S_vector(0.0f, 0.0f, 0.0f));
+    if (!lineTemplate || !Face(left) || !Face(right) || !Face(back) || !group)
+        return false;
+    lineTemplate->Update();
+    lineTemplate->SetOn(false);
+    // Two rows of two buttons: the second one's copies of the first one's, on the row of the model's back button.
+    left->Update();
+    right->Update();
+    back->Update();
+    const S_vector down(0.0f, Face(back)->GetWorldPos().y - Face(left)->GetWorldPos().y, 0.0f);
+    MoveFrame(CloneFrame(C_str("bcustom left"), model, left), down);
+    MoveFrame(CloneFrame(C_str("bcustom right"), model, right), down);
+
+    const auto self = reinterpret_cast<uintptr_t>(this);
+    AddScreenMessage(desc, 0, CONTROL_MSG_ADD_CALLBACK, CONTROL_NOTIFY_SHOWN, self, Callback(&OnCustomShown));
+    AddDescMessage(desc->AddControl(CONTROL_TEXT, "text_screen"), 0, CONTROL_MSG_SET_TEXT, STYLE_TITLE, CustomTitle(missions));
+    desc->AddControl(CONTROL_PICTURE, "screen_shot");
+    AddDescMessage(desc->AddControl(CONTROL_LABEL, "text00"), 0, CONTROL_MSG_SET_MARGIN, 0);
+    const char *const names[CUSTOM_BUTTONS] = {"bload mission", "bload lastsave", "bcustom left"};
+    const uint32_t campaignTexts[CUSTOM_BUTTONS] = {0x89A, 0x89B, 0x89C};
+    const uint32_t missionTexts[CUSTOM_BUTTONS] = {TEXT_START, 0x89C, TEXT_RESUME};
+    for (int i = 0; i < CUSTOM_BUTTONS; ++i) {
+        S_ControlDesc *button = AddButton(desc, names[i], missions ? missionTexts[i] : campaignTexts[i]);
+        AddDescMessage(button, 0, CONTROL_MSG_DEACTIVATE, 0);
+        AddDescMessage(button, 0, CONTROL_MSG_ADD_CALLBACK, CONTROL_NOTIFY_CLICK, self, Callback(&OnCustomButton));
+    }
+    AddMenuButton(desc, "bcustom right", TEXT_BACK, MENU_MSG_BACK, 0);
+    AddDescMessage(desc->AddControl(CONTROL_SCROLL_BAR, "scroll00"), 0, CONTROL_MSG_SET_VALUE, desc->id | CUSTOM_LIST);
+    // Lines for every campaign / every mission with a heading for each campaign's.
+    C_Campaign *campaign = g_gameProfile.m_campaign;
+    int lines = 0;
+    for (int c = 0; c < campaign->GetCount(); ++c) {
+        if (!campaign->GetKey(c).IsEmpty())
+            lines += missions ? 1 + campaign->CountMissions(c) : 1;
+    }
+    DescribeLines(desc, CUSTOM_LIST_NAME, desc->id | CUSTOM_SCROLL, group, lineTemplate, lines, &OnCustomPick);
+    S_ControlDesc *label = desc->AddControl(CONTROL_TEXT, "text_list of profiles");
+    if (missions)
+        AddDescMessage(label, 0, CONTROL_MSG_SET_TEXT_ID, STYLE_LABEL, TEXT_MISSIONS_LABEL);
+    else
+        AddDescMessage(label, 0, CONTROL_MSG_SET_TEXT, STYLE_LABEL, PortText(TEXT_CAMPAIGN_LIST, "List of campaigns:"));
+    AddText(desc, "text_h&dversion", STYLE_VERSION, TEXT_VERSION);
+    return true;
+}
+
+bool C_MainMenu::OnCustomShown(void *menu, void *, C_Control *control, uint32_t, uintptr_t)
+{
+    if (!control)
+        return false;
+    static_cast<C_MainMenu *>(menu)->ShowCustomScreen(control->GetId() >> SCREEN_INDEX_SHIFT & SCREEN_INDEX_MASK);
+    return true;
+}
+
+void C_MainMenu::ShowCustomScreen(uint32_t screen)
+{
+    const bool missions = screen == MAIN_SCREEN_CUSTOM_MISSIONS;
+    const uint32_t base = screen << SCREEN_INDEX_SHIFT;
+    m_customPick = -1;
+    m_saveName = C_str("");
+    for (int i = 0; i < CUSTOM_BUTTONS; ++i)
+        PostTo(base | (CUSTOM_BUTTON + static_cast<uint32_t>(i) * CUSTOM_BUTTON_STEP), CONTROL_MSG_DEACTIVATE, 0);
+    PostTo(base | MISSIONS_PICTURE, CONTROL_MSG_RESTORE_TEXTURE, 0);
+    PostTo(base | MISSIONS_TEXT, CONTROL_MSG_CLEAR, 0);
+
+    C_Campaign *campaign = g_gameProfile.m_campaign;
+    const C_PlayerProfile *player = g_gameProfile.GetPlayerProfile();
+    std::vector<S_Line> lines;
+    for (int c = 0; c < campaign->GetCount(); ++c) {
+        if (campaign->GetKey(c).IsEmpty())
+            continue;
+        const S_CampaignPack *pack = campaign->GetPack(c);
+        const bool standalone = pack && pack->standalone;
+        if (!missions) {
+            if (!standalone)
+                lines.push_back({CampaignName(c), c});
+            continue;
+        }
+        // A collection's missions; a campaign's completed ones (the secret key's: all).
+        int count = campaign->CountMissions(c);
+        if (!standalone && m_progress != ALL_MISSIONS)
+            count = std::min(count, player->GetBestProgress(c) + 1);
+        if (count <= 0)
+            continue;
+        const int first = campaign->GetFirstMissionIndex(c);
+        lines.push_back({CampaignName(c), -1});
+        for (int m = 0; m < count; ++m)
+            lines.push_back({g_texts.Get(campaign->GetMissionId(c, m)), first + m});
+    }
+    FillLines(base | CUSTOM_LIST, lines);
+    if (!lines.empty())
+        return;
+    PostText(base | MISSIONS_TEXT, CONTROL_MSG_ADD_TEXT, STYLE_MODE_TEXT,
+             missions ? PortText(TEXT_NO_CUSTOM_MISSIONS, "No custom missions are available. Copy their folder into \"Campaigns\" in the "
+                                                          "game's folder and start the game again. The missions of a custom campaign "
+                                                          "appear here once you have completed them.")
+                      : PortText(TEXT_NO_CUSTOM_CAMPAIGNS, "No custom campaigns are installed. Copy a campaign's folder into "
+                                                           "\"Campaigns\" in the game's folder and start the game again. "
+                                                           "Campaigns\\campaigns.log says what was loaded and what was not."));
+}
+
+bool C_MainMenu::OnCustomPick(void *menu, void *, C_Control *control, uint32_t, uintptr_t)
+{
+    auto *self = static_cast<C_MainMenu *>(menu);
+    if (!control || control->GetIndex() < 0)
+        return false;
+    const int index = control->GetIndex();
+    const uint32_t base = control->GetId() >> SCREEN_INDEX_SHIFT << SCREEN_INDEX_SHIFT;
+    C_Campaign *campaign = g_gameProfile.m_campaign;
+    self->m_customPick = index;
+    bool active[CUSTOM_BUTTONS] = {};
+    if (base >> SCREEN_INDEX_SHIFT == MAIN_SCREEN_CUSTOM_MISSIONS) {
+        int c = 0, number = 0;
+        if (!campaign->FindMissionIndex(index, &c, &number))
+            return false;
+        self->ShowMission(base, c, number);
+        self->m_saveName = SingleMissionSave(c, number);
+        const unsigned modes = CampaignModes(c);
+        active[0] = (modes & (1u << PLAY_MODE_CAMPAIGN | 1u << PLAY_MODE_LONE_WOLF)) != 0;
+        active[1] = (modes & 1u << PLAY_MODE_CARNAGE) != 0;
+        active[2] = !self->m_saveName.IsEmpty();
+    } else {
+        const S_CampaignPack *pack = campaign->GetPack(index);
+        const uint32_t text = base | MISSIONS_TEXT;
+        PostText(base | MISSIONS_PICTURE, CONTROL_MSG_LOAD_TEXTURE, 0, pack ? pack->image : C_str(""));
+        PostTo(text, CONTROL_MSG_CLEAR, 0);
+        PostTo(text, CONTROL_MSG_ADD_TEXT_ID, STYLE_MODE_HEADING, TEXT_DESCRIPTION);
+        PostText(text, CONTROL_MSG_ADD_TEXT, STYLE_BUTTON, CampaignName(index));
+        if (pack && pack->description >= 0) {
+            PostTo(text, CONTROL_MSG_ADD_TEXT_ID, STYLE_MODE_HEADING, TEXT_EMPTY);
+            PostTo(text, CONTROL_MSG_ADD_TEXT_ID, STYLE_MODE_TEXT, static_cast<uintptr_t>(pack->description));
+        }
+        for (int i = 0; i < CUSTOM_BUTTONS; ++i)
+            active[i] = (CampaignModes(index) & 1u << CUSTOM_MODES[i]) != 0;
+    }
+    for (int i = 0; i < CUSTOM_BUTTONS; ++i)
+        PostTo(base | (CUSTOM_BUTTON + static_cast<uint32_t>(i) * CUSTOM_BUTTON_STEP),
+               active[i] ? CONTROL_MSG_ACTIVATE : CONTROL_MSG_DEACTIVATE, 0);
+    return true;
+}
+
+bool C_MainMenu::OnCustomButton(void *menu, void *, C_Control *control, uint32_t, uintptr_t)
+{
+    auto *self = static_cast<C_MainMenu *>(menu);
+    if (!control || self->m_customPick < 0)
+        return false;
+    const uint32_t id = control->GetId() & CONTROL_ID_CHILD_MASK;
+    const uint32_t button = ((id & ~SCREEN_KIND_MASK) - CUSTOM_BUTTON) / CUSTOM_BUTTON_STEP;
+    if (button >= CUSTOM_BUTTONS)
+        return false;
+    S_PlayMode *playMode = g_gameProfile.m_playMode;
+    if (id >> SCREEN_INDEX_SHIFT == MAIN_SCREEN_CUSTOM_CAMPAIGNS) {
+        g_gameProfile.m_campaign->SetCurrentIndex(self->m_customPick);
+        playMode->singleMission = 0;
+        playMode->mode = CUSTOM_MODES[button];
+        Post(FROM_SCREEN | MAIN_MSG_START_CAMPAIGN, 0);
+        return true;
+    }
+    if (button == 2) {
+        if (!self->m_saveName.IsEmpty())    // (empty: the last save of all would be loaded)
+            Post(FROM_SCREEN | MAIN_MSG_LOAD_GAME, 0);
+        return true;
+    }
+    playMode->singleMission = 1;
+    playMode->mode = button == 1 ? PLAY_MODE_CARNAGE : 0;
+    self->m_mission = self->m_customPick;
+    Post(FROM_SCREEN | MAIN_MSG_START_MISSION, 0);
     return true;
 }
 

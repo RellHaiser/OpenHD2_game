@@ -10,10 +10,25 @@ missions\my_raid1\...                     its missions, where the game has all o
 ```
 
 The folders are read when the game starts. `Campaigns\campaigns.log` says what was loaded and what was wrong with the
-rest; a folder with a fault is left out, the others still load. **There is no button for them in the menu yet.**
+rest; a folder with a fault is left out, the others still load.
 
 Two examples on Sabre Squadron's own maps are in [examples/Campaigns](examples/Campaigns): copy the folder `Campaigns`
 into the game's folder.
+
+## In the menu
+
+`SINGLE PLAYER GAME` has two buttons for them, there even when nothing is installed:
+
+- **CUSTOM CAMPAIGNS**: every campaign, with its picture and description, and a button for each of the modes it is made for
+  (`modes`; the others are grey). A campaign played before opens on its list of missions, up to the next one, like the
+  game's own.
+- **CUSTOM MISSIONS**: the missions to play on their own, under the name of the collection or campaign they are from: all of
+  a collection's, and those of a campaign that the player has completed. `START` or `CARNAGE`; `RESUME GAME` loads the
+  mission's last quick save. `START` is grey when `modes` is only `carnage`, `CARNAGE` when `modes` has no `carnage`.
+
+A list has at most 255 lines (a campaign's or collection's name is one too); what is after them is not shown. The game's own
+campaign and single mission lists only have the game's own missions. A third `GameData\Gamedata02.gdt` is a custom campaign
+too; it has no name, so its file's name is shown.
 
 ## The file
 
@@ -41,7 +56,7 @@ into the game's folder.
 | Attribute | |
 |---|---|
 | `id` | **Needed.** What saved games and progress go by: never change it once people play. At most 40 letters, digits, `.`, `-`, `_`; not "quick". Case does not matter. Put your name in it, so that no other has it. |
-| `name` | **Needed.** The name shown. |
+| `name` | **Needed.** The name shown. The menu's list has room for about 35 letters. |
 | `type` | `campaign` (as if left out), or `missions`: missions on their own, each a `MISSION` directly in `CAMPAIGN`, without operations. |
 | `modes` | Which of `campaign`, `lonewolf`, `carnage` it is made for; left out: `campaign`. |
 | `image` | Its picture. |
@@ -109,6 +124,5 @@ other campaigns can come and go. See
 
 ## Not yet
 
-- The menu's buttons.
 - A picture and text at an operation's end; recommended and required equipment.
 - Folders inside `.dta` files.
