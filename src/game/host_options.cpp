@@ -25,6 +25,8 @@ int Own()
         options |= KNIFE_TAKEDOWN;
     if (improved::CarryBodies())
         options |= CARRY_BODIES;
+    if (improved::CoopDisguise())
+        options |= DISGUISE;
     return options;
 }
 

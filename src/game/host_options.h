@@ -8,6 +8,7 @@ namespace host_options {
 enum E_HostOption {
     KNIFE_TAKEDOWN = 0x01,      // [Game] KnifeTakedown (game/knife_takedown.h)
     CARRY_BODIES = 0x02,        // [Game] CarryBodies (game/carry_bodies.h)
+    DISGUISE = 0x04,            // [Game] CoopDisguise (game/coop_disguise.h)
 };
 
 // Whether the option is on in the game that runs: single player's own, on a co-op server its own (the dedicated one's too),

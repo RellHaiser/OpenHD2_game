@@ -104,6 +104,7 @@ SUITES = [
     T("actors", "actors/build.bat", TMP + r"\actors_test.exe", needs=("mingw",)),
     T("knife_takedown", "knife_takedown/build.bat", TMP + r"\knife_takedown_test.exe"),
     T("carry_bodies", "carry_bodies/build.bat", TMP + r"\carry_bodies_test.exe"),
+    T("coop_disguise", "coop_disguise/build.bat", TMP + r"\coop_disguise_test.exe"),
     T("physics", "physics/build.bat", TMP + r"\physics_test.exe", needs=("mingw",)),
     T("prisoners", "prisoners/build.bat", TMP + r"\prisoners_test.exe"),
     suite("net_quantization", "net_quantization/build.bat", "net_quantization/quant_test.exe", "run",
@@ -218,10 +219,10 @@ def cov_env(ctx, tag):
 
 
 def production_path(path, cwd):
-    """A gcov source path as a repository path when it is a production source (src/, not tier1), else None."""
+    """A gcov source path as a repository path when it is a production source (src/), else None."""
     full = os.path.normcase(os.path.normpath(os.path.join(cwd, path)))
     src = os.path.normcase(os.path.join(ROOT, "src")) + os.sep
-    if not full.startswith(src) or (os.sep + "tier1" + os.sep) in full:
+    if not full.startswith(src):
         return None
     return os.path.relpath(full, os.path.normcase(ROOT)).replace(os.sep, "/")
 
@@ -310,7 +311,6 @@ def write_coverage(ctx, ident, per_suite, merged):
     # The client's sources no measured suite compiles: outside the table above, not 0 % inside it.
     unmeasured = []
     for dp, dirs, fns in os.walk(os.path.join(ROOT, "src")):
-        dirs[:] = [x for x in dirs if x != "tier1"]
         for f in fns:
             if f.endswith(".cpp"):
                 rel = os.path.relpath(os.path.join(dp, f), ROOT).replace(os.sep, "/")

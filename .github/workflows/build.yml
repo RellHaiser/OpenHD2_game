@@ -1,16 +1,18 @@
 # Builds the port with CMake and Ninja (CMakeLists.txt, CMakePresets.json), runs its tests and makes its packages.
 # Needs no game files: nothing here runs the game or reads the original's data.
 #
+# Clang builds the port on every system. The one MSVC build is Windows x86, the reference.
+#
 # Two jobs are required. Windows x86 Clang makes the 32-bit Windows release (OpenHD2-windows-x86). Windows x86 MSVC is
 # the reference the port's code is compared with. Every other job is allowed to fail (continue-on-error), so that
 # release.yml can still make a release without that system's package: Windows x64 Clang's OpenHD2-windows-x64 too.
-# The Linux packages are GCC's, FreeBSD's has the dedicated server only.
+# FreeBSD's package has the dedicated server only.
 # macOS, not supported yet, is macos.yml's.
 name: Build
 
 on:
   push:
-    branches: [main, devel32, devel64]
+    branches: [main]
   pull_request:
   workflow_dispatch:
   # release.yml runs this same build for a tag, then publishes the packages it uploads.
@@ -76,7 +78,6 @@ jobs:
         include:
           - {name: Windows x86 Clang (release), preset: windows-x86-clang, vcvars: vcvars32.bat, clang: true, package: x86}
           - {name: Windows x86 MSVC (reference), preset: windows-x86, vcvars: vcvars32.bat}
-          - {name: Windows x64 MSVC, preset: windows-x64, vcvars: vcvars64.bat}
           - {name: Windows x64 Clang (release), preset: windows-x64-clang, vcvars: vcvars64.bat, clang: true, package: x64}
     steps:
       - uses: actions/checkout@v4
@@ -103,9 +104,6 @@ jobs:
       - name: Tests
         if: ${{ !cancelled() }}
         run: ctest --preset ${{ matrix.preset }}
-      - name: The game's engine mirror against the engines' layouts (x86 and x64)
-        if: ${{ !cancelled() && matrix.preset == 'windows-x64' }}
-        run: python tools/checks/engine_layout.py
       # The Windows releases, Clang's: the game, the dedicated server, LS3DF.dll, LS3DRF.dll and rw_data.dll with their
       # PDBs, and the DLLs LS3DF loads (SDL3, OpenAL Soft, FFmpeg, x64's vorbisfile.dll) with their licences.
       - name: FFmpeg's DLLs (and x64's Vorbis)
@@ -141,6 +139,11 @@ jobs:
           path: build/windows-x86/bin
           if-no-files-found: error
           retention-days: 14
+      # Builds nothing: it reads MSVC's and Clang's reports of the engines' class layouts. Here because this job may fail
+      # without holding back a release, and last so that the package is uploaded all the same.
+      - name: The game's engine mirror against the engines' layouts (x86 and x64)
+        if: ${{ !cancelled() && matrix.preset == 'windows-x64-clang' }}
+        run: python tools/checks/engine_layout.py
 
   linux:
     name: ${{ matrix.name }}
@@ -151,10 +154,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: Ubuntu x86_64 GCC, os: ubuntu-24.04, preset: linux-gcc, arch: x64}
-          - {name: Ubuntu x86_64 Clang, os: ubuntu-24.04, preset: linux, arch: x64}
-          - {name: Ubuntu arm64 GCC, os: ubuntu-24.04-arm, preset: linux-gcc, arch: arm64}
-          - {name: Ubuntu arm64 Clang, os: ubuntu-24.04-arm, preset: linux, arch: arm64}
+          - {name: Ubuntu x86_64 Clang, os: ubuntu-24.04, arch: x64}
+          - {name: Ubuntu arm64 Clang, os: ubuntu-24.04-arm, arch: arm64}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -163,15 +164,14 @@ jobs:
       - name: Linux packages (Ninja, libvorbis)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ninja-build libvorbis-dev > /dev/null
       - name: Configure
-        run: cmake --preset ${{ matrix.preset }}
+        run: cmake --preset linux
       - name: Build
-        run: cmake --build --preset ${{ matrix.preset }}
+        run: cmake --build --preset linux
       - name: Tests
         if: ${{ !cancelled() }}
-        run: ctest --preset ${{ matrix.preset }}
-      # The tarball (GCC's): the game, the server, their libraries, and SDL3 and FFmpeg 7 built here.
+        run: ctest --preset linux
+      # The tarball: the game, the server, their libraries, and SDL3 and FFmpeg 7 built here.
       - name: SDL3 and FFmpeg to bring along
-        if: ${{ matrix.preset == 'linux-gcc' }}
         run: |
           sudo apt-get install -y -qq nasm libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
             libxi-dev libxss-dev libxfixes-dev libxtst-dev libxkbcommon-dev libwayland-dev wayland-protocols \
@@ -179,14 +179,12 @@ jobs:
             libudev-dev > /dev/null
           sh tools/build/linux_bundle.sh "$RUNNER_TEMP/bundle"
       - name: Package
-        if: ${{ matrix.preset == 'linux-gcc' }}
-        run: python tools/build/package.py build/${{ matrix.preset }} --bundle "$RUNNER_TEMP/bundle"
+        run: python tools/build/package.py build/linux --bundle "$RUNNER_TEMP/bundle"
       - name: Upload the package
-        if: ${{ matrix.preset == 'linux-gcc' }}
         uses: actions/upload-artifact@v4
         with:
           name: OpenHD2-linux-${{ matrix.arch }}
-          path: build/${{ matrix.preset }}/package/*.tar.gz
+          path: build/linux/package/*.tar.gz
           if-no-files-found: error
           retention-days: 14
 

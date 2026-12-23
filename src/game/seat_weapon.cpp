@@ -23,6 +23,7 @@
 #include "game/car.h"
 #include "game/collision.h"                             // g_collisionWorld
 #include "game/game.h"                                  // GetGame
+#include "game/coop_disguise.h"
 #include "game/human.h"
 #include "game/human_controller.h"                      // AXIS_FIRE, AXIS_RELOAD, BUTTON_FIRE
 #include "game/item_defs.h"
@@ -902,7 +903,8 @@ void C_SeatWeapon::Fire()                               // 0x004c4780 (__fastcal
     m_item->Use(1.0f);
     if (static_cast<size_t>(++m_barrel) >= m_barrels.size())
         m_barrel = 0;
-    if ((g_gameRole & GAME_ROLE_LOCAL) == GAME_ROLE_LOCAL && g_teamManager.GetPlayerTeam()->IsMember(m_gunner))
+    if (((g_gameRole & GAME_ROLE_LOCAL) == GAME_ROLE_LOCAL && g_teamManager.GetPlayerTeam()->IsMember(m_gunner)) ||
+        coop_disguise::Counts(m_gunner))                // (Port: co-op's)
         m_gunner->SetDisguise(FIRE_DISGUISE);
     m_gunner->MakeNoise();
 }
@@ -921,6 +923,8 @@ bool C_SeatWeapon::FireShot(const S_vector4 *pos, const S_vector4 *dir, int barr
     m_item->Use(1.0f);
     if (m_launcher)
         Recoil(XYZ(*dir), FIRE_SHOT_RECOIL);
+    if (coop_disguise::Counts(m_gunner))                // (Port)
+        m_gunner->SetDisguise(FIRE_DISGUISE);
     return true;
 }
 

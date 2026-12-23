@@ -30,7 +30,9 @@ WINDOWS_LIBS = {"ws2_32", "winmm", "dbghelp", "ole32", "oleaut32", "uuid", "gdi3
                 "shell32", "comdlg32", "imm32", "version", "dinput8", "dxguid", "ddraw", "dsound", "iphlpapi",
                 "psapi", "shlwapi", "setupapi", "mswsock", "comctl32"}
 DROP_PREFIXES = ("-Wl,--image-base", "-Wl,--enable-auto-image-base", "-Wl,--large-address-aware", "-static",
-                 "-mwindows", "-mconsole", "-municode")
+                 "-mwindows", "-mconsole", "-municode",
+                 # (x87 floats, as the 32-bit game's: the 64-bit port's are SSE, and Clang has no x87 option for x86-64.)
+                 "-mfpmath=387")
 
 # What MinGW's compiler predefines and the tests' stubs rely on: the calling-convention keywords (empty here, as
 # ls3d/win_types.h makes them; x86-64 has one convention).

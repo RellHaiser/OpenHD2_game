@@ -60,7 +60,6 @@ def pe_info(path):
 def source_objects():
     objs = {}
     for dp, dirs, fns in os.walk(SRC):
-        dirs[:] = [d for d in dirs if d != "tier1"]
         for f in fns:
             if f.endswith(".cpp"):
                 rel = os.path.relpath(os.path.join(dp, f), ROOT).replace(os.sep, "/")

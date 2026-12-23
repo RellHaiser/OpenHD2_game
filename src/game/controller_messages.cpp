@@ -5,6 +5,7 @@
 #include <cstring>
 
 #include "game/actors_module.h"
+#include "game/coop_disguise.h"
 #include "game/game.h"
 #include "game/game_internal.h"
 #include "game/human.h"
@@ -593,4 +594,10 @@ void S_Msg23::Write(C_NetMessage &msg)                  // 0x005b3080
 {
     WriteType(msg, type);
     msg.WriteBits(on ? 1 : 0, 1);
+}
+
+static_assert(CTRL_MSG_DISGUISE + coop_disguise::LEVELS <= 1 << CTRL_MSG_TYPE_BITS, "the levels fit the type's bits");
+void S_MsgDisguise::Write(C_NetMessage &msg)
+{
+    WriteType(msg, type);
 }

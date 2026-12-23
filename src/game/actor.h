@@ -4,7 +4,7 @@
 // vtable: Create, GetName, Destroy) in g_actorCreators under its E_ActorType; the
 // names below are the strings those creators return. C_Actor is ported
 // (actor.cpp); of the actor classes only the members used by ported code are
-// declared, with the addresses of their implementations (see src/tier1).
+// declared, with the addresses of their implementations.
 #pragma once
 
 #include <cstdint>

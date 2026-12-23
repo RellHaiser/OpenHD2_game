@@ -55,9 +55,8 @@ if(HD2_SERVER)
   add_subdirectory(ls3drf)
 endif()
 
-# The game's sources. src/tier1 is generated code that is not built.
+# The game's sources.
 file(GLOB_RECURSE game_sources RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" CONFIGURE_DEPENDS src/*.cpp)
-list(FILTER game_sources EXCLUDE REGEX "^src/tier1/")
 
 if(HD2_CLIENT)
   hd2_executable(game OpenHD2 ENGINE ls3df TITLE "HIDDEN & DANGEROUS II" SOURCES ${game_sources})

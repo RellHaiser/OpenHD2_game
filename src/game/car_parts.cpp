@@ -4,7 +4,7 @@
 // 0x004e2240 / 0x004e2270 / 0x004e2600; the hits: 0x004e1dc0 Place, 0x004e1530 GetHitMaterial,
 // 0x004e1820 ExplosiveAt, 0x004e18c0 HitSeats, 0x004e1a20 Hit; the effects: 0x004e1f40
 // SendPartEffect, 0x004e1f70 StartPartEffect, 0x004e2000 StartWreckEffects). Not ported (no
-// callers, no data references; tier 1): 0x004e1680, an older zone hit (it shows the seats' boxes
+// callers, no data references): 0x004e1680, an older zone hit (it shows the seats' boxes
 // by the zones' count).
 #include "game/car.h"
 

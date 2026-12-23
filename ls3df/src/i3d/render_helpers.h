@@ -67,6 +67,11 @@ void SelectLights(I3D_visual *visual, S_visualLights &lights, uint32_t mask);
 void MirrorLights(const S_visualLights &src, S_visualLights &dst);
 // (InvalidateLights, 0x100647f0: i3d_links.h.)
 
+// (Port enhancement: i3d/tex_scroll.h.) Moves the texture of `stage` (0 or 1), drawn with the mesh's own coordinates, as
+// the user properties `props` say; true: EndTextureScroll after the draw.
+bool BeginTextureScroll(int stage, const char *props);
+void EndTextureScroll(int stage);
+
 // 0x100695a0 (an I3D_bbox method): the corners of a box (16 bytes apart, w unset) in a static
 // array: x from max to min, then y, then z from min to max.
 const S_vector4 *BoxCorners(const I3D_bbox &box);

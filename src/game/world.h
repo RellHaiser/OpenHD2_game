@@ -1,7 +1,7 @@
 // Game subsystems driven by the mission scripts (teams, actors, effects, sound,
 // cameras, checkpoints, interface). None of these is hand-ported yet: the
-// declarations name the original functions (addresses in the comments; their
-// mechanical translation is in src/tier1) so that ported code can call them.
+// declarations name the original functions (addresses in the comments)
+// so that ported code can call them.
 // Members that the original accesses inline are declared at their offsets.
 #pragma once
 

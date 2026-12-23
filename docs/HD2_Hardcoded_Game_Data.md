@@ -247,7 +247,7 @@ same.
   - Sound memory and hearing rules (`src/game/human_senses.cpp:21-261`); sound chapter → AI event mapping (`src/game/ai_senses.cpp:526-600`).
 - **Target selection weights** (`src/game/ai_senses.cpp:137-150, 268-415`): watched 50, in arc +20, visible body 30/legs 10/head 10/arms 5, noisy +20, −20 per friend already firing. → A weight table.
 - **Visibility and stealth** (`src/game/human_combat.cpp:949-1007` `GetVisibility`): stance 100/70/50, pace multipliers and floors, alert boosts.
-- **Aim and accuracy** (`src/game/ai_combat.cpp:95-176`): spread from skill, stance, speed, noise and carry mode. Hit chance clamp in `src/tier1/f_0056ee50.cpp:135-262`.
+- **Aim and accuracy** (`src/game/ai_combat.cpp:95-176`): spread from skill, stance, speed, noise and carry mode. Hit chance and its 0.05..0.95 clamp in `GetHitChance` (`src/game/ai_combat.cpp:730-764`).
 - **Grenade AI** (`src/game/enemy_controller.cpp:1020-1082`, `:100`): at least 10 s between throws, 40 s ÷ enemies in view, 10..50 m, cluster radius 10 m.
 - **Enemy modes** (`src/game/enemy_controller.cpp:144-179, 393-396, 473-488`): aggressive, defensive and zombie post radii, alert ranges and times. → A mode profile table.
 - **Morale**:

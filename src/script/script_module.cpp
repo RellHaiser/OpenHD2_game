@@ -25,7 +25,7 @@ C_ScriptModule g_scriptModule(MODULE_SCRIPT, "Script");          // 0x00868b18, 
 
 namespace {
 
-// Saved-game chunk ids used by the (tier 1) save / load functions.
+// Saved-game chunk ids used by the save / load functions.
 enum : uint16_t {
     CHUNK_SAVE_GAME_VALUES = 0x1004,
     CHUNK_PAUSE_SOUND = 0x1036,

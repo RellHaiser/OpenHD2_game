@@ -5,9 +5,9 @@
 // The base class is hand-ported (game/human_controller.cpp; its network messages in
 // game/controller_messages.*), and so is the AI's base C_AIController (game/ai_*.cpp). The
 // derived controllers are not yet (their code is at 0x00524c60..0x00547xxx and 0x00548xxx..
-// 0x00591xxx, translated mechanically in src/tier1): for them this header declares the
-// members C_Human and the ported script code call by name. Methods the original calls
-// without a vtable are declared with their addresses.
+// 0x00591xxx): for them this header declares the members C_Human and the ported script code
+// call by name. Methods the original calls without a vtable are declared with their
+// addresses.
 #pragma once
 
 #include <cstdint>
@@ -624,6 +624,7 @@ private:
     int m_chargeAction = 0;                             // +0x544 the throw's body action (6, 7, 0xD)
     int m_squadCombatOrder = 0xC;                       // +0x548
     bool m_vip = false;                                 // +0x550
+    int m_disguiseSent = -1;                            // (Port) the level the clients were told (game/coop_disguise.h)
 };
 
 // What C_AIController::UpdateMove returns (S_AIMoveOrder::unknown4C; names inferred).

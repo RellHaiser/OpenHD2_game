@@ -34,7 +34,7 @@ manage the server over TCP: JSON-RPC 2.0, a JSON value per line. The port's own,
 
 ```
 OpenHD2DS.exe -cmd -exec ServerConfigs\NAME.cfg -rpc 127.0.0.1:11004 -rpctokenfile rpc_token.txt
-ctest --preset windows-x64 -R test_rpc
+ctest --preset windows-x64-clang -R test_rpc
 ```
 
 ## Client-only files

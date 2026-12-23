@@ -159,8 +159,7 @@ The other presets, what each needs, the options, the packages and CI are in [too
 | [`tools`](tools/README.md) | Building, tests, debugging, the server launcher, model tools |
 | [`docs`](docs) | Documentation |
 
-`src/tier1` is generated reference code from the decompilation, not part of the build. Paths under `_re/` in comments and
-documents are in [HD2_SabreSquadron](https://github.com/RellHaiser/HD2_SabreSquadron).
+Paths under `_re/` in comments and documents are in [HD2_SabreSquadron](https://github.com/RellHaiser/HD2_SabreSquadron).
 
 ## Documentation
 

@@ -28,12 +28,6 @@
       "cacheVariables": {"CMAKE_BUILD_TYPE": "Debug"}
     },
     {
-      "name": "linux-gcc",
-      "displayName": "Linux, GCC",
-      "inherits": "linux",
-      "cacheVariables": {"CMAKE_CXX_COMPILER": "g++"}
-    },
-    {
       "name": "macos",
       "displayName": "macOS, Apple Clang",
       "inherits": "clang",
@@ -80,27 +74,21 @@
     {
       "name": "windows-x64-clang",
       "displayName": "Windows x64, Clang",
-      "inherits": "windows-x64",
-      "cacheVariables": {"CMAKE_CXX_COMPILER": "clang-cl", "CMAKE_CXX_COMPILER_TARGET": "x86_64-pc-windows-msvc"}
-    },
-    {
-      "name": "windows-x64",
-      "displayName": "Windows x64, MSVC",
       "inherits": "windows",
       "architecture": {"value": "x64", "strategy": "external"},
-      "cacheVariables": {"HD2_POINTER_BITS": "64"}
+      "cacheVariables": {
+        "CMAKE_CXX_COMPILER": "clang-cl", "CMAKE_CXX_COMPILER_TARGET": "x86_64-pc-windows-msvc", "HD2_POINTER_BITS": "64"
+      }
     }
   ],
   "buildPresets": [
     {"name": "linux", "configurePreset": "linux"},
     {"name": "linux-debug", "configurePreset": "linux-debug"},
-    {"name": "linux-gcc", "configurePreset": "linux-gcc"},
     {"name": "macos", "configurePreset": "macos"},
     {"name": "freebsd", "configurePreset": "freebsd"},
     {"name": "windows-x86", "configurePreset": "windows-x86"},
     {"name": "windows-x86-debug", "configurePreset": "windows-x86-debug"},
     {"name": "windows-x86-coverage", "configurePreset": "windows-x86-coverage"},
-    {"name": "windows-x64", "configurePreset": "windows-x64"},
     {"name": "windows-x86-clang", "configurePreset": "windows-x86-clang"},
     {"name": "windows-x64-clang", "configurePreset": "windows-x64-clang"}
   ],
@@ -108,12 +96,10 @@
     {"name": "base", "hidden": true, "output": {"outputOnFailure": true}, "execution": {"noTestsAction": "error"}},
     {"name": "linux", "inherits": "base", "configurePreset": "linux"},
     {"name": "linux-debug", "inherits": "base", "configurePreset": "linux-debug"},
-    {"name": "linux-gcc", "inherits": "base", "configurePreset": "linux-gcc"},
     {"name": "macos", "inherits": "base", "configurePreset": "macos"},
     {"name": "freebsd", "inherits": "base", "configurePreset": "freebsd"},
     {"name": "windows-x86", "inherits": "base", "configurePreset": "windows-x86"},
     {"name": "windows-x86-debug", "inherits": "base", "configurePreset": "windows-x86-debug"},
-    {"name": "windows-x64", "inherits": "base", "configurePreset": "windows-x64"},
     {"name": "windows-x86-clang", "inherits": "base", "configurePreset": "windows-x86-clang"},
     {"name": "windows-x64-clang", "inherits": "base", "configurePreset": "windows-x64-clang"}
   ]

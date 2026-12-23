@@ -41,6 +41,7 @@ enum E_ControllerMessage {
     CTRL_MSG_SUSPEND = 22,
     CTRL_MSG_23 = 23,
     CTRL_MSG_END = 24,                                  // ends a controller's messages
+    CTRL_MSG_DISGUISE = 25,                             // (Port) .. 31, S_MsgDisguise: the original's clients pass over them
 };
 // Bits of the type (the original computed floor(log2(25)) + 1 each time).
 constexpr int CTRL_MSG_TYPE_BITS = 5;
@@ -361,6 +362,14 @@ struct S_Msg23 : S_ControllerMessage {
     void Read(C_NetMessage &msg) override;              // 0x005b3060
     void Write(C_NetMessage &msg) override;             // 0x005b3080
     bool on = false;                                    // +0x08
+};
+
+// (Port) CTRL_MSG_DISGUISE + a level (game/coop_disguise.h): what the server's copy of a player's soldier has left of his
+// disguise. The level goes in the type, so that nothing follows which an original client would take for a message.
+struct S_MsgDisguise : S_ControllerMessage {
+    explicit S_MsgDisguise(int level) : S_ControllerMessage(CTRL_MSG_DISGUISE + level) {}
+    void Read(C_NetMessage &) override {}
+    void Write(C_NetMessage &msg) override;
 };
 
 // The control state of a human as sent over the network (CTRL_MSG_CONTROL_STATE, the meleeTracker's

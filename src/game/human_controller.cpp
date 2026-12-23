@@ -21,6 +21,7 @@
 #include "game/collision.h"
 #include "game/controller_internal.h"
 #include "game/controller_messages.h"
+#include "game/coop_disguise.h"
 #include "game/game.h"
 #include "game/human.h"
 #include "game/human_body.h"
@@ -368,6 +369,12 @@ bool C_HumanController::IsFacing(const C_Actor *actor)
 void C_HumanController::OnUniformChanged(int uid)
 {
     m_human->PutOnUniform(uid);
+    // (Port: the clients see a tied enemy in the player's clothes too.)
+    if (coop_disguise::IsOn() && IsServer()) {
+        S_MsgPutOnUniform *message = new S_MsgPutOnUniform;
+        message->uid = uid;
+        SendToClients(message);
+    }
 }
 
 void C_HumanController::RequestPickUpItem(int actorId, int container)

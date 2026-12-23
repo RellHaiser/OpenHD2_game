@@ -22,8 +22,6 @@ lit = re.compile(r'"([^"\\]+)"')
 bad = 0
 seen = 0
 for f in glob.glob("src/**/*.cpp", recursive=True):
-    if "tier1" in f:
-        continue
     text = open(f, encoding="utf-8", errors="replace").read()
     for m in call.finditer(text):
         for name in lit.findall(m.group(2)):
@@ -37,8 +35,6 @@ print(seen, "direct literals,", bad, "missing")
 # Name-like tables: a literal that is not a file, whose '#' or '!' form is.
 near = 0
 for f in glob.glob("src/**/*.cpp", recursive=True):
-    if "tier1" in f:
-        continue
     text = re.sub(r"//[^\n]*", "", open(f, encoding="utf-8", errors="replace").read())
     for m in re.finditer(r'"([A-Za-z_][\w ]{2,})"', text):
         name = m.group(1).lower()
