@@ -400,11 +400,12 @@ void RestoreWindowPosition()
     if (g_fullScreen || !ReadWindowPosition(x, y))
         return;
     HWND window = GetIGraph()->GetHWND();
-    // (Fix: nor to a place no display shows any more.)
+    // (Fix: nor to a place where no display shows its title bar, which moves it: the bar's middle line, without its ends.)
     RECT rect;
     GetWindowRect(window, &rect);
-    OffsetRect(&rect, x - rect.left, y - rect.top);
-    if (MonitorFromRect(&rect, MONITOR_DEFAULTTONULL))
+    const int bar = GetSystemMetrics(SM_CYCAPTION);
+    const RECT title = {x + 3 * bar, y + bar / 2, x + (rect.right - rect.left) - 3 * bar, y + bar / 2 + 1};
+    if (MonitorFromRect(&title, MONITOR_DEFAULTTONULL))
         SetWindowPos(window, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     SetFocus(GetIGraph()->GetHWND());
 }
