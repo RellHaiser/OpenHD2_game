@@ -781,6 +781,11 @@ void TestAllows()
     for (const uint32_t role : {static_cast<uint32_t>(LISTENING), static_cast<uint32_t>(SERVER), static_cast<uint32_t>(GAME_ROLE_LOCAL)})
         CHECK(!found(role, -1.0f, 1.0f) && found(role, 1.0f, -1.0f));
     CHECK(!with([](C_Human *) { g_walls.push_back({S_vector(-1.0f, 0.0f, 0.5f), S_vector(1.0f, 3.0f, 0.52f), 0, 0, false}); }));
+    // A low wall is the client's to see; one up to the chest, or a beam there, is not passed.
+    const auto wall = [&](float low, float high) {
+        return with([=](C_Human *) { g_walls.push_back({S_vector(-1.0f, low, 0.5f), S_vector(1.0f, high, 0.52f), 0, 0, false}); });
+    };
+    CHECK(wall(0.0f, 0.9f) && !wall(0.0f, 1.3f) && !wall(1.0f, 3.0f));
     // Someone else at it already; at another man, or at something else with this one: no matter.
     const auto another = [&](int command, bool same) {
         return with([=](C_Human *h) {

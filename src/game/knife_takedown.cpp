@@ -107,9 +107,11 @@ bool IsBetter(const S_Fit &fit, const S_Fit &than)
     return fit.aim != than.aim ? fit.aim > than.aim : fit.distance < than.distance;
 }
 
-bool IsBlocked(const S_vector &from, const S_vector &victim)
+bool IsBlocked(const S_vector &from, const S_vector &victim, bool late)
 {
     for (const float height : CLEAR_HEIGHTS) {
+        if (late && height < LATE_CLEAR_HEIGHT)
+            continue;
         const S_vector here(from.x, from.y + height, from.z), there(victim.x, victim.y + height, victim.z);
         // (Both ways: a triangle stops a ray only from its front.)
         if (g_collisionWorld.RayTest(here, there - here, nullptr, nullptr, PASSED_TYPES, PASSED_FLAGS) ||
@@ -189,7 +191,7 @@ bool Allows(const C_Human *attacker, int victimId, int &low)
     if (!CanBeVictim(attacker, victim) ||
         !(ReachesBack(from, aim, pos, victim->GetFacingDir(), nullptr, true) ||
           ReachesBack(from, aim, pos, victim->GetViewDir(), nullptr, true)) ||
-        IsBlocked(from, pos))
+        IsBlocked(from, pos, true))
         return false;
     // Not when someone else has begun it (the victim dies only at its next update).
     for (const C_Actor *other : g_actorsModule.GetActors()) {

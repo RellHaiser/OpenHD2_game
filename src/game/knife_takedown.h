@@ -27,6 +27,9 @@ constexpr float AIM_COS = 0.8f;
 constexpr float LATE_REACH = 0.8f;
 constexpr float LATE_HEIGHT = 0.4f;
 constexpr float LATE_COS = 0.5f;
+// What is lower than this it leaves to the client (m over the feet): with the places a little off, the edge of a step or
+// of a low wall beside the two comes between them.
+constexpr float LATE_CLEAR_HEIGHT = 1.0f;
 
 // Takedowns go by this module now: single player's option, in co-op the host's; never in the other network games.
 bool IsOn();
@@ -48,8 +51,8 @@ bool ReachesBack(const S_vector &from, const S_vector &aim, const S_vector &vict
 bool IsBetter(const S_Fit &fit, const S_Fit &than);
 
 // Something a soldier cannot walk through between the two places: a wall, a low one too, a closed door, a vehicle; not
-// other humans.
-bool IsBlocked(const S_vector &from, const S_vector &victim);
+// other humans. `late`: as the server asks, only at the chest's height.
+bool IsBlocked(const S_vector &from, const S_vector &victim, bool late = false);
 
 // A knife, not the empty hands (an item of the same kind).
 bool IsKnife(const C_Item *item);
