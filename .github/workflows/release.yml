@@ -4,8 +4,8 @@
 # once and this file stays as it is. A release goes out only if build.yml's required jobs (Windows x86, Clang's and
 # MSVC's) pass.
 #
-# What it publishes: OpenHD2-<tag>-windows-x86.7z (the Windows release: OpenHD2.exe,
-# LS3DF.dll and rw_data.dll with their PDBs, the SDL3, OpenAL Soft and FFmpeg DLLs, and their licences), the
+# What it publishes: OpenHD2-<tag>-windows-x86.7z and -windows-x64.7z (OpenHD2.exe, OpenHD2DS.exe,
+# LS3DF.dll, LS3DRF.dll and rw_data.dll with their PDBs, the DLLs they bring along, and their licences), the
 # Linux tarballs (OpenHD2-<tag>-linux-x64, -arm64), the FreeBSD server's (OpenHD2-<tag>-server-freebsd-x64), and
 # SHA256SUMS.txt. The draft's text is for you to finish
 # before you publish it.
@@ -72,6 +72,11 @@ jobs:
             echo "::error::No Windows package (OpenHD2-windows-x86.7z) from build.yml."
             exit 1
           fi
+          if [ -e artifacts/OpenHD2-windows-x64.7z ]; then
+            cp artifacts/OpenHD2-windows-x64.7z "assets/OpenHD2-${TAG}-windows-x64.7z"
+          else
+            echo "::warning::No windows-x64 package: its build failed."
+          fi
           for f in artifacts/OpenHD2-*.tar.gz; do
             [ -e "$f" ] || continue
             base=$(basename "$f")
@@ -94,6 +99,8 @@ jobs:
           Extract all files to your game folder. The .pdb files are optional but recommended for troubleshooting.
 
           Please report all bugs and send a copy of any generated OpenHD2.RPT file from your game folder.
+
+          Windows: windows-x86 is the 32-bit build. windows-x64 is the 64-bit one: use a copy of the game folder for it, since its DLLs replace the game's and the original 32-bit programs cannot load them. Both have the dedicated server, OpenHD2DS.exe.
 
           Linux, and the FreeBSD dedicated server: see README-port.txt in the tarball. SHA256SUMS.txt lists every file's checksum.
 

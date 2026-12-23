@@ -93,8 +93,8 @@ cmake --install build/windows-x86 --prefix "C:\Games\Hidden and Dangerous 2 copy
 
 ### CI
 
-`.github/workflows/build.yml` builds the 32-bit Windows releases (Clang) and the reference (MSVC) as required jobs, and
-Windows x64, Linux and FreeBSD as jobs that may fail. It also makes the packages, which `release.yml` publishes for a tag.
+`.github/workflows/build.yml` builds the 32-bit Windows release (Clang) and the reference (MSVC) as required jobs, and
+Windows x64, Linux and FreeBSD, whose packages are released too, as jobs that may fail. It also makes the packages, which `release.yml` publishes for a tag.
 
 ## Approach
 
