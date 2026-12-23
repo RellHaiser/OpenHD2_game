@@ -25,6 +25,7 @@
 #include "game/controller_internal.h"
 #include "game/first_person_view.h"
 #include "game/game.h"
+#include "game/host_options.h"
 #include "game/human.h"
 #include "game/human_controller.h"
 #include "game/human_movement.h"
@@ -283,7 +284,7 @@ void Clear()
     g_rayActor = nullptr;
     g_option = true;
     g_cooperative = false;
-    knife_takedown::ReadHostRule(1);
+    host_options::ReadRule(1);
     g_canUseWeapon = true;
     g_behaviour = ITEM_BEHAVIOUR_MELEE;
     g_gameRole = GAME_ROLE_LOCAL;
@@ -614,31 +615,41 @@ void TestRule()
     // Sent: the rule's own value, unless a co-op host has the option.
     g_option = false;
     for (const int value : {0, 1, 7, -1}) {
-        CHECK(knife_takedown::WriteHostRule(value, true) == value);
-        CHECK(knife_takedown::WriteHostRule(value, false) == value);
+        CHECK(host_options::WriteRule(value, true) == value);
+        CHECK(host_options::WriteRule(value, false) == value);
     }
     g_option = true;
-    CHECK(knife_takedown::WriteHostRule(1, false) == 1);
-    const int sent = knife_takedown::WriteHostRule(1, true);
+    CHECK(host_options::WriteRule(1, false) == 1);
+    const int sent = host_options::WriteRule(1, true);
     CHECK(sent != 0 && sent != 1 && sent > 0 && sent < 0x8000);     // (read as 16 bits, signed)
     // Read: a client goes by the host's, whatever its own; the rule keeps its value.
     g_cooperative = true;
     g_gameRole = CLIENT;
     for (const bool own : {false, true}) {
         g_option = own;
-        CHECK(knife_takedown::ReadHostRule(sent) == 1);
+        CHECK(host_options::ReadRule(sent) == 1);
         CHECK(knife_takedown::IsOn());
         g_cooperative = false;
         CHECK(!knife_takedown::IsOn());
         g_cooperative = true;
         for (const int value : {0, 1, 7, -1}) {
-            CHECK(knife_takedown::ReadHostRule(sent) == 1);
-            CHECK(knife_takedown::ReadHostRule(value) == value);
+            CHECK(host_options::ReadRule(sent) == 1);
+            CHECK(host_options::ReadRule(value) == value);
             CHECK(!knife_takedown::IsOn());
         }
     }
+    // Another option of the host's is not this one, and hides neither it nor the rule's value.
+    for (int bits = 0; bits < 0x100; ++bits) {
+        CHECK(host_options::ReadRule(0x4B00 | bits) == 1);
+        CHECK(knife_takedown::IsOn() == ((bits & host_options::KNIFE_TAKEDOWN) != 0));
+    }
+    // A value near the mark is not one.
+    for (const int value : {0x4A01, 0x4C01, 0x0B01, 0x01, 0x4B01 - 0x10000}) {
+        CHECK(host_options::ReadRule(value) == value);
+        CHECK(!knife_takedown::IsOn());
+    }
     // The server by its own; single player too, whatever the last session's host had.
-    knife_takedown::ReadHostRule(sent);
+    host_options::ReadRule(sent);
     for (const uint32_t role : {SERVER, LISTENING, static_cast<uint32_t>(GAME_ROLE_LOCAL)}) {
         g_gameRole = role;
         g_option = true;
@@ -663,7 +674,7 @@ void TestCoopKeys()
             Clear();
             g_cooperative = true;
             g_gameRole = role;
-            knife_takedown::ReadHostRule(knife_takedown::WriteHostRule(1, true));
+            host_options::ReadRule(host_options::WriteRule(1, true));
             g_option = role != CLIENT;
             Enemy(7, 0.0f, 1.0f);
             CHECK(Press(button) == takedown);
@@ -771,7 +782,7 @@ void TestAllows()
         Clear();
         g_cooperative = true;
         g_gameRole = role;
-        knife_takedown::ReadHostRule(knife_takedown::WriteHostRule(1, true));
+        host_options::ReadRule(host_options::WriteRule(1, true));
         C_Human *enemy = Enemy(7, 0.0f, 1.0f);
         State(enemy).facing = S_vector(0.0f, 0.0f, facing);
         State(enemy).view = S_vector(0.0f, 0.0f, view);

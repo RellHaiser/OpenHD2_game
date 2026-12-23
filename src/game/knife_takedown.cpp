@@ -6,11 +6,11 @@
 #include "game/actors_module.h"
 #include "game/collision.h"
 #include "game/controller_internal.h"
+#include "game/host_options.h"
 #include "game/human.h"
 #include "game/human_controller.h"
 #include "game/human_internal.h"
 #include "game/human_movement.h"
-#include "game/improved_options.h"
 #include "game/item_defs.h"
 #include "game/items.h"
 #include "game/profile.h"
@@ -36,11 +36,6 @@ constexpr uint32_t HUMAN_VOLUMES = 0x100 | 0x10000;
 constexpr uint32_t PASSED_TYPES = HUMAN_VOLUMES | 0xC8002;
 constexpr uint32_t PASSED_FLAGS = 0x230000;
 
-// The rule's value of a host with the option (the original's games have 1 there).
-constexpr int RULE_ORIGINAL = 1;
-constexpr int RULE_TAKEDOWNS = 0x4B54;
-bool g_hostHasIt = false;           // the last rules read
-
 // `dir`'s part on the ground, of length 1 (false: none).
 bool Level(const S_vector &dir, float &x, float &z)
 {
@@ -62,22 +57,7 @@ const S_vector &TurnedTo(const C_Human *victim)
 
 bool IsOn()
 {
-    if (IsLocalGame())
-        return improved::KnifeTakedown();
-    if (!g_gameProfile.IsCooperativeGame())
-        return false;
-    return IsServer() ? improved::KnifeTakedown() : g_hostHasIt;
-}
-
-int WriteHostRule(int value, bool cooperative)
-{
-    return cooperative && improved::KnifeTakedown() ? RULE_TAKEDOWNS : value;
-}
-
-int ReadHostRule(int value)
-{
-    g_hostHasIt = value == RULE_TAKEDOWNS;
-    return g_hostHasIt ? RULE_ORIGINAL : value;
+    return host_options::IsOn(host_options::KNIFE_TAKEDOWN);
 }
 
 bool ReachesBack(const S_vector &from, const S_vector &aim, const S_vector &victim, const S_vector &facing, S_Fit *fit,

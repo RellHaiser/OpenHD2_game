@@ -33,10 +33,6 @@ constexpr float LATE_CLEAR_HEIGHT = 1.0f;
 
 // Takedowns go by this module now: single player's option, in co-op the host's; never in the other network games.
 bool IsOn();
-// The host's option in the session's rules (S_MpGameRules' +0x38, which nothing reads): what to send for the rule's
-// `value`; read back: noted for IsOn, and the rule's own value.
-int WriteHostRule(int value, bool cooperative);
-int ReadHostRule(int value);
 
 // How well a victim's place suits: more along the aim first, then nearer.
 struct S_Fit {

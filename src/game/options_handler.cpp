@@ -1973,7 +1973,7 @@ bool C_OptionsHandler::SavePortRows()
     if (!live)
         return restart;
     improved::Reload();
-    // The players of a co-op game are told the host's knife takedowns with the rules.
+    // The players of a co-op game are told the host's options with the rules.
     if (GetGame() && IsServer() && !IsLocalGame())
         GetGameApp()->SendGameMessage(0x12, 0, 0, 0, false);
     // In a mission: the view's angles set again (the camera takes the options only when one is set: a change of
