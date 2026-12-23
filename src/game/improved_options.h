@@ -59,7 +59,7 @@
 //                        ; as without (default 0: the original's fixed thirds and sixths, whatever the zoom)
 //
 // The game options change how single player and co-op play, and nothing in the other multiplayer games. In co-op the
-// host's KnifeTakedown counts for every player with this build (the dedicated server: its HD2_Improved.ini):
+// host's KnifeTakedown and CarryBodies count for every player with this build (the dedicated server: its HD2_Improved.ini):
 //
 //   [Game]
 //   KnifeTakedown=1      ; the knife's stab in the back goes by where the two stand: behind an enemy on its feet, near and
@@ -67,6 +67,8 @@
 //                        ; the second fire key; the knife need not be raised first (default 0: the original's ray
 //                        ; along the aim, which looking down misses with)
 //   TakedownCue=0        ; with it, no "Silent Kill" under the crosshair while it would work (default 1: shown)
+//   CarryBodies=1        ; co-op: dead enemies' bodies can be picked up and put down as in single player (default 0: as in
+//                        ; the original, only there)
 #pragma once
 
 namespace improved {
@@ -96,6 +98,8 @@ bool SightsTilt();
 // the crosshair.
 bool KnifeTakedown();
 bool TakedownCue();
+// This machine's CarryBodies (whether bodies can be carried in the game that runs: carry_bodies::IsOn).
+bool CarryBodies();
 bool MenuBars();
 bool CutsceneFill();
 // The menus' part of the screen, in pixels. The menu state sets it while it runs (with the screen's size; false: the

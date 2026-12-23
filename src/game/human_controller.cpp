@@ -16,6 +16,7 @@
 
 #include "common/chunk.h"
 #include "game/actors_module.h"
+#include "game/carry_bodies.h"
 #include "game/checkpoints.h"
 #include "game/collision.h"
 #include "game/controller_internal.h"
@@ -261,6 +262,8 @@ bool C_HumanController::Unknown5C(float * /*intensity*/, float * /*reference*/)
 
 void C_HumanController::SetSpectating(bool on)
 {
+    if (on && !m_spectating && m_human)
+        carry_bodies::LetGo(m_human);                   // (Port)
     m_spectating = on;
 }
 
@@ -872,6 +875,11 @@ void C_HumanController::EndInteraction(bool completed)
         if (completed && IsServer() && target)
             static_cast<C_ExplosivePlace *>(target)->Disarm(m_human);
         break;
+    case HUMAN_COMMAND_PICK_UP_BODY:
+        // (Port: on another machine the carrier may have walked on, and the animation with it.)
+        if (completed && !IsLocalGame() && m_human->m_carried)
+            m_human->GetMovement()->FinishPickUp(static_cast<C_Human *>(m_human->m_carried));
+        break;
     default:
         break;
     }
@@ -950,7 +958,11 @@ void C_HumanController::LeaveVehicle()
     C_Actor *vehicle = m_human->m_vehicle;
     if (!vehicle) {
         if (m_human->m_carried) {
-            m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_ACTION, BODY_ACTION_CARRY_BODY));
+            // (Port: put down on a machine that is late with the picking up, the body would go on the shoulder after it.)
+            if (!IsLocalGame() && m_human->GetMovement()->GetUnknownA30() != 1)
+                m_human->GetMovement()->DropBodyNow();
+            else
+                m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_ACTION, BODY_ACTION_CARRY_BODY));
             m_human->m_carried = nullptr;
         } else if (m_interaction != 0) {
             // (Also with no interaction going on, -1: EndInteraction then only resets it.)

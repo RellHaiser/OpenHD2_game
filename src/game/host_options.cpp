@@ -23,6 +23,8 @@ int Own()
     int options = 0;
     if (improved::KnifeTakedown())
         options |= KNIFE_TAKEDOWN;
+    if (improved::CarryBodies())
+        options |= CARRY_BODIES;
     return options;
 }
 

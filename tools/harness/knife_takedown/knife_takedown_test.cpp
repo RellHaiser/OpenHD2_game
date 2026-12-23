@@ -213,6 +213,7 @@ float RandFloat() { return 0.0f; }
 void I3D_frame::UpdateWMatrixProc() {}
 namespace improved {
 bool KnifeTakedown() { return g_option; }
+bool CarryBodies() { return false; }
 }
 
 namespace {
