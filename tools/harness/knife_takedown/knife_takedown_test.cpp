@@ -748,13 +748,30 @@ void TestAllows()
     CHECK(!at(0.0f, 1.0f, 1.1f) && !at(0.0f, 1.0f, -1.1f));
     const auto turned = [&](float facing, float view) {
         return with([=](C_Human *h) {
-            State(h).facing = S_vector(std::sin(facing * DEGREE), 0.0f, std::cos(facing * DEGREE));
+            State(h).facing = State(h).view = S_vector(std::sin(facing * DEGREE), 0.0f, std::cos(facing * DEGREE));
             State(g_player).view = S_vector(std::sin(view * DEGREE), 0.0f, std::cos(view * DEGREE));
         });
     };
     CHECK(turned(55.0f, 0.0f) && turned(-55.0f, 0.0f) && turned(0.0f, 55.0f) && turned(0.0f, -55.0f));
     CHECK(!turned(65.0f, 0.0f) && !turned(-65.0f, 0.0f) && !turned(0.0f, 65.0f) && !turned(0.0f, -65.0f));
     CHECK(!turned(180.0f, 0.0f) && !turned(0.0f, 180.0f));
+    // Its back as the clients see it (where it looks) or as the server has it.
+    CHECK(with([](C_Human *h) { State(h).facing = S_vector(0.0f, 0.0f, -1.0f); }));
+    CHECK(with([](C_Human *h) { State(h).view = S_vector(0.0f, 0.0f, -1.0f); }));
+    // The keys: a client goes by where the victim looks, the others by its facing.
+    const auto found = [](uint32_t role, float facing, float view) {
+        Clear();
+        g_cooperative = true;
+        g_gameRole = role;
+        knife_takedown::ReadHostRule(knife_takedown::WriteHostRule(1, true));
+        C_Human *enemy = Enemy(7, 0.0f, 1.0f);
+        State(enemy).facing = S_vector(0.0f, 0.0f, facing);
+        State(enemy).view = S_vector(0.0f, 0.0f, view);
+        return knife_takedown::FindVictim(g_player, S_vector(0.0f, 0.0f, 1.0f)) == enemy;
+    };
+    CHECK(found(CLIENT, -1.0f, 1.0f) && !found(CLIENT, 1.0f, -1.0f));
+    for (const uint32_t role : {static_cast<uint32_t>(LISTENING), static_cast<uint32_t>(SERVER), static_cast<uint32_t>(GAME_ROLE_LOCAL)})
+        CHECK(!found(role, -1.0f, 1.0f) && found(role, 1.0f, -1.0f));
     CHECK(!with([](C_Human *) { g_walls.push_back({S_vector(-1.0f, 0.0f, 0.5f), S_vector(1.0f, 3.0f, 0.52f), 0, 0, false}); }));
     // Someone else at it already; at another man, or at something else with this one: no matter.
     const auto another = [&](int command, bool same) {

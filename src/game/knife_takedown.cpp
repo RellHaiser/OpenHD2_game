@@ -52,6 +52,12 @@ bool Level(const S_vector &dir, float &x, float &z)
     return true;
 }
 
+// Where `victim` is turned. A client knows only where it looks: the server sends no more, and turns its model there.
+const S_vector &TurnedTo(const C_Human *victim)
+{
+    return IsServer() ? victim->GetFacingDir() : victim->GetViewDir();
+}
+
 }  // namespace
 
 bool IsOn()
@@ -158,7 +164,7 @@ C_Human *FindVictim(const C_Human *attacker, const S_vector &aim)
         C_Human *victim = static_cast<C_Human *>(actor);
         const S_vector pos = XYZ(victim->GetPosition4());
         S_Fit fit;
-        if (!victim->GetController() || !ReachesBack(from, aim, pos, victim->GetFacingDir(), &fit) ||
+        if (!victim->GetController() || !ReachesBack(from, aim, pos, TurnedTo(victim), &fit) ||
             (best && !IsBetter(fit, bestFit)) || !CanBeVictim(attacker, victim) || IsBlocked(from, pos))
             continue;
         best = victim;
@@ -176,8 +182,12 @@ bool Allows(const C_Human *attacker, int victimId, int &low)
         return false;
     const C_Human *victim = static_cast<const C_Human *>(actor);
     const S_vector from = XYZ(attacker->GetPosition4()), pos = XYZ(victim->GetPosition4());
+    // (Its back as this machine has it, or as the clients see it: TurnedTo.)
+    const S_vector &aim = attacker->GetViewDir();
     if (!CanBeVictim(attacker, victim) ||
-        !ReachesBack(from, attacker->GetViewDir(), pos, victim->GetFacingDir(), nullptr, true) || IsBlocked(from, pos))
+        !(ReachesBack(from, aim, pos, victim->GetFacingDir(), nullptr, true) ||
+          ReachesBack(from, aim, pos, victim->GetViewDir(), nullptr, true)) ||
+        IsBlocked(from, pos))
         return false;
     // Not when someone else has begun it (the victim dies only at its next update).
     for (const C_Actor *other : g_actorsModule.GetActors()) {
