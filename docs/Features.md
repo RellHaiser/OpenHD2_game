@@ -1,0 +1,157 @@
+# What OpenHD2 adds
+
+Everything OpenHD2 has that the original game has not, and every setting that comes with it. The short version is in the
+[README](../README.md#highlights).
+
+- [Settings: where they are](#settings-where-they-are)
+- [Campaigns and mods](#campaigns-and-mods)
+- [Display](#display)
+- [View](#view)
+- [Graphics](#graphics)
+- [Mouse](#mouse)
+- [Sound](#sound)
+- [Game](#game)
+- [Without a setting](#without-a-setting)
+
+## Settings: where they are
+
+They are in the game's own Setup menu (Display Setup, Graphics Setup, and the sound, mouse and game pages), in English, German,
+French, Italian, Spanish and Czech. All of them are kept in one file, `settings.ini`, in the game's folder. If that folder cannot be
+written to, the file is in `%APPDATA%\HD2SabreSquadron` on Windows and in `~/.local/share/HD2SabreSquadron` on Linux. There is no registry
+and no `setup.exe`. Settings from an `LS3DF.ini` and an `HD2_Improved.ini` in the game's folder are taken over at the first start.
+
+Unless a table says otherwise, a setting is off by default, and off is how the original does it. [ls3df_ini.md](../ls3df/docs/ls3df_ini.md) and
+[HD2_1.12_Improved_Fixes.md](HD2_1.12_Improved_Fixes.md) describe them in detail.
+
+## Campaigns and mods
+
+- **Custom campaigns:** a folder in `Campaigns` with a `campaign.xml`: names, pictures, videos, objectives, equipment, end screens
+  ([guide](Custom_Campaigns.md)). Two buttons in the Single Player menu open them: **Custom Campaigns** and **Custom Missions**.
+- **Saved games and progress** of a custom campaign are its own, and stay when others are installed or removed.
+- **In one file:** a campaign also works from a `.dta` archive in `Mods`.
+- **Mods:** every `.dta` archive in the `Mods` folder is loaded ahead of the game's files, in an order you can set
+  ([how](../rw_data/README.md#mods)). No game file is overwritten.
+
+## Display
+
+| Setting | Key | What it does |
+|---|---|---|
+| Renderer | `[Render] SDLGPU`, `SDLGPUDriver`, `OpenGL` | OpenGL 3.3 (the default), Direct3D 12 or Vulkan |
+| Monitor | `[Display] Adapter` | The display the game is on |
+| Resolution | `[Display] Width`, `Height` | Any size, also one the display does not list |
+| Window mode | `[Display] Fullscreen` | In a window or full screen |
+| Widescreen | `[Graphics] HorPlus`, `MenuBars`, `[Render] Pillarbox` | The view keeps its height and gains at the sides ("Hor+"), menus keep their 4:3 shape or are stretched, or the whole game is 4:3 with bars |
+| Stretch to the screen | `[Render] Stretch` | A picture of another shape fills the display instead of having bars |
+| VSync | `[Render] PresentMode` | `vsync`, `mailbox` (the newest whole frame, without waiting) or `immediate` |
+| Low latency | `[Render] LowLatency` | Shows a frame as soon after your input as it can |
+| Minimize on alt-tab | `[Render] MinimizeOnFocusLoss` | On by default. Off: full screen stays on the display when another window has the focus |
+| Pause in the background | `[Display] WaitInactive` | On by default |
+
+## View
+
+| Setting | Key | What it does |
+|---|---|---|
+| Field of view | `[Graphics] FieldOfView` | 60 to 120 degrees across a 4:3 screen. The original has 80 |
+| Weapon FOV | `[Graphics] WeaponFieldOfView` | The same for the hands and the weapon |
+| Original sights zoom | `[Graphics] OriginalSightsFov` | Sights, scopes and binoculars keep the original's angles whatever the field of view |
+| Aimed weapon tilt | `[Graphics] SightsTilt` | An aimed weapon tilts a little, so that it hides less of the screen. The aim is unchanged |
+| Cutscenes fill the screen | `[Graphics] CutsceneFill` | On screens wider than 16:9, without the bars at the sides |
+
+## Graphics
+
+### Light and shadow
+
+| Setting | Key | What it does |
+|---|---|---|
+| Vehicle lighting | `[Graphics] VehicleLighting` | Vehicles darken in the shade, as soldiers do |
+| Soldier lighting | `[Graphics] SoldierLighting` | Partial shade shows on soldiers, and changes gradually |
+| Per-pixel lighting | `[Render] PerPixelLighting` | Soldiers, vehicles and weapons are lit for each pixel |
+| Sun shadows | `[Render] SunShadows` | The shadows of soldiers and vehicles come from a shadow map on the graphics card |
+| Detailed shadows | `[Render] DetailedShadows` | Those shadows have the shape of the real models, not of simplified ones |
+| Seated soldiers' shadows | `[Graphics] SeatedShadows` | Soldiers in open vehicles keep their shadow |
+| Ambient occlusion | `[Render] AmbientOcclusion`, `AmbientOcclusionStrength`, `AmbientOcclusionRadius` | Soft darkening where surfaces meet |
+| Smooth lightmaps | `[Render] BicubicLightmaps` | The levels' baked shadows have soft edges instead of steps |
+
+### Water
+
+| Setting | Key | What it does |
+|---|---|---|
+| Water reflections | `[Render] WaterReflections`, `WaterReflectionStrength` | Rivers, lakes and the sea reflect what is around them |
+| Soft shorelines | `[Render] WaterShoreline`, `WaterShorelineDistance` | See-through water fades out where it is shallow |
+| Moving water | `[Render] WaterMotion` | Still water drifts and sways |
+| Sun glint on water | `[Render] WaterGlint` | The sun sparkles on the waves of still water |
+| Smooth water animation | `[Render] WaterFrameBlend` | Animated water flows from frame to frame instead of jumping |
+
+### Picture
+
+| Setting | Key | What it does |
+|---|---|---|
+| Anti-aliasing | `[Render] MSAA` | 2, 4 or 8 samples |
+| Alpha to coverage | `[Render] AlphaToCoverage` | With anti-aliasing: smooth edges on leaves, fences and wire too |
+| Render scale | `[Render] RenderScale` | The 3D world at 50 to 200 % of the resolution; menus and HUD stay sharp |
+| Sharpening | `[Render] Sharpening` | Brings out soft detail |
+| Bloom | `[Render] Bloom`, `BloomStrength`, `BloomThreshold` | A soft glow around what is brightest |
+| Tone curve | `[Render] ToneCurve`, `ToneCurveStrength` | A little more contrast; night missions stay readable |
+| Soft particles | `[Render] SoftParticles`, `SoftParticlesDistance` | Smoke, dust and fire meet the ground without a hard line |
+| Detail level fades | `[Render] LodFades`, `LodFadeTime` | Models fade into their simpler versions instead of popping |
+
+### Textures
+
+| Setting | Key | What it does |
+|---|---|---|
+| Anisotropic filtering | `[Graphics] AnisotropicFiltering` | Sharper ground and walls at shallow angles, up to 16x |
+| Improved mipmaps | `[Graphics] ImprovedMipmaps` | Better small versions of textures, for the distance |
+| Color key mipmaps | `[Graphics] ColorKeyMipmaps` | With the one above: less shimmer on distant leaves |
+| Trilinear filtering | `[Graphics] TrilinearFiltering` | No visible steps between a texture's sizes |
+| 32-bit image textures, 32-bit lightmaps | `[Graphics] TrueColorTextures`, `TrueColorLightmaps` | Full colour depth |
+| 32-bit, half-size and compressed textures | `[Display] TrueColorTextures`, `HalfSizeTextures`, `CompressedTextures` | The texture choices of the original's set-up. Compressed ones are on by default |
+
+### Advanced
+
+| Setting | Key | What it does |
+|---|---|---|
+| Near portal reach | `[Graphics] NearPortalDistance` | A camera just outside a room still draws it, for guns in embrasures. 100 (cm) is enough for the game's bunkers |
+| OpenGL buffer streaming | `[Render] OpenGLStreaming` | Against stutter with some OpenGL drivers |
+
+## Mouse
+
+| Setting | Key | What it does |
+|---|---|---|
+| Sensitivity scale | `[Mouse] SensitivityPercent` | 1 to 1000 % of what the slider sets, for speeds below or between its steps |
+| Full fast turns | `[Mouse] FullTurns` | A fast turn is never cut short. The original stops at 54 degrees a frame |
+| Mouse speed follows zoom | `[Mouse] ZoomMatched` | The view moves as fast across the screen through sights and scopes as without |
+
+## Sound
+
+| Setting | Key | What it does |
+|---|---|---|
+| Speakers | `[Sound] Speakers` | Headphones, stereo, quad, 5.1 or, by default, as set in Windows. With headphones, OpenAL places sounds around, above and below you (HRTF) |
+| Walls muffle sounds | `[Sound] WallMuffling` | Sounds behind walls and closed doors are quieter and duller. What the AI hears is unchanged |
+| Room reverb | `[Sound] RoomReverb` | Rooms get a reverb by their size and material: where the mission has none, or everywhere |
+| Sound off | `[Sound] Disabled` | No sound at all |
+
+The reverb that some missions of Sabre Squadron have can be heard again too.
+
+## Game
+
+| Setting | Key | What it does |
+|---|---|---|
+| Knife takedowns | `[Game] KnifeTakedown` | The stab in the back goes by where the two soldiers stand, not by one ray along the aim. Also in co-op, by the host's setting |
+| Takedown cue | `[Game] TakedownCue` | On by default, with the one above: the game's "Silent Kill" shows when a takedown would work |
+| Carry bodies in co-op | `[Game] CarryBodies` | Dead enemies can be picked up, carried and put down in co-op too, by the host's setting |
+| Simulation fixes | `[Fixes] Simulation` | Fixes to AI, vehicles, physics and timing ([list](HD2_1.12_Improved_Fixes.md#the-hd2_improvedini-option)). In multiplayer, everyone needs the same setting |
+| Language | `[Game] Language` | The language of the texts, of those installed |
+
+The original's own options (gamma, detail level, volumes, mouse speed, subtitles, crosshair, voice chat) are in `settings.ini` too, and
+are the same for every profile.
+
+## Without a setting
+
+- **64-bit:** the game and the server as 64-bit programs, for Windows and Linux; the server also for FreeBSD.
+- **Videos** play through FFmpeg, without Bink's DLL.
+- **Cutscenes** show on screens wider than 16:9. In the original only the subtitles do.
+- **Bug fixes:** crashes, hangs and network faults of the original ([list](HD2_1.12_Improved_Fixes.md#fixes-that-are-always-on)). Clients and
+  servers of the original can still play with OpenHD2.
+- **CD keys** are not checked, by the server or the game.
+- **Crash reports:** `OpenHD2.RPT` beside the executable, with the call stack.
+- **Server launcher:** a new version of the game's, for Windows and Linux ([how](../tools/server_launcher/README.md)).

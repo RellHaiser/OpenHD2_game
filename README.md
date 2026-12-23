@@ -1,149 +1,195 @@
-# Hidden & Dangerous 2: Sabre Squadron — C++ source port
+<div align="center">
 
-A reconstruction of the game client of *Hidden & Dangerous 2: Sabre Squadron* (Illusion Softworks)
-as readable, compilable C++, written from the decompiled 32-bit executable. The engine is LS3D; the
-port keeps its structure, names and data formats so that it can stand in for the original code.
+<img src="docs/images/logo.png" alt="OpenHD2" width="160">
 
-This repository holds no files of the game. Running anything built from it needs an installed copy
-of the game and its data.
+# OpenHD2
 
-## Status
+**A community remaster of *Hidden & Dangerous 2: Sabre Squadron***
 
-**Runnable (2026-11-06).** The port builds into `OpenHD2.exe`, a drop-in replacement for the original
-executable, entirely from the hand-ported sources. It has been played from the main menu to the end of
-missions, in single player and as a multiplayer client. In play, its combat against the AI has so far
-seemed identical to the original's.
+Modern renderers, widescreen, 64-bit and Linux builds, custom campaigns, mod support and many fixes.<br>
+Built on the [HD2_SabreSquadron](https://github.com/RellHaiser/HD2_SabreSquadron) decompilation.
 
-No live game logic is known to be left unported: 10,777 of the executable's functions are ported, and what
-remains is compiler library code, small helpers the port keeps inline, or code the original cannot reach.
-That rests on a sweep of the remaining functions, not on a proof (see [TRIAGE.md](https://github.com/RellHaiser/HD2_SabreSquadron/blob/ce34da13de59fceb23c74440a79f22088c4c76a7/_re/TRIAGE.md)).
+[![Build](https://img.shields.io/github/actions/workflow/status/RellHaiser/OpenHD2_game/build.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=build)](https://github.com/RellHaiser/OpenHD2_game/actions/workflows/build.yml)
+[![Tests](https://img.shields.io/github/actions/workflow/status/RellHaiser/OpenHD2_game/tests.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=tests)](https://github.com/RellHaiser/OpenHD2_game/actions/workflows/tests.yml)
+[![Last commit](https://img.shields.io/github/last-commit/RellHaiser/OpenHD2_game/main?style=flat-square)](https://github.com/RellHaiser/OpenHD2_game/commits/main)
+[![Issues](https://img.shields.io/github/issues/RellHaiser/OpenHD2_game?style=flat-square)](https://github.com/RellHaiser/OpenHD2_game/issues)
+[![Pull requests](https://img.shields.io/github/issues-pr/RellHaiser/OpenHD2_game?style=flat-square)](https://github.com/RellHaiser/OpenHD2_game/pulls)
 
-Tested by playing:
+![Windows](https://img.shields.io/badge/Windows-x64-0078D6?style=flat-square)
+![Linux](https://img.shields.io/badge/Linux-x64%20%7C%20arm64-FCC624?style=flat-square&logo=linux&logoColor=black)
+![FreeBSD](https://img.shields.io/badge/FreeBSD-server-AB2B28?style=flat-square&logo=freebsd&logoColor=white)
+![Renderers](https://img.shields.io/badge/renderers-Direct3D%2012%20%7C%20Vulkan%20%7C%20OpenGL-5C2D91?style=flat-square)
+![C++17](https://img.shields.io/badge/C%2B%2B-17-00599C?style=flat-square&logo=cplusplus&logoColor=white)
+![CMake](https://img.shields.io/badge/CMake-Ninja-064F8C?style=flat-square&logo=cmake&logoColor=white)
+[![Decompilation](https://img.shields.io/badge/based%20on-HD2__SabreSquadron-4B5320?style=flat-square&logo=github&logoColor=white)](https://github.com/RellHaiser/HD2_SabreSquadron)
+![Needs the original game](https://img.shields.io/badge/needs-the%20original%20game-8B0000?style=flat-square)
 
-- **Single player:** every mission loads. Africa1, Africa2 and Africa6 played to the end, with the
-  end-of-mission screen and stat increases. Part of the Tutorial's training, Africa5 and Operation Snowball.
-- **Gameplay:** infantry weapons, grenades, launchers, explosives, fixed machine guns, vehicles and their
-  weapons, the aqualung and submarines, squad orders, the tactical map, stealth and disguise, the
-  inventory, saving and loading in a mission.
-- **Multiplayer, as a client:** an internet server and a LAN server, in deathmatch, cooperative, occupation
-  and objectives; a cooperative game with other people on the original's dedicated server.
-- **Other:** full screen and windowed, sound, the video settings' gamma slider.
+[Highlights](#highlights) · [Installing](#installing) · [Platforms](#platforms) · [Mods](#mods) · [Building](#building) · [Documentation](#documentation) · [Contributing](#contributing)
 
-Not tested yet:
+</div>
 
-- Hosting from the game with another player joined. (LAN and internet listen servers have been started and spawned in;
-  no report yet of another player joining.) The port's dedicated server has hosted a client: see
-  [hd2ds_sabresquadron](hd2ds_sabresquadron/README.md).
-- The other missions past loading, the few squad orders that need particular gear, and a side-by-side
-  measurement against the original of how the fights balance.
+---
 
-Known problem: one crash while healing a teammate in a cooperative game, not explained yet.
+> [!IMPORTANT]
+> OpenHD2 has no game files in it. You need your own copy of *Hidden & Dangerous 2: Sabre Squadron*, version 1.12, for
+> example from GOG or Steam.
 
-[RUNNING.md](https://github.com/RellHaiser/HD2_SabreSquadron/blob/ce34da13de59fceb23c74440a79f22088c4c76a7/_re/RUNNING.md), in the old repository, keeps the details: the bugs found by running, the tools
-and what was exercised.
+## About
 
-## Running
+*Hidden & Dangerous 2* is Illusion Softworks' squad shooter about the SAS in the Second World War. OpenHD2 gives it a new
+executable, engine and dedicated server that run on today's systems and can be improved further, and uses the data of the
+game you have.
 
-You need an installed copy of the game, *Hidden & Dangerous 2: Sabre Squadron* version 1.12, and a build of
-[LS3DF](https://github.com/RellHaiser/LS3DF), the engine port (its `main` branch is in `ls3df/`). Work in a
-copy of the game's folder.
+It is based on a decompilation: the original program, written again as readable C++. That work goes on in
+[HD2_SabreSquadron](https://github.com/RellHaiser/HD2_SabreSquadron), which stays as close to the original as it can. This
+repository builds on it with improvements and new features, most of them optional settings.
 
-1. Build the port (below) and put its `LS3DF.dll` in the folder. **The game's original
-   `LS3DF.dll` does not work with the port**: it writes 16 bytes through 12-byte results, which a modern
-   compiler's stack layout does not survive, so it crashes loading a mission. An older LS3DF build lacks
-   the fixes for rain, loading a saved game and the sky.
-2. Put `OpenHD2.exe` in the folder too, with `OpenHD2.pdb` if you want crash
-   reports with names.
-3. Run `OpenHD2.exe`. It uses the folder's `rw_data.dll`, Bink and Vorbis libraries, and the installed
-   game's settings and data as they are.
+## Highlights
 
-- `-window` runs in a window whatever the game's setup says. This is the port's own switch.
-- Do not use `-c`: it is the console mode, and hides the window. The game looks for ` -c` and `-cmd` with a
-  plain text search, so avoid them in folder names too.
-- A crash writes `OpenHD2.RPT` next to the executable, with the call stack. The next crash overwrites it.
+- **Modern renderers:** Direct3D 12, Vulkan and OpenGL, with sun shadows, water reflections, ambient occlusion and more.
+- **Made for today's screens:** real widescreen, a field-of-view setting and any resolution.
+- **64-bit and Linux:** native builds, with every setting in the game's own menu.
+- **Better sound:** 3D sound for headphones, walls that muffle, and rooms that echo.
+- **Custom campaigns and missions:** a folder or a single file each, with a place of their own in the menu.
+- **Mods without overwriting files:** put an archive in the `Mods` folder, take it out again.
+- **Multiplayer stays open:** plays with the original's clients and servers, and has a dedicated server of its own.
+
+**[All features and settings →](docs/Features.md)**
+
+## Installing
+
+1. **Copy the game's folder** and work in the copy. The original's programs cannot use
+   OpenHD2's files.
+2. **Get OpenHD2** from the [releases](https://github.com/RellHaiser/OpenHD2_game/releases). While there is none yet, take a
+   package from the latest [build of `main`](https://github.com/RellHaiser/OpenHD2_game/actions/workflows/build.yml?query=branch%3Amain)
+   (needs a GitHub account), or [build it](#building).
+3. **Extract all of it** into the copied folder, and replace the files that are there.
+4. **Run** `OpenHD2.exe`, or `./OpenHD2` on Linux.
+
+<details>
+<summary><b>Tips and troubleshooting</b></summary>
+
+- **In a window:** start it with `-window`, whatever the settings say.
+- **Folder names:** avoid ` -c` and `-cmd` in them. The game looks for these switches anywhere in the command line, and starts
+  as a console without a window.
+- **Everything together:** the package's `LS3DF.dll` and `rw_data.dll` belong to `OpenHD2.exe`. It crashes with the original
+  `LS3DF.dll`, and mods need this `rw_data.dll`.
+- **Linux** also needs `libvorbisfile`, OpenAL Soft and a Vulkan or OpenGL 3.3 driver.
+- **After a crash,** `OpenHD2.RPT` beside the executable says where it was. Please attach it to an
+  [issue](https://github.com/RellHaiser/OpenHD2_game/issues). The next crash overwrites it.
+
+</details>
+
+## Platforms
+
+| System | Architecture | Game | Server | Renderers |
+|---|---|:---:|:---:|---|
+| **Windows** | `x64` | ✅ | ✅ | OpenGL · Direct3D 12 · Vulkan |
+| **Linux** | `x64` `arm64` | ✅ | ✅ | OpenGL · Vulkan |
+| **FreeBSD** | `x64` | untested | ✅ | – |
+| **macOS** | `arm64` | not yet | not yet | – |
+
+OpenGL is the default. The renderer can be changed in the game's Setup menu, with the other settings.
+
+## Mods
+
+Put a mod's `.dta` archive in a `Mods` folder beside the executable. Its files go before the game's, and taking it out again
+undoes it. `Mods/load_order.txt` sets the order of several mods, and `Mods/mods.log` says what was loaded.
+
+To make one, pack a folder that is laid out like the game's:
+
+```bash
+python rw_data/tools/dta_pack.py MyMod Mods/MyMod.dta --key blank
+```
+
+More in [rw_data's documentation](rw_data/README.md#mods), and in the
+[mission scripting reference](docs/HD2_Mission_Scripting_Language.md) for missions of your own.
+
+### Custom campaigns
+
+A campaign, or a collection of single missions, is a folder in `Campaigns` with a `campaign.xml`, or all of it in one `.dta` file in
+`Mods`. It is played from **Custom Campaigns** and **Custom Missions** in the Single Player menu, and has its own saved games and
+progress. The [guide](docs/Custom_Campaigns.md) has all of it, with examples.
+
+## Dedicated server
+
+```bash
+OpenHD2DS -cmd -exec ServerConfigs/NAME.cfg
+```
+
+It runs in a folder with the game's data. The [server launcher](tools/server_launcher/README.md) edits the configurations and
+starts it from a window. Details: [hd2ds_sabresquadron](hd2ds_sabresquadron/README.md).
 
 ## Building
 
-The port builds with CMake and Ninja on Windows, Linux and FreeBSD. On Windows it needs Visual Studio with the C++ x86
-tools, Python 3, and `dlltool` from LLVM or MinGW. In Visual Studio's *x86 Native Tools* prompt, from the repository
-root:
+OpenHD2 builds with CMake 3.21, Ninja and Python 3. No game files are needed.
+
+**Windows:** Visual Studio with the C++ tools and its *C++ Clang compiler for Windows* component, in the *x64 Native Tools*
+prompt:
 
 ```bash
-cmake --preset windows-x86
+cmake --preset windows-x64-clang
+cmake --build --preset windows-x64-clang
 ```
+
+**Linux:** Clang and `libvorbis-dev`:
 
 ```bash
-cmake --build --preset windows-x86
+cmake --preset linux
+cmake --build --preset linux
 ```
 
-The game, the dedicated server and their DLLs land in `build/windows-x86/bin`. To copy what the game needs into its
-folder (`--component server` for the server's):
+Everything lands in `build/<preset>/bin`. This copies the game into a game folder (`--component server` for the server):
 
 ```bash
-cmake --install build/windows-x86 --prefix "C:\Games\Hidden and Dangerous 2 copy" --component game
+cmake --install build/linux --prefix "/path/to/the/game" --component game
 ```
 
-- `windows-x86` is Microsoft's compiler. The releases are Clang's, `windows-x86-clang`, which also needs Visual Studio's
-  *C++ Clang compiler for Windows* component. Both are 32-bit: the game's math depends on their x87 floats.
-- `windows-x86-debug` stops at wrong call conventions and stack overruns, and is the first thing to try when something
-  goes wrong.
-- On Linux use the preset `linux` or `linux-gcc`. [tools/build/README.md](tools/build/README.md) has the other presets,
-  what each needs, and how to run the tests.
-- The icon, `src/resources/hd2.ico`, is the port's own, not the original game's.
+The other presets, what each needs, the options, the packages and CI are in [tools/build](tools/build/README.md).
 
-### CI
-
-`.github/workflows/build.yml` builds the 32-bit Windows release (Clang) and the reference (MSVC) as required jobs, and
-Windows x64, Linux and FreeBSD, whose packages are released too, as jobs that may fail. It also makes the packages, which `release.yml` publishes for a tag.
-
-## Approach
-
-- **Hand ports (`src/`, except `src/tier1`).** Each subsystem is rewritten from the decompilation and the
-  assembly into C++ that follows the original's naming style: `C_Class`, `S_Struct`, PascalCase methods,
-  `m_` members. Declarations carry the original address as a `// 0x00XXXXXX` comment.
-- **Tier 1 (`src/tier1`).** A generated, mechanical translation of the whole program, which kept every
-  function present while the hand port proceeded. It is not part of the executable, and is kept for
-  reference.
-- **Behaviour.** The original's behaviour is kept, including its oddities (commented `Quirk kept`). Plain
-  crash and memory bugs are fixed (commented `Fix:`). Copy protection is dropped.
-- **Validation.** Ported code is checked against the original's assembly and, for engine-heavy parts, run in
-  test harnesses against stub engines and the game's own data (vehicle models, scripts, tables), with
-  mutation testing of the tests. Since it became runnable, the port has also been tested by playing it,
-  comparing with the original where something looks wrong.
-
-Related ports, each a drop-in for the game's own DLL: [LS3DF](https://github.com/RellHaiser/LS3DF) (the
-engine) and [rw_data](https://github.com/RellHaiser/rw_data) (the archives). The port needs LS3DF; rw_data is
-optional. Both are included here as subtrees (`ls3df/`, `rw_data/`). `ls3drf/` holds LS3DRF, the engine without
-sound or rendering that the dedicated server loads; it is maintained here (its old repository, readher/LS3DRF, is
-archived). The game's joystick DLL, `IJoy.dll`, is not needed: nothing in the port calls it. Its port is kept in
-[IJOY](https://github.com/RellHaiser/IJOY).
-
-## Layout
+## Repository
 
 | Path | Contents |
 |---|---|
-| `src/common` | Strings (`C_str`), chunked data files (`C_chunk`), configuration files, file wrappers |
-| `src/ls3d` | The LS3D engine interfaces the game uses: math, `I3D_*` (scene, frames, visuals), `IGraph`, `rw_data` |
-| `src/game` | The game: app core and modules, actors (humans, vehicles, items, ...), AI, physics, interface, sound |
-| `src/net` | Multiplayer: the network game, transport, replication, console commands, GameSpy, the firewall |
-| `src/script` | The mission script language |
-| `src/tier1` | Generated code (see above), not built into the executable |
-| `tools` | Build scripts, tests, test harness, checks, debugging tools, and model and animation (`.4ds`, `.5ds`) tools ([index](tools/README.md)) |
-| `ls3df` | The LS3D engine DLL, `LS3DF.dll` ([RellHaiser/LS3DF](https://github.com/RellHaiser/LS3DF), kept in sync with `git subtree --prefix=ls3df`); builds on its own too, and has its own tests |
-| `rw_data` | The virtual file system DLL, `rw_data.dll` ([RellHaiser/rw_data](https://github.com/RellHaiser/rw_data), kept in sync with `git subtree --prefix=rw_data`); `src/ls3d/rw_data.h` forwards to its header; builds on its own too |
-| `ls3drf` | The dedicated server's engine DLL, `LS3DRF.dll`: LS3DF's port without sound, video, input or the render device (began as [readher/LS3DRF](https://github.com/readher/LS3DRF), now archived: this folder is its source). Its code began as a copy of LS3DF's, so LS3DF's fixes are carried over by hand ([how](ls3drf/README.md#source-and-ls3df)) |
-| `hd2ds_sabresquadron` | The dedicated server, `HD2DS_SabreSquadron.exe`: built from `src/` with `HD2_DEDICATED`; hosts maps and a client has played on it ([status](hd2ds_sabresquadron/README.md#status)) |
-| `docs` | [Mission scripting language reference](docs/HD2_Mission_Scripting_Language.md), [custom campaigns](docs/Custom_Campaigns.md) |
+| [`src`](src) | The game: gameplay, AI, physics, menus, multiplayer, scripts |
+| [`ls3df`](ls3df/README.md) | The LS3D engine, `LS3DF`: graphics, sound, video, input |
+| [`ls3drf`](ls3drf/README.md) | The dedicated server's engine, `LS3DRF`: without graphics or sound |
+| [`rw_data`](rw_data/README.md) | The game's archives and the `Mods` folder |
+| [`hd2ds_sabresquadron`](hd2ds_sabresquadron/README.md) | What only the dedicated server has; the rest of it is `src` |
+| [`tools`](tools/README.md) | Building, tests, debugging, the server launcher, model tools |
+| [`docs`](docs) | Documentation |
 
-### The reverse-engineering workspace
+`src/tier1` is generated reference code from the decompilation, not part of the build. Paths under `_re/` in comments and
+documents are in [HD2_SabreSquadron](https://github.com/RellHaiser/HD2_SabreSquadron).
 
-The `_re` folder (decompilation exports, Ghidra scripts, the differential test harnesses, review notes and logs) is
-not in this repository, except for the harness suites that need no game files, now in
-[tools/harness](tools/harness/README.md). It is kept in HD2_SabreSquadron, [as it was at the move](https://github.com/RellHaiser/HD2_SabreSquadron/tree/ce34da13de59fceb23c74440a79f22088c4c76a7/_re).
-Where the documents or comments here name a path under `_re/`, it is a path there.
+## Documentation
+
+**Playing and modding**
+
+- [All features and settings](docs/Features.md)
+- In detail: [graphics and engine options](ls3df/docs/ls3df_ini.md), [fixes and game options](docs/HD2_1.12_Improved_Fixes.md)
+- [Custom campaigns and missions](docs/Custom_Campaigns.md)
+- [Mission scripting language](docs/HD2_Mission_Scripting_Language.md)
+- [`.4ds` models](ls3df/docs/4ds_format.md) and [`.5ds` animations](ls3df/docs/5ds_format.md)
+
+**Working on the code**
+
+- [Known bugs and quirks of the game](docs/HD2_Known_Bugs_and_Quirks.md) and [of the server](docs/HD2DS_Known_Bugs_and_Quirks.md)
+- [Game data that is fixed in the code](docs/HD2_Hardcoded_Game_Data.md)
+- [64-bit and other systems](docs/Cross_Platform_64bit_Plan.md)
+- [Renderers](ls3df/docs/render_device.md), [sound](ls3df/docs/sound_device.md), [video](ls3df/docs/video_device.md) and
+  [input](ls3df/docs/input_device.md)
+
+## Contributing
+
+- **Bugs:** open an [issue](https://github.com/RellHaiser/OpenHD2_game/issues) with your system, the renderer, what you did, and
+  `OpenHD2.RPT` if there is one.
+- **Code:** pull requests go to `main`. Follow the style around you, keep a change of behaviour behind an option, and leave
+  the network format as it is, so that original clients and servers can still join.
+- **The original's code,** and what matches it, belongs in
+  [HD2_SabreSquadron](https://github.com/RellHaiser/HD2_SabreSquadron).
 
 ## Legal
 
-This is an unofficial, non-commercial reconstruction for preservation and study, not affiliated
-with the game's developers or publishers. *Hidden & Dangerous 2* and its content belong to their
-respective owners.
+OpenHD2 is an unofficial, non-commercial community project. It is not affiliated with the developers or publishers of
+*Hidden & Dangerous 2*. The game, its name and its content belong to their respective owners.
