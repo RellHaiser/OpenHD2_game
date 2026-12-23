@@ -460,9 +460,9 @@ the existing Windows test tools before any other OS is involved.
           writers share those names, so the readers follow. `SetWorkingDirectory(nullptr)` must still return to the
           game folder, because the assets load from the working directory. Existing players need a one-time copy
           from `<game>\PlayersProfiles`.
-        - **`game.cfg`** (`profile_misc.cpp`): it is read from the game folder's absolute path but written as a
-          relative name. Both sides would use `user_data::Path` (one line each).
-        - **`window.cfg`** (`app.cpp`, Windows-only): both its reader and its writer are in one function.
+        - **`game.cfg`** and **`window.cfg`**: done, the portable builds have neither. The last profile and the parental
+          lock are `[Game] LastProfile` and `ParentalLock` of `settings.ini`, taken from `game.cfg` once
+          (`profile_misc.cpp`); the window's place is `[Display] WindowX` and `WindowY` (`app.cpp`, Windows-only).
         - **Screenshots** (`<computer name>[NNNN].tga`, `app.cpp`, written by LS3DF's `SaveShot`): one prefix,
           including the probe for a free name.
         - **Crash reports** (`<exe>.RPT` beside the executable, `crash_report.cpp`): one line. The directory must be

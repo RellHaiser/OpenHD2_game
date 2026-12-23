@@ -552,7 +552,7 @@ Code refers to `effects.def` and `effects_car.def` entries by index.
   - Save-file name patterns (`src/game/profile.cpp:278-311`).
   - Registry key and version (`src/game/profile.cpp:40-48`).
   - `HumanStore.def` path in 6 files.
-  - `game.cfg` keys (`src/game/profile_misc.cpp:128-149`).
+  - `game.cfg` keys (`C_GameConfig`, `src/game/profile_misc.cpp`; the portable builds: `[Game]` of `settings.ini`).
 - **Mission camera**: near 0.1, far 500, FOV 80° (`src/game/mission_loader.cpp:206-208`).
 
 ---
@@ -610,7 +610,7 @@ These are not data-extraction tasks. They are worth knowing before anything is u
 copies means choosing one value. The port reproduces the original here, so these are presumably the original's
 own inconsistencies; confirm against the exe before "fixing" any of them.
 
-- **`game.cfg` parental-lock key**: read as `PARENTLOC`, written as `PARENTLOCK` (`src/game/profile_misc.cpp:135, 148`).
+- **`game.cfg` parental-lock key**: read as `PARENTLOC`, written as `PARENTLOCK` (`C_GameConfig`, `src/game/profile_misc.cpp`).
 - **MP defaults**: three sets with different values (§18).
 - **Game-type keywords**: four tables that don't match (§18).
 - **Burst tables**: enemy and squad tables differ in values and in index (behaviour vs carry mode).

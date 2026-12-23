@@ -150,6 +150,10 @@ void __cdecl IgnoreEngineError(uint32_t, int, const char *, uintptr_t)
 {
 }
 
+#ifndef HD2_DEDICATED
+bool g_fullScreen;                                 // (the port's: the window InitGraphics made covers the display)
+#endif
+
 // Creates the window and Direct3D device from the setup.  0x006db440 (DS 0x00724800)
 bool InitGraphics()
 {
@@ -178,6 +182,7 @@ bool InitGraphics()
         const char *commandLine = GetCommandLineA();
         const bool consoleMode = std::strstr(commandLine, "-c") && !std::strstr(commandLine, "-join");
         if (!consoleMode) {
+            g_fullScreen = true;
             flags |= g_setup.tripleBuffer ? (IG_INIT_FULLSCREEN | IG_INIT_TRIPLE_BUFFER) : IG_INIT_FULLSCREEN;
             init.bitDepth = static_cast<uint8_t>(g_setup.bitsPerPixel);
             if (g_setup.vsync)
@@ -343,31 +348,75 @@ bool InitModules()                                 // 0x006dc380
 }
 
 #if !defined(HD2_DEDICATED) && !LS3D_POSIX   // no window on the server, nor the message below (nor its window elsewhere yet)
-// Restores the window position saved by ShutdownGame.
-void RestoreWindowPosition()
+// The place of the game's window when it was last left: window.cfg, in the portable builds [Display] WindowX and WindowY of
+// settings.ini.
+bool ReadWindowPosition(int &x, int &y)
 {
+#if LS3D_PORTABLE
+    settings::S_Value left, top;
+    long values[2];
+    if (!settings::Store().Get("Display", "WindowX", left) || !settings::Store().Get("Display", "WindowY", top) ||
+        !setup_settings::ParseNumber(left.data, values[0]) || !setup_settings::ParseNumber(top.data, values[1]))
+        return false;
+    x = static_cast<int>(values[0]);
+    y = static_cast<int>(values[1]);
+    return true;
+#else
     const int file = dtaOpen("window.cfg", 0);
     if (file < 0)
-        return;
-    int x = 0, y = 0;
+        return false;
     dtaRead(file, &x, sizeof(x));
     dtaRead(file, &y, sizeof(y));
     dtaClose(file);
+    return true;
+#endif
+}
+
+void WriteWindowPosition(int x, int y)
+{
+#if LS3D_PORTABLE
+    int savedX, savedY;
+    if (ReadWindowPosition(savedX, savedY) && savedX == x && savedY == y)
+        return;
+    settings::Store().SetAll({{"Display",
+                               {{"WindowX", settings::TYPE_TEXT, std::to_string(x)},
+                                {"WindowY", settings::TYPE_TEXT, std::to_string(y)}}}});
+#else
+    const int file = dtaOpenWrite("window.cfg", 0x10000);
+    if (file < 0)
+        return;
+    dtaWrite(file, &x, sizeof(x));
+    dtaWrite(file, &y, sizeof(y));
+    dtaClose(file);
+#endif
+}
+
+// Restores the window position saved by ShutdownGame.
+// (Fix: not in full screen, which is a window over the display with OpenGL and SDL_GPU: the original moved it too, and
+// Direct3D 8's exclusive full screen did not mind.)
+void RestoreWindowPosition()
+{
+    int x = 0, y = 0;
+    if (g_fullScreen || !ReadWindowPosition(x, y))
+        return;
     HWND window = GetIGraph()->GetHWND();
-    SetWindowPos(window, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    // (Fix: nor to a place no display shows any more.)
+    RECT rect;
+    GetWindowRect(window, &rect);
+    OffsetRect(&rect, x - rect.left, y - rect.top);
+    if (MonitorFromRect(&rect, MONITOR_DEFAULTTONULL))
+        SetWindowPos(window, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     SetFocus(GetIGraph()->GetHWND());
 }
 
 void SaveWindowPosition()
 {
-    const int file = dtaOpenWrite("window.cfg", 0x10000);
-    if (file < 0)
+    // (Fix: not a minimised window's, -32000.)
+    if (g_fullScreen || IsIconic(GetIGraph()->GetHWND()))
         return;
     RECT rect;
     GetWindowRect(GetIGraph()->GetHWND(), &rect);
-    dtaWrite(file, &rect.left, sizeof(rect.left));
-    dtaWrite(file, &rect.top, sizeof(rect.top));
-    dtaClose(file);
+    WriteWindowPosition(rect.left, rect.top);
 }
 
 // Registers the message a second instance broadcasts to bring the first one up.
@@ -447,6 +496,9 @@ bool InitGame(HINSTANCE instance)                  // 0x006dc390 (DS 0x00725690)
     // (Before the set-up is read: it starts with them.)
     const std::string firstSettings = firstStart ? WriteFirstStartSettings() : std::string();
 #endif
+#if LS3D_PORTABLE
+    const std::string configTaken = g_gameProfile.m_config->Load();
+#endif
     if (!TEV("Game.exe :", 0x22F))
         return false;
 
@@ -476,6 +528,8 @@ bool InitGame(HINSTANCE instance)                  // 0x006dc390 (DS 0x00725690)
         dbgPrintf("Settings: %s", settingsTaken.c_str());
     if (!firstSettings.empty())
         dbgPrintf("Settings: %s", firstSettings.c_str());
+    if (!configTaken.empty())
+        dbgPrintf("Settings: %s", configTaken.c_str());
     if (!setupConverted.empty())
         dbgPrintf("Settings: %s", setupConverted.c_str());
 #endif
