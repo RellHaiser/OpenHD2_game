@@ -203,6 +203,6 @@ jobs needs game files.
 Only the two Windows x86 jobs and the sources must pass for a release: another one that fails leaves its package out.
 
 - `macos.yml` builds, tests and packages the `macos-arm64` and `macos-x64` presets, on `main` and by hand (Actions, macOS,
-  Run workflow). Its packages are the artifacts `test-macos-arm64` and `test-macos-x64`: macOS is not supported yet, and
-  GitHub often has no Mac free.
+  Run workflow). Its packages are the artifacts `macos-arm64` and `macos-x64`. They are not in the releases, and pull requests
+  do not run it: GitHub often has no Mac free.
 - `tests.yml` runs the harness suites ([tools/harness](../harness/README.md)).

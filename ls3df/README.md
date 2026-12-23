@@ -18,8 +18,8 @@ and calls engine objects directly. Every function carries the original's address
 commented); plain memory bugs (reads of freed memory, overruns, leaks, endless loops) are fixed,
 each with a comment. [docs/porting_notes.md](docs/porting_notes.md) lists them by module.
 
-It also runs as a 64-bit library, on Windows and Linux, with SDL3, OpenAL Soft, FFmpeg, SDL_GPU (Direct3D 12 and Vulkan) and
-OpenGL 3.3 in place of Win32 and DirectX; macOS has test builds. [docs/cross_platform.md](docs/cross_platform.md) tracks that
+It also runs as a 64-bit library, on Windows, Linux and macOS, with SDL3, OpenAL Soft, FFmpeg, SDL_GPU (Direct3D 12 and Vulkan) and
+OpenGL 3.3 (macOS: OpenGL only) in place of Win32 and DirectX. [docs/cross_platform.md](docs/cross_platform.md) tracks that
 work. The 32-bit Windows build can use the same backends, chosen in [LS3DF.ini](docs/ls3df_ini.md), and draws with Direct3D 8
 without them.
 

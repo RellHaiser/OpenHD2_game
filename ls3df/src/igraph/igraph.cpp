@@ -29,6 +29,10 @@
 #include "isnd/isnd_voices.h"
 #include "math/ls3d_math.h"
 #include "platform/platform.h"
+#if defined(__APPLE__)
+#include "audio/audio.h"
+#include "video/video.h"
+#endif
 
 using namespace ls3d;
 using namespace ls3d::ig;
@@ -1139,6 +1143,13 @@ HRESULT __stdcall IGraph::Init(const S_IGraphInit *init)
         EnhancementLog("Adapter %i: the window on the display at %i, %i", g_init.adapter, originX, originY);
 #else
     const int originX = 0, originY = 0;
+#endif
+#if defined(__APPLE__)
+    // The sound's and the videos' libraries before there is a window. macOS asks about each library of a download that no
+    // Apple developer signed when it is loaded, and the program waits: behind a full screen window nobody can answer,
+    // and the question takes the focus from a window on its way to full screen, which then stays under the menu bar.
+    audio::ChooseDevice();
+    video::ChooseDevice();
 #endif
     if (!(g_init.flags & IG_FULLSCREEN)) {
         const bool withMenu = (g_init.flags & IG_MENU) != 0;

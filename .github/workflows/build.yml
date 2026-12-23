@@ -8,7 +8,7 @@
 # sources (OpenHD2-third-party-sources), which the LGPL wants beside the packages that have them. Every other job is allowed to fail (continue-on-error), so that
 # release.yml can still make a release without that system's package: Windows x64 Clang's OpenHD2-windows-x64 too.
 # FreeBSD's package has the dedicated server only.
-# macOS, not supported yet, is macos.yml's.
+# macOS is macos.yml's.
 name: Build
 
 on:
