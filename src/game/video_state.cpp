@@ -6,6 +6,7 @@
 #include <cstring>
 #include <string>
 
+#include "common/archive_files.h"
 #include "common/config_file.h"
 #include "common/os_files.h"
 #include "game/campaign.h"
@@ -70,6 +71,10 @@ enum : int {
 };
 
 const char *NodeFile(const C_CampaignVideo *video) { return video->GetFileName(); }
+
+// (Port) The copy of an archive's video, while it plays: the players open files on the disk only.
+const char *const VIDEO_COPY = "GameMovie\\from_archive";
+std::string g_videoCopy;
 
 }   // namespace
 
@@ -166,6 +171,10 @@ bool C_VideoState::Stop()
         m_stream->Close();
         m_stream->Release();
         m_stream = nullptr;
+    }
+    if (!g_videoCopy.empty()) {
+        DeleteFileAt(g_videoCopy.c_str());
+        g_videoCopy.clear();
     }
     if (m_voicePlayer) {
         m_voicePlayer->Stop();
@@ -324,7 +333,17 @@ void C_VideoState::OpenStream(const char *file)
         return;
     }
     // (A custom campaign's own video comes with its folder: game/campaign_pack.h.)
-    m_stream->Open(std::strchr(file, '\\') ? file : C_fstr("GameMovie\\%s", file).c_str(), STREAM_VIDEO);
+    const C_str path = std::strchr(file, '\\') ? C_str(file) : C_str(C_fstr("GameMovie\\%s", file).c_str());
+    const char *extension = std::strrchr(path.c_str(), '.');
+    if (extension && !FileExists(path.c_str()) && FileInGame(path.c_str())) {
+        g_videoCopy = std::string(VIDEO_COPY) + extension;
+        MakeDirectory("GameMovie");
+        if (CopyFromGame(path.c_str(), g_videoCopy.c_str())) {
+            m_stream->Open(g_videoCopy.c_str(), STREAM_VIDEO);
+            return;
+        }
+    }
+    m_stream->Open(path.c_str(), STREAM_VIDEO);
 }
 
 void C_VideoState::FitVideo(int width, int height)
@@ -395,7 +414,9 @@ void C_VideoState::LoadScript(const char *file)
     C_fstr path("%s\\text\\%s\\subtitles\\%s.txt", GetGameDirectory(), language.c_str(), name.c_str());
     if (name.find('\\') != std::string::npos)           // (a custom campaign's: beside the video)
         path = C_fstr("%s.txt", name.c_str());
-    if (FileExists(path.c_str()))
+    else if (!FileExists(path.c_str()))                 // (Port: an archive's, for a video in GameMovie there)
+        path = C_fstr("text\\%s\\subtitles\\%s.txt", language.c_str(), name.c_str());
+    if (FileInGame(path.c_str()))
         m_script.Load(path.c_str());
     if (!m_credits && !m_dataDiskOutro)
         ParseSubtitles();

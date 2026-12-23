@@ -8,8 +8,10 @@
 #include <algorithm>
 #include <cerrno>
 #include <cstring>
+#include <vector>
 #include "common/win_shim.h"
 
+#include "common/archive_files.h"
 #include "common/chunk.h"
 #include "common/config_file.h"
 #include "common/os_files.h"
@@ -282,14 +284,27 @@ void LoadGameTexts(const char *language)                // 0x006b13b0
     _finddata_t data;
     const intptr_t handle =
         FileFindFirst(C_fstr("%s\\text\\%s\\*.txt", GetGameDirectory(), language).c_str(), &data);
-    if (handle == -1)
-        return;
-    do {
-        if (_stricmp(data.name, ".") != 0 && _stricmp(data.name, "..") != 0 &&
-            _stricmp(data.name, "dialogs.txt") != 0)
-            g_texts.Load(C_fstr("text\\%s\\%s", language, data.name).c_str());
-    } while (FileFindNext(handle, &data) != -1);
-    FileFindClose(handle);
+    std::vector<C_str> loaded;
+    if (handle != -1) {
+        do {
+            if (_stricmp(data.name, ".") != 0 && _stricmp(data.name, "..") != 0 &&
+                _stricmp(data.name, "dialogs.txt") != 0) {
+                g_texts.Load(C_fstr("text\\%s\\%s", language, data.name).c_str());
+                loaded.push_back(data.name);
+            }
+        } while (FileFindNext(handle, &data) != -1);
+        FileFindClose(handle);
+    }
+    // (Port) Then a mod's new files, in its archive (the game's own have none); the first text of an id stays.
+    const C_fstr directory("text\\%s\\", language);
+    for (const S_ArchiveFile &file : FindArchiveFiles(directory.c_str(), ".txt")) {
+        const char *name = file.name.c_str() + std::strlen(directory.c_str());
+        const bool known = std::any_of(loaded.begin(), loaded.end(), [name](const C_str &other) {
+            return _stricmp(other.c_str(), name) == 0;
+        });
+        if (!known && !std::strchr(name, '\\') && _stricmp(name, "dialogs.txt") != 0)
+            g_texts.Load(file.name.c_str());
+    }
 }
 
 // ---------------------------------------------------------------------------

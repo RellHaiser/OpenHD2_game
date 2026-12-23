@@ -35,7 +35,7 @@ if(MSVC)
     target_compile_options(rw_data PRIVATE -fwrapv -fno-delete-null-pointer-checks
                            $<$<EQUAL:${CMAKE_SIZEOF_VOID_P},4>:/clang:-march=i686>)
   endif()
-  # The original's exports and ordinals (and the port's own, dtaModsMounted).
+  # The original's exports and ordinals (and the port's own, dtaModsMounted and dtaFindFiles).
   set(def "${CMAKE_CURRENT_SOURCE_DIR}/rw_data.def")
   if(CMAKE_SIZEOF_VOID_P EQUAL 4)
     target_compile_options(rw_data PRIVATE /arch:IA32)

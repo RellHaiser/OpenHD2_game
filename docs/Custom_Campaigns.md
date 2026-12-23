@@ -1,6 +1,7 @@
 # Custom campaigns
 
-A custom campaign, or a collection of missions, is a folder in the game's folder with one text file:
+A custom campaign, or a collection of missions, is a folder in the game's folder with one text file (or all of it is
+[in one `.dta` file](#in-one-file)):
 
 ```
 Campaigns\my_campaign\campaign.xml
@@ -14,6 +15,32 @@ rest; a folder with a fault is left out, the others still load.
 
 Two examples on Sabre Squadron's own maps are in [examples/Campaigns](examples/Campaigns): copy the folder `Campaigns`
 into the game's folder.
+
+### In one file
+
+The same folder can be in a `.dta` archive in the game's `Mods` folder, its missions and all they need with it: nothing else to
+copy, and nothing in the game's folders. Lay the files out as they would be in the game's folder, and pack the folder around
+them, not the campaign's own:
+
+```
+my_pack\Campaigns\my_campaign\campaign.xml
+my_pack\Campaigns\my_campaign\raid1.bmp
+my_pack\missions\my_raid1\...
+my_pack\Scripts\my_raid1\...
+```
+
+```
+python rw_data/tools/dta_pack.py my_pack Mods/my_pack.dta --key blank
+```
+
+- It needs OpenHD2's `rw_data.dll`, not the original game's.
+- A file in the game's folders is taken before the same one in an archive, so a campaign can be tried loose and packed later:
+  its saved games and progress stay.
+- Textures, models and sounds go right into `Maps`, `Models` and `Sounds`: folders in those are only found on the disk.
+- A video in an archive is copied to `GameMovie\from_archive.bik` while it plays. The copy stays if the game is closed
+  in the middle of it, until the next such video.
+- `Mods\mods.log` says which archives were read, `Campaigns\campaigns.log` which campaigns are from which.
+- A mod's own `text\english\*.txt` (or another language's) is read too, after the game's: a number the game has keeps its text.
 
 ## In the menu
 
@@ -165,4 +192,3 @@ other campaigns can come and go. See
 ## Not yet
 
 - How strongly footprints show (by the first letters of the mission's folder only), and a mission without the wheels' dust.
-- Folders inside `.dta` files.

@@ -49,8 +49,8 @@ The DLL is a small virtual file system:
   archives.
 
 All 26 exports are `extern "C" __stdcall` and exported only under their decorated names
-(`_dtaOpen@8` and so on), with ordinals 1–26 in alphabetical order. (The port adds a 27th,
-`_dtaModsMounted@0`.)
+(`_dtaOpen@8` and so on), with ordinals 1–26 in alphabetical order. (The port adds a 27th and a
+28th, `_dtaModsMounted@0` and `_dtaFindFiles@16`.)
 
 | Group | Functions |
 |---|---|
@@ -543,6 +543,18 @@ which the DLL owns.)
 
 The number of mod archives mounted from the `Mods` folder now (see the README's "Mods"
 section). The export also tells a host that the DLL mounts the mods itself.
+
+#### `int dtaFindFiles(const char *beginning, const char *ending, dtaFindCallback callback, void *context)` (port only, ordinal 28)
+
+Calls `callback(fileName, archiveName, context)` for every file in the mounted archives whose name begins with
+`beginning` and ends with `ending` (both in any case, either can be empty), and returns their number. Files on disk are
+not listed. A name that several archives have comes once, with the archive `dtaOpen` takes it from (the archives marked
+`+` in `load_order.txt` first, then the search order); an archive's files come in its table's order, by hash.
+
+An archive's table has only a name's length and its last 16 characters, so those are compared with `ending` first, and
+the header and the full name are read for the files that match. Without an `ending` that is every file (about 69000 in
+the game's archives). An entry that cannot be read, or whose name does not fit its hash, is left out, without a call of
+the error callback. The callback runs without the DLL's lock, so it may call any function.
 
 ### 5.6 File logs
 

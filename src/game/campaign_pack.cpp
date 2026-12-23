@@ -9,12 +9,13 @@
 #include <cstring>
 #include <string>
 
+#include "common/archive_files.h"
 #include "common/ci_path.h"
+#include "common/crt.h"
 #include "common/os_files.h"
 #include "game/profile.h"
 #include "game/text_box.h"
 #include "game/xml_node.h"
-#include "ls3d/rw_data.h"
 
 namespace {
 
@@ -144,15 +145,6 @@ std::string DecodeText(const char *text)
     return out;
 }
 
-bool FileInGame(const char *path)
-{
-    const int file = dtaOpen(path, false);
-    if (file == -1)
-        return false;
-    dtaClose(file);
-    return true;
-}
-
 std::string Lowercase(const char *text)
 {
     std::string out = text;
@@ -192,6 +184,12 @@ private:
     std::string Text(const char *raw);
     std::string AttributeText(const C_XmlNode *node, const char *name);
     static bool IsSet(const C_XmlNode *node, const char *name);
+    struct S_Folder {
+        std::string name;
+        std::string archive;                            // the archive it is in; empty: on the disk
+    };
+    // The folders of Campaigns, on the disk and in the archives.
+    void FindFolders(std::vector<S_Folder> &folders);
     // A picture or video: the pack's own (with its folder) if there is one, else the game's.
     C_str File(const C_XmlNode *node, const char *name);
     // A new text of the game's.
@@ -564,26 +562,49 @@ bool C_PacksReader::ReadPack(S_CampaignPack &pack)
     return true;
 }
 
-void C_PacksReader::Read(std::vector<std::unique_ptr<S_CampaignPack>> &packs)
+void C_PacksReader::FindFolders(std::vector<S_Folder> &folders)
 {
-    std::vector<std::string> folders;
     _finddata_t data;
     const intptr_t handle = FileFindFirst(C_fstr("%s\\*", PACKS_DIRECTORY).c_str(), &data);
-    if (handle == -1)
-        return;
-    do {
-        if ((data.attrib & _A_SUBDIR) && data.name[0] != '.')
-            folders.push_back(data.name);
-    } while (FileFindNext(handle, &data) != -1);
-    FileFindClose(handle);
-    if (folders.empty())
-        return;
+    if (handle != -1) {
+        do {
+            if ((data.attrib & _A_SUBDIR) && data.name[0] != '.')
+                folders.push_back({data.name, std::string()});
+        } while (FileFindNext(handle, &data) != -1);
+        FileFindClose(handle);
+    }
+    // Those in archives: a folder on the disk too is the same one, each file the disk's if it is there.
+    for (const S_ArchiveFile &file : FindArchiveFiles("", PACK_FILE)) {
+        const std::string &name = file.name;
+        const size_t first = name.find('\\'), last = name.rfind('\\');
+        if (_stricmp(name.c_str() + (last == std::string::npos ? 0 : last + 1), PACK_FILE) != 0)
+            continue;                                   // (my_campaign.xml)
+        if (first == last || first + 1 == name.find('\\', first + 1) || name.find('\\', first + 1) != last ||
+            _stricmp(name.substr(0, first).c_str(), PACKS_DIRECTORY) != 0) {
+            m_log += "  " + file.archive + ": " + name + " is not in " + PACKS_DIRECTORY + "\\<folder>. Not loaded.\n";
+            continue;
+        }
+        const std::string folder = name.substr(first + 1, last - first - 1);
+        const bool known = std::any_of(folders.begin(), folders.end(), [&folder](const S_Folder &other) {
+            return _stricmp(other.name.c_str(), folder.c_str()) == 0;
+        });
+        if (!known && folder[0] != '.')
+            folders.push_back({folder, file.archive});
+    }
     // The same order everywhere, whatever the file system's.
-    std::sort(folders.begin(), folders.end(), [](const std::string &a, const std::string &b) {
-        const std::string first = Lowercase(a.c_str()), second = Lowercase(b.c_str());
-        return first != second ? first < second : a < b;
+    std::sort(folders.begin(), folders.end(), [](const S_Folder &a, const S_Folder &b) {
+        const std::string first = Lowercase(a.name.c_str()), second = Lowercase(b.name.c_str());
+        return first != second ? first < second : a.name < b.name;
     });
-    for (const std::string &folder : folders) {
+}
+
+void C_PacksReader::Read(std::vector<std::unique_ptr<S_CampaignPack>> &packs)
+{
+    std::vector<S_Folder> folders;
+    FindFolders(folders);
+    if (folders.empty() && m_log.empty())
+        return;
+    for (const auto &[folder, archive] : folders) {
         m_folder = folder;
         m_missions = 0;
         if (folder.size() > MAX_FOLDER || folder.find('%') != std::string::npos) {
@@ -601,10 +622,12 @@ void C_PacksReader::Read(std::vector<std::unique_ptr<S_CampaignPack>> &packs)
             Fail(std::string("its id is that of ") + (*same)->folder.c_str() + ".");
             continue;
         }
-        Note(std::string("loaded, id ") + pack->key.c_str() + ", " + std::to_string(m_missions) + " mission(s).");
+        Note(std::string("loaded, id ") + pack->key.c_str() + ", " + std::to_string(m_missions) + " mission(s)" +
+             (archive.empty() ? "." : ", from " + archive + "."));
         packs.push_back(std::move(pack));
     }
     m_pack = nullptr;
+    MakeDirectory(PACKS_DIRECTORY);                     // (not there when all are in archives)
     if (FILE *file = std::fopen(ci_path::Resolve(PACKS_LOG).c_str(), "w")) {
         std::fprintf(file, "Custom campaigns (%s\\<folder>\\%s):\n%s", PACKS_DIRECTORY, PACK_FILE, m_log.c_str());
         std::fclose(file);
