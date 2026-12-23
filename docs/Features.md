@@ -41,7 +41,7 @@ Unless a table says otherwise, a setting is off by default, and off is how the o
 | Resolution | `[Display] Width`, `Height` | Any size, also one the display does not list |
 | Window mode | `[Display] Fullscreen` | In a window or full screen |
 | Widescreen | `[Graphics] HorPlus`, `MenuBars`, `[Render] Pillarbox` | The view keeps its height and gains at the sides ("Hor+"), menus keep their 4:3 shape or are stretched, or the whole game is 4:3 with bars |
-| Stretch to the screen | `[Render] Stretch` | A picture of another shape fills the display instead of having bars |
+| Stretch to the screen | `[Render] Stretch` | A picture of another shape fills the display instead of having bars. Greyed out in a window, with 4:3 WITH BARS, and when the resolution has the display's shape |
 | VSync | `[Render] PresentMode` | `vsync`, `mailbox` (the newest whole frame, without waiting) or `immediate` |
 | Low latency | `[Render] LowLatency` | Shows a frame as soon after your input as it can |
 | Minimize on alt-tab | `[Render] MinimizeOnFocusLoss` | On by default. Off: full screen stays on the display when another window has the focus |
