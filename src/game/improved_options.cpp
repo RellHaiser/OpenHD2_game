@@ -75,10 +75,10 @@ void Reload()
 
 bool SimulationFixes()
 {
-    // (Read once, not again after Reload: every machine of a multiplayer game must agree on it.)
+    // (Read once, not again after Reload: a game keeps what it began with.)
     static const bool on = ReadOption("Fixes", "Simulation", 0) != 0;
 #if HD2_COMPAT_112
-    // (The original's machines have none: single player only.)
+    // (Single player only: the original's machines have none, and every machine of a multiplayer game must agree on it.)
     return on && (g_gameRole & GAME_ROLE_LOCAL) == GAME_ROLE_LOCAL;
 #else
     return on;
