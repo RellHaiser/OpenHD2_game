@@ -6,7 +6,7 @@ As of 10 December 2026.
 
 This is the list of bugs and oddities in the Sabre Squadron dedicated server that a modernization pass could fix, drawn from the port as of commit `f847a5ff` (Server review part 4a). The port reproduces the original's behaviour by design, so most items below are present in both the original and the port. Fixes are meant for a separate branch or repository; this repository's main branch keeps the original's behaviour, bugs included.
 
-**What was reviewed.** The original is `HD2DS_SabreSquadron.exe` v1.12 (5,214,242 bytes, SHA-1 `8974c911…b4c9`, built 18 October 2004). The port builds it as `HD2DS_Port.exe` from the game's shared `src/` with `HD2_DEDICATED` defined, the stand-ins in `hd2ds_sabresquadron/src/*_ds.cpp`, and the server engine `LS3DRF.dll` from `ls3drf/`. About 89% of the server's own game functions are ported.
+**What was reviewed.** The original is `HD2DS_SabreSquadron.exe` v1.12 (5,214,242 bytes, SHA-1 `8974c911…b4c9`, built 18 October 2004). The port builds it as `OpenHD2DS.exe` from the game's shared `src/` with `HD2_DEDICATED` defined, the stand-ins in `hd2ds_sabresquadron/src/*_ds.cpp`, and the server engine `LS3DRF.dll` from `ls3drf/`. About 89% of the server's own game functions are ported.
 
 **Sources.** The port's in-code markers (`Quirk kept` for preserved oddities, `Fix:` for crash and memory bugs already fixed), the dedicated server review (`_re/DS_REVIEW.md`, `_re/DS_INVENTORY.md`), the run notes (`_re/RUNNING.md`) and the source itself. Items in client-only files, or in code the server never runs (rendering, HUD, menus, sound, input), are left out.
 
@@ -140,7 +140,7 @@ The port's server hosts and has been played on by one remote client, but about 1
 
 | ID | Where | Issue | Severity |
 | --- | --- | --- | --- |
-| G1 | `net/net_autorestart.cpp:21` | `-autorestart` launches the hard-coded `hd2ds_sabresquadron.exe` from the working directory, but the port builds `HD2DS_Port.exe`: the watchdog would start the original or nothing. | Medium |
+| G1 | `net/net_autorestart.cpp:21` | `-autorestart` launches the hard-coded `hd2ds_sabresquadron.exe` from the working directory, but the port builds `OpenHD2DS.exe`: the watchdog would start the original or nothing. | Medium |
 | G2 | `hd2ds_sabresquadron/src/human_weapon_pose_ds.cpp` | The server's `C_HumanWeaponPose` is a 0x24-byte stub (constructor DS 0x00805cc0) with no prone fit; the port keeps the client's class with empty stand-ins, so human suites differ at `weaponPose+16`. Review part 4b, not started. | Medium |
 | G3 | `_re/DS_REVIEW.md`, part 4a | Server-mode harness, 246 suites: 89 pass, 25 fail, 90 crash, 25 do not build, 17 lack data. Open crashes in the server's own code: `human.squad` and `commander` at DS 0x00595101, the checkpoint pair at DS 0x0055dac8, the net browser family. | Medium |
 | G4 | `_re/DS_INVENTORY.md` | Untested or unread server functions: group B 312 (to test), C 366 and C2 60 (to read), D 69 (server only), E 368 (unpaired; the largest DS 0x007358d0, 7.9 KB), N 2,674 (not in `src/`). Group F still lists known wrong pairs, such as `ShowSquadMember` on DS 0x006d9420 (`GetGame`). | Medium |

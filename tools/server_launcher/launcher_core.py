@@ -7,8 +7,8 @@ original's addresses are given as (SL 0x...). The window is server_launcher.py.
   `server`, which the dedicated server runs with `-cmd -exec <file>`.
 - The maps of each game style come from <game>/mpmaplist.txt, or from the launcher's own lists when it cannot be read.
 - The servers: HD2DS.exe (HD2 original), HD2DS_SabreSquadron.exe (the Sabre Squadron datadisk) and the port's
-  dedicated server (HD2DS_Port.exe; hd2ds_sabresquadron or HD2DS_Port off Windows). Off Windows the two original
-  servers run under Wine.
+  dedicated server (OpenHD2DS.exe; OpenHD2DS or hd2ds_sabresquadron off Windows; its older name, HD2DS_Port, too).
+  Off Windows the two original servers run under Wine.
 """
 from __future__ import annotations
 
@@ -486,7 +486,8 @@ class ServerKind:
 SERVER_KINDS = (
     ServerKind("hd2", 2047, ("HD2DS.exe",), original_hd2=True),
     ServerKind("datadisk", 2048, ("HD2DS_SabreSquadron.exe",)),
-    ServerKind("port", 9000, ("HD2DS_Port.exe",) if IS_WINDOWS else ("hd2ds_sabresquadron", "HD2DS_Port"),
+    ServerKind("port", 9000, ("OpenHD2DS.exe", "HD2DS_Port.exe") if IS_WINDOWS
+               else ("OpenHD2DS", "hd2ds_sabresquadron", "HD2DS_Port"),   # (HD2DS_Port: its older name)
                windows_program=IS_WINDOWS),
 )
 KIND_BY_KEY = {k.key: k for k in SERVER_KINDS}

@@ -1,4 +1,4 @@
-// Unit test of the GPU report (src/gfx/gpu_report.cpp, the port's breadcrumbs for log.txt and HD2_Port.exe's crash
+// Unit test of the GPU report (src/gfx/gpu_report.cpp, the port's breadcrumbs for log.txt and OpenHD2.exe's crash
 // report): the identity line, the ring of breadcrumbs (the last kGpuCrumbs kept, oldest first, each with the presents
 // before it), failures (the first of each kind logged, the others counted), and LS3DF_GpuReport's text cut to the
 // caller's buffer and always ended.

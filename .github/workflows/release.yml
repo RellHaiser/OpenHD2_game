@@ -4,7 +4,7 @@
 # once and this file stays as it is. A release goes out only if build.yml's required jobs (Windows x86, Clang's and
 # MSVC's) pass.
 #
-# What it publishes: HD2_Community_<tag>.7z (the Windows release: HD2_Port.exe,
+# What it publishes: hd2-port-<tag>-windows-x86.7z (the Windows release: OpenHD2.exe,
 # LS3DF.dll and rw_data.dll with their PDBs, the SDL3, OpenAL Soft and FFmpeg DLLs, and their licences), the
 # Linux tarballs (hd2-port-<tag>-linux-x64, -arm64), the FreeBSD server's (hd2-port-<tag>-server-freebsd-x64), and
 # SHA256SUMS.txt. The draft's text is for you to finish
@@ -67,7 +67,7 @@ jobs:
         run: |
           mkdir assets
           if [ -e artifacts/hd2-port-windows-x86.7z ]; then
-            cp artifacts/hd2-port-windows-x86.7z "assets/HD2_Community_${TAG}.7z"
+            cp artifacts/hd2-port-windows-x86.7z "assets/hd2-port-${TAG}-windows-x86.7z"
           else
             echo "::error::No Windows package (hd2-port-windows-x86.7z) from build.yml."
             exit 1
@@ -93,7 +93,7 @@ jobs:
             cat > notes.md <<'EOF'
           Extract all files to your game folder. The .pdb files are optional but recommended for troubleshooting.
 
-          Please report all bugs and send a copy of any generated HD2_Port.RPT file from your game folder.
+          Please report all bugs and send a copy of any generated OpenHD2.RPT file from your game folder.
 
           Linux, and the FreeBSD dedicated server: see README-port.txt in the tarball. SHA256SUMS.txt lists every file's checksum.
 

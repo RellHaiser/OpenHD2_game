@@ -5,7 +5,7 @@
 //
 // Build: cl /nologo /EHsc /W3 ds_conlog.cpp user32.lib  (x86: the servers are 32 bits)
 // Usage: ds_conlog --rva HEX --log FILE [--timeout SECONDS] [--input FILE] [--cwd DIR] <exe> [arguments]
-//   --rva      AddLine's offset from the exe's load address (original DS: 0x3a5570; the port: from HD2DS_Port.map)
+//   --rva      AddLine's offset from the exe's load address (original DS: 0x3a5570; the port: from OpenHD2DS.map)
 //   --timeout  then the console window gets WM_CLOSE (the server's own way to end), and after 10 s more a kill
 //   --input    a file of "SECONDS command" lines: each command is typed into the console (WM_CHAR, Enter) at that time
 //   --int 1    the breakpoint's function takes numbers, not a text: logs "int <first four stack arguments> from <return

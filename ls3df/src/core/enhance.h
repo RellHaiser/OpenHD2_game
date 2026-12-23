@@ -37,7 +37,7 @@
 //                              ; (empty: what the game asks for)
 //   LowLatency=1               ; SDL_GPU and OpenGL: one frame in flight, and after each present a wait until the next
 //                              ; frame can be shown without queueing, so the game reads its input as late as it can;
-//                              ; HD2_Port.exe also draws each frame after the update that used its input
+//                              ; OpenHD2.exe also draws each frame after the update that used its input
 //   MinimizeOnFocusLoss=0      ; SDL_GPU and OpenGL full screen: the window stays on the display when another program
 //                              ; takes the focus (it only stops being on top); 1 or missing: minimised, as Direct3D 8 is
 //   Stretch=1                  ; SDL_GPU and OpenGL full screen: the picture stretched over the whole display; missing:
@@ -100,7 +100,7 @@
 //                              ; LS3DF_render.log
 //   SDLGPUStats=1              ; what the frames cost, every 5 seconds, in LS3DF_render.log
 //
-//   [Diagnostics]              ; (read by src/diag/events.h, in the DLL and in HD2_Port.exe, not here)
+//   [Diagnostics]              ; (read by src/diag/events.h, in the DLL and in OpenHD2.exe, not here)
 //   Events=1                   ; timestamped frame-stage markers: LS3DF_events.csv / HD2_events.csv
 //   EventBuffer=65536          ; events kept in each file
 #pragma once

@@ -100,7 +100,7 @@ DWORD WINAPI WatchPipeThread(void *)                // (DS 0x007aaeb0)
 }
 
 // Fix (1.12-improved, G1): the server started is this executable, by its own path. The original started
-// hd2ds_sabresquadron.exe from the working folder, so a renamed server (HD2DS_Port.exe) started the original or nothing.
+// hd2ds_sabresquadron.exe from the working folder, so a renamed server (OpenHD2DS.exe) started the original or nothing.
 const char *ServerPath()
 {
     static char path[MAX_PATH] = {};

@@ -683,8 +683,8 @@ Direct3D 8 windowed always waits): the mission captures take 5 - 7 ms a frame on
   (Direct3D 12's device removal and Vulkan's lost device show as these calls failing), and OpenGL's robustness
   extension is not asked for. Nothing tries to recover.
 - **Crashes:** `LS3DF_GpuReport`, an export of the port's DLL looked up at run time like `LS3DF_SetWaterSurfaces`,
-  gives the identity, the frames presented, the repeated failures and the breadcrumbs as text. `HD2_Port.exe`'s crash
-  report appends it to `HD2_Port.RPT`; with the original DLL, or the server's LS3DRF, there is no GPU part. The text is
+  gives the identity, the frames presented, the repeated failures and the breadcrumbs as text. `OpenHD2.exe`'s crash
+  report appends it to `OpenHD2.RPT`; with the original DLL, or the server's LS3DRF, there is no GPU part. The text is
   made when each event happens, so the export only copies it (safe in a crash handler).
 - **Display sizes:** `LS3DF_DisplayModes`, another such export, gives the game's Options menu the sizes the device lists
   for its display, each once, the desktop's first (SDL_GPU and OpenGL: the primary display's full-screen modes). With

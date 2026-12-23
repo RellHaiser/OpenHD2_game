@@ -6,7 +6,7 @@ As of 10 December 2026.
 
 This is the list of bugs and oddities in the Sabre Squadron game client that a modernization pass could fix, drawn from the port as of commit `423c027c`. The port's main branch keeps the original's behaviour, bugs included, so most items below are in both the original and the port; fixes are meant for a separate branch or repository.
 
-**What was reviewed.** The original is `HD2_SabreSquadron.exe` v1.12 (2,277,376 bytes as shipped, SHA-1 `a29293e0…b020`, 18 October 2004), read through its unpacked copy `HD2_SabreSquadron_unpacked.exe`. The port builds it as `HD2_Port.exe` from `src/` without `HD2_DEDICATED`, against the engine port `LS3DF.dll`. It is runnable and has been played through several missions and in multiplayer; 10,777 of the original's functions are ported and no live game logic is known to be missing.
+**What was reviewed.** The original is `HD2_SabreSquadron.exe` v1.12 (2,277,376 bytes as shipped, SHA-1 `a29293e0…b020`, 18 October 2004), read through its unpacked copy `HD2_SabreSquadron_unpacked.exe`. The port builds it as `OpenHD2.exe` from `src/` without `HD2_DEDICATED`, against the engine port `LS3DF.dll`. It is runnable and has been played through several missions and in multiplayer; 10,777 of the original's functions are ported and no live game logic is known to be missing.
 
 **Sources.** The port's in-code markers (`Quirk kept` for preserved oddities, `Fix:` for crash and memory bugs already fixed), the run notes (`_re/RUNNING.md`), the triage of unported code (`_re/TRIAGE.md`), the scripting language reference, and the source, with the most serious items checked against the original in Ghidra.
 

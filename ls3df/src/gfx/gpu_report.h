@@ -10,7 +10,7 @@
 //   breadcrumbs before it; the same kind again only counts. Nothing is called a lost device: SDL_GPU reports
 //   none (Direct3D 12's device removal and Vulkan's lost device show only as calls that fail).
 // - LS3DF_GpuReport (a named export the original DLL lacks, as LS3DF_SetWaterSurfaces): the identity, the presents
-//   and the breadcrumbs as text, for HD2_Port.exe's crash report. It only copies text already made, so a crash
+//   and the breadcrumbs as text, for OpenHD2.exe's crash report. It only copies text already made, so a crash
 //   handler can call it.
 #pragma once
 

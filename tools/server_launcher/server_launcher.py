@@ -4,8 +4,8 @@
     python tools/server_launcher/server_launcher.py [--game-dir DIR]
 
 It edits the configurations in <game>/ServerConfigs and starts a dedicated server on one: the original game's
-(HD2DS.exe), the Sabre Squadron datadisk's (HD2DS_SabreSquadron.exe) or the port's (HD2DS_Port.exe; off Windows
-hd2ds_sabresquadron or HD2DS_Port). Off Windows the two original servers run under Wine. The game folder is the one
+(HD2DS.exe), the Sabre Squadron datadisk's (HD2DS_SabreSquadron.exe) or the port's (OpenHD2DS.exe; off Windows
+OpenHD2DS or hd2ds_sabresquadron). Off Windows the two original servers run under Wine. The game folder is the one
 given, else the working folder or this script's when it holds a server, else the one used last, else asked for.
 
 The model (configs, map lists, checks, the command line) is launcher_core.py; this file is the window

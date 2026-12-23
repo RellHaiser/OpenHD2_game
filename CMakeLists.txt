@@ -60,7 +60,7 @@ file(GLOB_RECURSE game_sources RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" CONFIGURE_
 list(FILTER game_sources EXCLUDE REGEX "^src/tier1/")
 
 if(HD2_CLIENT)
-  hd2_executable(game HD2_Port ENGINE ls3df TITLE "HIDDEN & DANGEROUS II" SOURCES ${game_sources})
+  hd2_executable(game OpenHD2 ENGINE ls3df TITLE "HIDDEN & DANGEROUS II" SOURCES ${game_sources})
   if(HD2_COVERAGE)
     target_compile_options(game PRIVATE $<IF:$<BOOL:${MSVC}>,/Gh,-finstrument-functions>)
     # (The recorder itself is not instrumented: a library of its own.)

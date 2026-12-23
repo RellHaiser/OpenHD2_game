@@ -813,7 +813,7 @@ void OnFatalError(const char *report)
     if (dot && std::strlen(dot + 1) >= 3)
         std::strcpy(dot + 1, "RPT");
 #if LS3D_POSIX
-    // Off Windows the executable has no extension (HD2_Port.RPT beside it then), and the path is the file system's
+    // Off Windows the executable has no extension (OpenHD2.RPT beside it then), and the path is the file system's
     // again (GetModuleFileNameA gives it with backslashes).
     else if (std::strlen(s_path) + 4 < sizeof(s_path))
         std::strcat(s_path, ".RPT");

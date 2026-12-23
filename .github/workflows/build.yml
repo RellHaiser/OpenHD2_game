@@ -95,7 +95,7 @@ jobs:
       - name: The game's engine mirror against the engines' layouts (x86 and x64)
         if: ${{ !cancelled() && matrix.preset == 'windows-x64' }}
         run: python tools/checks/engine_layout.py
-      # The Windows release, Clang's: HD2_Port.exe, LS3DF.dll and rw_data.dll with their PDBs, and the DLLs LS3DF's
+      # The Windows release, Clang's: OpenHD2.exe, LS3DF.dll and rw_data.dll with their PDBs, and the DLLs LS3DF's
       # optional backends load (SDL3, OpenAL Soft, FFmpeg) with their licences.
       - name: FFmpeg x86 DLLs
         if: ${{ matrix.preset == 'windows-x86-clang' }}

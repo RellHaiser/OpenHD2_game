@@ -7,7 +7,7 @@
 // naming the image (its PE TimeDateStamp and SizeOfImage); a file of another build is started afresh.
 // Runs of the same build OR their hits together.
 //
-// File: %HD2_COVERAGE_FILE%, else HD2_Port.cov beside the exe. Read by tools/debug/client_coverage.py.
+// File: %HD2_COVERAGE_FILE%, else OpenHD2.cov beside the exe. Read by tools/debug/client_coverage.py.
 //
 // _penter saves EAX, ECX, EDX and the flags and touches neither the x87 stack nor its control word, so
 // the instrumented code computes what the plain release build computes; only timing differs.

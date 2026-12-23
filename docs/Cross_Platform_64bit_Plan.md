@@ -1,6 +1,6 @@
 # Plan: 64-bit, and Linux, macOS and FreeBSD
 
-The goal: the game (`HD2_Port.exe`), the dedicated server (`HD2DS_SabreSquadron.exe`) and their DLLs
+The goal: the game (`OpenHD2.exe`), the dedicated server (`HD2DS_SabreSquadron.exe`) and their DLLs
 (`LS3DF`, `LS3DRF`, `rw_data`) built as 64-bit programs that run on Windows, Linux, macOS and
 FreeBSD. This plan extends LS3DF's [cross_platform.md](../ls3df/docs/cross_platform.md) phases 4 and 5
 to the whole repository and adds FreeBSD.
@@ -273,7 +273,7 @@ This is the smallest step that can be run, and it can be tested with tools that 
         body box by name (the original's field; the 32-bit build changes there, and only there).
       - DirectPlay binds to IPv4 only for the programs listed in `HKLM\SOFTWARE\Microsoft\DirectPlay8\
         IPAddressFamilySettings` (value 2). The 32-bit view (`WOW6432Node`) lists the original programs; a 64-bit
-        program reads the 64-bit view, where `HD2DS_Port` is not listed. Unlisted, the x64 server bound an IPv6
+        program reads the 64-bit view, where `OpenHD2DS` is not listed. Unlisted, the x64 server bound an IPv6
         link-local address only and no client reached it. The test above ran it under a listed name.
     - **Rounds played, and a single-player save resumed** (2026-12-15), by script (`tools/debug/send_keys.ps1`'s
       clicks, keys, `fire` and `look`): spawn, walk, turn, fire, reload, and a one-minute round's end into the

@@ -7,7 +7,7 @@ dedicated server configs in `ServerConfigs\` and starts one of three servers on 
 |----------------|-------------------------------------------------------------|
 | HD2 Original   | `HD2DS.exe` (under Wine off Windows)                        |
 | HD2 Datadisk   | `HD2DS_SabreSquadron.exe` (under Wine off Windows)          |
-| HD2 Port       | `HD2DS_Port.exe` on Windows; `hd2ds_sabresquadron` or `HD2DS_Port` elsewhere |
+| HD2 Port       | `OpenHD2DS.exe` on Windows; `OpenHD2DS` or `hd2ds_sabresquadron` elsewhere (or the older name, `HD2DS_Port`) |
 
 The window works like the original's: a list of configs (New, Delete, Duplicate), the server to run, and the
 Maps, General, Advanced and Coop tabs. Its texts come from the game's `ServerLauncher.dat`, so they follow the

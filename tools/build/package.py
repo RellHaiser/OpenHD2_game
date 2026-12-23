@@ -5,20 +5,20 @@ Usage: python tools/build/package.py BUILD [--bundle DIR] [--server-only] [--out
 
     BUILD       a CMake build folder with everything built: build/windows-x86-clang, build/linux-gcc...
     --bundle DIR  libraries to bring along (below).
-    --server-only  the dedicated server alone (HD2DS_Port, libls3drf.so, librw_data.so): the systems where only the
+    --server-only  the dedicated server alone (OpenHD2DS, libls3drf.so, librw_data.so): the systems where only the
                 server has been tried (FreeBSD). The folder and tarball are hd2-port-server-<os>-<arch>.
     --out DIR   where the folder and the archive go (default: BUILD/package).
 
 Windows, 32-bit only (the Windows release is build/windows-x86-clang's):
 
-    HD2_Port.exe, LS3DF.dll and rw_data.dll (the original's exports and ordinals, and the Mods folder: it replaces the
+    OpenHD2.exe, LS3DF.dll and rw_data.dll (the original's exports and ordinals, and the Mods folder: it replaces the
     game's), each with its PDB, in hd2-port-windows-x86.7z (.zip without 7-Zip). --bundle DIR adds DIR's *.dll and its
     licenses folder: the DLLs LS3DF's optional backends load (SDL3, OpenAL Soft, FFmpeg; see windows_bundle.py). The
     game's own binkw32.dll and vorbisfile.dll are used.
 
 Other systems:
 
-    The game (HD2_Port), the server (HD2DS_Port) and the shared libraries they link (libls3df.so, libls3drf.so,
+    The game (OpenHD2), the server (OpenHD2DS) and the shared libraries they link (libls3df.so, libls3drf.so,
     librw_data.so), in hd2-port-<os>-<arch>.tar.gz. The executables find those beside themselves ($ORIGIN rpath), and
     LS3DF loads SDL3, OpenAL Soft and FFmpeg from beside the executable before the system's: --bundle DIR copies DIR's
     shared libraries (*.so*, links kept as links) in with them, for the systems that have no such versions of their own.
@@ -33,15 +33,15 @@ import subprocess
 import sys
 import tarfile
 
-WINDOWS_FILES = ["HD2_Port.exe", "HD2_Port.pdb", "LS3DF.dll", "LS3DF.pdb", "rw_data.dll", "rw_data.pdb"]
+WINDOWS_FILES = ["OpenHD2.exe", "OpenHD2.pdb", "LS3DF.dll", "LS3DF.pdb", "rw_data.dll", "rw_data.pdb"]
 # (The libraries' names without lib and .so or .dylib.)
-EXECUTABLES, LIBRARIES = ["HD2_Port", "HD2DS_Port"], ["ls3df", "ls3drf", "rw_data"]
-SERVER_EXECUTABLES, SERVER_LIBRARIES = ["HD2DS_Port"], ["ls3drf", "rw_data"]
+EXECUTABLES, LIBRARIES = ["OpenHD2", "OpenHD2DS"], ["ls3df", "ls3drf", "rw_data"]
+SERVER_EXECUTABLES, SERVER_LIBRARIES = ["OpenHD2DS"], ["ls3drf", "rw_data"]
 README = """\
 Hidden & Dangerous 2: Sabre Squadron, the port ({os}, {arch})
 
 Copy every file here into an installed game's folder (the one with HD2_SabreSquadron.exe and its
-Maps, Missions and *.dta files), then run ./HD2_Port there, or ./HD2DS_Port -c ServerConfigs/<file>.cfg
+Maps, Missions and *.dta files), then run ./OpenHD2 there, or ./OpenHD2DS -c ServerConfigs/<file>.cfg
 for the dedicated server. The settings go to settings.ini in that folder (if it can be written; otherwise
 $XDG_DATA_HOME/HD2SabreSquadron, else ~/.local/share/HD2SabreSquadron).
 
@@ -54,7 +54,7 @@ README_SERVER = """\
 Hidden & Dangerous 2: Sabre Squadron, the port's dedicated server ({os}, {arch})
 
 Copy every file here into a folder with an installed game's data (its Maps, Missions, ServerConfigs and *.dta
-files: real copies, not links), then run ./HD2DS_Port -c ServerConfigs/<file>.cfg there.
+files: real copies, not links), then run ./OpenHD2DS -c ServerConfigs/<file>.cfg there.
 
 Only the dedicated server is packaged for this system: the game itself has not been tried on it yet.
 Mods: every .dta archive in a Mods folder beside the executable is mounted ahead of the game's own, so its
