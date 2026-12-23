@@ -683,7 +683,8 @@ void C_MenuSoldier::UpdateAnims(int time)
             m_model->SetAnimWeight(m_poseStage, 1.0f);
         }
     }
-    m_model->Tick(static_cast<int>(static_cast<float>(time) / 1.4f));
+    m_frameTime.Advance(time);
+    m_model->Tick(m_frameTime.Of([](float ms) { return static_cast<int>(ms / 1.4f); }));
     // Another idle animation every 11 to 13 seconds.
     m_idleTime -= time;
     if (m_idleTime < 1) {

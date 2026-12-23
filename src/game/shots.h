@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "common/object_pool.h"
+#include "game/frame_steps.h"
 #include "game/module.h"
 #include "game/sound_module.h"
 #include "game/world.h"
@@ -201,6 +202,7 @@ private:
     bool m_flare = false;                                   // +0xB0
     int m_flareSparks = -1;                                 // +0xB4 particle effect handle
     bool m_burnedOut = false;                               // +0xB8 the flare went out
+    C_FrameStepTime m_flareTime;                            // (Port) the flare's
 };
 
 // A projectile (vtable 0x0080fad8, 0xA0 bytes): explodes where it hits.

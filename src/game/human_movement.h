@@ -539,6 +539,7 @@ public:
     S_MixerQueue<S_MixerCarry> m_carryQueue;      // +0x364
     S_MixerQueue<S_MixerActivity> m_activityQueue;    // +0x388
     uint8_t m_unknown3A4[0xC] = {};
+    C_FrameStepTime m_frameTime;                        // (Port) the stages' and the tracks'
 
 private:
     // Plays the new animation of a track from the time `anims` asks (MIXER_SYNC_*).

@@ -90,6 +90,7 @@ private:
     int m_idleFade = 0;                                 // +0x40 ms
     int m_poseFade = 0;                                 // +0x44 ms
     int m_idleTime = 6000;                              // +0x48 ms to the next idle animation
+    C_FrameStepTime m_frameTime;                        // (Port) the animations'
     I3D_animation_set *m_anims[ANIM_COUNT] = {};        // +0x4C
     bool m_supportHand = false;                         // +0x70
     I3D_frame *m_handDummy = nullptr;                   // +0x74 "HW1"

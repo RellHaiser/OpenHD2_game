@@ -515,7 +515,8 @@ void C_HumanWeaponPose::UpdateDeathAnim()
     I3D_animation_set *anim = m_deathAnim;
     if (!anim)
         return;
-    m_deathTime = static_cast<int>(static_cast<double>(m_time) * DEATH_ANIM_SPEED + m_deathTime);
+    m_deathFrameTime.Advance(m_time);
+    m_deathTime += m_deathFrameTime.Of([](float ms) { return static_cast<int>(static_cast<double>(ms) * DEATH_ANIM_SPEED); });
     int time = m_deathTime;
     if (anim->GetEndTime() < time)
         time = m_deathAnim->GetEndTime();

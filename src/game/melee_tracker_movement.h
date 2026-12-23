@@ -135,7 +135,7 @@ private:
     float m_blendScratch = 0.0f;                         // +0xDC GetBlendProgress leaves it here
     float m_speedPrevious = 0.0f;                        // +0xE0 root-motion speed of the old animation
     float m_speedCurrent = 0.0f;                         // +0xE4 and of the new one
-    uint8_t m_unknownE8[8] = {};                         // +0xE8
+    C_FrameStepTime m_frameTime;                         // (Port: in 8 unknown bytes at +0xE8) the stages'
     S_vector4 m_move = {};                               // +0xF0 move of the last update (w is scratch)
     S_vector4 m_addMove = {};                            // +0x100 what is left to add-move
     int m_addMoveTime = 0;                               // +0x110 ms elapsed
