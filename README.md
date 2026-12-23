@@ -6,7 +6,7 @@
 
 **A community remaster of *Hidden & Dangerous 2: Sabre Squadron***
 
-Modern renderers, widescreen, low input lag, 64-bit and Linux builds, fuller co-op, custom campaigns, mods and many fixes.<br>
+Modern renderers, widescreen, low input lag, 64-bit, Linux and macOS builds, fuller co-op, custom campaigns, mods and many fixes.<br>
 Built on the [HD2_SabreSquadron](https://github.com/RellHaiser/HD2_SabreSquadron) decompilation.
 
 [![Build](https://img.shields.io/github/actions/workflow/status/RellHaiser/OpenHD2_game/build.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=build)](https://github.com/RellHaiser/OpenHD2_game/actions/workflows/build.yml)
@@ -17,6 +17,7 @@ Built on the [HD2_SabreSquadron](https://github.com/RellHaiser/HD2_SabreSquadron
 
 ![Windows](https://img.shields.io/badge/Windows-x64-0078D6?style=flat-square)
 ![Linux](https://img.shields.io/badge/Linux-x64%20%7C%20arm64-FCC624?style=flat-square&logo=linux&logoColor=black)
+![macOS](https://img.shields.io/badge/macOS-arm64%20%7C%20x64-333333?style=flat-square&logo=apple&logoColor=white)
 ![FreeBSD](https://img.shields.io/badge/FreeBSD-server-AB2B28?style=flat-square&logo=freebsd&logoColor=white)
 ![Renderers](https://img.shields.io/badge/renderers-Direct3D%2012%20%7C%20Vulkan%20%7C%20OpenGL-5C2D91?style=flat-square)
 ![C++17](https://img.shields.io/badge/C%2B%2B-17-00599C?style=flat-square&logo=cplusplus&logoColor=white)
