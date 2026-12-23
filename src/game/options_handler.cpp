@@ -1185,7 +1185,7 @@ std::vector<C_OptionsHandler::S_PortChoice> RendererChoices()
 #ifdef _WIN32
     add("direct3d12", "DIRECT3D 12");
 #endif
-#ifndef __APPLE__
+#ifndef __APPLE__       // (LS3DF has no shaders for Metal yet, and ignores [Render] SDLGPU there)
     add("vulkan", "VULKAN");
 #endif
     return choices;

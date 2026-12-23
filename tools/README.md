@@ -28,6 +28,8 @@ They need a compiler and no game files: see [harness/README.md](harness/README.m
 |---|---|
 | `check_shared.py` | The copies of the shared portability headers, which must be identical |
 | `engine_layout.py`, `engine_vtables.py`, `vtable_audit.py` | `src/ls3d`'s mirror of the engine's classes with the engines' own layouts, virtual tables and arguments |
+| `macos_layout.py` | On a Mac: the engines' and the game's classes on arm64 with those on x86_64 |
+| `macos_package.py` | On a Mac: a package's libraries load, and its server and game start |
 | `layout_offsets.py` | A class's layout with its members' original offset comments (32-bit MinGW) |
 | `ds_port_compare.py` | Which functions compile differently for the dedicated server (with the commands of the `windows-x86` build) |
 | `name_audit.py` | Model and animation names in the source with the unpacked game's files |

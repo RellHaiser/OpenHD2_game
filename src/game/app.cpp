@@ -1041,6 +1041,13 @@ int main(int, char **argv)
     if (result == 2) {
         // Restart requested (e.g. after changing the video setup): the same program and arguments.
         execv("/proc/self/exe", argv);
+        // (Without Linux's /proc: by its path. argv[0] may be relative to the folder it was started from.)
+        char path[4096];
+        if (GetModuleFileNameA(nullptr, path, sizeof path)) {
+            for (char *c = path; *c; ++c)
+                *c = *c == '\\' ? '/' : *c;
+            execv(path, argv);
+        }
         execvp(argv[0], argv);
     }
 #else

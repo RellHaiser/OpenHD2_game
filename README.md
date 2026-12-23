@@ -87,7 +87,7 @@ repository builds on it with improvements and new features, most of them optiona
 | **Windows** | `x64` | ✅ | ✅ | OpenGL · Direct3D 12 · Vulkan |
 | **Linux** | `x64` `arm64` | ✅ | ✅ | OpenGL · Vulkan |
 | **FreeBSD** | `x64` | untested | ✅ | – |
-| **macOS** | `arm64` | not yet | not yet | – |
+| **macOS** | `arm64` `x64` | not yet | not yet | – |
 
 OpenGL is the default. The renderer can be changed in the game's Setup menu, with the other settings.
 

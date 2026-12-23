@@ -30,7 +30,7 @@ LICENSES = [
     (r"rw_data", ["LZ4.txt"], []),
     (r"ls3df", ["FidelityFX-CAS.txt"], []),
     (r"SDL3", ["SDL3-LICENSE.txt", "SDL3-BUNDLED.txt"], []),
-    (r"soft_oal", ["OpenAL-Soft-COPYING.txt", "OpenAL-Soft-BUNDLED.txt"], ["MinGW-w64-runtime.txt"]),
+    (r"soft_oal|openal", ["OpenAL-Soft-COPYING.txt", "OpenAL-Soft-BUNDLED.txt"], ["MinGW-w64-runtime.txt"]),
     (r"avutil|avcodec|avformat|avfilter|avdevice|swscale|swresample", ["FFmpeg-COPYING.LGPLv2.1.txt", "FFMPEG-BUILD.txt"],
      ["MinGW-w64-runtime.txt"]),
     (r"vorbisfile", ["OGG-COPYING.txt", "VORBIS-COPYING.txt"], ["MinGW-w64-runtime.txt"]),
@@ -57,14 +57,15 @@ RELEASES = {
 SOURCES_README = """\
 The sources of the LGPL libraries in OpenHD2's packages:
 
-  %s   FFmpeg %s (LGPL 2.1 or later): the Windows and Linux packages
-  %s   OpenAL Soft %s (LGPL 2 or later): the Windows packages
+  %s   FFmpeg %s (LGPL 2.1 or later): the Windows, Linux and macOS packages
+  %s   OpenAL Soft %s (LGPL 2 or later): the Windows and macOS packages
 
 Both are unmodified. OpenHD2 loads the libraries at run time from beside its executable, so a changed build with the same
 file names takes their place.
 
-FFmpeg's DLLs are built by ffmpeg_windows.sh and its Linux libraries by linux_bundle.sh, with the versions in
-engine_headers.sh. soft_oal.dll is the one in OpenAL Soft's own release of that version:
+FFmpeg's DLLs are built by ffmpeg_windows.sh, its Linux libraries by linux_bundle.sh, and both libraries for macOS by
+macos_bundle.sh, with the versions in engine_headers.sh. soft_oal.dll is the one in OpenAL Soft's own release of that
+version:
 https://github.com/kcat/openal-soft/releases/tag/%s
 """
 
@@ -157,7 +158,7 @@ def write_sources(out):
     readme = SOURCES_README % (names[0], ffmpeg, names[1], openal, openal)
     files = [("README.txt", readme.encode()), (names[0], fetch(source_url("FFmpeg"))),
              (names[1], fetch(source_url("OpenAL-Soft")))]
-    for script in ("engine_headers.sh", "ffmpeg_windows.sh", "linux_bundle.sh", "third_party.py"):
+    for script in ("engine_headers.sh", "ffmpeg_windows.sh", "linux_bundle.sh", "macos_bundle.sh", "third_party.py"):
         with open(os.path.join(HERE, script), "rb") as fh:
             files.append((script, fh.read()))
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
