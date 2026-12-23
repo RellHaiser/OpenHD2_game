@@ -8,6 +8,7 @@
 
 #include "game/actors_module.h"
 #include "game/carry_bodies.h"
+#include "game/coop_disguise.h"
 #include "game/game.h"
 #include "game/human_internal.h"
 #include "game/interface.h"
@@ -524,7 +525,8 @@ bool C_Human::RequestTransferItem(C_Item *item, int arg, C_Human *other, C_Item 
                 return false;
             if (!IsUnconscious() && !other->IsUnconscious())
                 return false;
-            if (m_unknown1a5 || other->m_unknown1a5)
+            // (Port: with CoopDisguise a player's is not locked.)
+            if (coop_disguise::IsUniformLocked(this) || coop_disguise::IsUniformLocked(other))
                 return false;
         }
         if (other != this)
@@ -598,6 +600,9 @@ bool C_Human::ServerMoveItem(int uid, int fromActorId, int fromContainer, int *t
     C_Item *item = FindUidInContainer(from, uid, fromContainer);
     if (!item)
         return false;
+    // (Port: with CoopDisguise two humans' uniforms are only swapped, below.)
+    if (coop_disguise::IsBetweenHumans(this, from, fromContainer, *toContainer))
+        return false;
     C_Item *replaced = nullptr;
     int result;
     if (*toContainer == ITEM_CONTAINER_COUNT)
@@ -632,6 +637,10 @@ bool C_Human::ServerTransferItem(int uid, int container, int otherId, int otherU
     C_Item *item = FindUidInContainer(from, otherUid, otherContainer);
     if (!own || !item)
         return false;
+    // (Port: the client's word is not enough for a uniform. The original asks nothing here.)
+    if (coop_disguise::IsBetweenHumans(this, from, container, otherContainer) &&
+        (container != otherContainer || !coop_disguise::AllowsSwap(this, from)))
+        return false;
     C_Item *replaced = own;
     int toContainer = ITEM_CONTAINER_COUNT;
     int replacedContainer = ITEM_CONTAINER_COUNT;
@@ -658,6 +667,12 @@ void C_Human::ClientTransferItem(int uid, int container, int otherId, int otherU
     g_itemsModule.TransferItem(item, from, otherContainer, this, container, &replaced, &toContainer, &replacedContainer);
     m_inventoryChanged = true;
     static_cast<C_Human *>(from)->m_inventoryChanged = true;
+    // (Port: both put on what they have now. The server's word for it may come before the swap, and the original has none
+    // for the enemy.)
+    if (container == ITEM_CONTAINER_UNIFORM && from != this && coop_disguise::IsOn()) {
+        ClientPutOnUniform(otherUid);
+        static_cast<C_Human *>(from)->ClientPutOnUniform(uid);
+    }
 }
 
 void C_Human::DropItem(int uid, const S_vector &velocity)

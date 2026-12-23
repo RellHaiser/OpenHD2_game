@@ -586,6 +586,10 @@ public:
     void UpdateDisguise(float amount);                  // 0x005a60d0
     void SetDisguise(float value);                      // 0x005a6250
     int GetDisguisePercent() const;                     // 0x005a6280
+    // (Port) Co-op with CoopDisguise (game/coop_disguise.h): what is left of it, below 0 after a noise; a client's bar.
+    float GetDisguise() const { return m_disguise; }
+    void ShowDisguise(float value) { m_disguise = value; }
+    bool IsHostileToPlayers() const { return m_hostileToPlayers; }
     // How well the human can be seen (stance, movement, light).
     float GetVisibility() const;                        // 0x005a59e0
     // Movement speed in m/s (ejected shells inherit it).

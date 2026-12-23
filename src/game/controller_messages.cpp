@@ -594,3 +594,8 @@ void S_Msg23::Write(C_NetMessage &msg)                  // 0x005b3080
     WriteType(msg, type);
     msg.WriteBits(on ? 1 : 0, 1);
 }
+
+void S_MsgDisguise::Write(C_NetMessage &msg)
+{
+    WriteType(msg, type);
+}

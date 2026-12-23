@@ -10,6 +10,7 @@
 #include "common/c_str.h"
 #include "game/game.h"
 #include "game/game_internal.h"
+#include "game/coop_disguise.h"
 #include "game/human.h"
 #include "game/item_defs.h"
 #include "game/items.h"
@@ -131,7 +132,7 @@ bool C_MemberPanel::Init(I3D_scene *scene, int index, I3D_texture **stateIcons, 
     m_staminaBar = FindPart(m_frame, "staminabar*");
     FindPart(m_frame, "disguise0*");
     m_disguiseBar = FindPart(m_frame, "disguisebar*");
-    // (Multiplayer shows no disguise.)
+    // (Multiplayer shows no disguise; port: but co-op with CoopDisguise.)
     if (!IsLocalGame()) {
         m_disguiseBar->SetScale(S_vector(1.0f, 1.0f, 1.0f));
         m_disguiseBar->Update();
@@ -298,7 +299,7 @@ void C_MemberPanel::Update()
         m_stamina = stamina;
         SetBar(m_staminaBar, 1.0f - static_cast<float>(stamina) * 0.01f);
     }
-    if (IsLocalGame()) {
+    if (IsLocalGame() || coop_disguise::IsOn()) {       // (Port: co-op's, the server's word on a client)
         const int disguise = m_human->GetDisguisePercent();
         if (disguise != m_disguise) {
             m_disguise = disguise;

@@ -214,6 +214,7 @@ void I3D_frame::UpdateWMatrixProc() {}
 namespace improved {
 bool KnifeTakedown() { return g_option; }
 bool CarryBodies() { return false; }
+bool CoopDisguise() { return false; }
 }
 
 namespace {

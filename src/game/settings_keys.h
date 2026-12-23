@@ -76,6 +76,7 @@ constexpr S_SettingKey kKeys[] = {
     {"Game", "KnifeTakedown", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_GAME, nullptr, NO_FIELD},
     {"Game", "TakedownCue", KIND_BOOL, 0, 1, 1, 1, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_GAME, "Game/KnifeTakedown", NO_FIELD},
     {"Game", "CarryBodies", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_GAME, nullptr, NO_FIELD},
+    {"Game", "CoopDisguise", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_GAME, nullptr, NO_FIELD},
     {"Graphics", "VehicleLighting", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_GRAPHICS, nullptr, NO_FIELD},
     {"Graphics", "SoldierLighting", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_GRAPHICS, nullptr, NO_FIELD},
     {"Graphics", "SeatedShadows", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_NEW, PAGE_GRAPHICS, "Render/SunShadows",

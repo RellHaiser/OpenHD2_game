@@ -13,6 +13,7 @@
 #include "game/collision.h"
 #include "game/actors_module.h"
 #include "game/carry_bodies.h"
+#include "game/coop_disguise.h"
 #include "game/game.h"
 #include "game/human_body.h"
 #include "game/human_internal.h"
@@ -1102,7 +1103,7 @@ void C_Human::Tick(int timeDelta)
     TickBleeding(timeDelta);
     UpdateSeenHumans();
     ForgetOldSounds();
-    if (IsLocalGame() && g_teamManager.GetPlayerTeam()->IsMember(this))
+    if ((IsLocalGame() && g_teamManager.GetPlayerTeam()->IsMember(this)) || coop_disguise::Counts(this))   // (Port: co-op's)
         UpdateDisguise(0.5f);
     m_events->Tick(timeDelta);
     m_controller->Tick(timeDelta);
