@@ -20,7 +20,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 tag() { sed -n "s/^$1=//p" "$here/engine_headers.sh"; }
 # (The compiler, the linker and CMake all read it. The same as CMakePresets.json's.)
 export MACOSX_DEPLOYMENT_TARGET=11.0
-work=$(mktemp -d)
+# (-P: macOS' temporary folder is under a link, which SDL's CMake files stumble over.)
+work=$(cd "$(mktemp -d)" && pwd -P)
 trap 'rm -rf "$work"' EXIT
 jobs=$(sysctl -n hw.ncpu)
 
@@ -44,7 +45,8 @@ cmake_library() {   # cmake_library NAME OPTION...: builds and installs $work/NA
 
 echo "SDL3"
 fetch "https://github.com/libsdl-org/SDL/archive/refs/tags/$(tag SDL3_TAG).tar.gz" sdl
-cmake_library sdl -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF
+cmake_library sdl -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF \
+    -DSDL_HIDAPI_LIBUSB=OFF
 cp -L "$work/sdl-install/lib/libSDL3.0.dylib" "$out"
 cp "$work/sdl/LICENSE.txt" "$out/licenses/SDL3-LICENSE.txt"
 
