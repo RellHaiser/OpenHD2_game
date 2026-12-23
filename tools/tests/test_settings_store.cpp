@@ -539,7 +539,10 @@ void TestKeyTable()
         }
     }
     Check(setupKeys == 18, "Keys: 18 set-up keys");
-    Check(std::size(kKeys) == 104, "Keys: 104 rows", std::to_string(std::size(kKeys)));
+    Check(std::size(kKeys) == 105, "Keys: 105 rows", std::to_string(std::size(kKeys)));
+    const S_SettingKey *limit = Find("graphics", "framelimit");
+    Check(limit && !Logarithmic(*limit) && PositionOf(*limit, 100) == 60 && ValueAt(*limit, 61) == 101,
+          "Keys: the frame limit's slider goes by one frame a second");
     const S_SettingKey *sharp = Find("render", "sharpening");
     Check(sharp && Clamped(*sharp, 7) == 7 && Clamped(*sharp, 250) == 100 && Clamped(*sharp, -3) == 0,
           "Keys: Clamped, a typed number kept exact in its range");

@@ -97,9 +97,10 @@ void C_MeleeTrackerAnimMixer::UpdateStages(int /*unused*/, int timeDelta, bool s
         // the plain movement time.
         const int raw = static_cast<int>(static_cast<float>(timeDelta));
         int times[8];
+        m_frameTime.Advance(timeDelta);
         for (int i = 0; i < 8; ++i)
             times[i] = i < MELEE_TRACKER_MIXER_STAGES
-                           ? static_cast<int>(static_cast<float>(timeDelta) * m_stages[i].rate)
+                           ? m_frameTime.Of([&](float ms) { return static_cast<int>(ms * m_stages[i].rate); })
                            : raw;
         m_model->AdvanceStages(times);
     }

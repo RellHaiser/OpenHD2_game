@@ -8,6 +8,7 @@
 #include <string>
 
 #include "game/equipment_frames.h"
+#include "game/frame_steps.h"
 #include "game/game.h"
 #include "game/geffects.h"
 #include "game/human_weapon_pose.h"
@@ -682,7 +683,8 @@ void C_MenuSoldier::UpdateAnims(int time)
             m_model->SetAnimWeight(m_poseStage, 1.0f);
         }
     }
-    m_model->Tick(static_cast<int>(static_cast<float>(time) / 1.4f));
+    m_frameTime.Advance(time);
+    m_model->Tick(m_frameTime.Of([](float ms) { return static_cast<int>(ms / 1.4f); }));
     // Another idle animation every 11 to 13 seconds.
     m_idleTime -= time;
     if (m_idleTime < 1) {
@@ -695,7 +697,7 @@ void C_MenuSoldier::Tick(int time)
 {
     if (!m_scene || !m_model)
         return;
-    m_angle += TURN_SPEED;
+    m_angle += TURN_SPEED * FrameStepPart(time);
     S_quat rot;
     rot.Make(m_axis, m_angle);
     m_model->SetRot(rot);

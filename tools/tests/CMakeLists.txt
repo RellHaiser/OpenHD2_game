@@ -28,6 +28,11 @@ if(WIN32)
   target_link_libraries(test_rpc PRIVATE ws2_32.lib)
 endif()
 
+# The main loop's clock and frame limit.
+port_test(test_frame_clock)
+# What is done once a frame, at more than 100 frames a second.
+port_test(test_frame_steps)
+
 # The settings store, the portable builds' (32-bit Windows calls the registry itself).
 if(NOT WIN32 OR CMAKE_SIZEOF_VOID_P EQUAL 8)
   port_test(test_settings_store ARGS .)

@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "game/actor.h"
+#include "game/frame_steps.h"
 #include "ls3d/math.h"
 
 class C_BitStream;
@@ -187,6 +188,7 @@ private:
     I3D_frame *m_plane = nullptr;                       // +0x220 the plane's sound (a dummy)
     bool m_planeFlying = false;                         // +0x224
     I3D_model *m_parachute = nullptr;                   // +0x228
+    C_FrameStepTime m_fallTime;                         // (Port) the falling crate's animation
     I3D_animation_set *m_anims[6] = {};                 // +0x22C cratefly, crateopen, crateclosed, cratedrop
     int m_blendTime = 0;                                // +0x244 ms
     int m_animStage = -1;                               // +0x248 (0 / 1)

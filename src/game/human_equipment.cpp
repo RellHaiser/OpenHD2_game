@@ -1259,8 +1259,10 @@ void C_HumanEquipment::Unknown7938f0(int time)
     GetGame()->GetScene()->MarkTrackedModel(m_specialModel);
     m_specialModel->LinkTo(m_owner->GetMovement()->GetSectorFrame(), LINK_1);
     m_specialModel->SetOn(m_owner->GetFrame()->IsOn());
-    if (m_unknownD0 > 0.0f && time > 0)
-        m_specialModel->Tick(static_cast<int>(static_cast<float>(time) * m_unknownD0 * 2.0f));
+    if (m_unknownD0 > 0.0f && time > 0) {
+        m_specialFrameTime.Advance(time);
+        m_specialModel->Tick(m_specialFrameTime.Of([&](float ms) { return static_cast<int>(ms * m_unknownD0 * 2.0f); }));
+    }
 }
 
 // ------------------------------------------------------------------ inventory changes

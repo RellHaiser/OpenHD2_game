@@ -1453,7 +1453,8 @@ void C_MeleeTrackerMovement::Move(int timeDelta)
         }
         m_378 -= timeDelta;
     }
-    if (m_240 > 0)
+    const bool step = m_steps.Advance(timeDelta);
+    if (m_240 > 0 && step)
         --m_240;
 
     const S_vector4 mv = m_mixer.GetMove4();
@@ -1608,9 +1609,10 @@ void C_MeleeTrackerMovement::Move(int timeDelta)
     {
         S_CollisionVolume *savedHit = hit;
         grounded = IsGrounded(contacts);
-        if (!grounded)
-            ++m_airSteps;
-        else
+        if (!grounded) {
+            if (step || m_airSteps == 0)
+                ++m_airSteps;
+        } else
             m_airSteps = 0;
         // Fix: the original builds a "moving" flag and a surface normal from an uninitialised stack
         // vector here; the port zeroes them (deterministic: the slope-slide via that path stays off).

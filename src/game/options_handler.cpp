@@ -760,6 +760,7 @@ const S_PortLabel PORT_LABELS[] = {
     {"Port", "Monitor", 24076, "MONITOR"},
     {"Render", "Stretch", 24054, "STRETCH TO THE SCREEN"},
     {"Render", "PresentMode", 24055, "VSYNC"},
+    {"Graphics", "FrameLimit", 24110, "FRAME LIMIT"},
     {"Render", "LowLatency", 24056, "LOW LATENCY"},
     {"Render", "MinimizeOnFocusLoss", 24057, "MINIMIZE ON ALT-TAB"},
     {"Display", "WaitInactive", 24058, "PAUSE IN THE BACKGROUND"},
@@ -827,7 +828,8 @@ const S_PortLabel PORT_LABELS[] = {
 };
 // The display page's keys after its choices: the picture's and the window's ("Section/Name"), then (after the gamma)
 // the view's ([Graphics]).
-const char *const DISPLAY_KEYS[] = {"Render/LowLatency", "Render/MinimizeOnFocusLoss", "Display/WaitInactive"};
+const char *const DISPLAY_KEYS[] = {"Graphics/FrameLimit", "Render/LowLatency", "Render/MinimizeOnFocusLoss",
+                                    "Display/WaitInactive"};
 const char *const VIEW_KEYS[] = {"FieldOfView", "WeaponFieldOfView", "OriginalSightsFov", "SightsTilt", "CutsceneFill"};
 constexpr const char VIEW_SECTION[] = "Graphics";
 // The most sizes the resolution offers.

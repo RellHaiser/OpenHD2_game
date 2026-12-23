@@ -313,7 +313,7 @@ private:
     int m_offsetPosDelay = 0;                           // +0x29C ms
     int m_offsetDirDelay = 0;                           // +0x2A0 ms
     float m_fadeTarget = 0.0f;                          // +0x2A4 the camera dummy's soldier's transparency
-    float m_fade = 0.0f;                                // +0x2A8 ... now (0.1 a frame towards it)
+    float m_fade = 0.0f;                                // +0x2A8 ... now (0.1 a step towards it)
     float m_unknown2AC = 0.0f;                          // +0x2AC
     bool m_scriptedViewOn = false;                      // +0x2B0
     I3D_frame *m_scriptedView = nullptr;                // +0x2B4 the camera 10 m behind it, swaying
