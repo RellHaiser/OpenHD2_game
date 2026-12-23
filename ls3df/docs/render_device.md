@@ -408,6 +408,14 @@ option off the pictures are the same as before, byte for byte. `test_render_repl
 [--water-frame <f>]` draws a capture's marks (at `f` of the way to the next picture); with SDLGPUStats the log counts
 animated water's draws, those fading and those gliding, and gives each pair of pictures' measured drift.
 
+**Moving textures** (no option: a map asks for it). A mesh whose frame's user properties have `uvscroll <u> <v>` has its
+texture moved by that many textures a second along each axis (`uvscroll 0.04 -0.01`: drifting clouds; `uvscroll -0.2 0`: a
+river), smoothly and with one picture, where an animated material needs a picture for each step. It is the driver's time that
+moves it, as it does animated materials, so it stops with the game. The engine sets a texture matrix for the draw
+(`BeginTextureScroll`; Direct3D 8's own transform, so every backend has it): on stage 0, or on stage 1 over a lightmap. The
+environment texture and the lightmap stay where they are. No file of the game uses the key. `test_tex_scroll` checks the key
+and the places.
+
 **Level-of-detail fades** (`[Render] LodFades`, `LodFadeTime`: both backends). A mesh draws one level of detail,
 chosen by its distance (`I3D_object::SelectLevel`): level k up to `sqrt(lodDistance)` of its own, in the units the
 LOD scale and the frame's world scale give, so the whole model changes at once. With the option, when that choice
