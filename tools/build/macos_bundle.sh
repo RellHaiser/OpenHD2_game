@@ -20,8 +20,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 tag() { sed -n "s/^$1=//p" "$here/engine_headers.sh"; }
 # (The compiler, the linker and CMake all read it. The same as CMakePresets.json's.)
 export MACOSX_DEPLOYMENT_TARGET=11.0
-# (-P: macOS' temporary folder is under a link, which SDL's CMake files stumble over.)
-work=$(cd "$(mktemp -d)" && pwd -P)
+work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 jobs=$(sysctl -n hw.ncpu)
 
@@ -34,27 +33,28 @@ quiet() {   # quiet LOG COMMAND...: its output only when it fails
     shift
     "$@" > "$log" 2>&1 || { tail -60 "$log"; exit 1; }
 }
+# (build-NAME, not NAME-build: SDL's CMake files take a path that starts as the source folder's for one inside it.)
 cmake_library() {   # cmake_library NAME OPTION...: builds and installs $work/NAME
     name=$1
     shift
-    quiet "$name-configure" cmake -S "$work/$name" -B "$work/$name-build" -DCMAKE_BUILD_TYPE=Release \
-        -DCMAKE_OSX_ARCHITECTURES=$arch -DCMAKE_INSTALL_PREFIX="$work/$name-install" "$@"
-    quiet "$name-build" cmake --build "$work/$name-build" -j "$jobs"
-    quiet "$name-install" cmake --install "$work/$name-build"
+    quiet "$name-configure" cmake -S "$work/$name" -B "$work/build-$name" -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_OSX_ARCHITECTURES=$arch -DCMAKE_INSTALL_PREFIX="$work/install-$name" "$@"
+    quiet "$name-build" cmake --build "$work/build-$name" -j "$jobs"
+    quiet "$name-install" cmake --install "$work/build-$name"
 }
 
 echo "SDL3"
 fetch "https://github.com/libsdl-org/SDL/archive/refs/tags/$(tag SDL3_TAG).tar.gz" sdl
 cmake_library sdl -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF \
     -DSDL_HIDAPI_LIBUSB=OFF
-cp -L "$work/sdl-install/lib/libSDL3.0.dylib" "$out"
+cp -L "$work/install-sdl/lib/libSDL3.0.dylib" "$out"
 cp "$work/sdl/LICENSE.txt" "$out/licenses/SDL3-LICENSE.txt"
 
 echo "OpenAL Soft"
 fetch "https://github.com/kcat/openal-soft/archive/refs/tags/$(tag OPENAL_TAG).tar.gz" openal
 cmake_library openal -DLIBTYPE=SHARED -DALSOFT_UTILS=OFF -DALSOFT_EXAMPLES=OFF -DALSOFT_TESTS=OFF \
     -DALSOFT_REQUIRE_COREAUDIO=ON -DALSOFT_BACKEND_PORTAUDIO=OFF -DALSOFT_BACKEND_JACK=OFF -DALSOFT_BACKEND_SDL2=OFF
-cp -L "$work/openal-install/lib/libopenal.1.dylib" "$out"
+cp -L "$work/install-openal/lib/libopenal.1.dylib" "$out"
 cp "$work/openal/COPYING" "$out/licenses/OpenAL-Soft-COPYING.txt"
 
 # FFmpeg (LGPL, the default): linux_bundle.sh's parts.
