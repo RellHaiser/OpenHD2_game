@@ -4,23 +4,15 @@ on:
     branches: [rellhaiser/serene-newton-ugd39s]
 permissions:
   contents: read
+concurrency:
+  group: tmp-step4
+  cancel-in-progress: true
 env:
   DLLTOOL: C:\Program Files\LLVM\bin\llvm-dlltool.exe
+  PYTHONUNBUFFERED: "1"
 jobs:
-  look:
-    runs-on: windows-2025
-    timeout-minutes: 15
-    steps:
-      - shell: bash
-        run: |
-          VS="$("/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products '*' -property installationPath)"
-          echo "$VS"; find "$VS/VC/Tools/Llvm" -maxdepth 3 -name "clang-cl.exe" || true
-          for c in "/c/Program Files/LLVM/bin/clang-cl.exe" "$VS"/VC/Tools/Llvm/bin/clang-cl.exe "$VS"/VC/Tools/Llvm/x64/bin/clang-cl.exe; do [ -f "$c" ] && { echo "== $c"; "$c" --version; }; done
-          ls "$VS/VC/Tools/MSVC"; which choco winget || true; choco search llvm --exact --all-versions 2>/dev/null | head -8 || true
-          C="$VS/VC/Tools/Llvm/x64/bin/clang-cl.exe"; [ -f "$C" ] || C="/c/Program Files/LLVM/bin/clang-cl.exe"
-          echo "int x;" > a.cpp
-          for f in "-arch:IA32" "-arch:SSE2" ""; do echo "== $f"; "$C" --target=i686-pc-windows-msvc $f -c a.cpp -### 2>&1 | tr ' ' '\n' | grep -A1 -E "target-cpu|target-feature|alias|wrapv|ffp|signed" | tr '\n' ' '; done
-  build:
+  compare:
+    name: compare ${{ matrix.arch }}
     runs-on: windows-2025
     timeout-minutes: 60
     strategy:
@@ -33,18 +25,76 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
-      - shell: cmd
+      - shell: bash
+        run: sh tools/build/engine_headers.sh "$RUNNER_TEMP/engine-headers" >> "$GITHUB_ENV"
+      - name: Environment
+        shell: cmd
         run: |
           for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set VS=%%i
           call "%VS%\VC\Auxiliary\Build\${{ matrix.vcvars }}" || exit /b 1
-          if exist "%VS%\VC\Tools\Llvm\x64\bin\clang-cl.exe" set "PATH=%VS%\VC\Tools\Llvm\x64\bin;%PATH%"
-          where clang-cl
-          cmake --preset windows-${{ matrix.arch }}-clang || exit /b 1
-          findstr /b "CMAKE_LINKER CMAKE_AR CMAKE_MT CMAKE_RC" build\windows-${{ matrix.arch }}-clang\CMakeCache.txt
-          cmake --build --preset windows-${{ matrix.arch }}-clang -- -k 0 > b.txt 2>&1
-          echo rc=%ERRORLEVEL%
-      - shell: bash
-        if: ${{ !cancelled() }}
+          set "PATH=%VS%\VC\Tools\Llvm\x64\bin;%PATH%"
+          python -c "import os;f=open(os.environ['GITHUB_ENV'],'a');[f.write(k+'='+v+'\n') for k,v in os.environ.items() if k.upper() in ('PATH','INCLUDE','LIB','LIBPATH') or k.upper().startswith(('VC','WINDOWSSDK','VSINSTALL','UCRT','UNIVERSALCRT'))]"
+      - name: Build MSVC
+        shell: bash
         run: |
-          grep -aE "error:|error LNK|lld-link: error|fatal" b.txt | sort | uniq -c | sort -rn | head -80; echo; tail -5 b.txt
-          echo "== warnings"; grep -aoE "\[-W[a-z0-9+-]+\]" b.txt | sort | uniq -c | sort -rn | head -50
+          P=windows-${{ matrix.arch }}
+          cmake --preset $P > /dev/null
+          cmake --build --preset $P > msvc.txt 2>&1 || { tail -40 msvc.txt; exit 1; }
+          cmake --build --preset $P --target compiler_floats > /dev/null
+          [ ${{ matrix.arch }} = x64 ] || cmake --build --preset $P --target ls3df_tests > /dev/null
+      - name: Build Clang
+        shell: bash
+        run: |
+          P=windows-${{ matrix.arch }}-clang
+          cmake --preset $P > /dev/null
+          cmake --build --preset $P -- -k 0 > clang.txt 2>&1 || { grep -aE "error|undefined" clang.txt | head -60; tail -5 clang.txt; exit 1; }
+          tail -2 clang.txt
+          cmake --build --preset $P --target compiler_floats > /dev/null
+          echo "== warnings"; grep -aoE "\[-W[a-z0-9+,=-]+\]|warning: .*lld|lld-link: warning.*" clang.txt | sort | uniq -c | sort -rn | head -50
+      - name: Clang warnings, some
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: grep -aE "warning:" clang.txt | sort -u | sed 's/.*OpenHD2_game.//' | cut -c1-220 | awk '{k=$NF} n[k]++<12' | head -150
+      - name: Tests, Clang
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: ctest --preset windows-${{ matrix.arch }}-clang
+      - name: Floats
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          A=build/windows-${{ matrix.arch }}/tests; B=$A-x; B=build/windows-${{ matrix.arch }}-clang/tests
+          for f in game engine; do for pc in --pc24 --pc53; do
+            $A/compiler_floats_$f.exe a_$f$pc.bin $pc; $B/compiler_floats_$f.exe b_$f$pc.bin $pc
+            echo "######## $f $pc"; python tools/tests/compare_compilers.py a_$f$pc.bin b_$f$pc.bin | cut -c1-260 || true
+          done; done
+      - name: Engine tests, Clang build
+        if: ${{ !cancelled() && matrix.arch == 'x86' }}
+        shell: bash
+        run: |
+          # (the tests' MSVC 6 check, off here: MSVC's build of the port stands in for the original)
+          sed -i 's/version != 6/version < 6/' ls3df/tests/test_paths.h ls3drf/tests/test_paths.h
+          cmake --build --preset windows-x86-clang --target ls3df_tests ls3drf_tests -- -k 0 > et.txt 2>&1 || { grep -aE "error|undefined" et.txt | sort | uniq -c | head -40; }
+          ls build/windows-x86-clang/ls3df-tests/*.exe | wc -l; ls build/windows-x86-clang/ls3drf-tests/*.exe | wc -l
+          D="$PWD/build/windows-x86"; find $D -name "LS3D*.dll" -o -name rw_data.dll | grep -v tests
+          for t in audio_openal diag_events enhance gpu_report lod_fade muffling platform_sdl3; do for c in "" -clang; do
+            ( cd build/windows-x86$c/ls3df-tests; echo "=== $t$c"; timeout 100 ./test_$t.exe > o.txt 2>&1; echo "rc=$?"; tail -3 o.txt | cut -c1-200 ) || true
+          done; done
+          DLL="$(find $D -name LS3DRF.dll | head -1)"; export PATH="$(dirname "$DLL"):$PATH"
+          for pc in "" --pc24; do echo "=== compare_math against MSVC $pc"; timeout 100 build/windows-x86-clang/ls3drf-tests/compare_math.exe "$(cygpath -w "$DLL")" 100000 $pc 2>&1 | head -90 | cut -c1-260 || true; done
+      - name: The files' headers, exports and imports
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          export MSYS2_ARG_CONV_EXCL="*"
+          for f in $(cd build/windows-${{ matrix.arch }}; find . -maxdepth 2 \( -name "*.dll" -o -name "*.exe" \) | grep -v "tests\|CMakeFiles"); do
+            for k in headers exports imports; do for c in "" -clang; do
+              dumpbin /$k build/windows-${{ matrix.arch }}$c/$f 2>/dev/null | tr -d '\r' | grep -v "^Dump of" > d$c.txt || true
+              case $k in
+                headers) sed -n '/OPTIONAL HEADER/,/DIRECTORY/p' d$c.txt > e$c.txt; grep -A9 "FILE HEADER" d$c.txt | grep -iv "time date\|symbol" >> e$c.txt;;
+                exports) grep -E "^ +[0-9]+ +[0-9A-F]* +[0-9A-F]{8} " d$c.txt | awk '{print $1, $(NF>4?NF-0:NF)}' | sed 's/ = .*//' > e$c.txt || true;;
+                imports) grep -E "^ +[0-9A-Fa-f]+ [A-Za-z_?]|\.dll" d$c.txt | sed 's/^ *[0-9A-F]* //' | sort -u > e$c.txt || true;;
+              esac
+            done; echo "=== $f $k: $(wc -l < e.txt) lines"; diff e.txt e-clang.txt | head -24 || true; done
+          done
+          ls -l build/windows-${{ matrix.arch }}*/*.{exe,dll} build/windows-${{ matrix.arch }}*/*/*.dll 2>/dev/null | awk '{print $5,$9}' || true
