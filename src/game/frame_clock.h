@@ -4,6 +4,13 @@
 
 #include <cstdint>
 
+// A counter's microseconds. (Not counter * 1000000 / frequency: that passes 64 bits after 21 days of a 10 MHz counter, and
+// after 5 hours of the nanoseconds the other systems count, and starts from 0 again.)
+constexpr uint64_t CounterMicroseconds(uint64_t counter, uint64_t frequency)
+{
+    return counter / frequency * 1000000 + counter % frequency * 1000000 / frequency;
+}
+
 class C_FrameClock {
 public:
     // The time the next frame may start at, `minMicros` after the one before; `now` or earlier: no wait.
@@ -24,6 +31,8 @@ public:
     // taken from the next frame.
     uint32_t Advance(int64_t now, uint32_t maxMs)
     {
+        if (now < m_counted - static_cast<int64_t>(maxMs) * 1000)
+            m_counted = now;    // (the time jumped back: counted from there)
         const int64_t elapsedMs = (now - m_counted) / 1000;
         if (elapsedMs > maxMs) {
             m_counted = now;

@@ -95,6 +95,25 @@ int main()
     Check(clock.Due(10000) == now, "  the next frame's wait from the stop's end", 0);
     Check(clock.Advance(now, 100) == 10, "  the next frame: ms", 10);
 
+    // The time jumps back: one frame of 1 ms, then as before.
+    now = 5000;
+    int64_t due = clock.Due(10000);
+    clock.StartFrame(now, due, now < due);
+    Check(clock.Advance(now, 100) == 1, "the time jumps back: ms", 1);
+    now += 10000;
+    due = clock.Due(10000);
+    Check(due == now, "  the next frame's wait from there", static_cast<double>(due - now));
+    clock.StartFrame(now, due, false);
+    const uint32_t ms = clock.Advance(now, 100);
+    Check(ms == 9 || ms == 10, "  the next frame: ms", ms);
+
+    // The counter after 60 days: 10 MHz (Windows), 1 GHz (elsewhere), 24 MHz.
+    for (const uint64_t frequency : {10000000ull, 1000000000ull, 24000000ull}) {
+        const uint64_t seconds = 60 * 86400;
+        Check(CounterMicroseconds(seconds * frequency + frequency / 4, frequency) == seconds * 1000000 + 250000,
+              "60 days of a counter of (Hz)", static_cast<double>(frequency));
+    }
+
     std::printf("%s\n", g_failed ? "FAILED" : "all passed");
     return g_failed != 0;
 }
