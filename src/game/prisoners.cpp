@@ -19,8 +19,10 @@ bool Allows(const C_Human *captor, const C_Actor *target)
     if (!target || target->GetType() != ACTOR_HUMAN || !captor->IsAlive())
         return false;
     const C_Human *human = static_cast<const C_Human *>(target);
+    // (IsSurrendered: an enemy, and not one already tied up.)
     if (!human->IsAlive() || !human->IsSurrendered())
         return false;
+    // (The captor too: his request sent again would start the 5 s over.)
     for (const C_Actor *actor : g_actorsModule.GetActors()) {
         if (!actor || actor->GetType() != ACTOR_HUMAN)
             continue;
