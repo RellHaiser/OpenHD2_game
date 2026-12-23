@@ -2,11 +2,12 @@
 #
 # The build is build.yml itself (workflow_call), so a change to how the port is built is made there
 # once and this file stays as it is. A release goes out only if build.yml's required jobs (Windows x86, Clang's and
-# MSVC's) pass.
+# MSVC's, and the third-party sources) pass.
 #
 # What it publishes: OpenHD2-<tag>-windows-x86.7z and -windows-x64.7z (OpenHD2.exe, OpenHD2DS.exe,
 # LS3DF.dll, LS3DRF.dll and rw_data.dll with their PDBs, the DLLs they bring along, and their licences), the
-# Linux tarballs (OpenHD2-<tag>-linux-x64, -arm64), the FreeBSD server's (OpenHD2-<tag>-server-freebsd-x64), and
+# Linux tarballs (OpenHD2-<tag>-linux-x64, -arm64), the FreeBSD server's (OpenHD2-<tag>-server-freebsd-x64), the sources
+# of FFmpeg and OpenAL Soft (OpenHD2-<tag>-third-party-sources: the LGPL wants them beside the packages), and
 # SHA256SUMS.txt. The draft's text is for you to finish
 # before you publish it.
 #
@@ -77,6 +78,10 @@ jobs:
           else
             echo "::warning::No windows-x64 package: its build failed."
           fi
+          if [ ! -e artifacts/OpenHD2-third-party-sources.tar.gz ]; then
+            echo "::error::No third-party sources from build.yml: the LGPL wants them beside the packages."
+            exit 1
+          fi
           for f in artifacts/OpenHD2-*.tar.gz; do
             [ -e "$f" ] || continue
             base=$(basename "$f")
@@ -105,6 +110,8 @@ jobs:
           Linux, and the FreeBSD dedicated server: see README-port.txt in the tarball. SHA256SUMS.txt lists every file's checksum.
 
           Mods: put mod .dta archives in a Mods folder beside the executable; their files replace the game's.
+
+          Licences: OpenHD2 uses FFmpeg and OpenAL Soft (LGPL), SDL 3 and other third-party code. See THIRD-PARTY-NOTICES.txt and the licenses folder in each package. third-party-sources has the source code of FFmpeg and OpenAL Soft: you don't need it to play.
           EOF
             gh release create "$TAG" assets/* --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
               --title "HD2 Community Edition $TAG" --notes-file notes.md --generate-notes

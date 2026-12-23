@@ -6,6 +6,8 @@
 // Class layouts are the original's (offsets in the comments; checked by static_asserts), member
 // names are the SDK's. Methods are ported from the binary, which in a few places differs from the
 // later published SDK source (noted where it does).
+//
+// Copyright (c) Microsoft Corporation, MIT licence: licenses/DirectShow-BaseClasses.txt in the repository's root.
 #pragma once
 
 #include <windows.h>

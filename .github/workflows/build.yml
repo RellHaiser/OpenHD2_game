@@ -3,8 +3,9 @@
 #
 # Clang builds the port on every system. The one MSVC build is Windows x86, the reference.
 #
-# Two jobs are required. Windows x86 Clang makes the 32-bit Windows release (OpenHD2-windows-x86). Windows x86 MSVC is
-# the reference the port's code is compared with. Every other job is allowed to fail (continue-on-error), so that
+# Three jobs are required. Windows x86 Clang makes the 32-bit Windows release (OpenHD2-windows-x86). Windows x86 MSVC is
+# the reference the port's code is compared with. Third-party sources makes the archive of FFmpeg's and OpenAL Soft's
+# sources (OpenHD2-third-party-sources), which the LGPL wants beside the packages that have them. Every other job is allowed to fail (continue-on-error), so that
 # release.yml can still make a release without that system's package: Windows x64 Clang's OpenHD2-windows-x64 too.
 # FreeBSD's package has the dedicated server only.
 # macOS, not supported yet, is macos.yml's.
@@ -29,6 +30,22 @@ env:
   PYTHONUNBUFFERED: "1"
 
 jobs:
+  third-party-sources:
+    name: Third-party sources (LGPL)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: FFmpeg's and OpenAL Soft's sources
+        run: python3 tools/build/third_party.py sources "$RUNNER_TEMP/OpenHD2-third-party-sources.tar.gz"
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenHD2-third-party-sources
+          path: ${{ runner.temp }}/OpenHD2-third-party-sources.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
   # The DLLs the Windows packages bring along that have no release to take them from (MinGW-w64, cross-compiled): FFmpeg's
   # and, for x64, vorbisfile.dll. Kept in the cache until a script or a pinned tag changes.
   windows-dlls:
