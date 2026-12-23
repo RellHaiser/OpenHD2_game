@@ -935,6 +935,8 @@ void DrawMeshItem(I3D_object *v, const S_renderItem *item)
     SetVertexFormat(static_cast<int>(vb->buffer->format));
     g_pGfx->SetStreamSource(0, vb->vb, vb->buffer->stride);
     g_pGfx->SetIndices(fg->faces.ib, vb->offset);
+    // (The material's texture is on stage 0; without one, the environment texture is, with coordinates of its own.)
+    const bool scrolls = mat && item->texture && BeginTextureScroll(0, original->userProps);
     // (Port: LS3DF.ini WaterReflections, WaterShoreline, WaterMotion, WaterGlint.) The backend told it is water.
     const bool water = g_pGfx->WaterSurfaces() && BeginWaterDraw(fg->material, v, item->texture);
     if (fadeItem)
@@ -945,6 +947,8 @@ void DrawMeshItem(I3D_object *v, const S_renderItem *item)
         g_pGfx->MarkDither(0.0f, 1.0f);
     if (water)
         g_pGfx->MarkWater(false);
+    if (scrolls)
+        EndTextureScroll(0);
 
     if (restore & RESTORE_CLAMP_U)
         g_pGfx->SetTextureStageState(0, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);

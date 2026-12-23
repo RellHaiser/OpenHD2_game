@@ -10,6 +10,7 @@
 #include "i3d/light.h"
 #include "i3d/mirror.h"
 #include "i3d/sector.h"
+#include "i3d/tex_scroll.h"
 #include "i3d/visual.h"
 #include "igraph/igraph_state.h"
 
@@ -439,5 +440,24 @@ const S_vector4 *BoxCorners(const I3D_bbox &box)
     }
     return s_corners;
 }
+
+bool BeginTextureScroll(int stage, const char *props)
+{
+    S_texScroll speed;
+    if (!speed.Read(props))
+        return false;
+    // (Coordinates of two numbers are (u, v, 1, 0) to the matrix: the third row moves them.)
+    S_matrix m;
+    m.Identity();
+    m.m[2][0] = ScrollOffset(speed.u, g_driverTime);
+    m.m[2][1] = ScrollOffset(speed.v, g_driverTime);
+    g_pGfx->SetTransform(stage ? D3DTS_TEXTURE1 : D3DTS_TEXTURE0, reinterpret_cast<const D3DMATRIX *>(&m));
+    g_pGfx->SetTextureStageState(stage, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_COUNT2);
+    // DrawMeshItem's reflections set this stage's matrix only when it is not the one they left.
+    (stage ? ig::g_rs.unknown1888 : ig::g_rs.unknown19c0) = -1;
+    return true;
+}
+
+void EndTextureScroll(int stage) { g_pGfx->SetTextureStageState(stage, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE); }
 
 }  // namespace ls3d::i3d

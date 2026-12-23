@@ -139,7 +139,7 @@ Common frame data:
 | `f32` | (a fourth scale value, kept but not used) |
 | `u8` | frame flags: 0x01 the frame is on (shown, active); 0x80 its position is locked. The loader clears 0x04, 0x10 and 0x20 and sets 0x08 (cache states). The game's files use 0x09 (on) and 0x08 (off), with leftover cache bits (0x11, 0x1D, 0x3D) |
 | `string` | name. A model's frames get the model's name as a prefix ("model.frame") when the model has one |
-| `string` | user properties: text the game reads (vehicle parts, damage zones, …) |
+| `string` | user properties: text the game reads (vehicle parts, damage zones, …). This port's engine reads one key of its own, `uvscroll <u> <v>`: the mesh's texture moves that many textures a second along each axis ([render_device.md](render_device.md), "Moving textures"). The original leaves it still |
 
 #### Frame types
 
