@@ -22,7 +22,8 @@ namespace ls3d::i3d {
 // returns true; the caller ends it with MarkWater(false) after the draw. Only asked while the backend draws water
 // (gfx::Device::WaterSurfaces).
 // `texture`: the texture the draw shows (WaterFrameBlend: a movie's tile, a mission's sea, is known by it).
-bool BeginWaterDraw(const I3D_material *material, I3D_visual *visual, const ITexture *texture);
+// `ripples`: the draw ripples by itself (i3d/ripples.h): water, and not still.
+bool BeginWaterDraw(const I3D_material *material, I3D_visual *visual, const ITexture *texture, bool ripples = false);
 
 }  // namespace ls3d::i3d
 

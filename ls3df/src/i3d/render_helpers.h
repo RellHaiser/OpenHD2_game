@@ -5,6 +5,7 @@
 #include <cstdint>
 
 #include "dx/d3d8_types.h"
+#include "gfx/gfx.h"
 #include "i3d/i3d.h"
 
 class I3D_sector;
@@ -18,6 +19,8 @@ enum : uint32_t {
 };
 
 namespace ls3d::i3d {
+
+struct S_ripples;
 
 // The device lights a visual is lit by (object, lightmap, billboard and single-mesh visuals keep
 // this at +0x1F4).
@@ -71,6 +74,11 @@ void MirrorLights(const S_visualLights &src, S_visualLights &dst);
 // the user properties `props` say; true: EndTextureScroll after the draw.
 bool BeginTextureScroll(int stage, const char *props);
 void EndTextureScroll(int stage);
+
+// (Port enhancement: i3d/ripples.h.) The bump map of `ripples` at the driver's time (RIPPLE_SIZE texels a side; its bend is
+// the caller's); null: none could be made.
+gfx::Texture *RippleTexture(const S_ripples &ripples);
+void ReleaseRippleTextures();       // (when the device goes: IGraph::Close)
 
 // 0x100695a0 (an I3D_bbox method): the corners of a box (16 bytes apart, w unset) in a static
 // array: x from max to min, then y, then z from min to max.

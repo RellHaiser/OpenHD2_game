@@ -93,7 +93,7 @@ Material flags:
 | 0x0000007F | environment coordinates' scale: the generated coordinates are scaled by 2√2 / this value |
 | 0x00000080 | drawn additively (as 0x80000000) |
 | 0x00000700 | how the environment texture combines: 1 blended by the factor above, 2 by the alpha so far, 3 multiplied, 4 multiplied × 2, 5 added |
-| 0x00007000 | where the environment coordinates come from: 2–4 two axes of the position transformed by the renderer's environment matrix (x z, y z, x y), 5 the mesh's extra per-vertex data |
+| 0x00007000 | where the environment coordinates come from: 0 the reflection vector in the camera's space (its x y), 1 its x z (in the world's space with this port's engine, so the reflection stays where it is while the camera turns; the original's turns with the camera; no file of the game uses it), 2–4 two axes of the position transformed by the renderer's environment matrix (x z, y z, x y), 5 the mesh's extra per-vertex data |
 | 0x00008000 | the texture keeps a 32-bit copy of its first level's pixels in memory |
 | 0x00010000 | texture coordinates clamped in u |
 | 0x00020000 | … in v |
@@ -139,7 +139,7 @@ Common frame data:
 | `f32` | (a fourth scale value, kept but not used) |
 | `u8` | frame flags: 0x01 the frame is on (shown, active); 0x80 its position is locked. The loader clears 0x04, 0x10 and 0x20 and sets 0x08 (cache states). The game's files use 0x09 (on) and 0x08 (off), with leftover cache bits (0x11, 0x1D, 0x3D) |
 | `string` | name. A model's frames get the model's name as a prefix ("model.frame") when the model has one |
-| `string` | user properties: text the game reads (vehicle parts, damage zones, …). This port's engine reads one key of its own, `uvscroll <u> <v>`: the mesh's texture moves that many textures a second along each axis ([render_device.md](render_device.md), "Moving textures"). The original leaves it still |
+| `string` | user properties: text the game reads (vehicle parts, damage zones, …). This port's engine reads two keys of its own ([render_device.md](render_device.md)): `uvscroll <u> <v>`, the mesh's texture moves that many textures a second along each axis ("Moving textures"), and `ripples <bend> <growth> <speed>`, its reflection is bent by ripples ("Rippling water"). The original draws neither |
 
 #### Frame types
 

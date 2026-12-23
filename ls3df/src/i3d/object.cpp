@@ -15,6 +15,7 @@
 #include "i3d/billboard.h"
 #include "i3d/camera.h"
 #include "i3d/driver.h"
+#include "i3d/env_world.h"
 #include "i3d/i3d_hooks.h"
 #include "i3d/material.h"
 #include "i3d/water.h"
@@ -23,6 +24,7 @@
 #include "i3d/mesh.h"
 #include "i3d/render_helpers.h"
 #include "i3d/render_state.h"
+#include "i3d/ripples.h"
 #include "i3d/scene.h"
 #include "i3d/sector.h"
 #include "i3d/singlemesh.h"
@@ -683,6 +685,7 @@ void DrawMeshItem(I3D_object *v, const S_renderItem *item)
     enum : uint32_t {
         RESTORE_TCI0 = 0x01, RESTORE_CLAMP_U = 0x02, RESTORE_CLAMP_V = 0x04, RESTORE_TEXGEN1 = 0x08,
         RESTORE_TEXGEN0 = 0x10, RESTORE_STAGE2 = 0x20, RESTORE_BUMP = 0x40,
+        RESTORE_RIPPLES = 0x80,
     };
     float fade = 0.0f;
     if (!mat) {
@@ -708,12 +711,17 @@ void DrawMeshItem(I3D_object *v, const S_renderItem *item)
         }
         const uint32_t bits12 = mat->matFlags >> 12 & 7;
         auto texGen = [](int stage, uint32_t source, int &cache, D3DTRANSFORMSTATETYPE transform) {
-            if (static_cast<uint32_t>(cache) != source) {
+            if (source == 1) {
+                // (Port enhancement: the original's g_texProjectXZ turns the reflection with the camera. No file of the
+                // game has this source.) By the camera, which moves: never the one kept.
+                cache = 1;
+                D3DMATRIX world;
+                WorldReflectionMatrix(world, g_renderCamera->GetMatrix());
+                g_pGfx->SetTransform(transform, &world);
+            } else if (static_cast<uint32_t>(cache) != source) {
                 cache = static_cast<int>(source);
                 if (source == 0)
                     g_pGfx->SetTransform(transform, &ig::g_texProjectXY);
-                else if (source == 1)
-                    g_pGfx->SetTransform(transform, &ig::g_texProjectXZ);
             }
             g_pGfx->SetRenderState(D3DRS_LOCALVIEWER, TRUE);
             g_pGfx->SetTextureStageState(stage, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_COUNT2);
@@ -762,7 +770,33 @@ void DrawMeshItem(I3D_object *v, const S_renderItem *item)
         } else {
             // The texture on stage 0 and the environment texture on stage 1 (bump: 1 and 2).
             uint32_t source = bits12;
-            switch (mat->matFlags >> 8 & 7) {
+            uint32_t operation = mat->matFlags >> 8 & 7;
+            // (Port enhancement: i3d/ripples.h.) Rippling water, a mesh that asks for it: operation 4 with a bump map
+            // between the two, so the environment texture goes to stage 2. The bump map lies as the texture does.
+            S_ripples ripples;
+            if (operation == 4 && source < 2 && (ig::g_caps & IGCAPS_BUMPMAP) && ripples.Read(original->userProps)) {
+                if (gfx::Texture *tile = RippleTexture(ripples)) {
+                    DWORD bend;
+                    std::memcpy(&bend, &ripples.bend, sizeof bend);
+                    SetColorOp(1, D3DTOP_BUMPENVMAP);
+                    SetAlphaOp(1, D3DTOP_DISABLE);
+                    g_pGfx->SetTexture(1, tile);
+                    g_pGfx->SetTextureStageState(1, D3DTSS_TEXCOORDINDEX, 0);
+                    g_pGfx->SetTextureStageState(1, D3DTSS_BUMPENVMAT00, bend);
+                    g_pGfx->SetTextureStageState(1, D3DTSS_BUMPENVMAT01, 0);
+                    g_pGfx->SetTextureStageState(1, D3DTSS_BUMPENVMAT10, 0);
+                    g_pGfx->SetTextureStageState(1, D3DTSS_BUMPENVMAT11, bend);
+                    g_pGfx->SetTextureStageState(2, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+                    SetColorOp(2, D3DTOP_MODULATE2X);
+                    g_pGfx->SetTexture(2, item->texture2->deviceTexture);
+                    texGen(2, source, g_rs.unknown1780, D3DTS_TEXTURE2);
+                    g_rs.unknown1780 = -1;          // (operation 7's own matrix is another)
+                    restore = RESTORE_BUMP | RESTORE_RIPPLES;
+                    operation = 0;                  // (all set)
+                    source = 2;
+                }
+            }
+            switch (operation) {
             case 1:
                 g_pGfx->SetRenderState(D3DRS_TEXTUREFACTOR, factor());
                 colorOp0 = D3DTOP_SELECTARG1;
@@ -937,8 +971,11 @@ void DrawMeshItem(I3D_object *v, const S_renderItem *item)
     g_pGfx->SetIndices(fg->faces.ib, vb->offset);
     // (The material's texture is on stage 0; without one, the environment texture is, with coordinates of its own.)
     const bool scrolls = mat && item->texture && BeginTextureScroll(0, original->userProps);
+    const bool rippled = (restore & RESTORE_RIPPLES) != 0;
+    if (scrolls && rippled)
+        BeginTextureScroll(1, original->userProps);
     // (Port: LS3DF.ini WaterReflections, WaterShoreline, WaterMotion, WaterGlint.) The backend told it is water.
-    const bool water = g_pGfx->WaterSurfaces() && BeginWaterDraw(fg->material, v, item->texture);
+    const bool water = g_pGfx->WaterSurfaces() && BeginWaterDraw(fg->material, v, item->texture, rippled);
     if (fadeItem)
         g_pGfx->MarkDither(static_cast<float>(item->data08 >> 8 & 0xFF) / 255.0f,
                            static_cast<float>(item->data08 >> 16 & 0xFF) / 255.0f);
@@ -949,6 +986,8 @@ void DrawMeshItem(I3D_object *v, const S_renderItem *item)
         g_pGfx->MarkWater(false);
     if (scrolls)
         EndTextureScroll(0);
+    if (scrolls && rippled)
+        EndTextureScroll(1);
 
     if (restore & RESTORE_CLAMP_U)
         g_pGfx->SetTextureStageState(0, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
@@ -962,6 +1001,8 @@ void DrawMeshItem(I3D_object *v, const S_renderItem *item)
         SetColorOp(2, D3DTOP_DISABLE);
         g_pGfx->SetTexture(2, nullptr);
     }
+    if (restore & RESTORE_RIPPLES)          // (every draw sets stage 1's texture and operation itself)
+        g_pGfx->SetTextureStageState(1, D3DTSS_TEXCOORDINDEX, 1);
     if (restore & RESTORE_STAGE2)
         SetColorOp(2, D3DTOP_DISABLE);
     if (restore & RESTORE_TEXGEN1) {

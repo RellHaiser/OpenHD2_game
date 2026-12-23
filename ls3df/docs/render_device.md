@@ -416,6 +416,25 @@ moves it, as it does animated materials, so it stops with the game. The engine s
 environment texture and the lightmap stay where they are. No file of the game uses the key. `test_tex_scroll` checks the key
 and the places.
 
+**Rippling water** (no option: a map asks for it). A mesh whose frame's user properties have `ripples <bend> <growth> <speed>`
+(numbers left out: `0.1 0.1 -0.75`) and whose material has a texture and an environment texture, doubled (operation 4) and
+read by the reflection vector (source 0 or 1), has its reflection bent by ripples: rings that open at random places of the
+texture's tile, grow and fade over up to 3.8 s, some thirty at a time, one over another (`i3d/ripples.h`). `bend` is how far
+the steepest slope moves the reflection, in the environment texture's widths, `growth` how much a ring's radius widens, in
+tiles a second (0 to 0.3, more is taken as 0.3), and `speed` how many waves a second run through it, outwards (below 0: inwards).
+- The ripples are a 32 x 32 `D3DFMT_V8U8` texture, one for each growth and speed in use, written again when the driver's
+  time has moved (0.3 to 0.7 ms on the CPU, some 1 ms at the widest). Each ring's place, life and start come from its number, so a tile depends on the time alone:
+  it never repeats, stops with the game, and takes nothing from the game's random numbers.
+- `DrawMeshItem` draws the texture on stage 0, the ripples on stage 1 with the same coordinates (`D3DTOP_BUMPENVMAP`; a scroll
+  moves both) and the environment texture on stage 2 (`D3DTOP_MODULATE2X`), so the brightness is operation 4's own. Without
+  the key, or on a device without `D3DFMT_V8U8`, the material is drawn as before. (The original's own bump-mapped operation, 7,
+  is left as it is: a fixed loop of 17 pictures, `BumpAnim_00.dds` on, that no file of the game has.)
+- It is water to the water options, but not still water. `WaterShoreline` fades it if it is blended; `WaterReflections` does
+  not mirror the scene in it (all three stages are taken: its own environment texture is its reflection).
+
+No file of the game uses the key. `test_ripples` checks the key, that the tile moves smoothly and does not repeat, that its
+edges meet and how steep it is.
+
 **Level-of-detail fades** (`[Render] LodFades`, `LodFadeTime`: both backends). A mesh draws one level of detail,
 chosen by its distance (`I3D_object::SelectLevel`): level k up to `sqrt(lodDistance)` of its own, in the units the
 LOD scale and the frame's world scale give, so the whole model changes at once. With the option, when that choice

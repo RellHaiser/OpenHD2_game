@@ -135,9 +135,9 @@ void WaterFrame(const I3D_material *material, const ITexture *texture)
 
 }  // namespace
 
-bool BeginWaterDraw(const I3D_material *material, I3D_visual *visual, const ITexture *texture)
+bool BeginWaterDraw(const I3D_material *material, I3D_visual *visual, const ITexture *texture, bool ripples)
 {
-    bool water = IsWaterMaterial(material), still = false;
+    bool water = ripples || IsWaterMaterial(material), still = false;
     if (!water && !g_surfaces.empty() && visual) {
         const I3D_bbox &box = visual->GetWorldBound();
         auto found = g_answers.find(visual);
