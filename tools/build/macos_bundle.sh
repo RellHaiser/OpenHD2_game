@@ -7,7 +7,7 @@
 #
 #   sh tools/build/macos_bundle.sh arm64|x64 DIR
 #
-# Needs Xcode's command line tools, cmake and, for x64, nasm. Either architecture builds on either Mac.
+# Needs Xcode's command line tools, cmake, python3 and, for x64, nasm. Either architecture builds on either Mac.
 set -eu
 
 case "${1:-}" in
@@ -24,9 +24,10 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 jobs=$(sysctl -n hw.ncpu)
 
-fetch() {   # fetch URL FOLDER
+fetch() {   # fetch URL FOLDER: also kept as FOLDER.tar.gz
     mkdir "$work/$2"
-    curl -fsSL "$1" | tar -xz -C "$work/$2" --strip-components=1
+    curl -fsSL "$1" -o "$work/$2.tar.gz"
+    tar -xzf "$work/$2.tar.gz" -C "$work/$2" --strip-components=1
 }
 quiet() {   # quiet LOG COMMAND...: its output only when it fails
     log="$work/$1.log"
@@ -48,14 +49,14 @@ fetch "https://github.com/libsdl-org/SDL/archive/refs/tags/$(tag SDL3_TAG).tar.g
 cmake_library sdl -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF \
     -DSDL_HIDAPI_LIBUSB=OFF
 cp -L "$work/install-sdl/lib/libSDL3.0.dylib" "$out"
-cp "$work/sdl/LICENSE.txt" "$out/licenses/SDL3-LICENSE.txt"
+python3 "$here/third_party.py" licenses SDL3 "$work/sdl.tar.gz" "$out/licenses"
 
 echo "OpenAL Soft"
 fetch "https://github.com/kcat/openal-soft/archive/refs/tags/$(tag OPENAL_TAG).tar.gz" openal
 cmake_library openal -DLIBTYPE=SHARED -DALSOFT_UTILS=OFF -DALSOFT_EXAMPLES=OFF -DALSOFT_TESTS=OFF \
     -DALSOFT_REQUIRE_COREAUDIO=ON -DALSOFT_BACKEND_PORTAUDIO=OFF -DALSOFT_BACKEND_JACK=OFF -DALSOFT_BACKEND_SDL2=OFF
 cp -L "$work/install-openal/lib/libopenal.1.dylib" "$out"
-cp "$work/openal/COPYING" "$out/licenses/OpenAL-Soft-COPYING.txt"
+python3 "$here/third_party.py" licenses OpenAL-Soft "$work/openal.tar.gz" "$out/licenses"
 
 # FFmpeg (LGPL, the default): linux_bundle.sh's parts.
 echo "FFmpeg"
@@ -74,9 +75,12 @@ for name in avutil.59 avcodec.61 avformat.61 swscale.8 swresample.5; do
 done
 cp "$work/ffmpeg/COPYING.LGPLv2.1" "$out/licenses/FFmpeg-COPYING.LGPLv2.1.txt"
 {
-    echo "FFmpeg $(tag FFMPEG_TAG), https://github.com/FFmpeg/FFmpeg, unchanged. Built with:"
+    echo "FFmpeg $(tag FFMPEG_TAG) (LGPL 2.1 or later), built by tools/build/macos_bundle.sh."
+    echo
+    echo "Source: https://github.com/FFmpeg/FFmpeg/archive/refs/tags/$(tag FFMPEG_TAG).tar.gz"
+    echo "Configure options:"
     # shellcheck disable=SC2086
-    echo "./configure" $options
+    echo $options
 } > "$out/licenses/FFMPEG-BUILD.txt"
 
 # libogg and libvorbis' decoder in one library, as vorbis_win64.sh makes it for Windows.

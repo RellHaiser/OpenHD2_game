@@ -30,6 +30,9 @@ macOS:
     The same files (.dylib) for the build's architecture, in OpenHD2-macos-arm64.tar.gz or -x64. It needs --bundle DIR
     (macos_bundle.sh): nothing in the package may come from Homebrew, which players do not have. Every file is checked for
     that and for its architecture, and signed ad hoc, which Apple silicon asks of all code.
+
+Every package has THIRD-PARTY-NOTICES.txt and a licenses folder, with the licence of all third-party code in it: the
+bundle's, and the repository's own licenses folder. It is not made when one is missing (third_party.py).
 """
 import argparse
 import glob
@@ -41,6 +44,8 @@ import struct
 import subprocess
 import sys
 import tarfile
+
+import third_party
 
 WINDOWS_FILES = [name + ext for name, binary in (("OpenHD2", ".exe"), ("OpenHD2DS", ".exe"), ("LS3DF", ".dll"),
                                                 ("LS3DRF", ".dll"), ("rw_data", ".dll")) for ext in (binary, ".pdb")]
@@ -59,6 +64,8 @@ Needed from the system: libvorbisfile (libvorbisfile3), OpenAL Soft (libopenal1)
 OpenGL 3.3 driver. SDL3 3.x and FFmpeg 7 are here when the package brings them ({bundled}).
 Mods: every .dta archive in a Mods folder beside the executable is mounted ahead of the game's own, so its
 files replace the game's (Mods/load_order.txt sets the order; RW_DATA_MODS_DIR names another folder).
+
+Third-party code and its licences: THIRD-PARTY-NOTICES.txt and the licenses folder.
 """
 README_MACOS = """\
 Hidden & Dangerous 2: Sabre Squadron, the port (macOS, {arch})
@@ -79,6 +86,8 @@ When something goes wrong, please send log.txt, OpenHD2.RPT (after a crash) and 
 
 Mods: every .dta archive in a Mods folder beside the executable is mounted ahead of the game's own, so its
 files replace the game's (Mods/load_order.txt sets the order; RW_DATA_MODS_DIR names another folder).
+
+Third-party code and its licences: THIRD-PARTY-NOTICES.txt and the licenses folder.
 """
 README_SERVER = """\
 Hidden & Dangerous 2: Sabre Squadron, the port's dedicated server ({os}, {arch})
@@ -89,6 +98,8 @@ files: real copies, not links), then run ./OpenHD2DS -c ServerConfigs/<file>.cfg
 Only the dedicated server is packaged for this system: the game itself has not been tried on it yet.
 Mods: every .dta archive in a Mods folder beside the executable is mounted ahead of the game's own, so its
 files replace the game's (Mods/load_order.txt sets the order; RW_DATA_MODS_DIR names another folder).
+
+Third-party code and its licences: THIRD-PARTY-NOTICES.txt and the licenses folder.
 """
 
 
@@ -129,10 +140,9 @@ def main():
             else:
                 shutil.copy2(f, dst)
             bundled.append(os.path.basename(f))
-        if os.path.isdir(os.path.join(args.bundle, "licenses")):
-            shutil.copytree(os.path.join(args.bundle, "licenses"), os.path.join(folder, "licenses"))
     if macos:
         minimum = finish_macos(folder, machine)
+    add_licenses(folder, args.bundle)
     with open(os.path.join(folder, "README-port.txt"), "w", newline="\n") as fh:
         if args.server_only:
             fh.write(README_SERVER.format(os=osname, arch=arch))
@@ -190,6 +200,19 @@ def finish_macos(folder, machine):
     return minimum["OpenHD2DS"]
 
 
+def add_licenses(folder, bundle, windows=False, x86=False):
+    """The notices, and the licence of all third-party code in the package's `folder`, from the bundle or the repository."""
+    sources = [third_party.KEPT] + ([os.path.join(bundle, "licenses")] if bundle else [])
+    names = third_party.needed(sorted(os.listdir(folder)), windows, x86)
+    os.makedirs(os.path.join(folder, "licenses"))
+    for name in names:
+        found = [os.path.join(d, name) for d in sources if os.path.exists(os.path.join(d, name))]
+        if not found:
+            sys.exit("package: no licenses/%s in the bundle, whose libraries need it" % name)
+        shutil.copy2(found[0], os.path.join(folder, "licenses"))
+    shutil.copy2(third_party.NOTICES, os.path.join(folder, "THIRD-PARTY-NOTICES.txt"))
+
+
 def windows_arch(binary):
     """The architecture of a Windows executable or DLL: x86, x64, or another one's machine number."""
     with open(binary, "rb") as f:
@@ -219,8 +242,7 @@ def package_windows(build, out, bundle=None):
             return 1
         for f in dlls:
             shutil.copy2(f, folder)
-        if os.path.isdir(os.path.join(bundle, "licenses")):
-            shutil.copytree(os.path.join(bundle, "licenses"), os.path.join(folder, "licenses"))
+    add_licenses(folder, bundle, windows=True, x86=arch == "x86")
     for name in sorted(os.listdir(folder)):
         if name.lower().endswith((".exe", ".dll")) and windows_arch(os.path.join(folder, name)) != arch:
             sys.exit("package: %s is for %s, not %s" % (name, windows_arch(os.path.join(folder, name)), arch))

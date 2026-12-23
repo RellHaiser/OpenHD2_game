@@ -174,7 +174,8 @@ The original statically links code it did not write; the port rewrites it from t
 well:
 
 - the DirectShow base classes (`strmbase.lib` of the DirectX 9 SDK, © Microsoft — Microsoft now
-  publishes their source under the MIT licence in Windows-classic-samples);
+  publishes their source under the [MIT licence](../licenses/DirectShow-BaseClasses.txt) in
+  Windows-classic-samples);
 - `DXGetErrorString8` (`dxerr8.lib` of the DirectX 8.1 SDK, © Microsoft): its table of result
   code names;
 - the S3TC (DXT) encoder library;
@@ -184,10 +185,14 @@ well:
 `src/dx/d3d8_types.h` and `d3d8.h` declare Direct3D 8 as Microsoft's SDK did; `src/external`
 declares the interfaces of Bink (RAD Game Tools), vorbisfile (Xiph.Org) and `rw_data.dll`.
 
+The sharpening filter in `resample.hlsl` is a simplified version of AMD's FidelityFX CAS
+([MIT licence](../licenses/FidelityFX-CAS.txt)).
+
 The optional backends use libraries that are not part of this repository, loaded at run time from
-their own DLLs: OpenAL Soft (LGPL 2.1 or later), FFmpeg (built LGPL 2.1 or later, without GPL
+their own DLLs: OpenAL Soft (LGPL 2 or later), FFmpeg (built LGPL 2.1 or later, without GPL
 parts) and SDL3 (zlib licence). Whoever passes on those DLLs with the game passes on their
-licences, and for the LGPL ones their sources, with them.
+licences, and for the LGPL ones their sources, with them: OpenHD2's packages do
+([THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md)).
 
 ## Disclaimer
 

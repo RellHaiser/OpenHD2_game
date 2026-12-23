@@ -21,6 +21,23 @@ env:
   PYTHONUNBUFFERED: "1"
 
 jobs:
+  # FFmpeg's and OpenAL Soft's sources, which the LGPL wants beside the packages (as build.yml has them for its own).
+  third-party-sources:
+    name: Third-party sources (LGPL)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: FFmpeg's and OpenAL Soft's sources
+        run: python3 tools/build/third_party.py sources "$RUNNER_TEMP/OpenHD2-third-party-sources.tar.gz"
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenHD2-third-party-sources
+          path: ${{ runner.temp }}/OpenHD2-third-party-sources.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
   macos:
     name: macOS ${{ matrix.arch }} Apple Clang
     runs-on: ${{ matrix.runner }}
@@ -45,7 +62,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/bundle
-          key: macos-bundle-${{ matrix.arch }}-${{ hashFiles('tools/build/macos_bundle.sh', 'tools/build/engine_headers.sh') }}
+          key: macos-bundle-${{ matrix.arch }}-${{ hashFiles('tools/build/macos_bundle.sh', 'tools/build/engine_headers.sh', 'tools/build/third_party.py') }}
       - name: Libraries to bring along
         if: steps.cache.outputs.cache-hit != 'true'
         run: sh tools/build/macos_bundle.sh ${{ matrix.arch }} "$RUNNER_TEMP/bundle"

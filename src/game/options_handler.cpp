@@ -1013,18 +1013,25 @@ void *EngineExport(const char *name)
 #endif
 }
 
-// The engine's back end (settings_keys::BACKEND_*): its GPU report starts with the SDL_GPU or OpenGL device it made;
-// none made (or an engine without the report): Direct3D 8.
-unsigned RunningBackend()
+constexpr const char SDLGPU_REPORT[] = "GPU: SDL_GPU ";
+
+// The start of the engine's GPU report: the SDL_GPU or OpenGL device it made (none made, or an engine without the
+// report: empty).
+std::string GpuReport()
 {
     using T_report = int (*)(char *, int);
     const auto report = reinterpret_cast<T_report>(EngineExport("LS3DF_GpuReport"));
     char text[128] = {};
-    if (!report || report(text, static_cast<int>(sizeof text)) <= 0)
-        return settings_keys::BACKEND_D3D8;
-    if (std::strncmp(text, "GPU: SDL_GPU", 12) == 0)
+    return report && report(text, static_cast<int>(sizeof text)) > 0 ? text : "";
+}
+
+// The engine's back end (settings_keys::BACKEND_*); no device in its report: Direct3D 8.
+unsigned RunningBackend()
+{
+    const std::string report = GpuReport();
+    if (report.rfind(SDLGPU_REPORT, 0) == 0)
         return settings_keys::BACKEND_SDLGPU;
-    if (std::strncmp(text, "GPU: OpenGL", 11) == 0)
+    if (report.rfind("GPU: OpenGL", 0) == 0)
         return settings_keys::BACKEND_OPENGL;
     return settings_keys::BACKEND_D3D8;
 }
@@ -1038,7 +1045,8 @@ bool HasWord(const settings_keys::S_SettingKey &key)
 }
 
 // A key's word in settings.ini (up to a comment, without blanks; missing: empty). An empty PresentMode is the game's
-// own: vsync in a window, in full screen [Display] VSync's (the engine's ChoosePresentMode).
+// own: vsync in a window, in full screen [Display] VSync's (the engine's ChoosePresentMode). An empty SDLGPUDriver is
+// SDL's choice: the driver that runs ("GPU: SDL_GPU vulkan on ...").
 std::string StoredWord(const settings_keys::S_SettingKey &key)
 {
     settings::S_Value stored;
@@ -1049,6 +1057,12 @@ std::string StoredWord(const settings_keys::S_SettingKey &key)
         const settings_keys::S_SettingKey *full = settings_keys::Find("Display", "Fullscreen");
         const settings_keys::S_SettingKey *vsync = settings_keys::Find("Display", "VSync");
         return full && vsync && StoredValue(*full) != 0 && StoredValue(*vsync) == 0 ? "immediate" : "vsync";
+    }
+    if (word.empty() && settings::SameName(key.name, "SDLGPUDriver")) {
+        const std::string report = GpuReport();
+        const size_t start = sizeof SDLGPU_REPORT - 1;
+        if (report.rfind(SDLGPU_REPORT, 0) == 0)
+            return report.substr(start, report.find(' ', start) - start);
     }
     return word;
 }
@@ -1155,8 +1169,8 @@ std::vector<C_OptionsHandler::S_PortChoice> LanguageChoices()
     return choices;
 }
 
-// The renderers (the portable builds': no Direct3D 8): OpenGL (the default, also with neither key), or SDL_GPU with
-// its own choice of driver or one named.
+// The renderers (the portable builds': no Direct3D 8): OpenGL (the default, also with neither key), or SDL_GPU's
+// drivers by their names. (SDL_GPU with no driver named is not offered: StoredWord has the one that runs.)
 std::vector<C_OptionsHandler::S_PortChoice> RendererChoices()
 {
     const settings_keys::S_SettingKey *gpu = settings_keys::Find("Render", "SDLGPU");
@@ -1165,16 +1179,14 @@ std::vector<C_OptionsHandler::S_PortChoice> RendererChoices()
     if (!gpu || !openGl || !driver)
         return {};
     std::vector<C_OptionsHandler::S_PortChoice> choices = {{"OPENGL", {{gpu, "0", true}, {openGl, "1", false}}}};
-#ifndef __APPLE__       // (LS3DF has no shaders for Metal yet, and ignores [Render] SDLGPU there)
-    const char *const drivers[][2] = {
-        {"", "SDL_GPU"},
-#ifdef _WIN32
-        {"direct3d12", "SDL_GPU: DIRECT3D 12"},
-#endif
-        {"vulkan", "SDL_GPU: VULKAN"},
+    [[maybe_unused]] const auto add = [&](const char *name, const char *text) {
+        choices.push_back({text, {{gpu, "1", true}, {openGl, "0", false}, {driver, name, true}}});
     };
-    for (const auto &d : drivers)
-        choices.push_back({d[1], {{gpu, "1", true}, {openGl, "0", false}, {driver, d[0], true}}});
+#ifdef _WIN32
+    add("direct3d12", "DIRECT3D 12");
+#endif
+#ifndef __APPLE__       // (LS3DF has no shaders for Metal yet, and ignores [Render] SDLGPU there)
+    add("vulkan", "VULKAN");
 #endif
     return choices;
 }

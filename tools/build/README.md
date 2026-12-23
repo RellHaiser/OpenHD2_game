@@ -158,12 +158,29 @@ python3 tools/checks/macos_package.py build/macos-arm64/package/OpenHD2-macos-ar
 
 The last line loads every library of the package and starts the server and the game without data.
 
+### Licences
+
+Each package has `THIRD-PARTY-NOTICES.txt` and a `licenses` folder with the licence of all third-party code in it.
+`package.py` stops when one is missing, or when a library is not in the list of `third_party.py`. For a new library:
+
+1. Add it to `LICENSES` in `third_party.py`, and have the script that gathers it put its licence into the bundle's
+   `licenses`.
+2. Add it to [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md) and the main README.
+3. If it is under the LGPL, add its source to `write_sources` in `third_party.py`.
+
+The LGPL asks for the source of FFmpeg and OpenAL Soft beside the packages that have them. CI makes that archive:
+
+```bash
+python tools/build/third_party.py sources OpenHD2-third-party-sources.tar.gz
+```
+
 ## Files here
 
 | File | What it is |
 |---|---|
 | `package.py` | Makes the packages. |
 | `linux_bundle.sh`, `macos_bundle.sh`, `windows_bundle.py`, `ffmpeg_windows.sh`, `vorbis_win64.sh` | Gather or build the libraries a package brings along. |
+| `third_party.py` | The licences a package needs, and the archive of the LGPL libraries' sources. |
 | `engine_headers.sh` | Downloads the headers of SDL3, OpenAL Soft and FFmpeg. |
 | `compare_builds.py` | Compares two builds of a binary. |
 | `penter.cpp` | Records the functions that run, for `HD2_COVERAGE`. |
@@ -181,8 +198,9 @@ jobs needs game files.
 | Windows x64 Clang | `windows-x64-clang` | the tests, the engine layouts | `OpenHD2-windows-x64.7z` |
 | Ubuntu Clang, x86_64 and arm64 | `linux` | the tests | `OpenHD2-linux-<arch>.tar.gz` |
 | FreeBSD x86_64 Clang, in a VM | `freebsd` | the same | `OpenHD2-server-freebsd-x64.tar.gz` |
+| Third-party sources (required) | – | – | `OpenHD2-third-party-sources.tar.gz` |
 
-Only the two Windows x86 jobs must pass for a release: another one that fails leaves its package out.
+Only the two Windows x86 jobs and the sources must pass for a release: another one that fails leaves its package out.
 
 - `macos.yml` builds, tests and packages the `macos-arm64` and `macos-x64` presets, on `main` and by hand (Actions, macOS,
   Run workflow). Its packages are the artifacts `test-macos-arm64` and `test-macos-x64`: macOS is not supported yet, and

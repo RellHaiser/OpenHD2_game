@@ -1,0 +1,193 @@
+"""The licences of the third-party code in OpenHD2's packages, and the sources the LGPL asks for.
+
+Usage: python tools/build/third_party.py licenses SDL3|OpenAL-Soft TARBALL DIR
+       python tools/build/third_party.py sources OUT.tar.gz
+
+    licenses    DIR gets the licence texts of that library's source release: its own, and those of the code it has built in.
+    sources     An archive with the sources of the LGPL libraries the packages bring along (FFmpeg and OpenAL Soft, at
+                engine_headers.sh's versions) and the scripts that build them. It is published beside the packages.
+
+package.py asks needed() which licence files a package must have, and stops when one is missing or when it finds a library
+that is not in LICENSES below. A new library also goes into THIRD-PARTY-NOTICES.md.
+"""
+import argparse
+import io
+import os
+import re
+import sys
+import tarfile
+import urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+NOTICES = os.path.join(ROOT, "THIRD-PARTY-NOTICES.md")
+KEPT = os.path.join(ROOT, "licenses")       # the licences of code that is in this repository, and of MinGW-w64's runtime
+
+# A file's name (lib and .dll, .so.1 or .dylib left out) and the licence files its package needs, on Windows also the third
+# column's: what MinGW-w64 links into the DLLs made with it. Every file of a package is one of these or in OWN.
+OWN = r"OpenHD2(DS)?|ls3drf"
+LICENSES = [
+    (r"rw_data", ["LZ4.txt"], []),
+    (r"ls3df", ["FidelityFX-CAS.txt"], []),
+    (r"SDL3", ["SDL3-LICENSE.txt", "SDL3-BUNDLED.txt"], []),
+    (r"soft_oal|openal", ["OpenAL-Soft-COPYING.txt", "OpenAL-Soft-BUNDLED.txt"], ["MinGW-w64-runtime.txt"]),
+    (r"avutil|avcodec|avformat|avfilter|avdevice|swscale|swresample", ["FFmpeg-COPYING.LGPLv2.1.txt", "FFMPEG-BUILD.txt"],
+     ["MinGW-w64-runtime.txt"]),
+    (r"vorbisfile", ["OGG-COPYING.txt", "VORBIS-COPYING.txt"], ["MinGW-w64-runtime.txt"]),
+]
+
+# What a source release has: its own licence, then the notices of the code built into it, in one file. A notice is a whole
+# file, or the first comment with a copyright in it (COMMENT), or an XML protocol's <copyright> (XML).
+WHOLE, COMMENT, XML = "whole", "comment", "xml"
+RELEASES = {
+    "SDL3": ("SDL3-LICENSE.txt", "LICENSE.txt", "SDL3-BUNDLED.txt", [
+        ("yuv2rgb", r"src/video/yuv2rgb/LICENSE", WHOLE),
+        ("HIDAPI (used under its original licence)", r"src/hidapi/LICENSE-orig\.txt", WHOLE),
+        ("fdlibm", r"src/libm/e_exp\.c", COMMENT),
+        ("X.Org's keysym conversion (not on Windows)", r"src/events/imKStoUCS\.c", COMMENT),
+        ("The XSETTINGS client (not on Windows)", r"src/video/x11/xsettings-client\.c", COMMENT),
+        ("The EDID parser (not on Windows)", r"src/video/x11/edid-parse\.c", COMMENT),
+        ("Wayland's protocols (not on Windows)", r"wayland-protocols/[^/]+\.xml", XML)]),
+    "OpenAL-Soft": ("OpenAL-Soft-COPYING.txt", "COPYING", "OpenAL-Soft-BUNDLED.txt", [
+        ("Ambisonics code", r"BSD-3Clause", WHOLE),
+        ("PFFFT", r"LICENSE-pffft", WHOLE),
+        ("{fmt}", r"fmt-[^/]+/LICENSE", WHOLE),
+        ("ghc::filesystem", r"common/ghc_filesystem\.h", COMMENT)]),
+}
+SOURCES_README = """\
+The sources of the LGPL libraries in OpenHD2's packages:
+
+  %s   FFmpeg %s (LGPL 2.1 or later): the Windows, Linux and macOS packages
+  %s   OpenAL Soft %s (LGPL 2 or later): the Windows and macOS packages
+
+Both are unmodified. OpenHD2 loads the libraries at run time from beside its executable, so a changed build with the same
+file names takes their place.
+
+FFmpeg's DLLs are built by ffmpeg_windows.sh, its Linux libraries by linux_bundle.sh, and both libraries for macOS by
+macos_bundle.sh, with the versions in engine_headers.sh. soft_oal.dll is the one in OpenAL Soft's own release of that
+version:
+https://github.com/kcat/openal-soft/releases/tag/%s
+"""
+
+
+def tag(name):
+    """A version engine_headers.sh pins (SDL3_TAG, OPENAL_TAG, FFMPEG_TAG): one place for all of them."""
+    with open(os.path.join(HERE, "engine_headers.sh"), encoding="utf-8") as fh:
+        m = re.search(r"^%s=(\S+)" % name, fh.read(), re.M)
+    if not m:
+        sys.exit("third_party: no %s in engine_headers.sh" % name)
+    return m.group(1)
+
+
+def fetch(url):
+    print("fetch", url)
+    with urllib.request.urlopen(url, timeout=120) as r:
+        return r.read()
+
+
+def needed(names, windows, x86=False):
+    """The licence files a package with the files `names` needs. Stops at a file whose licence is not known."""
+    result = set()
+    for name in names:
+        stem = re.sub(r"\.(exe|pdb|dll|dylib|so(\.\d+)*)$", "", name, flags=re.I)
+        stem = re.sub(r"^lib|[-.]\d+(\.\d+)*$", "", stem)
+        if re.fullmatch(OWN, stem, re.I):
+            continue
+        known = [row for row in LICENSES if re.fullmatch(row[0], stem, re.I)]
+        if not known:
+            sys.exit("third_party: whose is %s? Add it to LICENSES in tools/build/third_party.py and to "
+                     "THIRD-PARTY-NOTICES.md" % name)
+        result.update(known[0][1] + (known[0][2] if windows else []))
+        if windows and x86 and stem.lower() == "ls3df":
+            result.add("DirectShow-BaseClasses.txt")    # (the 32-bit Windows build's video backend alone has them)
+    return sorted(result)
+
+
+def notice(text, how):
+    """The copyright notice in `text` (RELEASES)."""
+    if how == WHOLE:
+        return text.strip("\n")
+    if how == XML:
+        found = re.search(r"<copyright>(.*?)</copyright>", text, re.S)
+        lines = found.group(1).strip("\n").split("\n") if found else []
+    else:
+        comments = re.findall(r"/\*.*?\*/|(?:^[ \t]*//[^\n]*\n)+", text, re.S | re.M)
+        found = next((c for c in comments if re.search("copyright", c, re.I)), "")
+        lines = [re.sub(r"^\s*(/\*+|//|\*/|\*)?", "", line) for line in found.replace("*/", "").split("\n")]
+    return "\n".join(line.strip() for line in lines).strip("\n")
+
+
+def write_licenses(library, tarball, folder):
+    """Writes the licence files of `library` (RELEASES) from its source release, `tarball` (bytes), into `folder`."""
+    own, own_path, bundled, parts = RELEASES[library]
+    texts = {}
+    with tarfile.open(fileobj=io.BytesIO(tarball), mode="r:gz") as tar:
+        for member in tar:
+            path = member.name.partition("/")[2]        # (without the release's top folder)
+            if member.isfile() and (path == own_path or any(re.fullmatch(p, path) for _, p, _ in parts)):
+                texts[path] = tar.extractfile(member).read().decode("utf-8").replace("\r\n", "\n")
+    if own_path not in texts:
+        sys.exit("third_party: no %s in %s's sources" % (own_path, library))
+    out = ["%s has this code built in, under the licences below." % library]
+    for title, pattern, how in parts:
+        notices = []                                    # (each text once)
+        for path in sorted(texts):
+            if re.fullmatch(pattern, path):
+                text = notice(texts[path], how)
+                if text and text not in notices:
+                    notices.append(text)
+        if not notices:
+            sys.exit("third_party: no licence of %s (%s) in %s's sources" % (title, pattern, library))
+        out.append("%s\n%s\n%s\n\n%s" % ("=" * 78, title, "=" * 78, ("\n\n%s\n\n" % ("-" * 78)).join(notices)))
+    os.makedirs(folder, exist_ok=True)
+    for name, text in ((own, texts[own_path]), (bundled, "\n\n".join(out) + "\n")):
+        with open(os.path.join(folder, name), "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(text)
+
+
+def source_url(library):
+    return {"SDL3": "https://github.com/libsdl-org/SDL/archive/refs/tags/%s.tar.gz" % tag("SDL3_TAG"),
+            "OpenAL-Soft": "https://github.com/kcat/openal-soft/archive/refs/tags/%s.tar.gz" % tag("OPENAL_TAG"),
+            "FFmpeg": "https://github.com/FFmpeg/FFmpeg/archive/refs/tags/%s.tar.gz" % tag("FFMPEG_TAG")}[library]
+
+
+def write_sources(out):
+    """The archive of the LGPL libraries' sources."""
+    ffmpeg, openal = tag("FFMPEG_TAG"), tag("OPENAL_TAG")
+    names = ("ffmpeg-%s.tar.gz" % ffmpeg, "openal-soft-%s.tar.gz" % openal)
+    readme = SOURCES_README % (names[0], ffmpeg, names[1], openal, openal)
+    files = [("README.txt", readme.encode()), (names[0], fetch(source_url("FFmpeg"))),
+             (names[1], fetch(source_url("OpenAL-Soft")))]
+    for script in ("engine_headers.sh", "ffmpeg_windows.sh", "linux_bundle.sh", "macos_bundle.sh", "third_party.py"):
+        with open(os.path.join(HERE, script), "rb") as fh:
+            files.append((script, fh.read()))
+    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+    top = re.sub(r"\.tar\.gz$", "", os.path.basename(out))
+    with tarfile.open(out, "w:gz") as tar:
+        for name, data in files:
+            info = tarfile.TarInfo("%s/%s" % (top, name))
+            info.size = len(data)
+            tar.addfile(info, io.BytesIO(data))
+            print("  %s (%d bytes)" % (name, len(data)))
+    print("sources:", out)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = ap.add_subparsers(dest="command", required=True)
+    licenses = commands.add_parser("licenses")
+    licenses.add_argument("library", choices=sorted(RELEASES))
+    licenses.add_argument("tarball")
+    licenses.add_argument("folder")
+    commands.add_parser("sources").add_argument("out")
+    args = ap.parse_args()
+    if args.command == "sources":
+        write_sources(args.out)
+    else:
+        with open(args.tarball, "rb") as fh:
+            write_licenses(args.library, fh.read(), args.folder)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
