@@ -30,6 +30,7 @@
 #include "game/improved_options.h"
 #include "game/item_defs.h"
 #include "game/items.h"
+#include "game/knife_takedown.h"
 #include "game/pending.h"
 #include "game/player_internal.h"
 #include "game/profile.h"
@@ -851,6 +852,18 @@ void C_PlayerController::OnMessage2(C_BitStream *stream)
             command.type = message->command;
             command.param1 = message->actor;
             command.param2 = message->arg;
+            // (Port: a takedown only as the server sees it; its answer to standing or crouching goes to the clients.)
+            const bool takedown = network && command.type == HUMAN_COMMAND_BACKSTAB;
+            if (takedown) {
+                if (!knife_takedown::Allows(m_human, command.param1, command.param2)) {
+                    delete message;
+                    activity = true;
+                    break;
+                }
+                message->arg = command.param2;
+                if (C_Item *knife = m_human->GetHandsItem())
+                    static_cast<C_WeaponItem *>(knife)->PlayShotSound(m_human, knife->GetFrame(0), false);
+            }
             if (ExecuteCommand(command) && network)
                 SendToClients(message);
             else

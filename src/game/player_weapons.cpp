@@ -13,8 +13,10 @@
 #include "game/game.h"
 #include "game/human.h"
 #include "game/human_internal.h"
+#include "game/improved_options.h"
 #include "game/item_defs.h"
 #include "game/items.h"
+#include "game/knife_takedown.h"
 #include "game/pending.h"
 #include "game/player_internal.h"
 #include "game/profile.h"
@@ -184,6 +186,14 @@ void C_PlayerController::WeaponControls(int timeDelta)
     const int behaviour = BehaviourOf(m_handsItem);
     switch (behaviour) {
     case ITEM_BEHAVIOUR_MELEE:
+        // (Port) The takedown, on either key and with the knife still lowered; without a victim the second key does
+        // nothing.
+        if (m_buttons[BUTTON_FIRE] != 0.0f || m_buttons[BUTTON_7] != 0.0f) {
+            if (C_Human *victim = FindTakedownVictim()) {
+                Takedown(victim);
+                return;
+            }
+        }
         if (m_buttons[BUTTON_FIRE] != 0.0f)
             MeleeStrike();
         return;
@@ -339,6 +349,41 @@ void C_PlayerController::WeaponControls(int timeDelta)
     // (rand() < 163.835) made the player drop the weapon (thrown along the view).
 }
 
+C_Human *C_PlayerController::FindTakedownVictim() const
+{
+    // (Nor while the spawn protection of a network game keeps the weapons quiet: WeaponControls.)
+    if (!knife_takedown::IsOn() ||
+        (!IsLocalGame() && m_human->m_aliveTime < g_mpSettings->spawnProtection * 1000))
+        return nullptr;
+    C_Item *item = m_human->GetHandsItem();
+    if (!knife_takedown::IsKnife(item) || m_viewMode == VIEW_BINOCULARS || m_charging)
+        return nullptr;
+    // The knife is out and its last stab over.
+    const C_WeaponItem *knife = static_cast<const C_WeaponItem *>(item);
+    const uint32_t now = GetGame()->GetMissionTime();
+    C_FirstPersonView *view = GetGame()->GetFirstPersonView();
+    if (now < knife->GetTime() || static_cast<int>(now - knife->GetAttackTime()) < 0 || !view->CanUseWeapon())
+        return nullptr;
+    return knife_takedown::FindVictim(m_human, XYZ(view->GetAimDir()));
+}
+
+void C_PlayerController::Takedown(C_Human *victim)
+{
+    // (As MeleeStrike's backstab.)
+    C_WeaponItem *knife = static_cast<C_WeaponItem *>(m_human->GetHandsItem());
+    m_human->SetDisguise(DISGUISE_LOSS_ACTION);
+    S_HumanCommand command;
+    command.category = HUMAN_COMMAND_VEHICLE;
+    command.type = HUMAN_COMMAND_BACKSTAB;
+    command.param1 = victim->GetNetId();
+    command.param2 = 0;                                 // (the server says for all whether the victim crouches)
+    m_human->IssueCommand(command);
+    // (In co-op the server makes the noise the AI hears once it allows the takedown, and a listening host its sound.)
+    if (IsLocalGame() || !IsServer())
+        knife->PlayShotSound(m_human, knife->GetFrame(0), false);
+    knife->SetAttackTime(GetGame()->GetMissionTime() + AttackDelayOf(knife));
+}
+
 void C_PlayerController::MeleeStrike()
 {
     if (!m_unknownAC || (m_moveFlags & MOVE_LYING))
@@ -352,8 +397,9 @@ void C_PlayerController::MeleeStrike()
     if (static_cast<int>(GetGame()->GetMissionTime() - knife->GetAttackTime()) < 0)
         return;
     bool backstab = false;
-    if (IsLocalGame()) {
-        // Single player: a standing human struck from behind is stabbed in the back.
+    if (IsLocalGame() && !improved::KnifeTakedown()) {
+        // Single player: a standing human struck from behind is stabbed in the back. (Port: with KnifeTakedown
+        // FindTakedownVictim has said there is none.)
         C_game *game = GetGame();
         const S_vector4 dir = game->GetFirstPersonView()->GetAimDir();
         const S_vector4 origin =
@@ -636,6 +682,11 @@ void C_PlayerController::UpdateWeaponReady(int timeDelta)
             return;
         }
         if (moving && (flags & (MOVE_PACE_MARCH | MOVE_LYING)))
+            return;
+        // (Port: a takedown needs no raised knife: the tick's WeaponControls begins it; nor is it raised during one.)
+        if (behaviour == ITEM_BEHAVIOUR_MELEE &&
+            (FindTakedownVictim() ||
+             (knife_takedown::IsOn() && m_interaction == HUMAN_COMMAND_BACKSTAB)))
             return;
         RaiseWeapon();
         return;

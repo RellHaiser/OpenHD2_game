@@ -22,7 +22,9 @@
 #include "common/os_files.h"
 #include "common/settings_store.h"
 #include "game/camera_module.h"
+#include "game/game_app.h"
 #include "game/game_texts.h"
+#include "game/human_internal.h"
 #include "game/improved_options.h"
 #include "game/settings_keys.h"
 #include "game/port_texts.h"
@@ -794,6 +796,8 @@ const S_PortLabel PORT_LABELS[] = {
     {"Mouse", "ZoomMatched", 24073, "MOUSE SPEED FOLLOWS ZOOM"},
     {"Fixes", "Simulation", 24074, "SIMULATION FIXES"},
     {"Game", "Language", 24075, "LANGUAGE"},
+    {"Game", "KnifeTakedown", 24096, "KNIFE TAKEDOWNS"},
+    {"Game", "TakedownCue", 24097, "TAKEDOWN CUE"},
     {"Graphics", "TrilinearFiltering", 24077, "TRILINEAR FILTERING"},
     {"Graphics", "TrueColorTextures", 24078, "32-BIT IMAGE TEXTURES"},
     {"Graphics", "TrueColorLightmaps", 24079, "32-BIT LIGHTMAPS"},
@@ -1429,8 +1433,8 @@ void C_OptionsHandler::BuildPageRows(S_ScreenDesc *desc, const S_PortTemplates &
                 {"Sound/WallMuffling", "Sound/RoomReverb", "Sound/Disabled"}, t, false);
     AddPageRows(desc, 0x800000, "keysscreen", CONTROLS_ROWS, "PC", {"scrollbar", "text_minimal normal maximal"},
                 {"Mouse/SensitivityPercent", "Mouse/FullTurns", "Mouse/ZoomMatched"}, t, false);
-    AddPageRows(desc, 0xA00000, "gameoptions", GAME_ROWS, "PO", {"subtitles", "parental lock"}, {"Fixes/Simulation"}, t,
-                true);
+    AddPageRows(desc, 0xA00000, "gameoptions", GAME_ROWS, "PO", {"subtitles", "parental lock"},
+                {"Fixes/Simulation", "Game/KnifeTakedown", "Game/TakedownCue"}, t, true);
 }
 
 void C_OptionsHandler::AddSliderBoxes(S_ScreenDesc *desc, const S_PortTemplates &t)
@@ -1969,6 +1973,9 @@ bool C_OptionsHandler::SavePortRows()
     if (!live)
         return restart;
     improved::Reload();
+    // The players of a co-op game are told the host's options with the rules.
+    if (GetGame() && IsServer() && !IsLocalGame())
+        GetGameApp()->SendGameMessage(0x12, 0, 0, 0, false);
     // In a mission: the view's angles set again (the camera takes the options only when one is set: a change of
     // view, the sights).
     if (GetGame()) {

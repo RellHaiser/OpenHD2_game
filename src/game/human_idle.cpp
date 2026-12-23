@@ -642,7 +642,9 @@ void C_HumanIdle::Interact(C_Actor *target, uint32_t interaction, intptr_t arg)
         work->SetFacingDir(dir, true);
         equipment->PutAwayHandsItem(true);
         work->m_blocked2 |= BLOCK_BUSY;
-        queueSteps(code == INTERACT_TIE_UP ? REMOTE_TIE_UP : REMOTE_BACKSTAB, HUMAN_STANCE_STAND);
+        // (Port: arg 1: a crouching victim, the crouched animation; the original always stands.)
+        queueSteps(code == INTERACT_TIE_UP ? REMOTE_TIE_UP : REMOTE_BACKSTAB,
+                   code == INTERACT_BACKSTAB && arg != 0 ? HUMAN_STANCE_CROUCH : HUMAN_STANCE_STAND);
         return;
     }
 
@@ -689,7 +691,8 @@ void C_HumanIdle::Interact(C_Actor *target, uint32_t interaction, intptr_t arg)
                              m_owner->GetDirection(), target, 0);
         }
         const int action = code == INTERACT_BE_TIED_UP ? REMOTE_BE_TIED_UP : REMOTE_BE_BACKSTABBED;
-        if (work->m_request.stance == HUMAN_STANCE_STAND) {
+        // (Port: arg 1: a victim stabbed crouching dies so, it does not stand up first.)
+        if (work->m_request.stance == HUMAN_STANCE_STAND || (code == INTERACT_BE_BACKSTABBED && arg != 0)) {
             push(10, action, REMOTE_PHASE_KEEP);
         } else {
             push(MoveTime(2500.0f), REMOTE_ACTION_STAND, REMOTE_PHASE_DROP);
