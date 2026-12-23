@@ -115,7 +115,7 @@ constexpr S_SettingKey kKeys[] = {
     {"Platform", "SDL3", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_RESTART, BACKEND_ANY, PAGE_DISPLAY, nullptr, NO_FIELD},
     {"Render", "SDLGPU", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_RESTART, BACKEND_ANY, PAGE_DISPLAY, "Platform/SDL3", NO_FIELD},
     {"Render", "OpenGL", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_RESTART, BACKEND_ANY, PAGE_DISPLAY, "Platform/SDL3", NO_FIELD},
-    {"Render", "SDLGPUDriver", KIND_TEXT_CHOICE, 0, 0, 0, 0, "|direct3d12|vulkan", APPLY_RESTART, BACKEND_SDLGPU, PAGE_DISPLAY,
+    {"Render", "SDLGPUDriver", KIND_TEXT_CHOICE, 0, 0, 0, 0, "|direct3d12|vulkan|metal", APPLY_RESTART, BACKEND_SDLGPU, PAGE_DISPLAY,
      "Render/SDLGPU", NO_FIELD},
     // (OpenGL's: its back end says it, not [Render] OpenGL, which the portable builds' default does without.)
     {"Render", "OpenGLStreaming", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_RESTART, BACKEND_OPENGL, PAGE_ADVANCED, nullptr,

@@ -41,12 +41,13 @@ S_enhancements ReadIni()
     o.ffmpeg = platform::IniInt("Video", "FFmpeg", 0, path) != 0;
     o.sdl3 = platform::IniInt("Platform", "SDL3", 0, path) != 0;
     o.captureFrames = platform::IniInt("Render", "CaptureFrames", 0, path) != 0;
-#ifndef __APPLE__       // (SDL_GPU draws with Metal there, which the backend has no shaders for yet: OpenGL draws)
     o.sdlGpu = platform::IniInt("Render", "SDLGPU", 0, path) != 0;
-#endif
     o.openGl = platform::IniInt("Render", "OpenGL", 0, path) != 0;
     o.openGlStreaming = platform::IniInt("Render", "OpenGLStreaming", 0, path) != 0;
     platform::IniString("Render", "SDLGPUDriver", "", o.sdlGpuDriver, sizeof o.sdlGpuDriver, path);
+#ifdef __APPLE__        // (Metal is SDL_GPU's only driver there: a file from another system may name one of its own.)
+    o.sdlGpuDriver[0] = 0;
+#endif
     o.sdlGpuDebug = platform::IniInt("Render", "SDLGPUDebug", 0, path) != 0;
     o.sdlGpuStats = platform::IniInt("Render", "SDLGPUStats", 0, path) != 0;
     platform::IniString("Render", "PresentMode", "", o.presentMode, sizeof o.presentMode, path);

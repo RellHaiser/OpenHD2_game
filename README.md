@@ -19,7 +19,7 @@ Built on the [HD2_SabreSquadron](https://github.com/RellHaiser/HD2_SabreSquadron
 ![Linux](https://img.shields.io/badge/Linux-x64%20%7C%20arm64-FCC624?style=flat-square&logo=linux&logoColor=black)
 ![macOS](https://img.shields.io/badge/macOS-arm64%20%7C%20x64-333333?style=flat-square&logo=apple&logoColor=white)
 ![FreeBSD](https://img.shields.io/badge/FreeBSD-server-AB2B28?style=flat-square&logo=freebsd&logoColor=white)
-![Renderers](https://img.shields.io/badge/renderers-Direct3D%2012%20%7C%20Vulkan%20%7C%20OpenGL-5C2D91?style=flat-square)
+![Renderers](https://img.shields.io/badge/renderers-Direct3D%2012%20%7C%20Vulkan%20%7C%20Metal%20%7C%20OpenGL-5C2D91?style=flat-square)
 ![C++17](https://img.shields.io/badge/C%2B%2B-17-00599C?style=flat-square&logo=cplusplus&logoColor=white)
 ![CMake](https://img.shields.io/badge/CMake-Ninja-064F8C?style=flat-square&logo=cmake&logoColor=white)
 [![Decompilation](https://img.shields.io/badge/based%20on-HD2__SabreSquadron-4B5320?style=flat-square&logo=github&logoColor=white)](https://github.com/RellHaiser/HD2_SabreSquadron)
@@ -47,7 +47,7 @@ repository builds on it with improvements and new features, most of them optiona
 
 ## Highlights
 
-- **Modern renderers:** Direct3D 12, Vulkan and OpenGL, with sun shadows, water reflections, ambient occlusion and more.
+- **Modern renderers:** Direct3D 12, Vulkan, Metal and OpenGL, with sun shadows, water reflections, ambient occlusion and more.
 - **Made for today's screens:** real widescreen, a field-of-view setting and any resolution.
 - **Quick to react:** a low latency mode shows your input sooner. On a fast PC the screen shows it 6 to 7 ms after the game reads it,
   instead of 24 to 26.
@@ -92,8 +92,8 @@ repository builds on it with improvements and new features, most of them optiona
 | **Windows** | `x64` | ✅ | ✅ | OpenGL · Direct3D 12 · Vulkan |
 | **Linux** | `x64` `arm64` | ✅ | ✅ | OpenGL · Vulkan |
 | **FreeBSD** | `x64` | untested | ✅ | – |
-| **macOS** | `arm64` (Apple silicon) | ✅ | ✅ | OpenGL |
-| **macOS** | `x64` (Intel) | untested | untested | OpenGL |
+| **macOS** | `arm64` (Apple silicon) | ✅ | ✅ | OpenGL · Metal (new, untested) |
+| **macOS** | `x64` (Intel) | untested | untested | OpenGL · Metal |
 
 OpenGL is the default. The renderer can be changed in the game's Setup menu, with the other settings.
 

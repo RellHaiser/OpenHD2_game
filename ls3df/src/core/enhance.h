@@ -32,7 +32,7 @@
 //                              ; to the DLL, for the render tests to replay (gfx/trace)
 //   SDLGPU=1                   ; drawing through SDL_GPU (SDL3.dll next to the DLL; gfx/sdlgpu)
 //                              ; instead of Direct3D 8; Direct3D 8 when SDL3 is missing
-//   SDLGPUDriver=vulkan        ; SDL_GPU's API: direct3d12 or vulkan (empty: SDL's choice)
+//   SDLGPUDriver=vulkan        ; SDL_GPU's API: direct3d12 or vulkan (empty: SDL's choice; macOS: always metal)
 //   PresentMode=vsync          ; how SDL_GPU and OpenGL show frames: vsync, mailbox or immediate
 //                              ; (empty: what the game asks for)
 //   LowLatency=1               ; SDL_GPU and OpenGL: one frame in flight, and after each present a wait until the next

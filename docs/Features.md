@@ -38,7 +38,7 @@ Unless a table says otherwise, a setting is off by default, and off is how the o
 
 | Setting | Key | What it does |
 |---|---|---|
-| Renderer | `[Render] SDLGPU`, `SDLGPUDriver`, `OpenGL` | OpenGL 3.3 (the default), Direct3D 12 (Windows) or Vulkan (Windows and Linux) |
+| Renderer | `[Render] SDLGPU`, `SDLGPUDriver`, `OpenGL` | OpenGL 3.3 (the default), Direct3D 12 (Windows), Vulkan (Windows and Linux) or Metal (macOS) |
 | Monitor | `[Display] Adapter` | The display the game is on |
 | Resolution | `[Display] Width`, `Height` | Any size, also one the display does not list |
 | Window mode | `[Display] Fullscreen` | In a window or full screen. Full screen is borderless: it covers the display and leaves the desktop's mode as it is. A window opens where it was when the game was last left from its menu (`WindowX`, `WindowY`) |
