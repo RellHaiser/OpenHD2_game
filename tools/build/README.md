@@ -14,7 +14,7 @@ The port builds with CMake and Ninja, here, in CI and for the release packages.
 | `windows-x86`, `windows-x86-debug` | MSVC, 32-bit: **the reference build** | Visual Studio's *x86 Native Tools* prompt; LLVM or MinGW, for `dlltool` |
 | `windows-x86-coverage` | the same, recording which functions of the game run ([client_coverage.py](../debug/client_coverage.py)) | the same |
 | `windows-x64` | MSVC, 64-bit | Visual Studio's *x64 Native Tools* prompt |
-| `windows-x86-clang`, `windows-x64-clang` | Clang (`clang-cl`): [experimental](#clang-on-windows) | the prompt of the same MSVC preset, and Visual Studio's *C++ Clang compiler for Windows* component |
+| `windows-x86-clang`, `windows-x64-clang` | Clang (`clang-cl`), 32-bit: **the Windows releases**; and 64-bit ([more](#clang-on-windows)) | the prompt of the same MSVC preset, and Visual Studio's *C++ Clang compiler for Windows* component |
 
 ```bash
 cmake --preset linux
@@ -83,19 +83,19 @@ python tools/build/compare_builds.py A/HD2_Port.exe B/HD2_Port.exe
 ## Clang on Windows
 
 `windows-x86-clang` and `windows-x64-clang` build everything with Clang and its linker, against Microsoft's headers and
-C runtime. MSVC's build stays the reference and makes the releases until Clang's has been compared with the original
-and played.
+C runtime. The Windows releases are the 32-bit one's. MSVC's `windows-x86` stays the reference, whose code the port's
+changes are checked against. Before Clang took over the releases (2026-12-23), its build was played, and the engines'
+tests against the original DLLs passed with it.
 
 Use a Clang that Visual Studio's C++ library accepts: its own (`where clang-cl` should name `VC\Tools\Llvm\x64\bin`
 first), or a newer LLVM.
 
-What was compared without the game's files (2026-12-23, Clang 22.1 against MSVC 14.52, 32-bit):
+What else was compared, without the game's files (Clang 22.1 against MSVC 14.52, 32-bit):
 
 - **The engines' maths** (`compare_math`, with MSVC's `LS3DRF.dll` in the original's place): the same bits, 100,000
   rounds of each function.
 - **The arithmetic the game's code is made of** (`tools/tests/compiler_floats.cpp`), at the 24-bit x87 precision the
   game sets: the same bits, but for the three exceptions below. The 64-bit builds' are the same without exception.
-
 - **The files:** the same exports and ordinals. The executables import the engine and rw_data by name, where MSVC's
   import by number. Windows XP has not been tried.
 - **Tests that need no game:** `ctest`, the crash report's test (`tools/harness/script_module/crash_test.cpp`) and the
@@ -112,7 +112,7 @@ The exceptions:
 At the x87's full precision many more results differ in the last bit. That is what the code before the game's first
 frame, and on other threads, runs at.
 
-To compare the rest, on a PC with the game (`HD2_DIR` names its folder):
+To run the engines' tests again, on a PC with the game (`HD2_DIR` names its folder):
 
 ```bat
 cmake --preset windows-x86-clang
@@ -121,8 +121,9 @@ python ls3drf\tests\run_tests.py build\windows-x86-clang\ls3drf-tests
 ```
 
 LS3DF's tests are run one by one, from `build\windows-x86-clang\ls3df-tests`: see [ls3df](../../ls3df/README.md#tests).
-CI keeps the 32-bit Clang build of each run as the artifact `test-windows-x86-clang`, to copy into a copy of the game's
-folder and play.
+
+When the release has a bug, try MSVC's build of the same commit, to see whether Clang is the cause: CI keeps it for 14
+days as the artifact `test-windows-x86-msvc`.
 
 To compare two compilers' arithmetic, build `--target compiler_floats` with each preset, then:
 
@@ -140,7 +141,8 @@ python tools\tests\compare_compilers.py msvc.bin clang.bin
 python tools/build/package.py build/linux-gcc
 ```
 
-It makes `build/linux-gcc/package/hd2-port-linux-x64.tar.gz`, or `hd2-port-windows-x86.7z` from `build/windows-x86`.
+It makes `build/linux-gcc/package/hd2-port-linux-x64.tar.gz`, or `hd2-port-windows-x86.7z` from
+`build/windows-x86-clang`.
 `--bundle DIR` adds the libraries that `linux_bundle.sh` or `windows_bundle.py` gathered (SDL3, FFmpeg, and OpenAL Soft
 on Windows).
 
@@ -162,14 +164,15 @@ jobs needs game files.
 
 | Job | Preset | Also | Package |
 |---|---|---|---|
-| Windows x86 MSVC (required) | `windows-x86` | the tests | `hd2-port-windows-x86.7z` |
+| Windows x86 Clang (required) | `windows-x86-clang` | the tests | `hd2-port-windows-x86.7z` |
+| Windows x86 MSVC, the reference (required) | `windows-x86` | the tests | (`test-windows-x86-msvc`, not released) |
 | Windows x64 MSVC | `windows-x64` | the tests, the engine layouts | |
-| Windows x86 and x64 Clang | `windows-x86-clang`, `windows-x64-clang` | the tests | (`test-windows-x86-clang`, never released) |
+| Windows x64 Clang | `windows-x64-clang` | the tests | |
 | Ubuntu GCC, x86_64 and arm64 | `linux-gcc` | the tests | `hd2-port-linux-<arch>.tar.gz` |
 | Ubuntu Clang, x86_64 and arm64 | `linux` | the same | |
 | FreeBSD x86_64 Clang, in a VM | `freebsd` | the same | `hd2-port-server-freebsd-x64.tar.gz` |
 
-Only the Windows x86 job must pass for a release: another one that fails leaves its package out.
+Only the two Windows x86 jobs must pass for a release: another one that fails leaves its package out.
 
 - `macos.yml` builds the `macos` preset, on `main` and by hand (Actions, macOS, Run workflow). macOS is not supported
   yet, and GitHub often has no Mac free.

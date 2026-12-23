@@ -83,7 +83,8 @@ folder (`--component server` for the server's):
 cmake --install build/windows-x86 --prefix "C:\Games\Hidden and Dangerous 2 copy" --component game
 ```
 
-- `windows-x86` is the build to play: the game's math depends on its x87 floats.
+- `windows-x86` is Microsoft's compiler. The releases are Clang's, `windows-x86-clang`, which also needs Visual Studio's
+  *C++ Clang compiler for Windows* component. Both are 32-bit: the game's math depends on their x87 floats.
 - `windows-x86-debug` stops at wrong call conventions and stack overruns, and is the first thing to try when something
   goes wrong.
 - On Linux use the preset `linux` or `linux-gcc`. [tools/build/README.md](tools/build/README.md) has the other presets,
@@ -92,8 +93,8 @@ cmake --install build/windows-x86 --prefix "C:\Games\Hidden and Dangerous 2 copy
 
 ### CI
 
-`.github/workflows/build.yml` builds the reference as the required job, and Windows x64, Linux and FreeBSD as jobs that
-may fail. It also makes the packages, which `release.yml` publishes for a tag.
+`.github/workflows/build.yml` builds the 32-bit Windows releases (Clang) and the reference (MSVC) as required jobs, and
+Windows x64, Linux and FreeBSD as jobs that may fail. It also makes the packages, which `release.yml` publishes for a tag.
 
 ## Approach
 
