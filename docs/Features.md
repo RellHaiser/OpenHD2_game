@@ -39,7 +39,7 @@ Unless a table says otherwise, a setting is off by default, and off is how the o
 | Renderer | `[Render] SDLGPU`, `SDLGPUDriver`, `OpenGL` | OpenGL 3.3 (the default), Direct3D 12 or Vulkan |
 | Monitor | `[Display] Adapter` | The display the game is on |
 | Resolution | `[Display] Width`, `Height` | Any size, also one the display does not list |
-| Window mode | `[Display] Fullscreen` | In a window or full screen |
+| Window mode | `[Display] Fullscreen` | In a window or full screen. A window opens where it was when the game was last left from its menu (`WindowX`, `WindowY`) |
 | Widescreen | `[Graphics] HorPlus`, `MenuBars`, `[Render] Pillarbox` | The view keeps its height and gains at the sides ("Hor+"), menus keep their 4:3 shape or are stretched, or the whole game is 4:3 with bars |
 | Stretch to the screen | `[Render] Stretch` | A picture of another shape fills the display instead of having bars |
 | VSync | `[Render] PresentMode` | `vsync`, `mailbox` (the newest whole frame, without waiting) or `immediate` |

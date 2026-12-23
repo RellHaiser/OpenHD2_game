@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "common/c_str.h"
+#include "common/win_shim.h"
 #include "game/key_bindings.h"
 #include "game/soldier.h"
 
@@ -183,10 +184,20 @@ private:
 // game.cfg and the HUD option (profile_misc.cpp, 0x006a6250..0x006a6b80)
 
 // game.cfg: the CD key, the parental lock, the last profile (C_GameProfile +0x08; 0x0C bytes).
+// (The portable builds have no game.cfg: [Game] LastProfile and ParentalLock of settings.ini. Nothing reads the CD key.)
 class C_GameConfig {
 public:
+#if LS3D_PORTABLE
+    C_GameConfig() = default;
+    // Reads settings.ini; the first time it takes the values from the game.cfg an older build or the original left, which
+    // is not read again. Returns what it took, for the log. (Not in the constructor, which runs before the game knows
+    // whether this is its first start. The server writes nothing: it reads game.cfg as long as settings.ini has no
+    // profile.)
+    std::string Load();
+#else
     // Reads <game directory>\game.cfg.
     C_GameConfig();                                     // 0x006a6370
+#endif
     ~C_GameConfig() = default;                          // 0x006b67d0
     const C_str &GetCdKey() const { return m_cdKey; }   // 0x006a67a0
     bool SetCdKey(C_str key);                           // 0x006a67b0
@@ -200,7 +211,7 @@ public:
     void SetLastProfile(C_str name);                    // 0x006a6840
 
 private:
-    // Writes game.cfg (into the working directory).
+    // Writes game.cfg (into the working directory; the portable builds: settings.ini).
     bool Save();                                        // 0x006a6250
 
     C_str m_cdKey;                                      // +0x00 NETCDKEY
@@ -530,7 +541,7 @@ public:
     // Selects the player profile used last (rescanning the profiles first when the menus use
     // the unicode font).
     void SelectLastPlayer();                            // 0x006b6940
-    // Selects player profile `name` and remembers it in game.cfg.
+    // Selects player profile `name` and remembers it (C_GameConfig).
     bool SelectPlayer(const char *name);                // 0x006b6990
 
     // --- settings -------------------------------------------------------------------------

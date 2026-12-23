@@ -123,6 +123,56 @@ bool C_ItemStock::LoadGame(C_chunk &chunk)              // 0x006a5b60
 // ---------------------------------------------------------------------------
 // C_GameConfig
 
+#if LS3D_PORTABLE
+
+namespace {
+
+constexpr char SETTINGS_SECTION[] = "Game";
+constexpr char LAST_PROFILE_KEY[] = "LastProfile";
+constexpr char PARENTAL_LOCK_KEY[] = "ParentalLock";
+
+// (As bytes when the text has blanks at its ends, which a line of the file does not keep.)
+settings::S_Value SettingOf(const char *key, const C_str &value)
+{
+    const std::string text = value.c_str();
+    return {key, settings::Trimmed(text) == text ? settings::TYPE_TEXT : settings::TYPE_BINARY, text};
+}
+
+} // namespace
+
+std::string C_GameConfig::Load()
+{
+    settings::S_Value value;
+    if (settings::Store().Get(SETTINGS_SECTION, PARENTAL_LOCK_KEY, value))
+        m_parentLock = value.data.c_str();
+    if (settings::Store().Get(SETTINGS_SECTION, LAST_PROFILE_KEY, value)) {
+        m_lastProfile = value.data.c_str();
+        return std::string();
+    }
+    C_ConfigFile file;
+    if (!file.Load(C_fstr("%s\\%s", GetGameDirectory(), "game.cfg")))
+        return std::string();
+    char text[CONFIG_VALUE_SIZE] = "";
+    file.GetString("LASTPROFIL", text, sizeof(text));
+    m_lastProfile = text;
+    text[0] = '\0';
+    file.GetString("PARENTLOC", text, sizeof(text));    // (a prefix of the key the file has)
+    m_parentLock = text;
+#ifdef HD2_DEDICATED
+    return std::string();
+#else
+    return Save() ? "took in game.cfg, which is not read from now on" : std::string();
+#endif
+}
+
+bool C_GameConfig::Save()
+{
+    return settings::Store().SetAll(
+        {{SETTINGS_SECTION, {SettingOf(LAST_PROFILE_KEY, m_lastProfile), SettingOf(PARENTAL_LOCK_KEY, m_parentLock)}}});
+}
+
+#else
+
 C_GameConfig::C_GameConfig()                            // 0x006a6370
 {
     C_ConfigFile file;
@@ -151,6 +201,8 @@ bool C_GameConfig::Save()                               // 0x006a6250
     file.Save(C_str("game.cfg"));
     return true;
 }
+
+#endif
 
 bool C_GameConfig::SetParentLock(C_str code)            // 0x006a65f0
 {
