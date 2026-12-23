@@ -1,14 +1,14 @@
 # Runs the test harness's portable suites (tools/harness): parts of src/ built with a faked engine and checked. They
 # need no game files.
 #
-# x86_64 GCC only: the suites' build scripts ask for SSE2, which arm64 does not have, and Clang does not build all of
-# them. Apart from build.yml, whose Linux jobs are allowed to fail and which release.yml runs: a failure here shows on
-# the commit or pull request, and does not hold back a release.
+# x86_64 only: the suites' build scripts ask for SSE2, which arm64 does not have. Apart from build.yml, whose Linux jobs
+# are allowed to fail and which release.yml runs: a failure here shows on the commit or pull request, and does not hold
+# back a release.
 name: Tests
 
 on:
   push:
-    branches: [main, devel32, devel64]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -24,7 +24,7 @@ env:
 
 jobs:
   harness:
-    name: Harness suites (Ubuntu x86_64 GCC)
+    name: Harness suites (Ubuntu x86_64 Clang)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -33,6 +33,8 @@ jobs:
         with:
           python-version: "3.12"
       - name: Suites
+        env:
+          CXX: clang++
         run: python tools/harness/run_suites.py --portable --work "$RUNNER_TEMP/suites"
       - name: Upload the report and logs
         if: ${{ failure() }}

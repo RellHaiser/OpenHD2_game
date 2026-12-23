@@ -8,13 +8,11 @@ The port builds with CMake and Ninja, here, in CI and for the release packages.
 | Preset | Compiler | Also needed |
 |---|---|---|
 | `linux`, `linux-debug` | Clang | libvorbisfile (`libvorbis-dev`) |
-| `linux-gcc` | GCC | the same |
 | `macos` | Apple Clang | `brew install ninja libvorbis` |
 | `freebsd` | Clang | `pkg install cmake ninja python3 curl libvorbis` |
 | `windows-x86`, `windows-x86-debug` | MSVC, 32-bit: **the reference build** | Visual Studio's *x86 Native Tools* prompt; LLVM or MinGW, for `dlltool` |
 | `windows-x86-coverage` | the same, recording which functions of the game run ([client_coverage.py](../debug/client_coverage.py)) | the same |
-| `windows-x64` | MSVC, 64-bit | Visual Studio's *x64 Native Tools* prompt |
-| `windows-x86-clang`, `windows-x64-clang` | Clang (`clang-cl`), 32-bit and 64-bit: **the Windows releases** ([more](#clang-on-windows)) | the prompt of the same MSVC preset, and Visual Studio's *C++ Clang compiler for Windows* component |
+| `windows-x86-clang`, `windows-x64-clang` | Clang (`clang-cl`), 32-bit and 64-bit: **the Windows releases** ([more](#clang-on-windows)) | Visual Studio's *x86* or *x64 Native Tools* prompt, and its *C++ Clang compiler for Windows* component |
 
 ```bash
 cmake --preset linux
@@ -138,10 +136,10 @@ python tools\tests\compare_compilers.py msvc.bin clang.bin
 `package.py` gathers a build into a folder and an archive, to be copied into an installed game's folder:
 
 ```bash
-python tools/build/package.py build/linux-gcc
+python tools/build/package.py build/linux
 ```
 
-It makes `build/linux-gcc/package/OpenHD2-linux-x64.tar.gz`, or `OpenHD2-windows-x86.7z` from
+It makes `build/linux/package/OpenHD2-linux-x64.tar.gz`, or `OpenHD2-windows-x86.7z` from
 `build/windows-x86-clang` and `OpenHD2-windows-x64.7z` from `build/windows-x64-clang`. Each has the game and the
 dedicated server.
 `--bundle DIR` adds the libraries that `linux_bundle.sh` or `windows_bundle.py` gathered (SDL3, FFmpeg, and OpenAL Soft
@@ -167,10 +165,8 @@ jobs needs game files.
 |---|---|---|---|
 | Windows x86 Clang (required) | `windows-x86-clang` | the tests | `OpenHD2-windows-x86.7z` |
 | Windows x86 MSVC, the reference (required) | `windows-x86` | the tests | (`test-windows-x86-msvc`, not released) |
-| Windows x64 MSVC | `windows-x64` | the tests, the engine layouts | |
-| Windows x64 Clang | `windows-x64-clang` | the tests | `OpenHD2-windows-x64.7z` |
-| Ubuntu GCC, x86_64 and arm64 | `linux-gcc` | the tests | `OpenHD2-linux-<arch>.tar.gz` |
-| Ubuntu Clang, x86_64 and arm64 | `linux` | the same | |
+| Windows x64 Clang | `windows-x64-clang` | the tests, the engine layouts | `OpenHD2-windows-x64.7z` |
+| Ubuntu Clang, x86_64 and arm64 | `linux` | the tests | `OpenHD2-linux-<arch>.tar.gz` |
 | FreeBSD x86_64 Clang, in a VM | `freebsd` | the same | `OpenHD2-server-freebsd-x64.tar.gz` |
 
 Only the two Windows x86 jobs must pass for a release: another one that fails leaves its package out.
