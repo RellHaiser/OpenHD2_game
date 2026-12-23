@@ -33,8 +33,8 @@ with the original DLL, and each new backend is checked against it before the old
 | 1 | Seams: every API behind an engine-owned interface, still on Direct3D 8 | **done** |
 | 2 | SDL3 (window, input, time), OpenAL Soft (sound) and FFmpeg (video) backends, still rendering with Direct3D 8 | **done**: OpenAL Soft, FFmpeg and SDL3 each work in the game, chosen in LS3DF.ini |
 | 3 | SDL_GPU and OpenGL 3.3 render backends on Windows, their output compared pixel by pixel with the Direct3D 8 backend's | **done**: frame captures and their replay; SDL_GPU (Direct3D 12 and Vulkan) and OpenGL 3.3 both work in the game, chosen in LS3DF.ini, and draw the same pictures on the captures |
-| 4 | A 64-bit build, together with the game's port | |
-| 5 | Linux, then macOS, each on amd64 and ARM64 | |
+| 4 | A 64-bit build, together with the game's port | **done** on Windows |
+| 5 | Linux, then macOS, each on amd64 and ARM64 | Linux **done**, played on both; macOS: test packages, OpenGL only |
 
 ### Phase 1: the seams (done)
 
@@ -131,4 +131,5 @@ builds it for ARM64.
 ### Phase 5: other systems
 
 Linux, then macOS, each as both amd64 and ARM64 builds: SDL_GPU on Vulkan (Linux) and Metal (macOS),
-OpenGL 3.3 on both.
+OpenGL 3.3 on both. Metal is not there yet: it needs the shaders in its own language, so macOS draws with OpenGL.
+How far each system is: [the plan for the whole repository](../../docs/Cross_Platform_64bit_Plan.md).

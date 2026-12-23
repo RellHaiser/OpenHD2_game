@@ -154,7 +154,7 @@ CaptureFrames=1
 | `OpenGLStreaming` | 0 / 1 | For `OpenGL`: each frame's vertices, indices and uniforms are written into buffers made once (three regions in turn, each fenced until the GPU is done with it) instead of into new buffer storage every frame. The driver sometimes took 20 - 80 ms to give that storage for the 14 MB of a busy scene, a visible stutter; the pictures are the same. Missing: off. |
 | `SDLGPUDriver` | `direct3d12` / `vulkan` | The API SDL_GPU draws with; empty or missing: SDL's choice. |
 | `PresentMode` | `vsync` / `mailbox` / `immediate` | How `SDLGPU` and `OpenGL` show frames: one per refresh with the game waiting for it; the newest whole frame at each refresh, without waiting (on OpenGL, the same as `immediate`); or at once, tearing if need be. Empty or missing: what the game asks for. |
-| `LowLatency` | 0 / 1 | For `SDLGPU` and `OpenGL`: shows each frame as soon after the game reads its input as it can. SDL_GPU keeps one frame in flight instead of two, and after each present waits for the next swapchain image before the game reads its input, so the wait for the display comes before the input, not after it. OpenGL waits for the GPU to finish after each swap (the emulators' "hard GPU sync"); where the driver's swap already waits for the display (Intel's), that changes nothing. `OpenHD2.exe` also draws each frame after the update that read its input (the original draws first, so its picture is always one update old) and reads input after the frame-rate floor's sleep instead of before it. With vsync at 60 Hz, the time from reading the input to submitting the frame that shows it went from 34 ms to 2-3 ms on SDL_GPU (Direct3D 12 and Vulkan) and to 16 ms on OpenGL (Intel UHD 750); the frame rate is unchanged. With Direct3D 8 the engine presents as before, but `OpenHD2.exe`'s loop change still applies; the dedicated server runs as before. `OpenHD2.exe` reads the key from the `LS3DF.ini` next to it (the engine's is next to the DLL: the same file in the game folder). Missing: off. |
+| `LowLatency` | 0 / 1 | For `SDLGPU` and `OpenGL`: shows each frame as soon after the game reads its input as it can. SDL_GPU keeps one frame in flight instead of two, and after each present waits for the next swapchain image before the game reads its input, so the wait for the display comes before the input, not after it. OpenGL waits for the GPU to finish after each swap (the emulators' "hard GPU sync"); where the driver's swap already waits for the display (Intel's), that changes nothing. `OpenHD2.exe` also draws each frame after the update that read its input (the original draws first, so its picture is always one update old) and reads input after the frame-rate floor's sleep instead of before it. With vsync at 60 Hz, the time from reading the input to submitting the frame that shows it went from 34 ms to 2-3 ms on SDL_GPU (Direct3D 12 and Vulkan) and to 16 ms on OpenGL (Intel UHD 750); the frame rate is unchanged. From input to screen: [below](#low-latency-measured). With Direct3D 8 the engine presents as before, but `OpenHD2.exe`'s loop change still applies; the dedicated server runs as before. `OpenHD2.exe` reads the key from the `LS3DF.ini` next to it (the engine's is next to the DLL: the same file in the game folder). Missing: off. |
 | `MinimizeOnFocusLoss` | 0 / 1 | For `SDLGPU` and `OpenGL` in full screen, whose window is borderless and covers the display in the desktop's mode: 0 keeps it on the display when another program takes the focus (alt-tab, a second monitor's window, a notification); it only stops being on top, and is on top again when it gets the focus back. The game pauses while it has no focus, as before, so the last picture stays. 1 or missing: minimised, as Direct3D 8's exclusive full screen leaves the display. Windowed and Direct3D 8: no effect. |
 | `Stretch` | 0 / 1 | For `SDLGPU` and `OpenGL` in full screen, which keep the desktop's display mode and scale the game's picture into it: 1 stretches the picture over the whole display. 0 or missing: the picture keeps its shape, with black bars at the sides or at the top and bottom. With a 4:3 size in the setup (1440x1080 on a 1920x1080 display, say), 0 gives the original 4:3 picture with bars at the sides and 1 the same picture stretched to the display. These backends accept a full-screen size the display does not list. Windowed: no effect (the window is the picture's size). Direct3D 8 switches the display to the size asked for, as the original does: no effect. |
 | `Pillarbox` | 0 / 1 | For `SDLGPU` and `OpenGL`: 1 draws the game at 4:3, as tall as the size in the setup (1440x1080 for 1920x1080), and shows that picture at its shape with black bars at the sides, in a window or full screen, so the game, its menus and its HUD look as on a 4:3 screen. `Stretch` is then ignored. A size no wider than 4:3 is kept. The game's own Options set it with the Widescreen choice 4:3 WITH BARS. Direct3D 8: no effect. |
@@ -188,6 +188,26 @@ CaptureFrames=1
 | `SDLGPUStats` | 0 / 1 | Every 5 seconds, what the frames cost (time apart, building, waiting, draws, uploads) in `LS3DF_render.log` next to the DLL. Also for `OpenGL`. |
 | `SDLGPUDebug` | 0 / 1 | The API's validation (Direct3D 12's debug layer, the Vulkan SDK's layers, OpenGL's debug output), and what is asked of it in `LS3DF_render.log`; slow, for finding faults. Also for `OpenGL`. |
 | `CaptureFrames` | 0 / 1 | **Ctrl+Shift+F11** saves the next frame the game draws to `LS3DF_frames\frame_<n>.ls3dframe` next to the DLL: every drawing call, the state and resources it uses, and the picture the game drew. The render tests replay these files on each backend and compare the pictures (the cross-platform plan's phase 3, [render_device.md](render_device.md#frame-captures)). A file can be large (tens of MB), and keeping copies of the vertex buffers costs some memory while the option is on. |
+
+### Low latency, measured
+
+In the game, in full screen, on 23 December 2026: a GeForce RTX 5070 Ti and a Ryzen 7 7800X3D, 3840x2160 at 240 Hz with G-Sync, 8x
+MSAA and most of the options above on. About 1,900 frames for each row; the median, in ms.
+
+| Renderer | `LowLatency` | Input read to present | Present to screen | Input to screen |
+|---|---|---|---|---|
+| Direct3D 12 | 0 | 20.6 | 3.5 | **24.2** |
+| | 1 | 2.5 | 3.6 | **6.1** |
+| Vulkan | 0 | 20.7 | 3.8 | **24.6** |
+| | 1 | 2.6 | 3.8 | **6.5** |
+| OpenGL | 0 | 22.1 | 3.9 | **26.0** |
+| | 1 | 3.1 | 3.9 | **7.1** |
+
+- The input's time is the game's own (`[Diagnostics] Events`), the screen's is PresentMon's, frame by frame on the same clock. The
+  mouse's own delay, the monitor's, and the time a movement waits for the next frame's input (5 ms on average) are not in it.
+- What is left with `LowLatency` is the frame's own work on the CPU and the GPU. No frame waited in a queue, and `PresentMode=immediate`
+  gave the same times as `vsync`: the game is held at 100 frames a second, below the monitor's rate.
+- Not measured this way: a window, where the desktop's compositor comes between the game and the screen, and other PCs.
 
 ## Diagnostics
 

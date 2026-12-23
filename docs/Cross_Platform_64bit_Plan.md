@@ -728,6 +728,13 @@ and, without one, draw through SDL_GPU on their own (`platform/sdl3`; checked on
 game on macOS arm64 and runs the crash-report test. What can be done without one is build work only:
 linking and packaging in CI, and the MSL shaders.)*
 
+*(2026-12-23: CI builds, tests and packages the game and the server for Apple silicon and for Intel Macs, for macOS 11 or
+later: `OpenHD2-macos-<arch>.tar.gz` with SDL3, OpenAL Soft, FFmpeg and libvorbisfile in it (`macos.yml`, `macos_bundle.sh`).
+They are test packages, signed ad hoc and not released. On GitHub's Macs the tests pass, every library loads, the game opens its
+window with OpenGL 4.1 and keeps running without data, and the classes are laid out on arm64 as on x86_64 (`macos_layout.py`).
+Open: the game with its data on a Mac, the MSL shaders (OpenGL is the only renderer there), a `.app` bundle, and signing and
+notarisation.)*
+
 ## Verification
 
 1. **32-bit reference.** Every change keeps the 32-bit Windows build passing the differential tests
