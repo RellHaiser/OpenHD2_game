@@ -134,8 +134,8 @@ The reverb that some missions of Sabre Squadron have can be heard again too.
 
 ## Game
 
-This is the 1.12-compatible build: it plays with original servers and clients, so what they cannot follow is left out of its
-network games ([list](HD2_1.12_Improved_Fixes.md#the-112-compatible-build)).
+This build is made to play with original servers and clients, so what they could not follow is left out of its multiplayer games
+([all the differences from `main`](1.12_Compatible_Build.md)).
 
 | Setting | Key | What it does |
 |---|---|---|

@@ -30,6 +30,13 @@ Built on the [HD2_SabreSquadron](https://github.com/RellHaiser/HD2_SabreSquadron
 
 ---
 
+> [!WARNING]
+> **This is the `1.12-compatible` branch, not the full remaster.** Its build is made to play with the original game, version
+> 1.12: on original servers, and with original players on yours. For that it leaves out some of the remaster's features.
+>
+> - **For the full remaster,** go to the [`main` branch](https://github.com/RellHaiser/OpenHD2_game/tree/main).
+> - **What is different here:** [the 1.12-compatible build](docs/1.12_Compatible_Build.md).
+
 > [!IMPORTANT]
 > OpenHD2 has no game files in it. You need your own copy of *Hidden & Dangerous 2: Sabre Squadron*, version 1.12, for
 > example from GOG or Steam.
@@ -60,10 +67,11 @@ repository builds on it with improvements and new features, most of them optiona
 
 1. **Copy the game's folder** and work in the copy. The original's programs cannot use
    OpenHD2's files.
-2. **Get OpenHD2** from the [releases](https://github.com/RellHaiser/OpenHD2_game/releases). While there is none yet, take a
-   package from the latest [build of `main`](https://github.com/RellHaiser/OpenHD2_game/actions/workflows/build.yml?query=branch%3Amain)
-   (needs a GitHub account), or [build it](#building).
-3. **Extract all of it** into the copied folder, and replace the files that are there.
+2. **[Build](#building) this branch.** It has no packages of its own yet: the
+   [releases](https://github.com/RellHaiser/OpenHD2_game/releases) and the
+   [builds of `main`](https://github.com/RellHaiser/OpenHD2_game/actions/workflows/build.yml?query=branch%3Amain) are the full remaster.
+3. **Put what you built** into the copied folder with `cmake --install`, as [shown there](#building). It replaces files of the
+   same name.
 4. **Run** `OpenHD2.exe`, or `./OpenHD2` on Linux.
 
 <details>
@@ -166,6 +174,7 @@ Paths under `_re/` in comments and documents are in [HD2_SabreSquadron](https://
 
 **Playing and modding**
 
+- [What is different in this build](docs/1.12_Compatible_Build.md)
 - [All features and settings](docs/Features.md)
 - In detail: [graphics and engine options](ls3df/docs/ls3df_ini.md), [fixes and game options](docs/HD2_1.12_Improved_Fixes.md)
 - [Custom campaigns and missions](docs/Custom_Campaigns.md)
@@ -184,8 +193,8 @@ Paths under `_re/` in comments and documents are in [HD2_SabreSquadron](https://
 
 - **Bugs:** open an [issue](https://github.com/RellHaiser/OpenHD2_game/issues) with your system, the renderer, what you did, and
   `OpenHD2.RPT` if there is one.
-- **Code:** pull requests go to `main`. Follow the style around you, keep a change of behaviour behind an option, and leave
-  the network format as it is, so that original clients and servers can still join.
+- **Code:** pull requests go to `main`; to `1.12-compatible` only what this build alone needs. Follow the style around you, keep a
+  change of behaviour behind an option, and leave the network format as it is, so that original clients and servers can still join.
 - **The original's code,** and what matches it, belongs in
   [HD2_SabreSquadron](https://github.com/RellHaiser/HD2_SabreSquadron).
 - **Third-party code or libraries:** add them to [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), with their licence.
