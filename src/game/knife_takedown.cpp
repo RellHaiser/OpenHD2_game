@@ -13,6 +13,7 @@
 #include "game/improved_options.h"
 #include "game/item_defs.h"
 #include "game/items.h"
+#include "game/profile.h"
 #include "game/world.h"
 #include "ls3d/i3d.h"
 
@@ -35,6 +36,11 @@ constexpr uint32_t HUMAN_VOLUMES = 0x100 | 0x10000;
 constexpr uint32_t PASSED_TYPES = HUMAN_VOLUMES | 0xC8002;
 constexpr uint32_t PASSED_FLAGS = 0x230000;
 
+// The rule's value of a host with the option (the original's games have 1 there).
+constexpr int RULE_ORIGINAL = 1;
+constexpr int RULE_TAKEDOWNS = 0x4B54;
+bool g_hostHasIt = false;           // the last rules read
+
 // `dir`'s part on the ground, of length 1 (false: none).
 bool Level(const S_vector &dir, float &x, float &z)
 {
@@ -48,21 +54,42 @@ bool Level(const S_vector &dir, float &x, float &z)
 
 }  // namespace
 
-bool ReachesBack(const S_vector &from, const S_vector &aim, const S_vector &victim, const S_vector &facing, S_Fit *fit)
+bool IsOn()
 {
-    if (!(std::fabs(victim.y - from.y) <= HEIGHT))
+    if (IsLocalGame())
+        return improved::KnifeTakedown();
+    if (!g_gameProfile.IsCooperativeGame())
+        return false;
+    return IsServer() ? improved::KnifeTakedown() : g_hostHasIt;
+}
+
+int WriteHostRule(int value, bool cooperative)
+{
+    return cooperative && improved::KnifeTakedown() ? RULE_TAKEDOWNS : value;
+}
+
+int ReadHostRule(int value)
+{
+    g_hostHasIt = value == RULE_TAKEDOWNS;
+    return g_hostHasIt ? RULE_ORIGINAL : value;
+}
+
+bool ReachesBack(const S_vector &from, const S_vector &aim, const S_vector &victim, const S_vector &facing, S_Fit *fit,
+                 bool late)
+{
+    if (!(std::fabs(victim.y - from.y) <= HEIGHT + (late ? LATE_HEIGHT : 0.0f)))
         return false;
     const S_vector way = victim - from;
     const float distance = std::sqrt(way.x * way.x + way.z * way.z);
-    if (!(distance >= NO_DISTANCE && distance <= REACH))
+    if (!(distance >= NO_DISTANCE && distance <= REACH + (late ? LATE_REACH : 0.0f)))
         return false;
     float wayX, wayZ, aimX, aimZ, facingX, facingZ;
     if (!Level(way, wayX, wayZ) || !Level(aim, aimX, aimZ) || !Level(facing, facingX, facingZ))
         return false;
-    if (!(wayX * facingX + wayZ * facingZ > REAR_COS))
+    if (!(wayX * facingX + wayZ * facingZ > (late ? LATE_COS : REAR_COS)))
         return false;
     const float along = wayX * aimX + wayZ * aimZ;
-    if (!(along > AIM_COS))
+    if (!(along > (late ? LATE_COS : AIM_COS)))
         return false;
     if (fit)
         *fit = {along, distance};
@@ -103,7 +130,8 @@ bool CanAttack(const C_Human *attacker)
 bool CanBeVictim(const C_Human *attacker, const C_Human *victim)
 {
     // (Its frame off: out of the world for now.)
-    if (victim == attacker || !victim->GetFrame() || !victim->GetFrame()->IsOn() || !victim->IsAlive() || !victim->GetController() || victim->IsUnconscious() ||
+    if (victim == attacker || victim->GetRole() == HUMAN_ROLE_PLAYER || !victim->GetFrame() || !victim->GetFrame()->IsOn() ||
+        !victim->IsAlive() || !victim->GetController() || victim->IsUnconscious() ||
         victim->IsSurrendered() || victim->GetVehicle() || victim->GetStance() > HUMAN_STANCE_CROUCH ||
         victim->GetBodyClimbState() != 0 || victim->IsInWater())
         return false;
@@ -114,7 +142,7 @@ bool CanBeVictim(const C_Human *attacker, const C_Human *victim)
 
 bool IsLow(const C_Human *victim)
 {
-    return IsLocalGame() && improved::KnifeTakedown() && victim->GetStance() == HUMAN_STANCE_CROUCH;
+    return IsOn() && victim->GetStance() == HUMAN_STANCE_CROUCH;
 }
 
 C_Human *FindVictim(const C_Human *attacker, const S_vector &aim)
@@ -137,6 +165,30 @@ C_Human *FindVictim(const C_Human *attacker, const S_vector &aim)
         bestFit = fit;
     }
     return best;
+}
+
+bool Allows(const C_Human *attacker, int victimId, int &low)
+{
+    if (!IsOn() || !CanAttack(attacker) || !IsKnife(attacker->GetHandsItem()))
+        return false;
+    const C_Actor *actor = g_actorsModule.GetActorById(victimId);
+    if (!actor || actor->GetType() != ACTOR_HUMAN)
+        return false;
+    const C_Human *victim = static_cast<const C_Human *>(actor);
+    const S_vector from = XYZ(attacker->GetPosition4()), pos = XYZ(victim->GetPosition4());
+    if (!CanBeVictim(attacker, victim) ||
+        !ReachesBack(from, attacker->GetViewDir(), pos, victim->GetFacingDir(), nullptr, true) || IsBlocked(from, pos))
+        return false;
+    // Not when someone else has begun it (the victim dies only at its next update).
+    for (const C_Actor *other : g_actorsModule.GetActors()) {
+        if (!other || other->GetType() != ACTOR_HUMAN)
+            continue;
+        const C_HumanController *controller = static_cast<const C_Human *>(other)->GetController();
+        if (controller && controller->IsStabbing(victim))
+            return false;
+    }
+    low = IsLow(victim) ? 1 : 0;
+    return true;
 }
 
 }  // namespace knife_takedown

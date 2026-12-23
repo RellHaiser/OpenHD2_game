@@ -485,6 +485,9 @@ void C_Human::ApplyRemoteHit(int type, int zone, int health, int killerId, const
     if (m_stats[STAT_HEALTH] <= 0) {
         if (m_role == HUMAN_ROLE_PLAYER && !IsLocalGame())
             g_netGame.OnPlayerKilled(m_netId, killerId);
+        // (Port: the killer holds a man stabbed in the back while he falls, as on the server: C_HumanSpecialMoves::Die.)
+        if (type == HIT_BACKSTAB)
+            m_body.Die(g_actorsModule.GetHuman(killerId));
         ShowDeath();
     }
     if (IsLocalPlayer()) {

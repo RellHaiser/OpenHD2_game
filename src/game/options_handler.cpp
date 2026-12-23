@@ -22,7 +22,9 @@
 #include "common/os_files.h"
 #include "common/settings_store.h"
 #include "game/camera_module.h"
+#include "game/game_app.h"
 #include "game/game_texts.h"
+#include "game/human_internal.h"
 #include "game/improved_options.h"
 #include "game/settings_keys.h"
 #include "game/port_texts.h"
@@ -1971,6 +1973,9 @@ bool C_OptionsHandler::SavePortRows()
     if (!live)
         return restart;
     improved::Reload();
+    // The players of a co-op game are told the host's knife takedowns with the rules.
+    if (GetGame() && IsServer() && !IsLocalGame())
+        GetGameApp()->SendGameMessage(0x12, 0, 0, 0, false);
     // In a mission: the view's angles set again (the camera takes the options only when one is set: a change of
     // view, the sights).
     if (GetGame()) {

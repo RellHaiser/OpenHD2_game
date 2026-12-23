@@ -1245,8 +1245,10 @@ bool C_HumanController::ExecuteCommand(const S_HumanCommand &command)
         if (m_interactionTarget) {
             m_interaction = command.type;
             m_interactionTime = 1000;
-            // (Port: asked once for both, before the victim's stance changes.)
-            const int low = knife_takedown::IsLow(static_cast<C_Human *>(m_interactionTarget)) ? 1 : 0;
+            // (Port: asked once for both, before the victim's stance changes; in co-op the server has, for every machine.)
+            const bool crouching = IsLocalGame() ? knife_takedown::IsLow(static_cast<C_Human *>(m_interactionTarget))
+                                                 : knife_takedown::IsOn() && command.param2 == 1;
+            const int low = crouching ? 1 : 0;
             m_human->ExecuteBodyCommand(Interact(INTERACT_BACKSTAB, m_interactionTarget, low));
             static_cast<C_Human *>(m_interactionTarget)->ExecuteBodyCommand(Interact(INTERACT_BE_BACKSTABBED, m_human, low));
             ShowAction(m_human, m_interactionTime, TEXT_ACTION_BACKSTAB);

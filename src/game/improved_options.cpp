@@ -245,13 +245,9 @@ bool SightsTilt()
 
 bool KnifeTakedown()
 {
-#ifdef HD2_DEDICATED
-    return false;   // (single player only)
-#else
     static bool on;
     static unsigned seen;
     return Cached(on, seen, [] { return ReadOption("Game", "KnifeTakedown", 0) != 0; });
-#endif
 }
 
 bool TakedownCue()
@@ -261,7 +257,7 @@ bool TakedownCue()
 #else
     static bool on;
     static unsigned seen;
-    return Cached(on, seen, [] { return ReadOption("Game", "TakedownCue", 1) != 0; }) && KnifeTakedown();
+    return Cached(on, seen, [] { return ReadOption("Game", "TakedownCue", 1) != 0; });
 #endif
 }
 

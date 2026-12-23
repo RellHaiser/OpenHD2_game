@@ -351,6 +351,11 @@ public:
     // Where the human looks (passed on to its body every frame).
     const S_vector4 &GetLookAt() const { return m_lookAt; }
     bool HasOrder() const { return m_interaction != -1; }
+    // (Port) Its stab in the back of `victim` is going on.
+    bool IsStabbing(const C_Actor *victim) const
+    {
+        return m_interaction == HUMAN_COMMAND_BACKSTAB && m_interactionTarget == victim;
+    }
     bool IsWeaponRaised() const { return m_weaponRaised; }
     // The item in the human's hands as the controller last saw it (UpdateHandsItem).
     C_Item *GetHandsItem() const { return m_handsItem; }
@@ -554,7 +559,7 @@ public:
     // (The command module's combat orders to the squad.)
     void SetSquadCombatOrder(int order) { m_squadCombatOrder = order; }
 
-    // (Port) Single player with [Game] KnifeTakedown: the soldier the knife's takedown would kill now, null for none
+    // (Port) Single player and co-op with [Game] KnifeTakedown: the soldier the knife's takedown would kill now, null for none
     // (game/knife_takedown.h; the crosshair asks too).
     C_Human *FindTakedownVictim() const;
 private:

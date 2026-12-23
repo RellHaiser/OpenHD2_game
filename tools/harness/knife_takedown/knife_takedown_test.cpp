@@ -79,6 +79,7 @@ template <class F> int VirtualSlot(F f)
 struct S_State {
     C_Item *hands = nullptr;
     S_vector facing = S_vector(0.0f, 0.0f, 1.0f);
+    S_vector view = S_vector(0.0f, 0.0f, 1.0f);     // what the server knows of the aim
     int stance = 0;
     int climbing = 0;
     bool unconscious = false, surrendered = false, water = false, swimming = false, putAway = false;
@@ -108,6 +109,7 @@ std::vector<S_Wall> g_walls;
 S_CollisionVolume g_hit;
 C_Actor *g_rayActor;            // what the original's ray along the aim hits
 bool g_option;
+bool g_cooperative;
 S_vector4 g_aim;
 bool g_canUseWeapon;
 C_game *g_testGame;
@@ -151,6 +153,7 @@ S_CollisionVolume *C_CollisionWorld::RayTestDynamic(const S_vector &, const S_ve
     return g_rayActor ? &g_hit : nullptr;
 }
 
+const S_vector &C_Human::GetViewDir() const { return g_states[this].view; }
 const S_vector &C_Human::GetFacingDir() const { return g_states[this].facing; }
 C_Item *C_Human::GetHandsItem() const { return g_states[this].hands; }
 int C_Human::GetStance() const { return g_states[this].stance; }
@@ -195,6 +198,15 @@ bool C_CameraModule::GetCameraDir(int, S_vector4 *) { return false; }
 bool C_CameraModule::GetCameraPos(int, S_vector4 *) { return false; }
 bool C_Car::IsDestroyed() const { return false; }
 int C_GameProfile::GetDifficulty() const { return 0; }
+bool C_GameProfile::IsCooperativeGame() const { return g_cooperative; }
+C_Actor *C_ActorsModule::GetActorById(int id) const
+{
+    for (C_Actor *actor : m_actors) {
+        if (actor && actor->m_netId == id)
+            return actor;
+    }
+    return nullptr;
+}
 int GetCheatValue(int) { return 0; }
 float RandFloat() { return 0.0f; }
 void I3D_frame::UpdateWMatrixProc() {}
@@ -270,9 +282,12 @@ void Clear()
     g_log.clear();
     g_rayActor = nullptr;
     g_option = true;
+    g_cooperative = false;
+    knife_takedown::ReadHostRule(1);
     g_canUseWeapon = true;
     g_behaviour = ITEM_BEHAVIOUR_MELEE;
     g_gameRole = GAME_ROLE_LOCAL;
+    g_mpSettings = Raw<S_MultiplayerSettings>();
     g_testGame = Raw<C_game>();
     g_testGame->m_firstPersonView = Raw<C_FirstPersonView>();
     g_testGame->m_missionTime = 5000;
@@ -418,7 +433,7 @@ void TestVictim()
     CHECK(with([](C_Human *h) { State(h).friendOfPlayers = true; }));
 }
 
-// ---- done crouching: a crouching victim's, with the option, in single player
+// ---- done crouching: a crouching victim's, with the option
 void TestLow()
 {
     Clear();
@@ -581,11 +596,179 @@ void TestOriginal()
     Player()->m_weaponRaised = Player()->m_unknownAC = true;
     Aim(0.0f, -45.0f);
     CHECK(Press(BUTTON_FIRE) == "the original's ray, stab, sound");
-    // In a network game never the ray.
-    g_option = true;
+    // In a network game never the ray, nor by place outside co-op.
     g_testGame->m_missionTime = 9000;
     g_gameRole = GAME_ROLE_SERVER;
+    Aim(0.0f);
+    CHECK(Press(BUTTON_FIRE) == "stab, sound");
+    g_option = true;
     CHECK(Player()->FindTakedownVictim() == nullptr);
+}
+
+// ---- co-op: whose option counts, and what the rules carry
+constexpr uint32_t CLIENT = GAME_ROLE_CLIENT_TEST, SERVER = GAME_ROLE_SERVER, LISTENING = GAME_ROLE_SERVER | GAME_ROLE_CLIENT_TEST;
+
+void TestRule()
+{
+    Clear();
+    // Sent: the rule's own value, unless a co-op host has the option.
+    g_option = false;
+    for (const int value : {0, 1, 7, -1}) {
+        CHECK(knife_takedown::WriteHostRule(value, true) == value);
+        CHECK(knife_takedown::WriteHostRule(value, false) == value);
+    }
+    g_option = true;
+    CHECK(knife_takedown::WriteHostRule(1, false) == 1);
+    const int sent = knife_takedown::WriteHostRule(1, true);
+    CHECK(sent != 0 && sent != 1 && sent > 0 && sent < 0x8000);     // (read as 16 bits, signed)
+    // Read: a client goes by the host's, whatever its own; the rule keeps its value.
+    g_cooperative = true;
+    g_gameRole = CLIENT;
+    for (const bool own : {false, true}) {
+        g_option = own;
+        CHECK(knife_takedown::ReadHostRule(sent) == 1);
+        CHECK(knife_takedown::IsOn());
+        g_cooperative = false;
+        CHECK(!knife_takedown::IsOn());
+        g_cooperative = true;
+        for (const int value : {0, 1, 7, -1}) {
+            CHECK(knife_takedown::ReadHostRule(sent) == 1);
+            CHECK(knife_takedown::ReadHostRule(value) == value);
+            CHECK(!knife_takedown::IsOn());
+        }
+    }
+    // The server by its own; single player too, whatever the last session's host had.
+    knife_takedown::ReadHostRule(sent);
+    for (const uint32_t role : {SERVER, LISTENING, static_cast<uint32_t>(GAME_ROLE_LOCAL)}) {
+        g_gameRole = role;
+        g_option = true;
+        CHECK(knife_takedown::IsOn());
+        g_option = false;
+        CHECK(!knife_takedown::IsOn());
+    }
+    g_option = true;
+    g_gameRole = SERVER;
+    g_cooperative = false;
+    CHECK(!knife_takedown::IsOn());
+    Clear();
+}
+
+// ---- co-op: the keys of a client and of a listening host
+void TestCoopKeys()
+{
+    for (const uint32_t role : {CLIENT, LISTENING}) {
+        // (The server makes the noise; a client hears its own knife at once.)
+        const std::string takedown = role == CLIENT ? "disguise, takedown 7, sound" : "disguise, takedown 7";
+        for (const int button : {static_cast<int>(BUTTON_FIRE), static_cast<int>(BUTTON_7)}) {
+            Clear();
+            g_cooperative = true;
+            g_gameRole = role;
+            knife_takedown::ReadHostRule(knife_takedown::WriteHostRule(1, true));
+            g_option = role != CLIENT;
+            Enemy(7, 0.0f, 1.0f);
+            CHECK(Press(button) == takedown);
+            CHECK(Press(button).empty());
+            Player()->m_interaction = -1;
+            CHECK(Press(BUTTON_7).empty());
+            g_testGame->m_missionTime = 6000;
+            CHECK(Press(button) == takedown);
+            // The host without it: raised, then an ordinary stab.
+            Clear();
+            g_cooperative = true;
+            g_gameRole = role;
+            g_option = role == CLIENT;
+            Enemy(7, 0.0f, 1.0f);
+            CHECK(Press(button) == (button == BUTTON_FIRE ? "raise" : ""));
+            Player()->m_weaponRaised = Player()->m_unknownAC = true;
+            CHECK(Press(button) == (button == BUTTON_FIRE ? "stab, sound" : ""));
+        }
+    }
+    // Not while the player's spawn protection lasts.
+    Clear();
+    g_cooperative = true;
+    g_gameRole = LISTENING;
+    g_mpSettings->spawnProtection = 5;
+    Enemy(7, 0.0f, 1.0f);
+    g_player->m_aliveTime = 4999;
+    CHECK(!Found());
+    g_player->m_aliveTime = 5000;
+    CHECK(Found());
+    g_gameRole = GAME_ROLE_LOCAL;
+    g_player->m_aliveTime = 0;
+    CHECK(Found());
+    // Never a player's soldier.
+    Clear();
+    C_Human *other = Enemy(7, 0.0f, 1.0f);
+    CHECK(Found() == other);
+    other->m_role = HUMAN_ROLE_PLAYER;
+    CHECK(!Found());
+}
+
+// ---- co-op: what the server allows
+void TestAllows()
+{
+    const auto with = [](auto change, int id = 7) {
+        Clear();
+        g_cooperative = true;
+        g_gameRole = SERVER;
+        C_Human *enemy = Enemy(7, 0.0f, 1.0f);
+        change(enemy);
+        int low = 5;
+        const bool allowed = knife_takedown::Allows(g_player, id, low);
+        CHECK(allowed ? low == (State(enemy).stance == HUMAN_STANCE_CROUCH) : low == 5);
+        return allowed;
+    };
+    CHECK(with([](C_Human *) {}));
+    CHECK(with([](C_Human *h) { State(h).stance = HUMAN_STANCE_CROUCH; }));
+    CHECK(!with([](C_Human *h) { State(h).stance = HUMAN_STANCE_PRONE; }));
+    CHECK(!with([](C_Human *) { g_option = false; }));
+    CHECK(!with([](C_Human *) { g_cooperative = false; }));
+    // Who: nobody of that number, no human, itself, a player's soldier, an ally, a dead one.
+    CHECK(!with([](C_Human *) {}, 9));
+    CHECK(!with([](C_Human *) {}, -1));
+    CHECK(!with([](C_Human *) {}, 1));
+    CHECK(!with([](C_Human *h) { h->m_type = ACTOR_DOOR; }));
+    CHECK(!with([](C_Human *h) { h->m_role = HUMAN_ROLE_PLAYER; }));
+    CHECK(!with([](C_Human *h) { State(h).friendly = State(h).friendOfPlayers = true; }));
+    CHECK(!with([](C_Human *h) { h->m_stats[STAT_HEALTH] = 0; }));
+    // The attacker: a knife in the hands, free, on its feet.
+    CHECK(!with([](C_Human *) { State(g_player).hands = nullptr; }));
+    CHECK(!with([](C_Human *) { State(g_player).hands = Item(EMPTY_HANDS); }));
+    CHECK(!with([](C_Human *) { Player()->m_interaction = HUMAN_COMMAND_HEAL; }));
+    CHECK(!with([](C_Human *) { Player()->m_moveFlags = MOVE_LYING; }));
+    CHECK(!with([](C_Human *) { g_player->m_stats[STAT_HEALTH] = 0; }));
+    // Where, with the allowance: further, higher and more aside than the keys ask, but not at will.
+    const auto at = [&](float x, float z, float y = 0.0f) {
+        return with([=](C_Human *h) { h->m_position = {x, y, z, 0.0f}; });
+    };
+    CHECK(at(0.0f, 2.1f));
+    CHECK(!at(0.0f, 2.3f));
+    CHECK(!at(0.0f, 40.0f));
+    CHECK(at(0.0f, 1.0f, 0.9f) && at(0.0f, 1.0f, -0.9f));
+    CHECK(!at(0.0f, 1.0f, 1.1f) && !at(0.0f, 1.0f, -1.1f));
+    const auto turned = [&](float facing, float view) {
+        return with([=](C_Human *h) {
+            State(h).facing = S_vector(std::sin(facing * DEGREE), 0.0f, std::cos(facing * DEGREE));
+            State(g_player).view = S_vector(std::sin(view * DEGREE), 0.0f, std::cos(view * DEGREE));
+        });
+    };
+    CHECK(turned(55.0f, 0.0f) && turned(-55.0f, 0.0f) && turned(0.0f, 55.0f) && turned(0.0f, -55.0f));
+    CHECK(!turned(65.0f, 0.0f) && !turned(-65.0f, 0.0f) && !turned(0.0f, 65.0f) && !turned(0.0f, -65.0f));
+    CHECK(!turned(180.0f, 0.0f) && !turned(0.0f, 180.0f));
+    CHECK(!with([](C_Human *) { g_walls.push_back({S_vector(-1.0f, 0.0f, 0.5f), S_vector(1.0f, 3.0f, 0.52f), 0, 0, false}); }));
+    // Someone else at it already; at another man, or at something else with this one: no matter.
+    const auto another = [&](int command, bool same) {
+        return with([=](C_Human *h) {
+            C_Human *mate = Soldier<C_PlayerController>(2, 0.5f, 0.2f);
+            mate->m_role = HUMAN_ROLE_PLAYER;
+            mate->m_controller->m_interaction = command;
+            mate->m_controller->m_interactionTarget = same ? h : mate;
+        });
+    };
+    CHECK(!another(HUMAN_COMMAND_BACKSTAB, true));
+    CHECK(another(HUMAN_COMMAND_BACKSTAB, false));
+    CHECK(another(HUMAN_COMMAND_HEAL, true));
+    Clear();
 }
 
 }  // namespace
@@ -601,9 +784,13 @@ int main()
     TestWalls();
     TestKeys();
     TestOriginal();
+    TestRule();
+    TestCoopKeys();
+    TestAllows();
     g_tickFirst = true;
     TestKeys();
     TestOriginal();
+    TestCoopKeys();
     std::printf("knife_takedown: %d checks, %d failures\n", checks, failures);
     return failures != 0;
 }

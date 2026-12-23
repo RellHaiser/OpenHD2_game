@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "game/controls.h"
+#include "game/knife_takedown.h"
 #include "game/mp_game_setup.h"
 #include "game/profile.h"
 #include "net/bitstream.h"
@@ -197,6 +198,8 @@ namespace {
 
 // Each value's bits: the listing and the game type, a rule, the net limits.
 constexpr int BYTE_BITS = 8, RULE_BITS = 16;
+// unknown260's place in the rules.
+constexpr int RULE_UNKNOWN_260 = 14;
 // The inactivity limit is sent in seconds.
 constexpr int MS_PER_SECOND = 1000;
 
@@ -215,6 +218,8 @@ void S_MultiplayerSettings::WriteRules(C_BitStream *stream)
     GetRules(rules);
     int values[22];
     std::memcpy(values, &rules, sizeof values);
+    // (Port: unknown260 carries the host's knife takedowns.)
+    values[RULE_UNKNOWN_260] = knife_takedown::WriteHostRule(values[RULE_UNKNOWN_260], gameType == MP_GAME_COOPERATIVE);
     for (int value : values)
         stream->WriteBits(static_cast<uint32_t>(value), RULE_BITS);
     stream->WriteBits(static_cast<uint32_t>(g_netMaxFreq), RULE_BITS);
@@ -229,6 +234,7 @@ void S_MultiplayerSettings::ReadRules(C_BitStream *stream)
     int values[22];
     for (int &value : values)
         value = ReadShort(stream);
+    values[RULE_UNKNOWN_260] = knife_takedown::ReadHostRule(values[RULE_UNKNOWN_260]);
     S_MpGameRules rules;
     std::memcpy(&rules, values, sizeof values);
     SetRules(rules);

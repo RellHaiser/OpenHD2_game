@@ -351,7 +351,9 @@ void C_PlayerController::WeaponControls(int timeDelta)
 
 C_Human *C_PlayerController::FindTakedownVictim() const
 {
-    if (!IsLocalGame() || !improved::KnifeTakedown())
+    // (Nor while the spawn protection of a network game keeps the weapons quiet: WeaponControls.)
+    if (!knife_takedown::IsOn() ||
+        (!IsLocalGame() && m_human->m_aliveTime < g_mpSettings->spawnProtection * 1000))
         return nullptr;
     C_Item *item = m_human->GetHandsItem();
     if (!knife_takedown::IsKnife(item) || m_viewMode == VIEW_BINOCULARS || m_charging)
@@ -376,7 +378,9 @@ void C_PlayerController::Takedown(C_Human *victim)
     command.param1 = victim->GetNetId();
     command.param2 = 0;
     m_human->IssueCommand(command);
-    knife->PlayShotSound(m_human, knife->GetFrame(0), false);
+    // (In co-op the server makes the noise the AI hears once it allows the takedown, and a listening host its sound.)
+    if (IsLocalGame() || !IsServer())
+        knife->PlayShotSound(m_human, knife->GetFrame(0), false);
     knife->SetAttackTime(GetGame()->GetMissionTime() + AttackDelayOf(knife));
 }
 
@@ -682,7 +686,7 @@ void C_PlayerController::UpdateWeaponReady(int timeDelta)
         // (Port: a takedown needs no raised knife: the tick's WeaponControls begins it; nor is it raised during one.)
         if (behaviour == ITEM_BEHAVIOUR_MELEE &&
             (FindTakedownVictim() ||
-             (IsLocalGame() && improved::KnifeTakedown() && m_interaction == HUMAN_COMMAND_BACKSTAB)))
+             (knife_takedown::IsOn() && m_interaction == HUMAN_COMMAND_BACKSTAB)))
             return;
         RaiseWeapon();
         return;
