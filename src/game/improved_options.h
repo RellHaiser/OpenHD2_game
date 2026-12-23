@@ -78,7 +78,8 @@
 
 namespace improved {
 
-// Whether the simulation fixes are on (read once, on first use).
+// Whether the simulation fixes are on (the option is read once, on first use; in the 1.12-compatible build never in a
+// network game: game/compat_112.h).
 bool SimulationFixes();
 // (Port) The options below are read again on their next use (the in-game Options menu calls it after writing them);
 // SimulationFixes keeps the value it was first read with.

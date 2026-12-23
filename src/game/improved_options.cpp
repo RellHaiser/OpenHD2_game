@@ -5,6 +5,8 @@
 #include <atomic>
 
 #include "common/win_shim.h"
+#include "game/compat_112.h"
+#include "game/pending.h"
 #include "../../ls3df/src/platform/module.h"
 #if LS3D_POSIX && !defined(_WIN32)
 #include <dlfcn.h>
@@ -75,7 +77,12 @@ bool SimulationFixes()
 {
     // (Read once, not again after Reload: every machine of a multiplayer game must agree on it.)
     static const bool on = ReadOption("Fixes", "Simulation", 0) != 0;
+#if HD2_COMPAT_112
+    // (The original's machines have none: single player only.)
+    return on && (g_gameRole & GAME_ROLE_LOCAL) == GAME_ROLE_LOCAL;
+#else
     return on;
+#endif
 }
 
 bool VehicleLighting()

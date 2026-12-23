@@ -1,6 +1,9 @@
 // (Port) The host's options that count for every player of a co-op game. They go to the clients with the session's rules,
 // in one the original sends and never reads (S_MpGameRules' +0x38, 1 in its games): a mark, and a bit for each option.
 // Original clients and servers still play along. A client whose host is an original one, or has none on, has none.
+//
+// In the 1.12-compatible build (game/compat_112.h) network games have none: the rule goes out as the original's, and a
+// host's mark counts for nothing.
 #pragma once
 
 namespace host_options {

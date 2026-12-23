@@ -24,6 +24,7 @@
 #include "common/os_files.h"
 #include "common/settings_store.h"
 #include "game/camera_module.h"
+#include "game/compat_112.h"
 #include "game/game_app.h"
 #include "game/human_internal.h"
 #include "game/improved_options.h"
@@ -1448,8 +1449,11 @@ void C_OptionsHandler::BuildPageRows(S_ScreenDesc *desc, const S_PortTemplates &
     AddPageRows(desc, 0x800000, "keysscreen", CONTROLS_ROWS, "PC", {"scrollbar", "text_minimal normal maximal"},
                 {"Mouse/SensitivityPercent", "Mouse/FullTurns", "Mouse/ZoomMatched"}, t, false);
     AddPageRows(desc, 0xA00000, "gameoptions", GAME_ROWS, "PO", {"subtitles", "parental lock"},
-                {"Fixes/Simulation", "Game/KnifeTakedown", "Game/TakedownCue", "Game/CarryBodies",
-                 "Game/CoopDisguise", "Game/SkipIntro"}, t, true);
+                {"Fixes/Simulation", "Game/KnifeTakedown", "Game/TakedownCue",
+#if !HD2_COMPAT_112
+                 "Game/CarryBodies", "Game/CoopDisguise",   // (co-op's alone)
+#endif
+                 "Game/SkipIntro"}, t, true);
 }
 
 void C_OptionsHandler::AddSliderBoxes(S_ScreenDesc *desc, const S_PortTemplates &t)
