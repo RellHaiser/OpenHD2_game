@@ -85,6 +85,7 @@ namespace improved {
 bool KnifeTakedown() { return false; }
 bool CarryBodies() { return false; }
 bool CoopDisguise() { return g_option; }
+bool Compass() { return false; }
 }
 
 namespace {

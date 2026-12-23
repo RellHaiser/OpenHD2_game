@@ -21,6 +21,7 @@
 #include "game/improved_options.h"
 #include "game/item_defs.h"
 #include "game/items.h"
+#include "game/net_compass.h"
 #include "game/pending.h"
 #include "game/profile.h"
 #include "game/resource_cache.h"
@@ -42,6 +43,9 @@ namespace {
 uint8_t s_saveStamp[16] = {};
 // timeGetTime() of the last click on a member on the maps (the double clicks).
 uint32_t s_lastMemberClick = 0;                         // 0x0089bc90
+
+// (Port) Who is on the compass' radar in co-op.
+net_compass::C_Spotter s_spotter;
 
 // The saved game's chunks.
 enum : uint16_t {
@@ -857,6 +861,13 @@ void C_Interface::Update(int timeDelta)
     }
     m_explosiveTimer.Update(timeDelta);
     m_carnage.Update(timeDelta);
+    if (!IsLocalGame()) {
+        // (Port) The host may switch the compass on or off while the game runs.
+        UpdateCompassShown();
+        if (C_Radar *radar = m_compass.GetRadar())
+            s_spotter.Update(*radar, human, human && human->FindItem(ITEM_COMPASS),
+                             GetGame()->GetCameraModule()->GetViewDistance());
+    }
     if (m_flags & (INTERFACE_PANEL_UP | INTERFACE_PANEL_LOW))
         m_compass.Update(timeDelta);
     if (m_commandPanel.IsOpen())
@@ -1078,7 +1089,8 @@ void C_Interface::UpdatePick(int timeDelta)
 void C_Interface::UpdateCompassShown()
 {
     bool show = false;
-    if (IsLocalGame() && !(m_flags & (INTERFACE_SCREEN_1 | INTERFACE_SCREEN_2 | INTERFACE_PANEL_DOWN)) &&
+    if ((IsLocalGame() || net_compass::IsOn()) &&       // (Port: network games by the host's option)
+        !(m_flags & (INTERFACE_SCREEN_1 | INTERFACE_SCREEN_2 | INTERFACE_PANEL_DOWN)) &&
         !m_inventory.IsShown() && m_messages.GetMode() != 1 && !m_commandPanel.IsOpen()) {
         C_Human *human = PlayerTeam()->GetActivePlayer();
         show = human && human->FindItem(ITEM_COMPASS) != nullptr;

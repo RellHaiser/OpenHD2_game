@@ -22,7 +22,9 @@
 #include "game/game_app.h"
 #include "game/game_state.h"
 #include "game/game_texts.h"
+#include "game/host_options.h"
 #include "game/human.h"
+#include "game/improved_options.h"
 #include "game/item_defs.h"
 #include "game/items_module.h"
 #include "game/mp_game_setup.h"
@@ -236,6 +238,14 @@ C_Item *C_ItemsModule::GiveItem(int typeId, int, C_Actor *actor, int)
     Log("give %d %d", typeId, actor == g_activePlayer);
     return nullptr;
 }
+bool C_GameProfile::IsCooperativeGame() const { return m_mpSettings->gameType == MP_GAME_COOPERATIVE; }
+bool g_iniOption;
+namespace improved {
+bool KnifeTakedown() { return g_iniOption; }
+bool CarryBodies() { return g_iniOption; }
+bool CoopDisguise() { return g_iniOption; }
+bool Compass() { return g_iniOption; }
+}
 C_ItemDef *g_defs[300];
 C_ItemDef *GetItemDef(int typeId) { return typeId < 300 ? g_defs[typeId] : nullptr; }
 void C_game::Print(const char *format, ...)
@@ -333,7 +343,7 @@ void TestTokens()
     // The table: names at 0x204 steps, the id at +0x200, the end -1.
     CHECK(std::strcmp(g_votableCommands[41], "kickplayer") == 0 && *reinterpret_cast<int *>(g_votableCommands[41] + 0x200) == 41);
     CHECK(*reinterpret_cast<int *>(g_votableCommands[14] + 0x200) == 0 && g_votableCommands[14][0] == 0);
-    CHECK(*reinterpret_cast<int *>(g_votableCommands[66] + 0x200) == -1);
+    CHECK(*reinterpret_cast<int *>(g_votableCommands[70] + 0x200) == -1);
     const char *empty = "\"\"";
     CHECK(ReadConsoleToken(&empty, word, &value, g_votableCommands[0]) == 2 && value == 0);   // (the empty entry: id 0)
 }
@@ -412,6 +422,65 @@ void TestRules()
     CHECK(Run("maxping 9 pointlimit") && All() == "print pointlimit  77|");
 }
 
+// The host's options.
+void TestHostOptions()
+{
+    const struct {
+        const char *word;
+        host_options::E_HostOption option;
+    } options[] = {{"knifetakedowns", host_options::KNIFE_TAKEDOWN},
+                   {"carrybodies", host_options::CARRY_BODIES},
+                   {"coopdisguise", host_options::DISGUISE},
+                   {"compass", host_options::COMPASS}};
+    for (const auto &o : options) {
+        const std::string word = o.word;
+        const std::string off = "print " + word + "  0|", on = "print " + word + "  1|";
+        const bool compass = o.option == host_options::COMPASS;
+        // Before the session: the setting shown, then the console's before it.
+        Reset(GAME_ROLE_LOCAL);
+        g_mp.gameType = MP_GAME_COOPERATIVE;
+        g_iniOption = true;
+        CHECK(Run(o.word) && All() == on);
+        g_iniOption = false;
+        CHECK(Run(o.word) && All() == off);
+        CHECK(Run((word + " 1").c_str()) && All() == "send 18 0 0 0 0|");
+        CHECK(Run(o.word) && All() == on);
+        // (Single player keeps to the setting.)
+        CHECK(!host_options::IsOn(o.option));
+        g_gameRole = GAME_ROLE_SERVER;
+        CHECK(host_options::IsOn(o.option));
+        // Hosted: only the compass is still set; the others are shown.
+        CHECK(Run((word + " 0").c_str()) && All() == (compass ? "send 18 0 0 0 0|" : on));
+        CHECK(host_options::IsOn(o.option) == !compass);
+        g_gameRole = GAME_ROLE_LOCAL;
+        CHECK(Run((word + " 1").c_str()));
+        // The other games have the compass alone, on the server and sent to the clients.
+        g_gameRole = GAME_ROLE_SERVER;
+        g_mp.gameType = MP_GAME_DEATHMATCH;
+        CHECK(host_options::IsOn(o.option) == compass);
+        CHECK(host_options::WriteRule(1, false) == (compass ? 0x4B08 : 1));
+        const int sent = host_options::WriteRule(1, true);
+        CHECK(sent == (0x4B00 | o.option));
+        // A client has the host's, and changes nothing.
+        g_gameRole = GAME_ROLE_CLIENT;
+        CHECK(host_options::ReadRule(sent) == 1);
+        CHECK(Run((word + " 0").c_str()) && All() == on);
+        CHECK(host_options::IsOn(o.option) == compass);
+        CHECK(host_options::ReadRule(1) == 1);
+        CHECK(Run(o.word) && All() == off);
+        // Off at the console goes before a setting that is on.
+        g_gameRole = GAME_ROLE_LOCAL;
+        g_iniOption = true;
+        CHECK(Run((word + " 0").c_str()));
+        CHECK(!host_options::Get(o.option));
+        g_iniOption = false;
+    }
+    Reset(GAME_ROLE_LOCAL);
+    CHECK(Run("knifetakedowns 1 carrybodies 0 compass 1 maxping 6") && g_netMaxPing == 6);
+    CHECK(host_options::Get(host_options::KNIFE_TAKEDOWN) && !host_options::Get(host_options::CARRY_BODIES) &&
+          host_options::Get(host_options::COMPASS));
+}
+
 void TestMaps()
 {
     Reset(GAME_ROLE_SERVER);
@@ -483,13 +552,15 @@ void TestStyleDomain()
 
 void TestHelp()
 {
-    // Four keywords a line after the first five; the last short line lost.
+    // Four keywords a line after the first five, then the rest.
     Reset(GAME_ROLE_LOCAL);
     CHECK(Run("help"));
-    CHECK(g_log.size() == 17 && g_log[0] == "print Console keywords:");
+    CHECK(g_log.size() == 19 && g_log[0] == "print Console keywords:");
     CHECK(g_log[1] == "print maxclients pointlimit roundlimit roundcount warmup ");
     CHECK(g_log[2] == "print respawntime allowrespawn friendlyfire autoteambalance ");
-    CHECK(g_log.back() == "print gsm adpcm pcm none ");
+    CHECK(g_log[16] == "print gsm adpcm pcm none ");
+    CHECK(g_log[17] == "print dumpentity compass knifetakedowns carrybodies ");
+    CHECK(g_log.back() == "print coopdisguise ");
 }
 
 void TestExec()
@@ -929,6 +1000,7 @@ int main()
     TestTokens();
     TestProcessor();
     TestRules();
+    TestHostOptions();
     TestMaps();
     TestStyleDomain();
     TestHelp();

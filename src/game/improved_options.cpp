@@ -275,6 +275,13 @@ bool CoopDisguise()
     return Cached(on, seen, [] { return ReadOption("Game", "CoopDisguise", 0) != 0; });
 }
 
+bool Compass()
+{
+    static bool on;
+    static unsigned seen;
+    return Cached(on, seen, [] { return ReadOption("Game", "Compass", 0) != 0; });
+}
+
 bool SkipIntro()
 {
     return ReadOption("Game", "SkipIntro", 0) != 0;

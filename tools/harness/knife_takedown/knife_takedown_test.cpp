@@ -215,6 +215,7 @@ namespace improved {
 bool KnifeTakedown() { return g_option; }
 bool CarryBodies() { return false; }
 bool CoopDisguise() { return false; }
+bool Compass() { return false; }
 }
 
 namespace {
