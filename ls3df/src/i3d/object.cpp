@@ -15,6 +15,7 @@
 #include "i3d/billboard.h"
 #include "i3d/camera.h"
 #include "i3d/driver.h"
+#include "i3d/env_world.h"
 #include "i3d/i3d_hooks.h"
 #include "i3d/material.h"
 #include "i3d/water.h"
@@ -708,12 +709,17 @@ void DrawMeshItem(I3D_object *v, const S_renderItem *item)
         }
         const uint32_t bits12 = mat->matFlags >> 12 & 7;
         auto texGen = [](int stage, uint32_t source, int &cache, D3DTRANSFORMSTATETYPE transform) {
-            if (static_cast<uint32_t>(cache) != source) {
+            if (source == 1) {
+                // (Port enhancement: the original's g_texProjectXZ turns the reflection with the camera. No file of the
+                // game has this source.) By the camera, which moves: never the one kept.
+                cache = 1;
+                D3DMATRIX world;
+                WorldReflectionMatrix(world, g_renderCamera->GetMatrix());
+                g_pGfx->SetTransform(transform, &world);
+            } else if (static_cast<uint32_t>(cache) != source) {
                 cache = static_cast<int>(source);
                 if (source == 0)
                     g_pGfx->SetTransform(transform, &ig::g_texProjectXY);
-                else if (source == 1)
-                    g_pGfx->SetTransform(transform, &ig::g_texProjectXZ);
             }
             g_pGfx->SetRenderState(D3DRS_LOCALVIEWER, TRUE);
             g_pGfx->SetTextureStageState(stage, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_COUNT2);

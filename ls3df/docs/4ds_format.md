@@ -93,7 +93,7 @@ Material flags:
 | 0x0000007F | environment coordinates' scale: the generated coordinates are scaled by 2√2 / this value |
 | 0x00000080 | drawn additively (as 0x80000000) |
 | 0x00000700 | how the environment texture combines: 1 blended by the factor above, 2 by the alpha so far, 3 multiplied, 4 multiplied × 2, 5 added |
-| 0x00007000 | where the environment coordinates come from: 2–4 two axes of the position transformed by the renderer's environment matrix (x z, y z, x y), 5 the mesh's extra per-vertex data |
+| 0x00007000 | where the environment coordinates come from: 0 the reflection vector in the camera's space (its x y), 1 its x z (in the world's space with this port's engine, so the reflection stays where it is while the camera turns; the original's turns with the camera; no file of the game uses it), 2–4 two axes of the position transformed by the renderer's environment matrix (x z, y z, x y), 5 the mesh's extra per-vertex data |
 | 0x00008000 | the texture keeps a 32-bit copy of its first level's pixels in memory |
 | 0x00010000 | texture coordinates clamped in u |
 | 0x00020000 | … in v |
