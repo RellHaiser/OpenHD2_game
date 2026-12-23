@@ -24,6 +24,9 @@ Other systems:
     librw_data.so), in OpenHD2-<os>-<arch>.tar.gz. The executables find those beside themselves ($ORIGIN rpath), and
     LS3DF loads SDL3, OpenAL Soft and FFmpeg from beside the executable before the system's: --bundle DIR copies DIR's
     shared libraries (*.so*, links kept as links) in with them, for the systems that have no such versions of their own.
+
+Every package has THIRD-PARTY-NOTICES.txt and a licenses folder, with the licence of all third-party code in it: the
+bundle's, and the repository's own licenses folder. It is not made when one is missing (third_party.py).
 """
 import argparse
 import glob
@@ -34,6 +37,8 @@ import struct
 import subprocess
 import sys
 import tarfile
+
+import third_party
 
 WINDOWS_FILES = [name + ext for name, binary in (("OpenHD2", ".exe"), ("OpenHD2DS", ".exe"), ("LS3DF", ".dll"),
                                                 ("LS3DRF", ".dll"), ("rw_data", ".dll")) for ext in (binary, ".pdb")]
@@ -52,6 +57,8 @@ Needed from the system: libvorbisfile (libvorbisfile3), OpenAL Soft (libopenal1)
 OpenGL 3.3 driver. SDL3 3.x and FFmpeg 7 are here when the package brings them ({bundled}).
 Mods: every .dta archive in a Mods folder beside the executable is mounted ahead of the game's own, so its
 files replace the game's (Mods/load_order.txt sets the order; RW_DATA_MODS_DIR names another folder).
+
+Third-party code and its licences: THIRD-PARTY-NOTICES.txt and the licenses folder.
 """
 README_SERVER = """\
 Hidden & Dangerous 2: Sabre Squadron, the port's dedicated server ({os}, {arch})
@@ -62,6 +69,8 @@ files: real copies, not links), then run ./OpenHD2DS -c ServerConfigs/<file>.cfg
 Only the dedicated server is packaged for this system: the game itself has not been tried on it yet.
 Mods: every .dta archive in a Mods folder beside the executable is mounted ahead of the game's own, so its
 files replace the game's (Mods/load_order.txt sets the order; RW_DATA_MODS_DIR names another folder).
+
+Third-party code and its licences: THIRD-PARTY-NOTICES.txt and the licenses folder.
 """
 
 
@@ -97,6 +106,7 @@ def main():
             else:
                 shutil.copy2(f, dst)
             bundled.append(os.path.basename(f))
+    add_licenses(folder, args.bundle)
     with open(os.path.join(folder, "README-port.txt"), "w", newline="\n") as fh:
         if args.server_only:
             fh.write(README_SERVER.format(os=osname, arch=arch))
@@ -118,6 +128,19 @@ def built(build, names):
     if missing:
         sys.exit("package: not built: " + ", ".join(missing))
     return files
+
+
+def add_licenses(folder, bundle, windows=False, x86=False):
+    """The notices, and the licence of all third-party code in the package's `folder`, from the bundle or the repository."""
+    sources = [third_party.KEPT] + ([os.path.join(bundle, "licenses")] if bundle else [])
+    names = third_party.needed(sorted(os.listdir(folder)), windows, x86)
+    os.makedirs(os.path.join(folder, "licenses"))
+    for name in names:
+        found = [os.path.join(d, name) for d in sources if os.path.exists(os.path.join(d, name))]
+        if not found:
+            sys.exit("package: no licenses/%s in the bundle, whose libraries need it" % name)
+        shutil.copy2(found[0], os.path.join(folder, "licenses"))
+    shutil.copy2(third_party.NOTICES, os.path.join(folder, "THIRD-PARTY-NOTICES.txt"))
 
 
 def windows_arch(binary):
@@ -149,8 +172,7 @@ def package_windows(build, out, bundle=None):
             return 1
         for f in dlls:
             shutil.copy2(f, folder)
-        if os.path.isdir(os.path.join(bundle, "licenses")):
-            shutil.copytree(os.path.join(bundle, "licenses"), os.path.join(folder, "licenses"))
+    add_licenses(folder, bundle, windows=True, x86=arch == "x86")
     for name in sorted(os.listdir(folder)):
         if name.lower().endswith((".exe", ".dll")) and windows_arch(os.path.join(folder, name)) != arch:
             sys.exit("package: %s is for %s, not %s" % (name, windows_arch(os.path.join(folder, name)), arch))

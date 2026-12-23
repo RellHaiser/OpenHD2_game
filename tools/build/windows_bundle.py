@@ -4,8 +4,9 @@ DLLs ffmpeg_windows.sh built and, for x64, the vorbisfile.dll vorbis_win64.sh bu
 
 Usage: python tools/build/windows_bundle.py [--arch x86|x64] --ffmpeg DIR [--vorbis DIR] OUT
 
-    OUT gets SDL3.dll, soft_oal.dll, FFmpeg's five DLLs and x64's vorbisfile.dll, and licenses/ with each one's licence
-    (and FFMPEG-BUILD.txt: the source and options FFmpeg's DLLs were built from).
+    OUT gets SDL3.dll, soft_oal.dll, FFmpeg's five DLLs and x64's vorbisfile.dll, and licenses/ with each one's licence,
+    those of the code built into SDL3 and OpenAL Soft (third_party.py), and FFMPEG-BUILD.txt: the source and options
+    FFmpeg's DLLs were built from.
 """
 import argparse
 import glob
@@ -14,25 +15,11 @@ import os
 import re
 import shutil
 import sys
-import urllib.request
 import zipfile
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+from third_party import fetch, source_url, tag, write_licenses
+
 FFMPEG_DLLS = ["avutil-59.dll", "avcodec-61.dll", "avformat-61.dll", "swscale-8.dll", "swresample-5.dll"]
-
-
-def tag(name):
-    """A version engine_headers.sh pins (SDL3_TAG, OPENAL_TAG, FFMPEG_TAG): one place for all of them."""
-    m = re.search(r"^%s=(\S+)" % name, open(os.path.join(HERE, "engine_headers.sh")).read(), re.M)
-    if not m:
-        sys.exit("windows_bundle: no %s in engine_headers.sh" % name)
-    return m.group(1)
-
-
-def fetch(url):
-    print("fetch", url)
-    with urllib.request.urlopen(url, timeout=120) as r:
-        return r.read()
 
 
 def member(zf, path_re):
@@ -65,16 +52,14 @@ def main():
     zf = zipfile.ZipFile(io.BytesIO(fetch(
         "https://github.com/libsdl-org/SDL/releases/download/%s/SDL3-%s-win32-%s.zip" % (sdl_tag, sdl, args.arch))))
     write(os.path.join(args.out, "SDL3.dll"), member(zf, r"(^|/)SDL3\.dll$"))
-    write(os.path.join(licenses, "SDL3-LICENSE.txt"),
-          fetch("https://raw.githubusercontent.com/libsdl-org/SDL/%s/LICENSE.txt" % sdl_tag))
+    write_licenses("SDL3", fetch(source_url("SDL3")), licenses)
 
     oal = tag("OPENAL_TAG")
     zf = zipfile.ZipFile(io.BytesIO(fetch(
         "https://github.com/kcat/openal-soft/releases/download/%s/openal-soft-%s-bin.zip" % (oal, oal))))
     write(os.path.join(args.out, "soft_oal.dll"), 
           member(zf, r"(^|/)bin/%s/soft_oal\.dll$" % {"x86": "Win32", "x64": "Win64"}[args.arch]))
-    write(os.path.join(licenses, "OpenAL-Soft-COPYING.txt"),
-          fetch("https://raw.githubusercontent.com/kcat/openal-soft/%s/COPYING" % oal))
+    write_licenses("OpenAL-Soft", fetch(source_url("OpenAL-Soft")), licenses)
 
     for name in FFMPEG_DLLS:
         shutil.copy2(os.path.join(args.ffmpeg, "bin", name), args.out)

@@ -24,7 +24,7 @@ Built on the [HD2_SabreSquadron](https://github.com/RellHaiser/HD2_SabreSquadron
 [![Decompilation](https://img.shields.io/badge/based%20on-HD2__SabreSquadron-4B5320?style=flat-square&logo=github&logoColor=white)](https://github.com/RellHaiser/HD2_SabreSquadron)
 ![Needs the original game](https://img.shields.io/badge/needs-the%20original%20game-8B0000?style=flat-square)
 
-[Highlights](#highlights) · [Installing](#installing) · [Platforms](#platforms) · [Mods](#mods) · [Building](#building) · [Documentation](#documentation) · [Contributing](#contributing)
+[Highlights](#highlights) · [Installing](#installing) · [Platforms](#platforms) · [Mods](#mods) · [Building](#building) · [Documentation](#documentation) · [Contributing](#contributing) · [Licences](#licences)
 
 </div>
 
@@ -158,6 +158,7 @@ The other presets, what each needs, the options, the packages and CI are in [too
 | [`hd2ds_sabresquadron`](hd2ds_sabresquadron/README.md) | What only the dedicated server has; the rest of it is `src` |
 | [`tools`](tools/README.md) | Building, tests, debugging, the server launcher, model tools |
 | [`docs`](docs) | Documentation |
+| [`licenses`](licenses) | Licences of the [third-party code](#licences) in this repository |
 
 Paths under `_re/` in comments and documents are in [HD2_SabreSquadron](https://github.com/RellHaiser/HD2_SabreSquadron).
 
@@ -187,6 +188,26 @@ Paths under `_re/` in comments and documents are in [HD2_SabreSquadron](https://
   the network format as it is, so that original clients and servers can still join.
 - **The original's code,** and what matches it, belongs in
   [HD2_SabreSquadron](https://github.com/RellHaiser/HD2_SabreSquadron).
+- **Third-party code or libraries:** add them to [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), with their licence.
+
+## Licences
+
+OpenHD2 uses these projects, with thanks to their authors:
+
+| Project | Used for | Licence |
+|---|---|---|
+| [SDL 3](https://github.com/libsdl-org/SDL) | Graphics, window and input | zlib |
+| [OpenAL Soft](https://github.com/kcat/openal-soft) | Sound | LGPL 2 or later |
+| [FFmpeg](https://ffmpeg.org) | Video | LGPL 2.1 or later |
+| [libogg](https://github.com/xiph/ogg) and [libvorbis](https://github.com/xiph/vorbis) | Music | BSD 3-Clause |
+| [LZ4](https://github.com/lz4/lz4) | Compression in mod archives (`rw_data`, changed) | BSD 2-Clause |
+| [FidelityFX CAS](https://github.com/GPUOpen-Effects/FidelityFX-CAS) | Sharpening (changed) | MIT |
+| [DirectShow base classes](https://github.com/microsoft/Windows-classic-samples) | Video in the 32-bit Windows build (rewritten) | MIT |
+
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) has the details. Every package has it too, with the licence texts in its
+`licenses` folder. The source code of FFmpeg and OpenAL Soft is beside the packages, as `third-party-sources`.
+
+**Sharing a package:** keep `THIRD-PARTY-NOTICES.txt` and the `licenses` folder in it, and offer `third-party-sources` with it.
 
 ## Legal
 

@@ -126,3 +126,9 @@ this port: the original `rw_data.dll` reads type 2 as stored data, so archives p
 `--compression lz4` need the port's DLL. LZSS stays the default. `--compression lz4hc` writes
 the same LZ4 blocks with the high-compression search of the reference's `lz4hc.c`: smaller
 archives that pack slower but read just as fast, and need no further DLL support.
+
+## Third-party code
+
+The LZ4 decoder (`src/dta_lz4.cpp`) and `dta_pack.py`'s LZ4 and LZ4 HC compressors were written from the
+library of the official [LZ4 repository](https://github.com/lz4/lz4), copyright 2011-2020 Yann Collet, under the
+[BSD 2-Clause licence](../licenses/LZ4.txt). Whoever passes on `rw_data.dll` or `dta_pack.py` passes on that licence with it.
