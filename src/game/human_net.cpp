@@ -3,6 +3,7 @@
 #include "game/human.h"
 
 #include "game/actors_module.h"
+#include "game/human_controller.h"
 #include "game/human_internal.h"
 #include "game/human_movement.h"
 #include "game/items_module.h"
@@ -148,8 +149,14 @@ void C_Human::ReadState(C_BitStream *stream)
         m_controller->LowerWeapon();
     else
         m_controller->RaiseWeapon();
-    if (msg->ReadBits(1))
+    // Fix: the original only plays the two poses: the player who joins could not tie up the one, nor search the other.
+    if (msg->ReadBits(1)) {
         ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_WORK_ANIMATION, WORK_ANIMATION_SURRENDER));
-    if (msg->ReadBits(1))
+        if (m_controller->GetType() == HUMAN_CONTROLLER_REMOTE)
+            static_cast<C_RemoteController *>(m_controller)->SetSurrendered(true);
+    }
+    if (msg->ReadBits(1)) {
         ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_PLAY, WORK_ANIMATION_UNCONSCIOUS));
+        SetUnconscious(nullptr);
+    }
 }
