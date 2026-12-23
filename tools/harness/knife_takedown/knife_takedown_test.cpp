@@ -737,6 +737,14 @@ void TestAllows()
     CHECK(!with([](C_Human *) { Player()->m_interaction = HUMAN_COMMAND_HEAL; }));
     CHECK(!with([](C_Human *) { Player()->m_moveFlags = MOVE_LYING; }));
     CHECK(!with([](C_Human *) { g_player->m_stats[STAT_HEALTH] = 0; }));
+    // Not under its spawn protection.
+    const auto aliveFor = [&](int time) {
+        return with([=](C_Human *) {
+            g_mpSettings->spawnProtection = 5;
+            g_player->m_aliveTime = time;
+        });
+    };
+    CHECK(!aliveFor(4999) && aliveFor(5000));
     // Where, with the allowance: further, higher and more aside than the keys ask, but not at will.
     const auto at = [&](float x, float z, float y = 0.0f) {
         return with([=](C_Human *h) { h->m_position = {x, y, z, 0.0f}; });

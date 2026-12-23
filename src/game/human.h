@@ -617,6 +617,8 @@ public:
     void StartScriptedController();                     // 0x005af680
     void IssueCommand(const S_HumanCommand &command);   // 0x005a45b0
     bool HasOrder() const;                              // 0x005a45c0
+    // (Port) Since it came into play (ms): the network games' spawn protection.
+    int GetAliveTime() const { return m_aliveTime; }
     const S_vector &GetFacingDir() const;               // 0x005a80d0
     const S_vector &GetViewDir() const;                 // 0x005a80e0
     void SetFacingDir(const S_vector4 &dir);            // 0x005a84d0

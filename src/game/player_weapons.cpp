@@ -376,7 +376,7 @@ void C_PlayerController::Takedown(C_Human *victim)
     command.category = HUMAN_COMMAND_VEHICLE;
     command.type = HUMAN_COMMAND_BACKSTAB;
     command.param1 = victim->GetNetId();
-    command.param2 = 0;
+    command.param2 = 0;                                 // (the server says for all whether the victim crouches)
     m_human->IssueCommand(command);
     // (In co-op the server makes the noise the AI hears once it allows the takedown, and a listening host its sound.)
     if (IsLocalGame() || !IsServer())

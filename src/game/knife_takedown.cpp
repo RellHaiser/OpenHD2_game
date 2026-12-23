@@ -175,7 +175,9 @@ C_Human *FindVictim(const C_Human *attacker, const S_vector &aim)
 
 bool Allows(const C_Human *attacker, int victimId, int &low)
 {
-    if (!IsOn() || !CanAttack(attacker) || !IsKnife(attacker->GetHandsItem()))
+    // (Its own clock of the attacker's spawn protection: it runs ahead of the client's.)
+    if (!IsOn() || !CanAttack(attacker) || !IsKnife(attacker->GetHandsItem()) ||
+        attacker->GetAliveTime() < g_mpSettings->spawnProtection * 1000)
         return false;
     const C_Actor *actor = g_actorsModule.GetActorById(victimId);
     if (!actor || actor->GetType() != ACTOR_HUMAN)
