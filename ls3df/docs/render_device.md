@@ -442,8 +442,9 @@ not be a height it has). It goes from one random place to the next in `seconds` 
 that stays within `x` and `z`; meshes with the same `path` (0 when left out) and `seconds` lean together. The place depends on the
 driver's time alone, so it stops with the game and takes nothing from the game's random numbers. It is one matrix for the draw
 (`SwayMatrix`), so every backend has it, and each level of detail, a mirror's copy and a lightmapped mesh lean alike. Its bounds
-and its collision stay where they are: it is for a few centimetres. No file of the game uses the key. `test_sway` checks the key,
-that the lean keeps within its room and uses it, and that it has no jumps.
+and its collision stay where they are, and so does what a projector draws on it (a bullet hole): it is for a few centimetres. No
+file of the game uses the key. `test_sway` checks the key, that the lean keeps within its room and uses it, and that it has no
+jumps.
 
 **Level-of-detail fades** (`[Render] LodFades`, `LodFadeTime`: both backends). A mesh draws one level of detail,
 chosen by its distance (`I3D_object::SelectLevel`): level k up to `sqrt(lodDistance)` of its own, in the units the
