@@ -547,8 +547,8 @@ section). The export also tells a host that the DLL mounts the mods itself.
 #### `int dtaFindFiles(const char *beginning, const char *ending, dtaFindCallback callback, void *context)` (port only, ordinal 28)
 
 Calls `callback(fileName, archiveName, context)` for every file in the mounted archives whose name begins with
-`beginning` and ends with `ending` (both in any case, either can be empty), and returns their number. Files on disk are
-not listed. A name that several archives have comes once, with the archive `dtaOpen` takes it from (the archives marked
+`beginning` and ends with `ending` (both in any case, either can be empty), and returns their number (0 when one of the
+three is null). Files on disk are not listed. A name that several archives have comes once, with the archive `dtaOpen` takes it from (the archives marked
 `+` in `load_order.txt` first, then the search order); an archive's files come in its table's order, by hash.
 
 An archive's table has only a name's length and its last 16 characters, so those are compared with `ending` first, and

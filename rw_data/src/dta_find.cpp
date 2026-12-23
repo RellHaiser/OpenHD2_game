@@ -56,6 +56,8 @@ bool ReadName(const S_DtaArchiveTable &archive, const S_DtaFileEntry &entry, std
 extern "C" RW_DATA_API int RW_DATA_CALL dtaFindFiles(const char *beginning, const char *ending, dtaFindCallback callback,
                                                      void *context)
 {
+    if (!beginning || !ending || !callback)
+        return 0;
     std::string upperBeginning = beginning, upperEnding = ending;
     UpperCase(upperBeginning);
     UpperCase(upperEnding);

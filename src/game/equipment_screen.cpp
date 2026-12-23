@@ -1285,12 +1285,14 @@ S_LoadoutPreset *C_EquipmentMenu::MatchPreset(const S_LoadoutPreset &preset, boo
 
 void C_EquipmentMenu::SetupKits()
 {
+    m_storeKits = false;
     C_Campaign *campaign = g_gameProfile.m_campaign;
     const int current = campaign->GetCurrentIndex();
     S_MissionItems *record = m_missionItems.GetMissionRecord(campaign->GetMissionNumber(current));
     if (!record || campaign->GetKey(current).IsEmpty())
         return;
-    // (The checks read the definitions of the required items unchecked, and the screen is not left without them.)
+    // (The checks read the definitions of the required items unchecked, and the screen is not left without them. The
+    // record is this menu's own, made from the campaign's file for every equipment screen: C_MissionItems::Setup.)
     for (size_t i = record->required.size(); i-- > 0;) {
         std::pair<int, int> &item = record->required[i];
         const C_ItemDef *def = GetItemDef(item.first);

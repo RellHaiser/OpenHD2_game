@@ -407,6 +407,25 @@ void C_ItemsModule::LoadItemsTable()
     }
 }
 
+std::vector<bool> ReadItemTypes()
+{
+    std::vector<bool> types;
+    const int file = dtaOpen("Tables\\items.sav", 0);
+    if (file == DTA_INVALID_HANDLE)
+        return types;
+    std::vector<uint8_t> data(ITEMS_TABLE_SIZE);
+    const int size = dtaRead(file, data.data(), ITEMS_TABLE_SIZE);
+    dtaClose(file);
+    // (LoadItemsTable's steps.)
+    for (int at = 0; at + static_cast<int>(sizeof(int)) <= size && types.size() < MAX_ITEM_TYPES;) {
+        int present;
+        std::memcpy(&present, &data[static_cast<size_t>(at)], sizeof(int));
+        types.push_back(present != 0);
+        at += present ? ITEM_SLOT_SIZE : static_cast<int>(sizeof(int));
+    }
+    return types;
+}
+
 // ---------------------------------------------------------------------------
 // instances
 

@@ -13,6 +13,7 @@
 #include "common/ci_path.h"
 #include "common/crt.h"
 #include "common/os_files.h"
+#include "game/items_module.h"
 #include "game/profile.h"
 #include "game/text_box.h"
 #include "game/xml_node.h"
@@ -26,6 +27,7 @@ const char *const PACKS_LOG = "Campaigns\\campaigns.log";
 constexpr size_t MAX_FOLDER = 64, MAX_ID = 40, MAX_PATH_LENGTH = 200;
 constexpr int MAX_MISSIONS = 99;                        // (saved games' names: two digits)
 constexpr int MAX_ITEM_COUNT = 9999;
+constexpr long MAX_NUMBER = 999999;
 // The description's task list: its heading ("Mission Objectives:") and at most this many lines.
 constexpr int TEXT_OBJECTIVES = 4504, MAX_TASKS = 5;
 constexpr int CAMOUFLAGES = 2;
@@ -81,10 +83,11 @@ std::string ToGameText(const std::string &text)
                          g_gameProfile.IsLanguage("Hungarian") || g_gameProfile.IsLanguage("Slovak");
     std::string out;
     for (const unsigned char *p = reinterpret_cast<const unsigned char *>(text.c_str()); *p;) {
+        const bool single = *p < 0x80;
         const uint32_t code = ReadUtf8(p);
         // (The fonts have no typographic quotes and dashes.)
-        if (code < 0x80)
-            out += static_cast<char>(code);
+        if (code < 0x80)                                // (longer than it need be: no character, nor a NUL)
+            out += single ? static_cast<char>(code) : '?';
         else if (code == 0x2018 || code == 0x2019 || code == 0x201A)
             out += '\'';
         else if (code == 0x201C || code == 0x201D || code == 0x201E)
@@ -173,6 +176,10 @@ private:
     bool ReadMission(const C_XmlNode *node, S_PackMission &mission);
     bool ReadEquipment(const C_XmlNode *node, S_PackMission &mission);
     // An item and its count (`known`: the element's attributes). False: neither good, noted.
+    // A whole number from 0 on, and nothing after it; else `number` stays.
+    static bool ReadNumber(const char *text, int &number);
+    // An item that the game does not have (it is dropped when the equipment screen is built).
+    void NoteItem(int type);
     bool ReadItem(const C_XmlNode *node, const char *known, S_CampaignItem &item);
     void ReadKit(const C_XmlNode *node, S_PackMission &mission);
     void ReadNumberedTexts(const char *language);
@@ -184,20 +191,22 @@ private:
     std::string Text(const char *raw);
     std::string AttributeText(const C_XmlNode *node, const char *name);
     static bool IsSet(const C_XmlNode *node, const char *name);
+    enum E_FileKind { FILE_PICTURE, FILE_VIDEO };
     struct S_Folder {
         std::string name;
         std::string archive;                            // the archive it is in; empty: on the disk
     };
     // The folders of Campaigns, on the disk and in the archives.
     void FindFolders(std::vector<S_Folder> &folders);
-    // A picture or video: the pack's own (with its folder) if there is one, else the game's.
-    C_str File(const C_XmlNode *node, const char *name);
+    // A picture or video: the pack's own (with its folder) if there is one, else the game's; none there: noted.
+    C_str File(const C_XmlNode *node, const char *name, E_FileKind kind);
     // A new text of the game's.
     int AddText(const std::string &text);
 
     S_CampaignPack *m_pack = nullptr;
     std::string m_folder;
     std::string m_log;
+    std::vector<bool> m_itemTypes;                      // (empty: not known)
     int m_nextText = FIRST_PACK_TEXT;
     int m_missions = 0;
 };
@@ -235,7 +244,7 @@ bool C_PacksReader::IsSet(const C_XmlNode *node, const char *name)
     return value && std::atoi(value) != 0;
 }
 
-C_str C_PacksReader::File(const C_XmlNode *node, const char *name)
+C_str C_PacksReader::File(const C_XmlNode *node, const char *name, [[maybe_unused]] E_FileKind kind)
 {
     const char *value = node->GetAttribute(name);
     if (!value || !*value)
@@ -248,7 +257,20 @@ C_str C_PacksReader::File(const C_XmlNode *node, const char *name)
         Note(std::string(name) + "=\"" + file + "\" is not a file name for a pack.");
         return C_str();
     }
-    return FileInGame(own.c_str()) ? C_str(own.c_str()) : C_str(file.c_str());
+    if (FileInGame(own.c_str()))
+        return C_str(own.c_str());
+#ifndef HD2_DEDICATED   // (the server shows none, and may not have them)
+    // The game's own, where the texture cache and C_VideoState::OpenStream look.
+    std::vector<const char *> directories = {"Maps\\", "Maps_C\\", "Maps_U\\", ""};
+    if (kind == FILE_VIDEO)
+        directories = {file.find('\\') == std::string::npos ? "GameMovie\\" : ""};
+    const bool credits = kind == FILE_VIDEO && file.compare(0, 7, "credits") == 0;   // (a text that rolls, no video)
+    if (!credits && std::none_of(directories.begin(), directories.end(), [&file](const char *directory) {
+            return FileInGame((directory + file).c_str());
+        }))
+        Note(std::string(name) + "=\"" + file + "\" is neither in the campaign's folder nor among the game's files.");
+#endif
+    return C_str(file.c_str());
 }
 
 void C_PacksReader::CheckAttributes(const C_XmlNode *node, const char *known)
@@ -283,16 +305,37 @@ void C_PacksReader::ReadNumberedTexts(const char *language)
     }
 }
 
+bool C_PacksReader::ReadNumber(const char *text, int &number)
+{
+    if (!text)
+        return false;
+    char *end = nullptr;
+    const long value = std::strtol(text, &end, 10);
+    if (end == text || *end || value < 0 || value > MAX_NUMBER)
+        return false;
+    number = static_cast<int>(value);
+    return true;
+}
+
+void C_PacksReader::NoteItem(int type)
+{
+    if (!m_itemTypes.empty() && (static_cast<size_t>(type) >= m_itemTypes.size() || !m_itemTypes[static_cast<size_t>(type)]))
+        Note("the game has no item " + std::to_string(type) + ".");
+}
+
 bool C_PacksReader::ReadItem(const C_XmlNode *node, const char *known, S_CampaignItem &item)
 {
     CheckAttributes(node, known);
     const char *id = node->GetAttribute("item_id"), *count = node->GetAttribute("item_num");
-    item.itemId = id ? std::atoi(id) : -1;
-    item.count = count ? std::atoi(count) : 1;
+    item.itemId = -1;
+    item.count = 1;
     item.ammo = -1;
     item.ammunition = node->IsNamed("AMMO");
-    if (id && std::isdigit(static_cast<unsigned char>(*id)) && item.count >= 1 && item.count <= MAX_ITEM_COUNT)
+    if (ReadNumber(id, item.itemId) && (!count || ReadNumber(count, item.count)) && item.count >= 1 &&
+        item.count <= MAX_ITEM_COUNT) {
+        NoteItem(item.itemId);
         return true;
+    }
     Note(std::string("an ") + node->GetName().c_str() + " without a good item_id and item_num is left out.");
     return false;
 }
@@ -305,8 +348,8 @@ void C_PacksReader::ReadKit(const C_XmlNode *node, S_PackMission &mission)
         const char *value = node->GetAttribute(name);
         if (!value)
             return;
-        if (std::isdigit(static_cast<unsigned char>(*value)))
-            type = std::atoi(value);
+        if (ReadNumber(value, type))
+            NoteItem(type);
         else
             Note(std::string("KIT ") + name + "=\"" + value + "\" is not an item's number.");
     };
@@ -382,9 +425,9 @@ bool C_PacksReader::ReadMission(const C_XmlNode *node, S_PackMission &mission)
     std::string title = AttributeText(node, "title");
     if (title.empty())
         title = name;
-    mission.image = File(node, "image");
-    mission.briefing = File(node, "briefing");
-    mission.movie = File(node, "movie");
+    mission.image = File(node, "image", FILE_PICTURE);
+    mission.briefing = File(node, "briefing", FILE_VIDEO);
+    mission.movie = File(node, "movie", FILE_VIDEO);
     mission.changeSquad = IsSet(node, "squad");
     mission.solo = IsSet(node, "solo");
     mission.hidden = IsSet(node, "hidden");
@@ -449,8 +492,8 @@ bool C_PacksReader::ReadOperation(const C_XmlNode *node, S_CampaignPack &pack)
     S_PackOperation operation;
     const std::string name = AttributeText(node, "name");
     operation.name = name.empty() ? pack.name : AddText(name);
-    operation.intro = File(node, "intro");
-    operation.endImage = File(node, "end_image");
+    operation.intro = File(node, "intro", FILE_VIDEO);
+    operation.endImage = File(node, "end_image", FILE_PICTURE);
     operation.end = !operation.endImage.IsEmpty();
     for (int i = 0; i < node->NumChildren(); ++i) {
         const C_XmlNode *child = node->GetChild(i);
@@ -534,8 +577,8 @@ bool C_PacksReader::ReadPack(S_CampaignPack &pack)
     if (name.empty())
         return Fail("CAMPAIGN has no name.");
     pack.name = AddText(name);
-    pack.image = File(&root, "image");
-    pack.outro = File(&root, "outro");
+    pack.image = File(&root, "image", FILE_PICTURE);
+    pack.outro = File(&root, "outro", FILE_VIDEO);
     for (int i = 0; i < root.NumChildren(); ++i) {
         const C_XmlNode *child = root.GetChild(i);
         if (child->IsNamed("TEXT")) {
@@ -602,8 +645,11 @@ void C_PacksReader::Read(std::vector<std::unique_ptr<S_CampaignPack>> &packs)
 {
     std::vector<S_Folder> folders;
     FindFolders(folders);
-    if (folders.empty() && m_log.empty())
+    if (folders.empty() && m_log.empty()) {
+        DeleteFileAt(PACKS_LOG);                        // (of an earlier start)
         return;
+    }
+    m_itemTypes = ReadItemTypes();
     for (const auto &[folder, archive] : folders) {
         m_folder = folder;
         m_missions = 0;

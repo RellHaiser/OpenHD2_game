@@ -11,7 +11,8 @@ missions\my_raid1\...                     its missions, where the game has all o
 ```
 
 The folders are read when the game starts. `Campaigns\campaigns.log` says what was loaded and what was wrong with the
-rest; a folder with a fault is left out, the others still load.
+rest; a folder with a fault is left out, the others still load. It also names pictures and videos that are neither in the
+folder nor among the game's, and items that the game does not have: the campaign is loaded without them.
 
 Two examples on Sabre Squadron's own maps are in [examples/Campaigns](examples/Campaigns): copy the folder `Campaigns`
 into the game's folder.
@@ -173,7 +174,8 @@ menu's background with the photo on it, at about 12, 100 to 438, 370. Take one o
 
 - UTF-8, or the game's code page. The game's fonts have the letters of Western Europe; the Czech, Polish, Slovak and
   Hungarian ones those of Central Europe. A letter they have not becomes `?`.
-- `&quot;` `&amp;` `&lt;` `&gt;` for `"` `&` `<` `>`. A tag has at most 255 characters, a `TEXT` 4095.
+- `&quot;` `&amp;` `&lt;` `&gt;` for `"` `&` `<` `>`; no numbered ones (`&#228;`): write the letter itself. A tag has at
+  most 255 characters, a `TEXT` 4095.
 - Line breaks count as spaces.
 - No `$` in a mission's `name`: the main menu's line about the last saved game breaks there.
 - **Other languages, and texts for scripts:** `text\english.txt`, `text\german.txt` ... in the campaign's folder, named as the

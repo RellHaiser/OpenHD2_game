@@ -279,6 +279,9 @@ int main(int argc, char **argv)
           "a part of a name to begin with");
     Check(Find("", "\\One\\campaign.xml") == "Other\\One\\campaign.xml<a_mod.dta|Packs\\One\\campaign.xml<a_mod.dta|",
           "an ending as long as the table's names");
+    Check(g_api.findFiles(nullptr, "", AddFound, nullptr) == 0 && g_api.findFiles("", nullptr, AddFound, nullptr) == 0 &&
+              g_api.findFiles("", "", nullptr, nullptr) == 0,
+          "a null argument finds nothing");
     Check(Find("", "packs\\one\\campaign.xml") == "Packs\\One\\campaign.xml<a_mod.dta|", "a longer ending");
     Check(Find("", "a.txt") == "a.txt<a_mod.dta|", "a whole short name");
     Check(Find("a", ".txt") == "a.txt<a_mod.dta|" && Find("a.t", ".txt") == "", "the two parts do not overlap");

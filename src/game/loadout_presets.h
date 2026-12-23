@@ -124,7 +124,12 @@ public:
     bool Load();                                        // 0x0067e650
 
     S_MissionItems *GetRecord(int index) const { return m_records[index]; }
-    int GetFirstRecord(int campaign, int operation) const { return m_first[operation + campaign * CAMPAIGN_STRIDE]; }
+    // (-1: none, as past the array.)
+    int GetFirstRecord(int campaign, int operation) const
+    {
+        const int index = operation + campaign * CAMPAIGN_STRIDE;
+        return index >= 0 && index < MAX_OPERATIONS ? m_first[index] : -1;
+    }
     // The current campaign's record of a mission (its number; none past the records, a custom campaign's an empty one).
     S_MissionItems *GetMissionRecord(int mission) const;   // 0x0067e620
 
