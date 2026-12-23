@@ -37,6 +37,7 @@ enum : uint8_t {
 // The texts.
 enum : int {
     TEXT_DEAD_ENEMY = 0x1BF7,                           // the crosshair on a dead enemy (single player)
+    TEXT_ACTION_BACKSTAB = 0x1BA5,                      // "Silent Kill" (its progress bar's)
 };
 
 // A frame's x / y moved (the others kept).
@@ -370,13 +371,18 @@ bool C_Crosshair::Init(I3D_scene *scene)
     }
     // The target's name, doubled, on "cross_name" (or the cross).
     m_name = new C_TextBox();
+    m_takedown = new C_TextBox();
+    m_takedownShown = false;
     if (I3D_frame *nameFrame = m_frame->FindChildFrame("cross_name", FRAME_MASK_VISUAL)) {
         nameFrame->SetScale(S_vector(2.0f, 2.0f, 2.0f));
         m_name->AttachTo(scene, nameFrame);
+        m_takedown->AttachTo(scene, nameFrame);
         nameFrame->SetOn(false);
     } else {
         m_name->AttachTo(scene, m_frame);
+        m_takedown->AttachTo(scene, m_frame);
     }
+    m_takedown->AddTextId(TEXT_ACTION_BACKSTAB, STYLE_CROSSHAIR_NAME);
     m_spread = 0.0f;
     m_frame->Update();
     Show(true);
@@ -390,6 +396,8 @@ bool C_Crosshair::Init(I3D_scene *scene)
 void C_Crosshair::Done()
 {
     delete m_name;
+    delete m_takedown;
+    m_takedown = nullptr;
 }
 
 void C_Crosshair::Show(bool show)
@@ -583,7 +591,9 @@ void C_Crosshair::Update(int timeDelta)
 
 void C_Crosshair::Render()
 {
-    if (m_target)
+    if (m_takedownShown && m_shown)
+        m_takedown->Render();
+    else if (m_target)
         m_name->Render();
 }
 

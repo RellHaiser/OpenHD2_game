@@ -134,10 +134,7 @@ bool C_game::Start(void *arg)                       // 0x00698c80 (DS 0x006d99e0
     if (m_state == GAME_STATE_STARTING)
         return false;
     const int campaign = g_campaign->GetCurrentIndex();
-    if (campaign == 0)
-        m_campaignMissionNumber = g_campaign->GetMissionNumber(0);
-    else
-        m_campaignMissionNumber = g_campaign->CountMissions(0) + g_campaign->GetMissionNumber(campaign);
+    m_campaignMissionNumber = g_campaign->GetFirstMissionIndex(campaign) + g_campaign->GetMissionNumber(campaign);
     m_uniformDisguise = true;
     m_noTeamDamage = false;
     m_tacticalMode = true;

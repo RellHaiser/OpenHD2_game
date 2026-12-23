@@ -8,6 +8,7 @@
 #include "common/c_str.h"
 #include "game/actor.h"
 #include "game/actors_module.h"
+#include "game/carry_bodies.h"
 #include "game/controller_messages.h"
 #include "game/game.h"
 #include "game/game_internal.h"
@@ -419,7 +420,7 @@ void C_RollMenu::BuildActions()
             break;
         case ACTOR_HUMAN: {
             auto *human = static_cast<C_Human *>(target);
-            // Picking up a body: crouched, not busy, not in the water (asked only for a body, as the original does).
+            // Picking up a body: standing, not busy, not in the water (asked only for a body, as the original does).
             auto canPickUp = [selected, human]() {
                 return !selected->IsBodyWorkState5() && (selected->GetStanceFlags() & 4) && !human->IsInWater();
             };
@@ -430,9 +431,13 @@ void C_RollMenu::BuildActions()
                                       !human->GetCarried();
                     SetEntry(0, 0x1B7A, heal ? HUMAN_COMMAND_HEAL : ROLL_DISABLED);
                 } else if (g_gameProfile.IsCooperativeGame()) {
-                    if (human->IsUnconscious() || human->IsDead())
+                    if (human->IsUnconscious() || human->IsDead()) {
                         SetEntry(0, 0x1B72, ROLL_INVENTORY);
-                    else if (human->GetRole() == HUMAN_ROLE_ENEMY && human->IsSurrendered())
+                        // (Port: his body, as below.)
+                        if (human->IsDead() && human->GetRole() == HUMAN_ROLE_ENEMY && carry_bodies::IsOn())
+                            SetEntry(1, 0x1B71,
+                                     canPickUp() && carry_bodies::CanBeCarried(human) ? ROLL_PICK_UP : ROLL_DISABLED);
+                    } else if (human->GetRole() == HUMAN_ROLE_ENEMY && human->IsSurrendered())
                         SetEntry(0, 0x1B7E, HUMAN_COMMAND_TIE_UP);
                 }
                 break;

@@ -38,6 +38,7 @@ enum : uint16_t {
     CHUNK_PROFILE_PLAYER = 0x3F0,
     CHUNK_PROFILE_PLAY_MODE = 0x3F1,
     CHUNK_PROFILE_HUD = 0x3F2,
+    CHUNK_PROFILE_CAMPAIGN_KEY = 0x4B0,                 // (Port) a custom campaign's key, the first (others skip it)
     CHUNK_PLAY_MODE = 0x225C,
 };
 
@@ -285,6 +286,17 @@ C_str C_GameProfile::GetSaveFileName(int a, int b)      // 0x006b7a00
     if (m_playMode->singleMission != 0)
         return C_str();
     C_str name = GetProfileDirectory();
+    const C_str key = m_campaign->GetKey(a);
+    if (!key.IsEmpty()) {
+        const char *prefix = m_playMode->mode == PLAY_MODE_CAMPAIGN    ? "CAM"
+                             : m_playMode->mode == PLAY_MODE_LONE_WOLF ? "LOW"
+                             : m_playMode->mode == PLAY_MODE_CARNAGE   ? "CAR"
+                                                                       : nullptr;
+        if (!prefix)
+            return C_str();
+        name += C_fstr("%s_%s_%02d.sav", prefix, key.c_str(), b);
+        return name;
+    }
     switch (m_playMode->mode) {
     case PLAY_MODE_CAMPAIGN:
         name += C_fstr("CAM_%02d%02d.sav", a, b);
@@ -304,27 +316,76 @@ C_str C_GameProfile::GetQuickSaveFileName()             // 0x006b7d20
 {
     C_str name = GetProfileDirectory();
     const S_PlayMode &mode = *m_playMode;
+    // (A custom campaign's key between the mode and "quick".)
+    const C_str key = m_campaign->GetKey(m_campaign->GetCurrentIndex());
+    const C_str quick = key.IsEmpty() ? C_str("_quick.sav") : C_str(C_fstr("_%s_quick.sav", key.c_str()));
     if (mode.singleMission == 0) {
         switch (mode.mode) {
-        case PLAY_MODE_CAMPAIGN: name += "CAM_quick.sav"; return name;
-        case PLAY_MODE_LONE_WOLF: name += "LOW_quick.sav"; return name;
-        case PLAY_MODE_CARNAGE: name += "CAR_quick.sav"; return name;
+        case PLAY_MODE_CAMPAIGN: name += "CAM"; break;
+        case PLAY_MODE_LONE_WOLF: name += "LOW"; break;
+        case PLAY_MODE_CARNAGE: name += "CAR"; break;
         default: return C_str();
         }
+        name += quick;
+        return name;
     }
     if (mode.singleMission == 1) {
-        if (mode.mode == 0) {
-            name += "SMCAM_quick.sav";
-            return name;
-        }
-        if (mode.mode == PLAY_MODE_CARNAGE) {
-            name += "SMCAR_quick.sav";
-            return name;
-        }
-        return C_str();
+        if (mode.mode != 0 && mode.mode != PLAY_MODE_CARNAGE)
+            return C_str();
+        name += mode.mode == 0 ? "SMCAM" : "SMCAR";
+        name += quick;
+        return name;
     }
     // (Other values: the directory alone.)
     return name;
+}
+
+bool C_GameProfile::FindSavedCampaign(const C_str &fileName, int *campaign)
+{
+    *campaign = -1;
+    C_chunk chunk;
+    if (!chunk.Open(fileName, false))
+        return true;
+    // The profile's chunk: the file's, or in a quick save's the one after the mission's number.
+    // (A damaged file: a chunk smaller than its header would be read again and again.)
+    uint16_t id = 0xFFFF;
+    if (!chunk.Descend(id))
+        return true;
+    while (id != CHUNK_PROFILE) {
+        if (chunk.RemainingSize() <= 0 || !chunk.Descend(id) || chunk.RemainingSize() < 0)
+            return true;
+        if (id != CHUNK_PROFILE)
+            chunk.Ascend();
+    }
+    while (chunk.RemainingSize() > 0) {
+        if (!chunk.Descend(id) || chunk.RemainingSize() < 0)
+            return true;
+        if (id == CHUNK_PROFILE_CAMPAIGN_KEY) {
+            char key[256];
+            chunk.ReadString(key, sizeof(key));
+            *campaign = m_campaign->FindKey(key);
+            return *campaign != -1;
+        }
+        if (id == CHUNK_PROFILE_CAMPAIGN) {
+            const int saved = C_Campaign::ReadSavedIndex(chunk);
+            if (saved >= 0 && saved < m_campaign->GetCount() && m_campaign->GetKey(saved).IsEmpty())
+                *campaign = saved;
+            return true;
+        }
+        chunk.Ascend();
+    }
+    return true;
+}
+
+bool C_GameProfile::SelectSavedCampaign(const C_str &fileName)
+{
+    int campaign;
+    if (!FindSavedCampaign(fileName, &campaign))
+        return false;
+    // Fix: the original read the diary into that of the campaign played before (Sabre Squadron's after the start).
+    if (campaign != -1)
+        m_campaign->SetCurrentIndex(campaign);
+    return true;
 }
 
 C_str C_GameProfile::GetLastSavePath()                  // 0x006b8050
@@ -342,6 +403,9 @@ void C_GameProfile::SetLastSave(const C_str &name)      // 0x006b79f0
 bool C_GameProfile::SaveGame(C_chunk &chunk)            // 0x006b6d70
 {
     bool ok = true;
+    const C_str key = m_campaign->GetKey(m_campaign->GetCurrentIndex());
+    if (!key.IsEmpty())
+        chunk.WriteStringChunk(CHUNK_PROFILE_CAMPAIGN_KEY, key.c_str());
     chunk.Begin(CHUNK_PROFILE_PLAYER);
     ok &= m_player->SaveGame(chunk);
     chunk.Ascend();

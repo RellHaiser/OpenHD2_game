@@ -7,9 +7,11 @@
 #include "game/controls.h"
 #include "game/cursor.h"
 #include "game/game.h"
+#include "game/game_texts.h"
 #include "game/items_module.h"
 #include "game/key_bindings.h"
 #include "game/menu_state.h"
+#include "game/port_texts.h"
 #include "game/profile.h"
 #include "game/screen.h"
 #include "ls3d/i3d.h"
@@ -22,10 +24,10 @@
 #include "common/os_files.h"
 #include "common/settings_store.h"
 #include "game/camera_module.h"
-#include "game/game_texts.h"
+#include "game/game_app.h"
+#include "game/human_internal.h"
 #include "game/improved_options.h"
 #include "game/settings_keys.h"
-#include "game/port_texts.h"
 #include "game/setup_settings.h"
 #if LS3D_POSIX && !defined(_WIN32)
 #include <dlfcn.h>
@@ -37,6 +39,15 @@
 #include <cstdlib>
 #include <string>
 #endif
+
+C_str PortText(int id, const char *english)
+{
+    if (g_texts.Has(id))
+        return g_texts.Get(id);
+    if (const char *translated = port_texts::Find(id, g_gameProfile.GetLanguage().c_str()))
+        return C_str(translated);
+    return C_str(english);
+}
 
 namespace {
 
@@ -794,6 +805,9 @@ const S_PortLabel PORT_LABELS[] = {
     {"Mouse", "ZoomMatched", 24073, "MOUSE SPEED FOLLOWS ZOOM"},
     {"Fixes", "Simulation", 24074, "SIMULATION FIXES"},
     {"Game", "Language", 24075, "LANGUAGE"},
+    {"Game", "KnifeTakedown", 24096, "KNIFE TAKEDOWNS"},
+    {"Game", "TakedownCue", 24097, "TAKEDOWN CUE"},
+    {"Game", "CarryBodies", 24098, "CARRY BODIES IN CO-OP"},
     {"Graphics", "TrilinearFiltering", 24077, "TRILINEAR FILTERING"},
     {"Graphics", "TrueColorTextures", 24078, "32-BIT IMAGE TEXTURES"},
     {"Graphics", "TrueColorLightmaps", 24079, "32-BIT LIGHTMAPS"},
@@ -880,16 +894,6 @@ void ScaleUp(I3D_frame *frame, float factor)
     *parts[UpAxis(frame)] *= factor;
     frame->SetScale(scale);
     frame->Update();
-}
-
-C_str PortText(int id, const char *english)
-{
-    // The language's text files first (a translation of one's own), then the port's translations, then English.
-    if (g_texts.Has(id))
-        return g_texts.Get(id);
-    if (const char *translated = port_texts::Find(id, g_gameProfile.GetLanguage().c_str()))
-        return C_str(translated);
-    return C_str(english);
 }
 
 // A game text in capitals, as the menus' rows: the letters of Windows-1252 and 1250 too (the game's texts' code pages;
@@ -1429,8 +1433,8 @@ void C_OptionsHandler::BuildPageRows(S_ScreenDesc *desc, const S_PortTemplates &
                 {"Sound/WallMuffling", "Sound/RoomReverb", "Sound/Disabled"}, t, false);
     AddPageRows(desc, 0x800000, "keysscreen", CONTROLS_ROWS, "PC", {"scrollbar", "text_minimal normal maximal"},
                 {"Mouse/SensitivityPercent", "Mouse/FullTurns", "Mouse/ZoomMatched"}, t, false);
-    AddPageRows(desc, 0xA00000, "gameoptions", GAME_ROWS, "PO", {"subtitles", "parental lock"}, {"Fixes/Simulation"}, t,
-                true);
+    AddPageRows(desc, 0xA00000, "gameoptions", GAME_ROWS, "PO", {"subtitles", "parental lock"},
+                {"Fixes/Simulation", "Game/KnifeTakedown", "Game/TakedownCue", "Game/CarryBodies"}, t, true);
 }
 
 void C_OptionsHandler::AddSliderBoxes(S_ScreenDesc *desc, const S_PortTemplates &t)
@@ -1969,6 +1973,9 @@ bool C_OptionsHandler::SavePortRows()
     if (!live)
         return restart;
     improved::Reload();
+    // The players of a co-op game are told the host's options with the rules.
+    if (GetGame() && IsServer() && !IsLocalGame())
+        GetGameApp()->SendGameMessage(0x12, 0, 0, 0, false);
     // In a mission: the view's angles set again (the camera takes the options only when one is set: a change of
     // view, the sights).
     if (GetGame()) {

@@ -30,10 +30,13 @@ public:
     int Find(int id) const;                             // 0x006e5330
     // Text `id`; "__undefined index <id> in all_txt __" if there is none.
     C_str Get(int id) const;                            // 0x006e5380
-    bool Has(int id) const { return Find(id) != -1; }   // 0x006e53e0
+    bool Has(int id) const { return Find(id) != -1 || (m_more && m_more->Has(id)); }   // 0x006e53e0
     // A text added in its id's place (-1, one already there: false, nothing added).
     bool Add(int id, const char *text, bool unknown8);  // 0x006e5430
     const std::vector<S_GameText> &GetTexts() const { return m_texts; }
+    // Where Get and Has look for an id this table has not: the campaign played's own texts (null: nowhere; not the
+    // original's).
+    void SetMoreTexts(const C_GameTexts *texts) { m_more = texts; }
 
 private:
     // The lines (between the line breaks; an empty one ends it), each parsed.
@@ -42,6 +45,7 @@ private:
     void ParseLine(const char *line);                   // 0x006e5610
 
     std::vector<S_GameText> m_texts;                    // +0x04 sorted by id
+    const C_GameTexts *m_more = nullptr;
 };
 
 extern C_GameTexts g_texts;                             // 0x008c1368

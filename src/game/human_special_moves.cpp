@@ -1132,7 +1132,13 @@ bool C_HumanSpecialMoves::Die(S_HumanAnimState *next)
     }
     m_animPlayer->PlayAnimation("", 1, 1, 0);
     movement->m_mixer.UpdateStages(100, 100, false, nullptr);
-    if (movement->m_unknownA30 == 0 || movement->m_unknownA30 == MOVE_NO_TIME) {
+    if (movement->m_unknownA30 == 0) {
+        // Fix: killed while picking up a body, which is not held yet: it stays there (the original unlinks it from the
+        // scene and releases it twice).
+        equipment->ForgetBody();
+        movement->m_unknownA30 = MOVE_NO_TIME;
+    }
+    if (movement->m_unknownA30 == MOVE_NO_TIME) {
         equipment->SetFlashlight(false);
         equipment->OnAnimationEvent(10);
     } else {
@@ -1140,6 +1146,9 @@ bool C_HumanSpecialMoves::Die(S_HumanAnimState *next)
         I3D_frame *body = equipment->GetModel(9);
         movement->OnDropBody(body && body->GetData() ? static_cast<C_Human *>(body->GetData()->actor) : nullptr);
     }
+    // (Port: the dead of a network game come back; somebody else may take the body before.)
+    if (!IsLocalGame())
+        m_owner->ClearCarried();
     movement->m_unknown9D0.x = -10000.0f;
     // The death animation's set for the weapon pose.
     I3D_animation_set *deathAnim = nullptr;

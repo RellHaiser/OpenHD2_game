@@ -6,6 +6,7 @@
 
 #include "common/c_str.h"
 #include "game/campaign.h"
+#include "game/campaign_pack.h"
 #include "game/profile.h"
 #include "ls3d/rw_data.h"
 
@@ -234,26 +235,51 @@ int S_MissionItems::GetRequiredCount(int type) const
 
 S_MissionItems *C_MissionItems::GetMissionRecord(int mission) const
 {
+    if (!m_packRecords.empty())
+        return mission >= 0 && static_cast<std::size_t>(mission) < m_packRecords.size()
+                   ? const_cast<S_MissionItems *>(&m_packRecords[static_cast<std::size_t>(mission)])
+                   : nullptr;
     const int index = mission + m_campaign * CAMPAIGN_STRIDE;
-    // (Fix: a negative index none; the original read before the records.)
-    return index >= 0 && index < MAX_RECORDS ? m_records[index] : nullptr;
+    // (Fix: a negative index none; the original read before the records. Nor one of the next campaign's.)
+    S_MissionItems *record = mission < CAMPAIGN_STRIDE && index >= 0 && index < MAX_RECORDS ? m_records[index] : nullptr;
+    return record || !m_custom || mission < 0 ? record : &m_none;
 }
 
 void C_MissionItems::Setup()
 {
     C_Campaign *campaign = g_gameProfile.m_campaign;
     m_campaign = campaign->GetCurrentIndex();
+    m_custom = !campaign->GetKey(m_campaign).IsEmpty();
+    // A folder's campaign has its missions' items in its own file, not in the rows of its place among the campaigns.
+    m_packRecords.clear();
+    if (const S_CampaignPack *pack = campaign->GetPack(m_campaign)) {
+        for (const S_PackOperation &source : pack->operations) {
+            for (const S_PackMission &mission : source.missions) {
+                m_packRecords.emplace_back();
+                m_packRecords.back().required = mission.required;
+            }
+        }
+        return;
+    }
     const int operations = campaign->CountOperations(m_campaign);
-    int index = m_campaign * CAMPAIGN_STRIDE;
+    const int first = m_campaign * CAMPAIGN_STRIDE;
+    // Fix: the original wrote past the operations and the records from the third campaign on. What does not fit has no
+    // record (nothing required, no automatic equipping).
+    const int end = std::min(first + CAMPAIGN_STRIDE, MAX_RECORDS);
+    const auto setFirst = [this, first](int operation, int index) {
+        if (first + operation < MAX_OPERATIONS)
+            m_first[first + operation] = index;
+    };
+    int index = first;
     int operation = 0;
     for (; operation < operations; ++operation) {
-        m_first[operation + m_campaign * CAMPAIGN_STRIDE] = index;
+        setFirst(operation, index);
         const int missions = campaign->CountOperationMissions(m_campaign, operation);
         // (A record already there is replaced, not deleted: leaked, as the original.)
-        for (int i = 0; i < missions; ++i)
+        for (int i = 0; i < missions && index < end; ++i)
             m_records[index++] = new S_MissionItems();
     }
-    m_first[operation + m_campaign * CAMPAIGN_STRIDE] = index;
+    setFirst(operation, index);
     Load();
 }
 

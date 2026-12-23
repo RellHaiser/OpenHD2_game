@@ -243,6 +243,31 @@ bool SightsTilt()
 #endif
 }
 
+bool KnifeTakedown()
+{
+    static bool on;
+    static unsigned seen;
+    return Cached(on, seen, [] { return ReadOption("Game", "KnifeTakedown", 0) != 0; });
+}
+
+bool TakedownCue()
+{
+#ifdef HD2_DEDICATED
+    return false;
+#else
+    static bool on;
+    static unsigned seen;
+    return Cached(on, seen, [] { return ReadOption("Game", "TakedownCue", 1) != 0; });
+#endif
+}
+
+bool CarryBodies()
+{
+    static bool on;
+    static unsigned seen;
+    return Cached(on, seen, [] { return ReadOption("Game", "CarryBodies", 0) != 0; });
+}
+
 bool MenuBars()
 {
 #ifdef HD2_DEDICATED

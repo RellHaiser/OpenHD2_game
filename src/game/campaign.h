@@ -121,6 +121,7 @@ public:
     // 5 after each mission, 6 at the end of an operation (Sabre Squadron).
     enum : int {
         KIND_EQUIPMENT = 3,                             // the squad's equipment: m_items
+        KIND_EQUIPMENT_CHANGE = 4,                      // the same with what the squad brought back
     };
 
     C_CampaignScreen() : C_CampaignNode(CAMPAIGN_NODE_SCREEN) {}
@@ -177,6 +178,8 @@ struct S_MissionObjective : public C_CampaignNode {
     bool rewarded = false;                              // +0x15 completed once: the experience was given
 
 protected:
+    friend class C_Campaign;
+
     explicit S_MissionObjective(E_CampaignNodeType type) : C_CampaignNode(type) {}
 };
 
@@ -238,6 +241,9 @@ protected:
 
 // A campaign file's root (vtable 0x00815b60, type 1; 0x24 bytes): the operations, videos and
 // screens of the campaign.
+struct S_CampaignPack;
+struct S_PackMission;
+
 class C_CampaignRoot : public C_CampaignContainer {
 public:
     C_CampaignRoot() : C_CampaignContainer(CAMPAIGN_NODE_ROOT) {}
@@ -247,6 +253,14 @@ public:
     bool Save(C_chunk &chunk) override;                 // 0x006be590
     bool LoadProgress(C_chunk &chunk) override;         // 0x006bfc90
     bool SaveProgress(C_chunk &chunk) override;         // 0x006bfb30 (DS 0x00705150)
+
+private:
+    friend class C_Campaign;
+
+    // What the campaign is known by outside the game's run (C_Campaign::GetKey; not the original's).
+    C_str m_key;
+    // The folder it was read from (null: a .gdt file; not the original's).
+    const S_CampaignPack *m_pack = nullptr;
 };
 
 // An operation (vtable 0x00815b94, type 2; 0x28 bytes): its missions, videos and screens.
@@ -263,6 +277,8 @@ public:
     const C_str &GetName() const { return m_name; }
 
 private:
+    friend class C_Campaign;
+
     C_str m_name;                                       // +0x24
 };
 
@@ -377,6 +393,8 @@ class C_Campaign final {
 public:
     // The version the .gdt files must have to load completely (else their definitions).
     static constexpr int VERSION = 2;
+    // The game's own campaigns (H&D2, Sabre Squadron): the first files.
+    static constexpr int STOCK_COUNT = 2;
 
     C_Campaign() = default;                             // (inline in C_GameProfile's constructor)
     ~C_Campaign();                                      // 0x006b6420
@@ -387,7 +405,11 @@ public:
     virtual bool LoadGame(C_chunk &chunk);              // 0x00 0x006bff30
     virtual bool SaveGame(C_chunk &chunk);              // 0x04 0x006c02f0
 
-    // GameData\Gamedata%02d.gdt, from 00 on until one does not open.
+    // The index of the campaign played in a saved game's campaign part (-1: none; the chunk is read on).
+    static int ReadSavedIndex(C_chunk &chunk);
+
+    // GameData\Gamedata%02d.gdt, from 00 on until one does not open; then the folders' (game/campaign_pack.h; not
+    // on the server).
     bool LoadFiles();                                   // 0x006bb860
     // Deletes the campaigns.
     void Clear();                                       // 0x006b8c60
@@ -412,14 +434,35 @@ public:
 
     // --- queries (the menus') -------------------------------------------------------------
     int GetCurrentIndex() const { return m_current; }   // +0xE8 the campaign played
-    void SetCurrentIndex(int index) { m_current = index; }
+    void SetCurrentIndex(int index);
     int GetCount() const { return static_cast<int>(m_campaigns.size()); }
+    // A custom campaign's key: small letters and digits, in its saved games, their names and the player's progress (its
+    // index changes with the campaigns installed). Empty: one of the game's own, known by its index, or none.
+    C_str GetKey(int campaign) const;
+    // The folder a campaign was read from: its name, picture, modes ... (null: one of the .gdt files').
+    const S_CampaignPack *GetPack(int campaign) const;
+    // A mission of a folder's campaign as its file has it (null: another campaign's, none); the current one.
+    const S_PackMission *GetPackMission(int campaign, int missionNumber);
+    const S_PackMission *GetCurrentPackMission() { return GetPackMission(m_current, GetMissionNumber(m_current)); }
+    // One soldier plays the current mission: the first campaign's missions 2 and 15 (a test of both the squad's and the
+    // equipment screen in the original), a folder's campaign's that says so.
+    bool IsSoloMission();
+    // The index of the custom campaign `key` (-1: not installed, or without missions).
+    int FindKey(const char *key);
     // Number of the current mission in campaign `campaign` (-1: none).
     int GetMissionNumber(int campaign);                 // 0x006b91e0
     int GetOperationIndex(int campaign);                // 0x006b92b0
     int CountOperations(int campaign);                  // 0x006b9320
     // Missions of all operations of campaign `campaign`.
     int CountMissions(int campaign);                    // 0x006b9350
+    // A mission's index through all the campaigns (the menu's lists, the number saved games keep): the campaigns'
+    // missions one after another. The index of a campaign's first mission, and the campaign and its mission's number of
+    // an index (false: none).
+    int GetFirstMissionIndex(int campaign);
+    bool FindMissionIndex(int index, int *campaign, int *missionNumber);
+    // The number saved games and the player's save slots keep of a mission: its index; a custom campaign's its number in
+    // the campaign (whatever else is installed).
+    int GetSavedNumber(int campaign, int missionNumber);
     int CountOperationMissions(int campaign, int operation);   // 0x006b93c0
     int GetOperationId(int campaign, int operation);    // 0x006b8f60
     const C_str &GetOperationName(int campaign, int operation);   // 0x006b8fa0
@@ -436,9 +479,15 @@ private:
     // a chunk or a node.
     bool LoadRootDefinition(C_chunk *chunk, C_CampaignRoot *root);   // 0x006bbcd0
     bool LoadOperationDefinition(C_chunk *chunk, C_CampaignOperation *operation);   // 0x006bc060
+    // A campaign for each folder's (its steps those the .gdt files' campaigns have).
+    void AddPacks();
+    static C_CampaignRoot *MakePackCampaign(const S_CampaignPack &pack);
     // Mission number `missionNumber` of campaign `campaign` <-> operation / mission index.
     bool FindMission(int campaign, int missionNumber, int *operation, int *mission);   // 0x006b8980
     bool GetMissionNumberOf(int campaign, int *number, int operation, int mission);   // 0x006b88f0
+    // Whether a saved game of the campaign played has `campaign`'s progress: a custom campaign's has its own, the
+    // game's own campaigns' has theirs (as the original's, by their places).
+    bool IsSavedWithCurrent(int campaign) const;
     // The campaign the flow walks (single mission: m_singleMission).
     C_CampaignContainer *GetFlowNode();
     // Appends the equipment of missions `mission` down to 0 of `operation` to `screen`.

@@ -16,6 +16,7 @@
 #include <list>
 
 #include "game/actors_module.h"
+#include "game/carry_bodies.h"
 #include "game/game.h"
 #include "game/game_app.h"
 #include "game/game_texts.h"
@@ -637,6 +638,9 @@ void C_GameApp::SendGameMessage(int type, int to, intptr_t a, int b, bool reliab
             break;
         }
         g_netGame.SendNetMessage(msg);
+        // (Port: after the whole game.)
+        if (queued.type == 0x15 && value)
+            carry_bodies::SendCarriers(queued.to);
         g_gameMessages.pop_front();
     }
 }

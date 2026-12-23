@@ -1218,6 +1218,10 @@ public:
     // Starts / ends carrying `body` (the equipment's place 9 model; null: only this side).
     void OnPickUpBody(C_Human *body);                   // 0x0075e3d0 (DS 0x007c40a0)
     void OnDropBody(C_Human *body);                     // 0x0075e6f0 (DS 0x007c4480)
+    // (Port) The picking up of `body` done, if its animation has not come to it; the carried body dropped at once, whatever
+    // the picking up or putting down has come to (game/carry_bodies.cpp).
+    void FinishPickUp(C_Human *body);
+    void DropBodyNow();
     // m_unknown1AC (and m_unknown1B0 with `both`); 0 stops the physics of the body.
     void SetPushState(int state, bool both);            // 0x0075e6b0
     // Moves the model and the human to `pos` (the hit volumes back to full size).

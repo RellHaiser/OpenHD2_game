@@ -6,20 +6,22 @@ Usage: python tools/build/package.py BUILD [--bundle DIR] [--server-only] [--out
     BUILD       a CMake build folder with everything built: build/windows-x86-clang, build/linux-gcc...
     --bundle DIR  libraries to bring along (below).
     --server-only  the dedicated server alone (OpenHD2DS, libls3drf.so, librw_data.so): the systems where only the
-                server has been tried (FreeBSD). The folder and tarball are hd2-port-server-<os>-<arch>.
+                server has been tried (FreeBSD). The folder and tarball are OpenHD2-server-<os>-<arch>.
     --out DIR   where the folder and the archive go (default: BUILD/package).
 
-Windows, 32-bit only (the Windows release is build/windows-x86-clang's):
+Windows (the releases are build/windows-x86-clang's and build/windows-x64-clang's):
 
-    OpenHD2.exe, LS3DF.dll and rw_data.dll (the original's exports and ordinals, and the Mods folder: it replaces the
-    game's), each with its PDB, in hd2-port-windows-x86.7z (.zip without 7-Zip). --bundle DIR adds DIR's *.dll and its
-    licenses folder: the DLLs LS3DF's optional backends load (SDL3, OpenAL Soft, FFmpeg; see windows_bundle.py). The
-    game's own binkw32.dll and vorbisfile.dll are used.
+    The game (OpenHD2.exe), the server (OpenHD2DS.exe), LS3DF.dll, LS3DRF.dll and rw_data.dll (the original's exports
+    and ordinals, and the Mods folder: these three replace the game's), each with its PDB, in OpenHD2-windows-<arch>.7z
+    (.zip without 7-Zip). --bundle DIR adds DIR's *.dll and its licenses folder: the DLLs LS3DF's optional backends load
+    (SDL3, OpenAL Soft, FFmpeg; see windows_bundle.py). x86 uses the game's own binkw32.dll and vorbisfile.dll, which
+    are 32-bit: x64 needs its bundle, whose vorbisfile.dll LS3DF.dll links to. Every file must be for the package's
+    architecture.
 
 Other systems:
 
     The game (OpenHD2), the server (OpenHD2DS) and the shared libraries they link (libls3df.so, libls3drf.so,
-    librw_data.so), in hd2-port-<os>-<arch>.tar.gz. The executables find those beside themselves ($ORIGIN rpath), and
+    librw_data.so), in OpenHD2-<os>-<arch>.tar.gz. The executables find those beside themselves ($ORIGIN rpath), and
     LS3DF loads SDL3, OpenAL Soft and FFmpeg from beside the executable before the system's: --bundle DIR copies DIR's
     shared libraries (*.so*, links kept as links) in with them, for the systems that have no such versions of their own.
 """
@@ -33,7 +35,8 @@ import subprocess
 import sys
 import tarfile
 
-WINDOWS_FILES = ["OpenHD2.exe", "OpenHD2.pdb", "LS3DF.dll", "LS3DF.pdb", "rw_data.dll", "rw_data.pdb"]
+WINDOWS_FILES = [name + ext for name, binary in (("OpenHD2", ".exe"), ("OpenHD2DS", ".exe"), ("LS3DF", ".dll"),
+                                                ("LS3DRF", ".dll"), ("rw_data", ".dll")) for ext in (binary, ".pdb")]
 # (The libraries' names without lib and .so or .dylib.)
 EXECUTABLES, LIBRARIES = ["OpenHD2", "OpenHD2DS"], ["ls3df", "ls3drf", "rw_data"]
 SERVER_EXECUTABLES, SERVER_LIBRARIES = ["OpenHD2DS"], ["ls3drf", "rw_data"]
@@ -79,7 +82,7 @@ def main():
     files = built(args.build, executables + ["lib" + name + suffix for name in libraries])
     osname = platform.system().lower()          # linux, darwin, freebsd
     arch = "arm64" if platform.machine().lower() in ("arm64", "aarch64") else "x64"
-    stem = "hd2-port-%s%s-%s" % ("server-" if args.server_only else "", osname, arch)
+    stem = "OpenHD2-%s%s-%s" % ("server-" if args.server_only else "", osname, arch)
     folder = os.path.join(out, stem)
     shutil.rmtree(folder, ignore_errors=True)
     os.makedirs(folder)
@@ -117,19 +120,23 @@ def built(build, names):
     return files
 
 
-def is_x86(exe):
-    """Whether a Windows executable is a 32-bit x86 one."""
-    with open(exe, "rb") as f:
+def windows_arch(binary):
+    """The architecture of a Windows executable or DLL: x86, x64, or another one's machine number."""
+    with open(binary, "rb") as f:
         header = f.read(4096)
-    return struct.unpack_from("<H", header, struct.unpack_from("<I", header, 0x3C)[0] + 4)[0] == 0x14C
+    machine = struct.unpack_from("<H", header, struct.unpack_from("<I", header, 0x3C)[0] + 4)[0]
+    return {0x14C: "x86", 0x8664: "x64"}.get(machine, "machine 0x%X" % machine)
 
 
 def package_windows(build, out, bundle=None):
     """The Windows release's files (see the docstring) in a folder and a .7z (a .zip without 7-Zip)."""
     files = built(build, WINDOWS_FILES)
-    if not is_x86(files[0]):
-        sys.exit("package: %s is not a 32-bit build, the only one packaged for Windows" % files[0])
-    stem = "hd2-port-windows-x86"
+    arch = windows_arch(files[0])
+    if arch not in ("x86", "x64"):
+        sys.exit("package: %s is for %s, which is not packaged" % (files[0], arch))
+    if arch == "x64" and not (bundle and os.path.exists(os.path.join(bundle, "vorbisfile.dll"))):
+        sys.exit("package: an x64 package needs --bundle with an x64 vorbisfile.dll (windows_bundle.py --arch x64)")
+    stem = "OpenHD2-windows-" + arch
     folder = os.path.join(out, stem)
     shutil.rmtree(folder, ignore_errors=True)
     os.makedirs(folder)
@@ -144,6 +151,9 @@ def package_windows(build, out, bundle=None):
             shutil.copy2(f, folder)
         if os.path.isdir(os.path.join(bundle, "licenses")):
             shutil.copytree(os.path.join(bundle, "licenses"), os.path.join(folder, "licenses"))
+    for name in sorted(os.listdir(folder)):
+        if name.lower().endswith((".exe", ".dll")) and windows_arch(os.path.join(folder, name)) != arch:
+            sys.exit("package: %s is for %s, not %s" % (name, windows_arch(os.path.join(folder, name)), arch))
     sevenzip = shutil.which("7z") or shutil.which("7z.exe")
     if sevenzip:
         archive = os.path.join(out, stem + ".7z")

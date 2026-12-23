@@ -12,6 +12,9 @@ set -eu
 SDL3_TAG=release-3.4.20
 OPENAL_TAG=1.24.3
 FFMPEG_TAG=n7.1.1
+# (Not fetched here: vorbis_win64.sh's, kept with the others.)
+OGG_TAG=v1.3.6
+VORBIS_TAG=v1.3.7
 
 dir=${1:?usage: engine_headers.sh DIR}
 mkdir -p "$dir"

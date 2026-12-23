@@ -12,6 +12,7 @@
 #include "common/chunk.h"
 #include "game/collision.h"
 #include "game/actors_module.h"
+#include "game/carry_bodies.h"
 #include "game/game.h"
 #include "game/human_body.h"
 #include "game/human_internal.h"
@@ -224,6 +225,7 @@ void C_Human::RestartSinglePlayer(bool server)
 
 void C_Human::RestartCoop()
 {
+    carry_bodies::LetGo(this);                          // (Port)
     m_faceTexture = "";
     SetLeader(nullptr);
     DisbandFormation();
@@ -315,6 +317,7 @@ void C_Human::RestartCoop()
 
 void C_Human::RestartMultiplayer()
 {
+    carry_bodies::LetGo(this);                          // (Port)
     SetBodyDetached(false);
     std::memcpy(m_stats, m_initialStats, sizeof(m_stats));
     m_stamina = static_cast<float>(m_stats[STAT_ENDURANCE]);
@@ -989,6 +992,7 @@ void C_Human::StopMission(bool server)
 // Multiplayer spawn (0x0059f050).
 void C_Human::Respawn(const S_vector4 &pos, const S_vector4 &dir, S_SoldierState *state, const int *stats)
 {
+    carry_bodies::LetGo(this);                          // (Port)
     ClearActorContainers(this);
     if (!IsLocalGame())
         SetBodyDetached(false);

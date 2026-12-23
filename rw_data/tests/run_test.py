@@ -64,6 +64,7 @@ def make_mods_fixture(work):
     fixture = os.path.join(work, "mods_fixture")
     shutil.rmtree(fixture, ignore_errors=True)
     loose = "Loose/loose.txt"
+    listed = "Packs/%s/campaign.xml"   # (longer than the 16 characters an archive's table has)
 
     def pack(archive, key, files, *options):
         src = os.path.join(fixture, "src", os.path.splitext(os.path.basename(archive))[0])
@@ -79,13 +80,16 @@ def make_mods_fixture(work):
             sys.exit("dta_pack.py failed:\n" + r.stdout + r.stderr)
 
     mods = os.path.join(fixture, "Mods")
-    pack(os.path.join(fixture, "Game.dta"), TEST_KEY, {"readme.txt": b"game", "game_only.txt": b"game only", loose: b"game"})
-    pack(os.path.join(mods, "a_mod.dta"), "blank", {"readme.txt": b"mod a", "a.txt": b"a", "lz4.bin": mods_pattern(13)},
+    pack(os.path.join(fixture, "Game.dta"), TEST_KEY, {"readme.txt": b"game", "game_only.txt": b"game only", loose: b"game",
+                                                         listed % "Game": b"g"})
+    pack(os.path.join(mods, "a_mod.dta"), "blank", {"readme.txt": b"mod a", "a.txt": b"a", "lz4.bin": mods_pattern(13),
+                                             listed % "One": b"1", "Other/One/campaign.xml": b"o"},
          "--compression", "lz4")
     pack(os.path.join(mods, "B_Mod.DTA"), "blank", {"readme.txt": b"mod b", "b.txt": b"b", loose: b"mod b",
-                                                    "lz4hc.bin": mods_pattern(29)}, "--compression", "lz4hc")
-    pack(os.path.join(mods, "Keyed.dta"), TEST_KEY, {"keyed.txt": b"k"})
-    pack(os.path.join(mods, "Off.dta"), "blank", {"off.txt": b"off"})
+                                                    "lz4hc.bin": mods_pattern(29), "PACKS/one/Campaign.XML": b"2",
+                                                    "PACKS/Two/campaign.xml": b"2"}, "--compression", "lz4hc")
+    pack(os.path.join(mods, "Keyed.dta"), TEST_KEY, {"keyed.txt": b"k", listed % "Keyed": b"k"})
+    pack(os.path.join(mods, "Off.dta"), "blank", {"off.txt": b"off", listed % "Off": b"o"})
     with open(os.path.join(mods, "NotAnArchive.dta"), "wb") as f:
         f.write(b"nope")
     os.makedirs(os.path.join(fixture, "Loose"))

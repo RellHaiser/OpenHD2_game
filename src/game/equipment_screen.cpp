@@ -7,10 +7,12 @@
 #include <algorithm>
 #include <climits>
 #include <cstring>
+#include <iterator>
 #include <vector>
 
 #include "common/c_str.h"
 #include "game/campaign.h"
+#include "game/campaign_pack.h"
 #include "game/controls.h"
 #include "game/cursor.h"
 #include "game/item_defs.h"
@@ -97,6 +99,9 @@ constexpr int BEHAVIOUR_KITS = ITEM_BEHAVIOUR_MEDKIT, BEHAVIOUR_GRENADE = ITEM_B
               BEHAVIOUR_20 = ITEM_BEHAVIOUR_RESPAWNING;
 constexpr int KIT_TYPES = 255, GRENADE_TYPES = 100, SPECIAL_ITEM = 9, BARE_HEAD_UNIFORM = 0x79;
 constexpr int RIFLE = 2, SCOPED = 1;
+// (Port) The campaign's presets the kits made of the store's items start from, by turns: a rifleman, a silenced gun's, a
+// machine gunner, a sniper.
+constexpr int STORE_KITS[] = {2, 4, 6, 0};
 
 void Post(uint32_t target, uint32_t id, uint32_t value, uintptr_t value2 = 0, const C_str &text = C_str())
 {
@@ -155,6 +160,9 @@ bool C_EquipmentMenu::OnStart(void *arg)
         return true;
     stock->Reset();
     for (const S_CampaignItem &item : static_cast<const C_CampaignScreen *>(arg)->GetItems()) {
+        // Fix: an item there is not (a custom campaign's file can name any number) was counted, and its definition used.
+        if (!GetItemDef(item.itemId))
+            continue;
         if (!item.ammunition) {
             stock->Add(item.itemId, item.count);
         } else if (C_ItemDef *def = GetItemDef(item.itemId)) {
@@ -483,12 +491,9 @@ void C_EquipmentMenu::OnMessage(S_ControlMessage *message)
         Post(0, CONTROL_NOTIFY_CLICK | MENU_MSG_CLOSE_POPUP, 0);
         return;
     case EQUIPMENT_MSG_CONTINUE: {
-        // The first campaign's second and fifteenth missions with more than one soldier: the one to
+        // A mission for one (the first campaign's second and fifteenth) with more than one soldier: the one to
         // play picked on the selection screen; else every soldier goes.
-        C_Campaign *campaign = g_gameProfile.m_campaign;
-        const int index = campaign->GetCurrentIndex();
-        const int mission = campaign->GetMissionNumber(index);
-        if (index == 0 && (mission == 2 || mission == 15) && squad.size() > 1) {
+        if (g_gameProfile.m_campaign->IsSoloMission() && squad.size() > 1) {
             Post(0, MENU_MSG_OPEN_POPUP, SELECTION_SCREEN);
             return;
         }
@@ -658,6 +663,7 @@ bool C_EquipmentMenu::BuildScreens()
             BuildStore(desc, model);
             BuildStatsPanel(desc, model);
             BuildItemsScreen(desc, model);
+            SetupKits();
             // The soldiers to equip equipped.
             AutoEquip(nullptr, nullptr, 0, 0);
         }
@@ -1277,6 +1283,78 @@ S_LoadoutPreset *C_EquipmentMenu::MatchPreset(const S_LoadoutPreset &preset, boo
 
 // ---- the automatic equipping
 
+void C_EquipmentMenu::SetupKits()
+{
+    m_storeKits = false;
+    C_Campaign *campaign = g_gameProfile.m_campaign;
+    const int current = campaign->GetCurrentIndex();
+    S_MissionItems *record = m_missionItems.GetMissionRecord(campaign->GetMissionNumber(current));
+    if (!record || campaign->GetKey(current).IsEmpty())
+        return;
+    // (The checks read the definitions of the required items unchecked, and the screen is not left without them. The
+    // record is this menu's own, made from the campaign's file for every equipment screen: C_MissionItems::Setup.)
+    for (size_t i = record->required.size(); i-- > 0;) {
+        std::pair<int, int> &item = record->required[i];
+        const C_ItemDef *def = GetItemDef(item.first);
+        if (!def) {
+            record->required.erase(record->required.begin() + static_cast<std::ptrdiff_t>(i));
+            continue;
+        }
+        const float weight = def->GetWeight();
+        if (weight <= 0.0f)
+            continue;
+        int most = 0;
+        for (const S_SquadSoldier *soldier : g_gameProfile.m_missionSquad->states) {
+            const int carried =
+                static_cast<int>(g_gameProfile.m_humanStore->Get(soldier->profileIndex)->stats[STAT_STRENGTH] / weight);
+            most = campaign->IsSoloMission() ? std::max(most, carried) : most + carried;   // (one man has them all there)
+        }
+        item.second = std::min(item.second, std::max(most, 1));
+    }
+
+    const S_PackMission *mission = campaign->GetCurrentPackMission();
+    const auto known = [](int type) { return GetItemDef(type) ? type : -1; };
+    const auto put = [](const std::vector<S_CampaignItem> &items, S_PresetItem *to, int &count, int max) {
+        for (const S_CampaignItem &item : items) {
+            C_ItemDef *def = GetItemDef(item.itemId);
+            const int type = def && item.ammunition ? def->GetAmmoItemId() : item.itemId;
+            if (!GetItemDef(type) || count >= max)
+                continue;
+            to[count].typeId = type;
+            to[count].count = item.count;
+            ++count;
+        }
+    };
+    const size_t kits = mission ? mission->kits.size() : 0;
+    const int first = m_presets.GetPresetCount();
+    for (size_t i = 0; i < kits; ++i) {
+        const S_PackKit &kit = mission->kits[i];
+        S_LoadoutPreset *preset = m_presets.AddPreset();
+        *preset = S_LoadoutPreset();
+        preset->head = known(kit.head);
+        preset->hands = known(kit.hands);
+        preset->longGun = known(kit.longGun);
+        preset->uniform = known(kit.uniform);
+        preset->backpack = known(kit.backpack);
+        put(kit.belt, preset->belt, preset->beltCount, S_LoadoutPreset::BELT_ITEMS);
+        put(kit.backpackItems, preset->backpackItems, preset->backpackCount, S_LoadoutPreset::BACKPACK_ITEMS);
+    }
+    m_storeKits = true;
+    for (int i = 0; i < S_MissionItems::SLOTS; ++i) {
+        S_MissionItems::S_Slot &slot = record->slots[i];
+        // (Fewer kits than soldiers: again from the first.)
+        if (kits != 0)
+            slot.a = first + i % static_cast<int>(kits);
+        if (slot.a != -1 || slot.b != -1 || slot.c != -1)
+            m_storeKits = false;
+    }
+}
+
+S_LoadoutPreset *C_EquipmentMenu::GetStoreKit(int soldierIndex) const
+{
+    return m_presets.GetPreset(STORE_KITS[soldierIndex % static_cast<int>(std::size(STORE_KITS))], CAMPAIGN_PRESETS);
+}
+
 bool C_EquipmentMenu::AutoEquip(void *argument, C_Control *control, uint32_t notification, uint32_t value)
 {
     C_Campaign *campaign = g_gameProfile.m_campaign;
@@ -1303,26 +1381,38 @@ bool C_EquipmentMenu::AutoEquip(void *argument, C_Control *control, uint32_t not
             if (slot.b != -1 && slot.b != dressed->head.typeId)
                 PutStoreItem(ITEM_FITS_HEAD, slot.b, 1, fresh);
             const std::vector<S_LoadoutPreset *> presets = m_presets.GetPresets();
-            if (slot.a >= 0 && static_cast<size_t>(slot.a) < presets.size()) {
-                S_LoadoutPreset *preset = presets[static_cast<size_t>(slot.a)];
-                if (!onlyNew) {
+            // (Port) Made of the store's items: always matched with them, nothing the store has not.
+            S_LoadoutPreset *preset = nullptr;
+            if (m_storeKits)
+                preset = GetStoreKit(static_cast<int>(i));
+            else if (slot.a >= 0 && static_cast<size_t>(slot.a) < presets.size())
+                preset = presets[static_cast<size_t>(slot.a)];
+            if (preset) {
+                const bool matched = !onlyNew || m_storeKits;
+                const bool fill = fresh && !m_storeKits;
+                if (m_storeKits && dressed->uniform.typeId == -1) {
+                    int uniform = preset->uniform;
+                    FindSubstitute(uniform, 0, false);
+                    PutStoreItem(ITEM_FITS_UNIFORM, uniform, 1, false);
+                }
+                if (matched) {
                     const C_ItemDef *uniform = GetItemDef(dressed->uniform.typeId);
                     preset = MatchPreset(*preset, uniform && uniform->GetTeam() == ITEM_TEAM_AXIS);
                 }
                 if (preset->head != -1 && slot.b == -1)
-                    PutStoreItem(ITEM_FITS_HEAD, preset->head, 1, fresh);
+                    PutStoreItem(ITEM_FITS_HEAD, preset->head, 1, fill);
                 if (preset->hands != -1)
-                    PutStoreItem(ITEM_FITS_HANDS, preset->hands, 1, fresh);
+                    PutStoreItem(ITEM_FITS_HANDS, preset->hands, 1, fill);
                 if (preset->backpack != -1)
-                    PutStoreItem(ITEM_FITS_BACKPACK, preset->backpack, 1, fresh);
+                    PutStoreItem(ITEM_FITS_BACKPACK, preset->backpack, 1, fill);
                 if (preset->longGun != -1)
-                    PutStoreItem(ITEM_FITS_LONG_GUN, preset->longGun, 1, fresh);
+                    PutStoreItem(ITEM_FITS_LONG_GUN, preset->longGun, 1, fill);
                 for (int k = 0; k < preset->beltCount; ++k)
-                    PutStoreItem(ITEM_FITS_BELT, preset->belt[k].typeId, static_cast<int16_t>(preset->belt[k].count), fresh);
+                    PutStoreItem(ITEM_FITS_BELT, preset->belt[k].typeId, static_cast<int16_t>(preset->belt[k].count), fill);
                 for (int k = 0; k < preset->backpackCount; ++k)
                     PutStoreItem(ITEM_FITS_BACKPACK_CONTENTS, preset->backpackItems[k].typeId,
-                                 static_cast<int16_t>(preset->backpackItems[k].count), fresh);
-                if (!onlyNew)
+                                 static_cast<int16_t>(preset->backpackItems[k].count), fill);
+                if (matched)
                     delete preset;
             }
         }
@@ -1370,6 +1460,8 @@ void C_EquipmentMenu::DistributeRequired()
     // The soldier the next one goes to (kept from one item to the next but for the weapons and wear)
     // and the tries in a row that failed (quirk kept: kept from one item to the next too).
     int next = 0, failed = 0;
+    // (Port) A custom campaign's solo mission: one man gets them all, the next one what he has no room for.
+    const bool together = campaign->IsSoloMission() && campaign->GetCurrentPackMission();
     for (size_t k = 0; k < record->required.size(); ++k) {
         std::pair<int, int> &item = record->required[k];
         // (Quirk kept: the item's definition read unchecked.)
@@ -1390,7 +1482,8 @@ void C_EquipmentMenu::DistributeRequired()
         while (true) {
             m_panel.SelectSoldier(next);
             const bool given = DropStoreItem(item.first, 1, true);
-            next = next + 1 < squadSize ? next + 1 : 0;
+            if (!given || !together)
+                next = next + 1 < squadSize ? next + 1 : 0;
             if (given) {
                 failed = 0;
                 if (--missing < 1)
