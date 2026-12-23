@@ -624,6 +624,7 @@ private:
     int m_chargeAction = 0;                             // +0x544 the throw's body action (6, 7, 0xD)
     int m_squadCombatOrder = 0xC;                       // +0x548
     bool m_vip = false;                                 // +0x550
+    int m_disguiseSent = -1;                            // (Port) the level the clients were told (game/coop_disguise.h)
 };
 
 // What C_AIController::UpdateMove returns (S_AIMoveOrder::unknown4C; names inferred).

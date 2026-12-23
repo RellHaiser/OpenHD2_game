@@ -268,6 +268,13 @@ bool CarryBodies()
     return Cached(on, seen, [] { return ReadOption("Game", "CarryBodies", 0) != 0; });
 }
 
+bool CoopDisguise()
+{
+    static bool on;
+    static unsigned seen;
+    return Cached(on, seen, [] { return ReadOption("Game", "CoopDisguise", 0) != 0; });
+}
+
 bool MenuBars()
 {
 #ifdef HD2_DEDICATED

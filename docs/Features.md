@@ -139,6 +139,7 @@ The reverb that some missions of Sabre Squadron have can be heard again too.
 | Knife takedowns | `[Game] KnifeTakedown` | The stab in the back goes by where the two soldiers stand, not by one ray along the aim. Also in co-op, by the host's setting |
 | Takedown cue | `[Game] TakedownCue` | On by default, with the one above: the game's "Silent Kill" shows when a takedown would work |
 | Carry bodies in co-op | `[Game] CarryBodies` | Dead enemies can be picked up, carried and put down in co-op too, by the host's setting |
+| Uniforms and disguise in co-op | `[Game] CoopDisguise` | Uniforms can be swapped with a tied enemy and disguise the player in co-op too, by the host's setting, on maps that do not lock the enemies' uniforms |
 | Simulation fixes | `[Fixes] Simulation` | Fixes to AI, vehicles, physics and timing ([list](HD2_1.12_Improved_Fixes.md#the-hd2_improvedini-option)). In multiplayer, everyone needs the same setting |
 | Language | `[Game] Language` | The language of the texts, of those installed |
 

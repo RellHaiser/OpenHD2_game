@@ -24,6 +24,7 @@
 #include "game/controller_internal.h"
 #include "game/controller_messages.h"
 #include "game/controller_net.h"
+#include "game/coop_disguise.h"
 #include "game/game.h"
 #include "game/human.h"
 #include "game/human_internal.h"
@@ -195,6 +196,12 @@ void __fastcall NetWriteControlBits(void *controller, C_BitStream *stream)
 void C_PlayerController::UpdateRemote(int frameTime)
 {
     // The server's copy of a client's human.
+    // (Port: for the player's bar. A soldier who is back is new here, while his player's machine still has the old value.)
+    if (const int level = coop_disguise::LevelOf(m_human);
+        level != m_disguiseSent && (m_disguiseSent > 0 || coop_disguise::IsOn())) {
+        m_disguiseSent = level;
+        SendToClients(new S_MsgDisguise(level));
+    }
     FlushMessages(true);
     if (IsLocalGame() || g_localPlayerSlot == m_human->GetNetId())
         return;
@@ -332,6 +339,7 @@ void C_PlayerController::ProcessNetMessages()
         switch (message->type) {
         case NET_MSG_ACTION:
             if (ServerAction(*static_cast<C_NetActionMessage *>(message))) {
+                coop_disguise::OnAction(m_human, static_cast<C_NetActionMessage *>(message)->action);   // (Port)
                 message->fromClient = false;
                 m_netObject->QueueMessage(message, g_netReplication->GetLocalId(), true);
             }
@@ -645,7 +653,8 @@ void C_PlayerController::FlushMessages(bool toClients)
     C_BitStream *reliable = nullptr;
     const int humanId = m_human->GetNetId();
     for (S_ControllerMessage *message : queue) {
-        if (message->type == 5 || message->type == CTRL_MSG_ANIMATION || message->type > CTRL_MSG_23)
+        if (message->type == 5 || message->type == CTRL_MSG_ANIMATION ||
+            (message->type > CTRL_MSG_23 && message->type < CTRL_MSG_DISGUISE))   // (Port: S_MsgDisguise)
             continue;
         const bool isReliable = message->type != CTRL_MSG_CONTROL_STATE;
         C_BitStream *&stream = isReliable ? reliable : unreliable;
@@ -670,7 +679,10 @@ void C_PlayerController::OnMessage(C_BitStream *stream)
     // A client: the server's messages about the human.
     C_NetMessage &msg = *static_cast<C_NetMessage *>(stream);
     for (;;) {
-        switch (static_cast<int>(msg.ReadBits(CTRL_MSG_TYPE_BITS))) {
+        const int type = static_cast<int>(msg.ReadBits(CTRL_MSG_TYPE_BITS));
+        if (type >= CTRL_MSG_DISGUISE && !IsServer())   // (Port)
+            m_human->ShowDisguise(coop_disguise::FromLevel(type - CTRL_MSG_DISGUISE));
+        switch (type) {
         case CTRL_MSG_CONTROLS: {
             S_MsgControls message;
             message.Read(msg);
@@ -862,6 +874,8 @@ void C_PlayerController::OnMessage2(C_BitStream *stream)
                     break;
                 }
                 message->arg = command.param2;
+                if (coop_disguise::Counts(m_human))
+                    m_human->SetDisguise(DISGUISE_LOSS_ACTION);
                 if (C_Item *knife = m_human->GetHandsItem())
                     static_cast<C_WeaponItem *>(knife)->PlayShotSound(m_human, knife->GetFrame(0), false);
             }

@@ -10,6 +10,7 @@
 #include <cstring>
 
 #include "game/actors_module.h"
+#include "game/coop_disguise.h"
 #include "game/game.h"
 #include "game/human_body.h"
 #include "game/human_internal.h"
@@ -641,7 +642,7 @@ bool C_Human::OnCollisionEx(C_Actor *other, const S_vector *pos, T_ActorArg a3, 
         return false;
     // Run over by a car faster than 2 m/s: killed by its driver.
     if (IsServer() && other->GetType() == ACTOR_CAR && !(static_cast<C_Car *>(other)->GetSpeed() <= 2.0f)) {
-        if (IsLocalGame()) {
+        if (IsLocalGame() || coop_disguise::IsOn()) {   // (Port: co-op's)
             // The car's crew loses its disguise.
             for (int seat = other->GetSeatCount(); seat-- > 0;) {
                 if (C_Actor *occupant = other->GetSeatOccupant(seat))
@@ -740,6 +741,8 @@ bool C_Human::IsFriendOfInNetGame(const C_Human *other) const
         return other->GetTeam(false) == GetTeam(false);
     if (m_role == HUMAN_ROLE_PLAYER && other->m_role == HUMAN_ROLE_ENEMY)
         return false;
+    if (coop_disguise::IsFriend(this, other))           // (Port)
+        return true;
     if (m_role == HUMAN_ROLE_ENEMY && other->m_role == HUMAN_ROLE_PLAYER)
         return false;
     const int side = GetSide();
@@ -843,7 +846,10 @@ void C_Human::SetPlayerTeam(int team, bool pending)
 
 void C_Human::UpdateDisguise(float amount)
 {
-    if (!IsLocalGame() || !GetGame()->IsUniformDisguise()) {
+    // (Port: in co-op the server's, which tells the player's machine.)
+    if (!IsLocalGame() && !IsServer() && coop_disguise::IsOn())
+        return;
+    if ((!IsLocalGame() && !coop_disguise::Counts(this)) || !GetGame()->IsUniformDisguise()) {
         m_disguise = 0.0f;
         return;
     }
@@ -868,7 +874,9 @@ void C_Human::UpdateDisguise(float amount)
 
 void C_Human::SetDisguise(float value)
 {
-    m_disguise = IsLocalGame() ? value : 0.0f;
+    if (!IsLocalGame() && !IsServer() && coop_disguise::IsOn())   // (Port: as above)
+        return;
+    m_disguise = IsLocalGame() || coop_disguise::Counts(this) ? value : 0.0f;
 }
 
 int C_Human::GetDisguisePercent() const
