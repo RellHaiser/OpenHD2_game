@@ -60,8 +60,8 @@ inline void RippleTile(const S_ripples &r, int ms, S_rippleTexel *out)
     const int64_t now = ms;
     const int64_t newest = (now >= 0 ? now : now - (EVERY - 1)) / EVERY;
     for (int64_t slot = newest - LONGEST / EVERY - 1; slot <= newest; ++slot) {
-        // The ring's own numbers (SplitMix64 of its slot).
-        uint64_t state = static_cast<uint64_t>(slot) * 0x9E3779B97F4A7C15ull;
+        // The ring's own four numbers (SplitMix64, from four times its slot on: no other ring has them).
+        uint64_t state = static_cast<uint64_t>(slot) * 4 * 0x9E3779B97F4A7C15ull;
         auto random = [&state]() {          // 0 to 1
             uint64_t x = state += 0x9E3779B97F4A7C15ull;
             x = (x ^ x >> 30) * 0xBF58476D1CE4E5B9ull;
