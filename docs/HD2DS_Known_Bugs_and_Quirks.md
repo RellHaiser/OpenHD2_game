@@ -2,6 +2,8 @@
 
 As of 10 December 2026.
 
+The list was made in the decompilation, [HD2_SabreSquadron](https://github.com/RellHaiser/HD2_SabreSquadron), which "main" and "this repository" mean here. OpenHD2 fixes many of them: [the fixes](HD2_1.12_Improved_Fixes.md).
+
 ## Scope and classification
 
 This is the list of bugs and oddities in the Sabre Squadron dedicated server that a modernization pass could fix, drawn from the port as of commit `f847a5ff` (Server review part 4a). The port reproduces the original's behaviour by design, so most items below are present in both the original and the port. Fixes are meant for a separate branch or repository; this repository's main branch keeps the original's behaviour, bugs included.

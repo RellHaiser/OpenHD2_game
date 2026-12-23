@@ -6,7 +6,7 @@
 
 **A community remaster of *Hidden & Dangerous 2: Sabre Squadron***
 
-Modern renderers, widescreen, 64-bit and Linux builds, custom campaigns, mod support and many fixes.<br>
+Modern renderers, widescreen, low input lag, 64-bit and Linux builds, fuller co-op, custom campaigns, mods and many fixes.<br>
 Built on the [HD2_SabreSquadron](https://github.com/RellHaiser/HD2_SabreSquadron) decompilation.
 
 [![Build](https://img.shields.io/github/actions/workflow/status/RellHaiser/OpenHD2_game/build.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=build)](https://github.com/RellHaiser/OpenHD2_game/actions/workflows/build.yml)
@@ -48,8 +48,12 @@ repository builds on it with improvements and new features, most of them optiona
 
 - **Modern renderers:** Direct3D 12, Vulkan and OpenGL, with sun shadows, water reflections, ambient occlusion and more.
 - **Made for today's screens:** real widescreen, a field-of-view setting and any resolution.
-- **64-bit and Linux:** native builds, with every setting in the game's own menu.
+- **Quick to react:** a low latency mode shows your input sooner. On a fast PC the screen shows it 6 to 7 ms after the game reads it,
+  instead of 24 to 26.
+- **64-bit and Linux:** native builds, with the settings in the game's own menu.
 - **Better sound:** 3D sound for headphones, walls that muffle, and rooms that echo.
+- **Fuller co-op:** the host can allow what only single player had: carrying bodies, and uniforms as a disguise. Knife takedowns
+  can go by where the two soldiers stand, in single player too.
 - **Custom campaigns and missions:** a folder or a single file each, with a place of their own in the menu.
 - **Mods without overwriting files:** put an archive in the `Mods` folder, take it out again.
 - **Multiplayer stays open:** plays with the original's clients and servers, and has a dedicated server of its own.
@@ -87,9 +91,14 @@ repository builds on it with improvements and new features, most of them optiona
 | **Windows** | `x64` | ✅ | ✅ | OpenGL · Direct3D 12 · Vulkan |
 | **Linux** | `x64` `arm64` | ✅ | ✅ | OpenGL · Vulkan |
 | **FreeBSD** | `x64` | untested | ✅ | – |
-| **macOS** | `arm64` `x64` | not yet | not yet | – |
+| **macOS** | `arm64` `x64` | in testing | in testing | OpenGL |
 
 OpenGL is the default. The renderer can be changed in the game's Setup menu, with the other settings.
+
+**macOS** has test packages for Apple silicon and Intel Macs, with macOS 11 or later. Open the newest run with a green tick in the
+[macOS builds](https://github.com/RellHaiser/OpenHD2_game/actions/workflows/macos.yml) and take `test-macos-arm64` or `test-macos-x64`
+under Artifacts (it needs a GitHub account, and they are kept for 14 days). They start on a Mac without the game's files, but have not
+been played yet. They are not signed by an Apple developer: `README-port.txt` in them says how to allow them.
 
 ## Mods
 
@@ -171,6 +180,7 @@ Paths under `_re/` in comments and documents are in [HD2_SabreSquadron](https://
 - [Custom campaigns and missions](docs/Custom_Campaigns.md)
 - [Mission scripting language](docs/HD2_Mission_Scripting_Language.md)
 - [`.4ds` models](ls3df/docs/4ds_format.md) and [`.5ds` animations](ls3df/docs/5ds_format.md)
+- [Flowing rivers, rippling water, swaying trees](docs/Features.md#for-makers-of-maps-and-models) for maps of your own
 
 **Working on the code**
 

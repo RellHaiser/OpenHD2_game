@@ -18,26 +18,26 @@ and calls engine objects directly. Every function carries the original's address
 commented); plain memory bugs (reads of freed memory, overruns, leaks, endless loops) are fixed,
 each with a comment. [docs/porting_notes.md](docs/porting_notes.md) lists them by module.
 
-The long-term goal is to run on other operating systems than Windows (SDL3, OpenAL Soft, FFmpeg
-and SDL_GPU in place of Win32 and DirectX). [docs/cross_platform.md](docs/cross_platform.md)
-tracks the plan. Phase 1, putting every API behind an engine-owned interface while still on
-Direct3D 8, is done. So is phase 2: optional SDL3, OpenAL Soft and FFmpeg backends, chosen in
-[LS3DF.ini](docs/ls3df_ini.md), which work in the game.
+It also runs as a 64-bit library, on Windows and Linux, with SDL3, OpenAL Soft, FFmpeg, SDL_GPU (Direct3D 12 and Vulkan) and
+OpenGL 3.3 in place of Win32 and DirectX; macOS has test builds. [docs/cross_platform.md](docs/cross_platform.md) tracks that
+work. The 32-bit Windows build can use the same backends, chosen in [LS3DF.ini](docs/ls3df_ini.md), and draws with Direct3D 8
+without them.
 
-The companion port of `rw_data.dll`, the game's data-file layer, is at
-<https://github.com/RellHaiser/rw_data>.
+What it can do beyond the original (shadows, water, anti-aliasing, 3D sound and more) is off until it is turned on:
+[all features](../docs/Features.md), [the keys in detail](docs/ls3df_ini.md).
+
+The companion port of `rw_data.dll`, the game's data-file layer, is in [rw_data](../rw_data/README.md).
 
 The engine's file formats, as the source reads them: [docs/4ds_format.md](docs/4ds_format.md)
 (models and mission scenes) and [docs/5ds_format.md](docs/5ds_format.md) (animations).
 
 ## Status
 
-> **Tried briefly in the game.** In a first session (October 2026) the built DLL ran Hidden &
-> Dangerous 2 without obvious problems: the menus, two cooperative multiplayer missions, the
-> music, and the intro and credits movies. Much of the DLL is also verified against the original
-> by the differential tests below. A first session is not a play-through: the single-player
-> campaign, Sabre Squadron and the less common paths (mode changes, device loss and reset) are not
-> known to work yet. Use it in a copy of the game folder and keep the original DLL.
+> **It is the engine OpenHD2 runs on**, played in single player, co-op and multiplayer. With the
+> original executable it was only tried briefly (October 2026): the menus, two cooperative
+> multiplayer missions, the music, and the intro and credits movies, without obvious problems. Much
+> of the DLL is also verified against the original by the differential tests below. With the
+> original executable, use it in a copy of the game folder and keep the original DLL.
 
 | Part | Verified against the original by |
 |---|---|
@@ -61,7 +61,7 @@ The engine's file formats, as the source reads them: [docs/4ds_format.md](docs/4
 | The FFmpeg video backend (new, optional) | `test_video_ffmpeg`: beside Bink and DirectShow, all 68 of the game's movies (101,158 frames, 49.7 dB) and AVI graphs frame for frame |
 | The SDL3 window, clock and input backends (new, optional) | `test_platform_sdl3`: beside the Win32 window, what IGraph is told for the same messages; all 132 keys, the mouse and the focus rules of the input device |
 | The scene's weather: rain and snow particles, their vertices, the weather settings | `compare_weather`: 140,000 frames, every vertex |
-| The rest of the renderer, IGraph's device and window creation, ISND start-up, IShow's full-screen playback and drawing | not compared with the original; they ran in the first game session (above) |
+| The rest of the renderer, IGraph's device and window creation, ISND start-up, IShow's full-screen playback and drawing | not compared with the original; they run in the game |
 
 The tests are described [below](#tests); each one's header says what it compares and what it
 leaves out.

@@ -12,13 +12,15 @@ Everything OpenHD2 has that the original game has not, and every setting that co
 - [Sound](#sound)
 - [Game](#game)
 - [Without a setting](#without-a-setting)
+- [For makers of maps and models](#for-makers-of-maps-and-models)
 
 ## Settings: where they are
 
 They are in the game's own Setup menu (Display Setup, Graphics Setup, and the sound, mouse and game pages), in English, German,
 French, Italian, Spanish and Czech. All of them are kept in one file, `settings.ini`, in the game's folder. If that folder cannot be
-written to, the file is in `%APPDATA%\HD2SabreSquadron` on Windows and in `~/.local/share/HD2SabreSquadron` on Linux. There is no registry
-and no `setup.exe`. Settings from an `LS3DF.ini` and an `HD2_Improved.ini` in the game's folder are taken over at the first start.
+written to, the file is in `%APPDATA%\HD2SabreSquadron` on Windows, in `~/.local/share/HD2SabreSquadron` on Linux and in
+`~/Library/Application Support/HD2SabreSquadron` on macOS. There is no registry and no `setup.exe`. Settings from an `LS3DF.ini` and
+an `HD2_Improved.ini` in the game's folder are taken over at the first start.
 
 Unless a table says otherwise, a setting is off by default, and off is how the original does it. [ls3df_ini.md](../ls3df/docs/ls3df_ini.md) and
 [HD2_1.12_Improved_Fixes.md](HD2_1.12_Improved_Fixes.md) describe them in detail.
@@ -36,14 +38,14 @@ Unless a table says otherwise, a setting is off by default, and off is how the o
 
 | Setting | Key | What it does |
 |---|---|---|
-| Renderer | `[Render] SDLGPU`, `SDLGPUDriver`, `OpenGL` | OpenGL 3.3 (the default), Direct3D 12 or Vulkan |
+| Renderer | `[Render] SDLGPU`, `SDLGPUDriver`, `OpenGL` | OpenGL 3.3 (the default), Direct3D 12 (Windows) or Vulkan (Windows and Linux) |
 | Monitor | `[Display] Adapter` | The display the game is on |
 | Resolution | `[Display] Width`, `Height` | Any size, also one the display does not list |
-| Window mode | `[Display] Fullscreen` | In a window or full screen. A window opens where it was when the game was last left from its menu (`WindowX`, `WindowY`) |
+| Window mode | `[Display] Fullscreen` | In a window or full screen. Full screen is borderless: it covers the display and leaves the desktop's mode as it is. A window opens where it was when the game was last left from its menu (`WindowX`, `WindowY`) |
 | Widescreen | `[Graphics] HorPlus`, `MenuBars`, `[Render] Pillarbox` | The view keeps its height and gains at the sides ("Hor+"), menus keep their 4:3 shape or are stretched, or the whole game is 4:3 with bars |
 | Stretch to the screen | `[Render] Stretch` | A picture of another shape fills the display instead of having bars. Greyed out in a window, with 4:3 WITH BARS, when the resolution has the display's shape, and when another monitor is chosen (the game takes its size) |
 | VSync | `[Render] PresentMode` | `vsync`, `mailbox` (the newest whole frame, without waiting) or `immediate` |
-| Low latency | `[Render] LowLatency` | Shows a frame as soon after your input as it can |
+| Low latency | `[Render] LowLatency` | Shows a frame as soon after your input as it can: on a fast PC 6 to 7 ms after the game reads it, instead of 24 to 26 ([measured](../ls3df/docs/ls3df_ini.md#low-latency-measured)) |
 | Minimize on alt-tab | `[Render] MinimizeOnFocusLoss` | On by default. Off: full screen stays on the display when another window has the focus |
 | Pause in the background | `[Display] WaitInactive` | On by default |
 
@@ -149,11 +151,27 @@ are the same for every profile.
 
 ## Without a setting
 
-- **64-bit:** the game and the server as 64-bit programs, for Windows and Linux; the server also for FreeBSD.
+- **64-bit:** the game and the server as 64-bit programs, for Windows and Linux; the server also for FreeBSD. macOS has
+  [test packages](../README.md#platforms).
 - **Videos** play through FFmpeg, without Bink's DLL.
 - **Cutscenes** show on screens wider than 16:9. In the original only the subtitles do.
 - **Bug fixes:** crashes, hangs and network faults of the original ([list](HD2_1.12_Improved_Fixes.md#fixes-that-are-always-on)). Clients and
   servers of the original can still play with OpenHD2.
+- **Prisoners in co-op:** a player who joins later can tie up and search the enemies who surrendered before he came, and the server lets
+  nobody tie up an enemy who is armed or far away.
 - **CD keys** are not checked, by the server or the game.
 - **Crash reports:** `OpenHD2.RPT` beside the executable, with the call stack.
 - **Server launcher:** a new version of the game's, for Windows and Linux ([how](../tools/server_launcher/README.md)).
+
+## For makers of maps and models
+
+The engine draws these when a map asks for them. There is no setting, and no map of the game uses them. The first three are written in the
+user properties of a mesh's frame in the `.4ds` file ([format](../ls3df/docs/4ds_format.md)); [render_device.md](../ls3df/docs/render_device.md)
+explains their numbers. Every renderer draws all four.
+
+| What | How | Example |
+|---|---|---|
+| A texture that moves: rivers, drifting clouds | `uvscroll <u> <v>`, in textures a second | `uvscroll 0.04 -0.01` |
+| Ripples that bend the reflection on water. The material needs a texture and an environment texture, multiplied × 2 (operation 4) and read by the reflection vector (source 0 or 1); without these the key does nothing. Water Reflections does not mirror the scene in it | `ripples <bend> <growth> <speed>` | `ripples 0.1 0.1 -0.75` |
+| Trees and bushes that sway in the wind | `sway <x> <z> <bottom> <top> <path> <seconds>` | `sway 0.04 0.03 0 6 1 1.3` |
+| A reflection that stays in its place while the player looks around | the material's [flags](../ls3df/docs/4ds_format.md): environment coordinates from source 1 (the bits `0x00007000`) | `0x00001000` |
