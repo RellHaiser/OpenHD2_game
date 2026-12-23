@@ -5,24 +5,19 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: tmp-step4
+  group: tmp-step4-b
   cancel-in-progress: true
 env:
   DLLTOOL: C:\Program Files\LLVM\bin\llvm-dlltool.exe
   PYTHONUNBUFFERED: "1"
 jobs:
-  compare:
-    name: compare ${{ matrix.arch }}
+  same:
+    name: MSVC's commands are main's
     runs-on: windows-2025
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {arch: x86, vcvars: vcvars32.bat}
-          - {arch: x64, vcvars: vcvars64.bat}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - shell: bash
@@ -31,70 +26,91 @@ jobs:
         shell: cmd
         run: |
           for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set VS=%%i
-          call "%VS%\VC\Auxiliary\Build\${{ matrix.vcvars }}" || exit /b 1
+          call "%VS%\VC\Auxiliary\Build\vcvars32.bat" || exit /b 1
           set "PATH=%VS%\VC\Tools\Llvm\x64\bin;%PATH%"
           python -c "import os;f=open(os.environ['GITHUB_ENV'],'a');[f.write(k+'='+v+'\n') for k,v in os.environ.items() if k.upper() in ('PATH','INCLUDE','LIB','LIBPATH') or k.upper().startswith(('VC','WINDOWSSDK','VSINSTALL','UCRT','UNIVERSALCRT'))]"
-      - name: Build MSVC
-        shell: bash
+      - shell: bash
         run: |
-          P=windows-${{ matrix.arch }}
-          cmake --preset $P > /dev/null
-          cmake --build --preset $P > msvc.txt 2>&1 || { tail -40 msvc.txt; exit 1; }
-          cmake --build --preset $P --target compiler_floats > /dev/null
-          [ ${{ matrix.arch }} = x64 ] || cmake --build --preset $P --target ls3df_tests > /dev/null
-      - name: Build Clang
-        shell: bash
-        run: |
-          P=windows-${{ matrix.arch }}-clang
-          cmake --preset $P > /dev/null
-          cmake --build --preset $P -- -k 0 > clang.txt 2>&1 || { grep -aE "error|undefined" clang.txt | head -60; tail -5 clang.txt; exit 1; }
-          tail -2 clang.txt
-          cmake --build --preset $P --target compiler_floats > /dev/null
-          echo "== warnings"; grep -aoE "\[-W[a-z0-9+,=-]+\]|warning: .*lld|lld-link: warning.*" clang.txt | sort | uniq -c | sort -rn | head -50
-      - name: Clang warnings, some
-        if: ${{ !cancelled() }}
-        shell: bash
-        run: grep -aE "warning:" clang.txt | sort -u | sed 's/.*OpenHD2_game.//' | cut -c1-220 | awk '{k=$NF} n[k]++<12' | head -150
-      - name: Tests, Clang
-        if: ${{ !cancelled() }}
-        shell: bash
-        run: ctest --preset windows-${{ matrix.arch }}-clang
-      - name: Floats
-        if: ${{ !cancelled() }}
-        shell: bash
-        run: |
-          A=build/windows-${{ matrix.arch }}/tests; B=$A-x; B=build/windows-${{ matrix.arch }}-clang/tests
-          for f in game engine; do for pc in --pc24 --pc53; do
-            $A/compiler_floats_$f.exe a_$f$pc.bin $pc; $B/compiler_floats_$f.exe b_$f$pc.bin $pc
-            echo "######## $f $pc"; python tools/tests/compare_compilers.py a_$f$pc.bin b_$f$pc.bin | cut -c1-260 || true
-          done; done
-      - name: Engine tests, Clang build
-        if: ${{ !cancelled() && matrix.arch == 'x86' }}
-        shell: bash
-        run: |
-          # (the tests' MSVC 6 check, off here: MSVC's build of the port stands in for the original)
-          sed -i 's/version != 6/version < 6/' ls3df/tests/test_paths.h ls3drf/tests/test_paths.h
-          cmake --build --preset windows-x86-clang --target ls3df_tests ls3drf_tests -- -k 0 > et.txt 2>&1 || { grep -aE "error|undefined" et.txt | sort | uniq -c | head -40; }
-          ls build/windows-x86-clang/ls3df-tests/*.exe | wc -l; ls build/windows-x86-clang/ls3drf-tests/*.exe | wc -l
-          D="$PWD/build/windows-x86"; find $D -name "LS3D*.dll" -o -name rw_data.dll | grep -v tests
-          for t in audio_openal diag_events enhance gpu_report lod_fade muffling platform_sdl3; do for c in "" -clang; do
-            ( cd build/windows-x86$c/ls3df-tests; echo "=== $t$c"; timeout 100 ./test_$t.exe > o.txt 2>&1; echo "rc=$?"; tail -3 o.txt | cut -c1-200 ) || true
-          done; done
-          DLL="$(find $D -name LS3DRF.dll | head -1)"; export PATH="$(dirname "$DLL"):$PATH"
-          for pc in "" --pc24; do echo "=== compare_math against MSVC $pc"; timeout 100 build/windows-x86-clang/ls3drf-tests/compare_math.exe "$(cygpath -w "$DLL")" 100000 $pc 2>&1 | head -90 | cut -c1-260 || true; done
-      - name: The files' headers, exports and imports
-        if: ${{ !cancelled() }}
-        shell: bash
-        run: |
-          export MSYS2_ARG_CONV_EXCL="*"
-          for f in $(cd build/windows-${{ matrix.arch }}; find . -maxdepth 2 \( -name "*.dll" -o -name "*.exe" \) | grep -v "tests\|CMakeFiles"); do
-            for k in headers exports imports; do for c in "" -clang; do
-              dumpbin /$k build/windows-${{ matrix.arch }}$c/$f 2>/dev/null | tr -d '\r' | grep -v "^Dump of" > d$c.txt || true
-              case $k in
-                headers) sed -n '/OPTIONAL HEADER/,/DIRECTORY/p' d$c.txt > e$c.txt; grep -A9 "FILE HEADER" d$c.txt | grep -iv "time date\|symbol" >> e$c.txt;;
-                exports) grep -E "^ +[0-9]+ +[0-9A-F]* +[0-9A-F]{8} " d$c.txt | awk '{print $1, $(NF>4?NF-0:NF)}' | sed 's/ = .*//' > e$c.txt || true;;
-                imports) grep -E "^ +[0-9A-Fa-f]+ [A-Za-z_?]|\.dll" d$c.txt | sed 's/^ *[0-9A-F]* //' | sort -u > e$c.txt || true;;
-              esac
-            done; echo "=== $f $k: $(wc -l < e.txt) lines"; diff e.txt e-clang.txt | head -24 || true; done
+          git fetch -q origin main; B=$(git merge-base HEAD origin/main); H=$(git rev-parse HEAD)
+          for a in x86 x86-debug x86-coverage; do
+            git checkout -q $B; rm -rf build; cmake --preset windows-$a > /dev/null; ninja -C build/windows-$a -t commands all | sort > ../old.txt
+            git checkout -q $H; rm -rf build; cmake --preset windows-$a > /dev/null; ninja -C build/windows-$a -t commands all | sort > ../new.txt
+            wc -l < ../old.txt; cmp ../old.txt ../new.txt && echo "$a: the same commands" || { diff ../old.txt ../new.txt | cut -c1-600 | head -10; }
           done
-          ls -l build/windows-${{ matrix.arch }}*/*.{exe,dll} build/windows-${{ matrix.arch }}*/*/*.dll 2>/dev/null | awk '{print $5,$9}' || true
+  more:
+    name: more x86 checks
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - shell: bash
+        run: sh tools/build/engine_headers.sh "$RUNNER_TEMP/engine-headers" >> "$GITHUB_ENV"
+      - name: Environment
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set VS=%%i
+          call "%VS%\VC\Auxiliary\Build\vcvars32.bat" || exit /b 1
+          set "PATH=%VS%\VC\Tools\Llvm\x64\bin;%PATH%"
+          python -c "import os;f=open(os.environ['GITHUB_ENV'],'a');[f.write(k+'='+v+'\n') for k,v in os.environ.items() if k.upper() in ('PATH','INCLUDE','LIB','LIBPATH') or k.upper().startswith(('VC','WINDOWSSDK','VSINSTALL','UCRT','UNIVERSALCRT'))]"
+      - name: Crash reports
+        shell: bash
+        run: |
+          export MSYS2_ARG_CONV_EXCL="*"; cd tools/harness/script_module; mkdir -p c1 c2 c3
+          F="/nologo /std:c++17 /EHsc /W0 /DLS3D_API= /DRW_DATA_API= /I../../../src crash_test.cpp ../../../src/game/crash_report.cpp ../../../src/common/c_str.cpp user32.lib"
+          cl /Zi /Od $F /Foc1/ /Fdc1/vc.pdb /Fec1/crash_test.exe /link /DEBUG > c1/log 2>&1 || cat c1/log
+          clang-cl --target=i686-pc-windows-msvc -fuse-ld=lld /Z7 /Od /Oy- /arch:IA32 /clang:-march=i686 $F /Foc2/ /Fec2/crash_test.exe /link /DEBUG:FULL > c2/log 2>&1 || cat c2/log
+          for c in c1 c2; do echo "=== $c"; (cd $c; timeout 60 ./crash_test.exe 2>&1 | tail -12; echo rc=$?); done
+      - name: Build both
+        shell: bash
+        run: |
+          python tools/build/windows_bundle.py --ffmpeg nowhere bundle 2>&1 | tail -1 || true; ls bundle
+          for P in windows-x86 windows-x86-clang; do
+            cmake --preset $P > /dev/null
+            cmake --build --preset $P > $P.txt 2>&1 || { tail -40 $P.txt; exit 1; }
+            cmake --build --preset $P --target ls3df_tests > /dev/null || true
+          done
+          grep -aoE "\[-W[a-z0-9+,=-]+\]" windows-x86-clang.txt | sort | uniq -c | sort -rn
+      - name: Exports, imports, headers
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          pip -q install pefile
+          cat > pe.py <<'P'
+          import pefile, sys, glob, os
+          def d(p):
+              pe = pefile.PE(p); o = pe.OPTIONAL_HEADER; r = {}
+              r["head"] = {k: getattr(o, k) for k in ("ImageBase MajorSubsystemVersion MinorSubsystemVersion MajorOperatingSystemVersion Subsystem DllCharacteristics SizeOfStackReserve SizeOfStackCommit SizeOfHeapReserve".split())}
+              r["head"]["Characteristics"] = pe.FILE_HEADER.Characteristics
+              r["head"]["LoadConfig"] = o.DATA_DIRECTORY[10].Size
+              r["head"]["TLS"] = o.DATA_DIRECTORY[9].Size
+              r["exp"] = sorted((e.ordinal, (e.name or b"").decode()) for e in pe.DIRECTORY_ENTRY_EXPORT.symbols) if hasattr(pe, "DIRECTORY_ENTRY_EXPORT") else []
+              r["imp"] = {i.dll.decode().lower(): sorted(str(x.ordinal) if x.import_by_ordinal else x.name.decode() for x in i.imports) for i in pe.DIRECTORY_ENTRY_IMPORT}
+              return r
+          for p in sorted(glob.glob("build/windows-x86/bin/*.exe") + glob.glob("build/windows-x86/bin/*.dll")):
+              if os.path.basename(p).lower() not in ("hd2_port.exe", "hd2ds_port.exe", "ls3df.dll", "ls3drf.dll", "rw_data.dll"): continue
+              a, b = d(p), d(p.replace("windows-x86", "windows-x86-clang"))
+              print("==", os.path.basename(p), "| header", "same" if a["head"] == b["head"] else {k: (a["head"][k], b["head"][k]) for k in a["head"] if a["head"][k] != b["head"][k]})
+              print("   exports", len(a["exp"]), "same" if a["exp"] == b["exp"] else ("DIFFER", a["exp"][:6], b["exp"][:6]))
+              for k in sorted(set(a["imp"]) | set(b["imp"])):
+                  x, y = a["imp"].get(k, []), b["imp"].get(k, [])
+                  print("   imports", k, len(x), len(y), "same" if x == y else ("MSVC only", [n for n in x if n not in y][:6], "Clang only", [n for n in y if n not in x][:6]))
+          P
+          python pe.py
+      - name: Engine tests with SDL3 and OpenAL Soft
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          for c in "" -clang; do D=build/windows-x86$c/ls3df-tests; cp bundle/*.dll $D/
+            for t in audio_openal platform_sdl3; do ( cd $D; echo "=== $t$c"; timeout 100 ./test_$t.exe > o.txt 2>&1; echo "rc=$?"; grep -iE "fail|differ" o.txt | head -5; tail -2 o.txt | cut -c1-200 ) || true; done
+          done
+      - name: Start the game and the server without the game's files
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          for e in HD2_Port HD2DS_Port; do for c in "" -clang; do
+            mkdir -p run$c; cp build/windows-x86$c/bin/*.{exe,dll} run$c/; echo "=== $e$c"
+            ( cd run$c; timeout 15 ./$e.exe > o.txt 2>&1; echo "rc=$?"; head -c 1500 o.txt; ls | grep -viE "\.(exe|dll)$" | tr '\n' ' '; for f in *.txt *.log; do echo "-- $f"; head -c 1200 "$f"; done ) || true
+          done; done
