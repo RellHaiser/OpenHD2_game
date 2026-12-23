@@ -25,7 +25,7 @@ Built on the [HD2_SabreSquadron](https://github.com/RellHaiser/HD2_SabreSquadron
 [![Decompilation](https://img.shields.io/badge/based%20on-HD2__SabreSquadron-4B5320?style=flat-square&logo=github&logoColor=white)](https://github.com/RellHaiser/HD2_SabreSquadron)
 ![Needs the original game](https://img.shields.io/badge/needs-the%20original%20game-8B0000?style=flat-square)
 
-[Highlights](#highlights) · [Installing](#installing) · [Platforms](#platforms) · [Mods](#mods) · [Building](#building) · [Documentation](#documentation) · [Contributing](#contributing) · [Licences](#licences)
+[Highlights](#highlights) · [Downloads](#downloads) · [Installing](#installing) · [Platforms](#platforms) · [Mods](#mods) · [Building](#building) · [Documentation](#documentation) · [Contributing](#contributing) · [Licences](#licences)
 
 </div>
 
@@ -63,11 +63,54 @@ repository builds on it with improvements and new features, most of them optiona
 
 ## Installing
 
+### Downloads
+
+<!-- downloads: made by tools/build/downloads.py, do not edit -->
+
+<table>
+<tr><th rowspan="2" width="180" align="left">System</th><th colspan="2">OpenHD2<br><sub>no release yet</sub></th><th colspan="2">1.12-compatible<br><sub>no release yet</sub></th></tr>
+<tr><th width="160">x64</th><th width="160">arm64</th><th width="160">x64</th><th width="160">arm64</th></tr>
+<tr>
+<td><img alt="Windows" src="https://img.shields.io/badge/Windows-0078D6?style=flat-square"></td>
+<td align="center">soon</td>
+<td align="center">–</td>
+<td align="center">soon</td>
+<td align="center">–</td>
+</tr>
+<tr>
+<td><img alt="Linux" src="https://img.shields.io/badge/Linux-FCC624?style=flat-square&logo=linux&logoColor=black"></td>
+<td align="center">soon</td>
+<td align="center">soon</td>
+<td align="center">soon</td>
+<td align="center">soon</td>
+</tr>
+<tr>
+<td><img alt="macOS" src="https://img.shields.io/badge/macOS-333333?style=flat-square&logo=apple&logoColor=white"></td>
+<td align="center">soon</td>
+<td align="center">soon</td>
+<td align="center">soon</td>
+<td align="center">soon</td>
+</tr>
+<tr>
+<td><img alt="FreeBSD" src="https://img.shields.io/badge/FreeBSD-AB2B28?style=flat-square&logo=freebsd&logoColor=white"> <sub>server</sub></td>
+<td align="center">soon</td>
+<td align="center">–</td>
+<td align="center">soon</td>
+<td align="center">–</td>
+</tr>
+</table>
+
+Until the first release, take a package from the newest build of `main`, for [Windows, Linux and FreeBSD](https://github.com/RellHaiser/OpenHD2_game/actions/workflows/build.yml?query=branch%3Amain) or [macOS](https://github.com/RellHaiser/OpenHD2_game/actions/workflows/macos.yml?query=branch%3Amain): it needs a GitHub account.
+
+The **1.12-compatible** build is for playing with the original game: on original servers, and with original players on yours. It leaves out some features ([which ones](https://github.com/RellHaiser/OpenHD2_game/blob/1.12-compatible/docs/1.12_Compatible_Build.md)).
+
+<!-- /downloads -->
+
+### Steps
+
 1. **Copy the game's folder** and work in the copy. The original's programs cannot use
    OpenHD2's files.
-2. **Get OpenHD2** from the [releases](https://github.com/RellHaiser/OpenHD2_game/releases). While there is none yet, take a
-   package from the latest [build of `main`](https://github.com/RellHaiser/OpenHD2_game/actions/workflows/build.yml?query=branch%3Amain)
-   (needs a GitHub account), or [build it](#building).
+2. **Download OpenHD2** for your system from [the table above](#downloads), or [build it](#building).
 3. **Extract all of it** into the copied folder, and replace the files that are there.
 4. **Run** `OpenHD2.exe`, or `./OpenHD2` on Linux and macOS. On a Mac, [allow the files](#macos) first.
 
@@ -98,10 +141,6 @@ repository builds on it with improvements and new features, most of them optiona
 OpenGL is the default. The renderer can be changed in the game's Setup menu, with the other settings.
 
 ### macOS
-
-OpenHD2 needs macOS 11 or later. Its packages are in the [macOS builds](https://github.com/RellHaiser/OpenHD2_game/actions/workflows/macos.yml):
-open the newest run with a green tick and take `macos-arm64` (Apple silicon) or `macos-x64` (Intel) under Artifacts. This needs a
-GitHub account, and they are kept for 14 days.
 
 The packages are not signed by an Apple developer, so macOS stops their files with a warning. To allow them, extract the package
 into the copied game folder and run this there in Terminal, once, before the first start:
