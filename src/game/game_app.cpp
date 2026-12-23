@@ -228,7 +228,8 @@ bool C_GameApp::StartIntro()                            // 0x006c0fc0 (DS 0x0070
     if (StartFromCommandLine())
         return false;
 #ifndef HD2_DEDICATED   // DS 0x00706bb0: no movie
-    // (Port: the menu at once, as after the last movie.)
+    // (Port: the menu at once, as after the last movie. This is before RunGame makes the speech sets and hooks the
+    // window's messages: C_MainMenu::OnStart needs neither.)
     if (improved::SkipIntro())
         return StartStep(nullptr, 0);
     auto *movie = new C_MovieState();

@@ -107,7 +107,7 @@ bool TakedownCue();
 bool CarryBodies();
 // This machine's CoopDisguise (whether uniforms disguise in the co-op game that runs: coop_disguise::IsOn).
 bool CoopDisguise();
-// The game starts in the main menu, without the logos and the intro (SkipIntro). Asked once, at the start.
+// The game starts in the main menu, without the logos and the intro (SkipIntro). Asked once, at the start: not cached.
 bool SkipIntro();
 bool MenuBars();
 bool CutsceneFill();
