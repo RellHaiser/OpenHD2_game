@@ -10,6 +10,8 @@
 
 #include "common/chunk.h"
 #include "game/actor.h"
+#include "game/campaign.h"
+#include "game/campaign_pack.h"
 #include "game/collision.h"
 #include "game/game.h"
 #include "game/human.h"
@@ -217,6 +219,16 @@ void C_HumanMovement::Init()
             g_missionVariant = 2;
         else
             g_missionVariant = 0;
+#ifndef HD2_DEDICATED   // no campaigns on the server
+        // (A folder's campaign can say it: its missions' folders have names of their own.)
+        const S_PackMission *pack = IsLocalGame() ? g_campaign->GetCurrentPackMission() : nullptr;
+        if (pack && pack->directory.EqualsNoCase(mission)) {
+            if (pack->cold >= 0)
+                g_coldMission = pack->cold != 0;
+            if (pack->camouflage >= 0)
+                g_missionVariant = pack->camouflage;
+        }
+#endif
         if (StartsWith(mission, "Arctic1")) {
             g_missionClimate = 0.32f;
             g_footprintBrightness = 0.45f;

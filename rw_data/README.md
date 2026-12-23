@@ -4,8 +4,9 @@ Clean C++17 rewrite of `rw_data.dll`, the data-file layer of Hidden & Dangerous 
 virtual file system over the `.dta` archives (lookup, decryption, LZSS / WAV block
 decompression, and, as an addition, LZ4 blocks), plain file writing, file logs and FQL load recordings. It builds into a
 drop-in replacement DLL: same 26 exports (`_dtaOpen@8`, … decorated `__stdcall` names,
-same ordinals), plus `dtaModsMounted` (ordinal 27) for the [mod archives](#mods), and the archive object keeps the MSVC 6 virtual-table layout, so the game,
-`LS3DF.dll`, `LS3DRF.dll` and the dedicated server can use it unchanged.
+same ordinals), plus `dtaModsMounted` (ordinal 27) for the [mod archives](#mods) and `dtaFindFiles`
+(ordinal 28), which lists the files in the mounted archives. The archive object keeps the MSVC 6
+virtual-table layout, so the game, `LS3DF.dll`, `LS3DRF.dll` and the dedicated server can use it unchanged.
 
 The original is an MSVC 6 **debug** build of one source file
 (`D:\hd2project\_src\rw_data\rw_data.cpp`); about 2/3 of its 317 functions are `std::vector`

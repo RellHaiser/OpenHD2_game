@@ -144,6 +144,11 @@ private:
     // from nothing; the weapons and wear from the first soldier), then the uniforms (the slot's, else
     // its preset's) on those without one; the panel, the store.
     void DistributeRequired();                          // 0x006785b0
+    // (Port) A custom campaign's mission: its required items there are, no more than the squad has the strength for;
+    // the kits of its file as presets of the screen's own, not in the soldier types' list; no kit: m_storeKits.
+    void SetupKits();
+    // (Port) The preset a squad soldier's kit is made of when the mission has none (null: no presets).
+    S_LoadoutPreset *GetStoreKit(int soldierIndex) const;
     // How many of a type a squad soldier has (a place one, the belt's and the backpack's their counts).
     static int CountOwn(int type, int soldierIndex);    // 0x00679670 (__stdcall)
     // A soldier's stock-up (round 0, 1, 2; `extra` a pistol, -1: none): a backpack, the weapons'
@@ -189,4 +194,6 @@ private:
     // The squad soldier shown (the panel's) and the one picked on the selection screen.
     int m_soldier = 0;                                  // +0x580
     int m_selected = 0;                                 // +0x584
+    // (Port) The mission has no kits: each soldier's is made of what the store has.
+    bool m_storeKits = false;
 };

@@ -8,6 +8,8 @@
 #include <cstring>
 
 #include "common/chunk.h"
+#include "game/campaign_pack.h"
+#include "game/game_texts.h"
 #include "game/pending.h"
 #include "game/profile.h"
 
@@ -508,10 +510,14 @@ bool C_CampaignContainer::LoadCursorProgress(C_chunk &chunk)
     uint16_t id = 0xFFFF;
     while (chunk.HasMore()) {
         chunk.Descend(id);
-        if (id == CHUNK_NODE_CURSOR)
+        if (id == CHUNK_NODE_CURSOR) {
             ReadValue(chunk, m_cursor);
-        else if (id == CHUNK_NODE_CHILDREN)
+            // Fix: a cursor past the end (the campaign has fewer steps than when it was saved) was used as it is.
+            if (m_cursor > GetChildCount())
+                m_cursor = GetChildCount();
+        } else if (id == CHUNK_NODE_CHILDREN) {
             LoadChildrenProgress(chunk);
+        }
         chunk.Ascend();
     }
     return true;
@@ -869,6 +875,8 @@ void C_MpMissionDef::AddMpObjective(S_MissionObjective *objective)   // 0x006b5c
 
 C_Campaign::~C_Campaign()                               // 0x006b6420
 {
+    // (The packs may be gone already at the program's end, and the texts are still read after this.)
+    g_texts.SetMoreTexts(nullptr);
     for (size_t i = m_campaigns.size(); i-- > 0;)
         delete m_campaigns[i];
     m_campaigns.clear();
@@ -877,6 +885,7 @@ C_Campaign::~C_Campaign()                               // 0x006b6420
 
 void C_Campaign::Clear()                                // 0x006b8c60
 {
+    g_texts.SetMoreTexts(nullptr);
     for (C_CampaignRoot *campaign : m_campaigns)
         delete campaign;
     m_campaigns.clear();
@@ -890,13 +899,15 @@ bool C_Campaign::LoadFiles()                            // 0x006bb860
     // last one; a file without the version chunk read as definitions when its first chunk is the
     // root.)
     uint16_t id = 0xFFFF;
+    bool loaded = false;
     for (int index = 0;; ++index) {
         char path[256];
         std::snprintf(path, sizeof(path), "%s\\Gamedata%02d.gdt", CAMPAIGN_DIRECTORY, index);
-        // (A file that is still open makes the next Open fail: the loading ends there.)
         if (!chunk.Open(path, false))
             break;
         auto *root = new C_CampaignRoot();
+        if (index >= STOCK_COUNT)
+            root->m_key = C_fstr("gamedata%02d", index);
         bool current = false;
         chunk.Descend(id);
         if (id == CHUNK_DEF_FILE_VERSION) {
@@ -907,8 +918,12 @@ bool C_Campaign::LoadFiles()                            // 0x006bb860
             chunk.Descend(id);
         }
         if (id != CHUNK_DEF_FILE_ROOT) {
-            // Fix: the original leaked the root of a file it did not recognize.
-            delete root;
+            // Fix: the original leaked the root of a file it did not recognize, and left the file open: the next one
+            // did not open and the loading ended there. The campaign stays empty, the later ones keep their places
+            // (saved games go by them).
+            m_campaigns.push_back(root);
+            chunk.Ascend();
+            chunk.Close();
             continue;
         }
         if (current) {
@@ -918,11 +933,98 @@ bool C_Campaign::LoadFiles()                            // 0x006bb860
             LoadRootDefinition(&chunk, root);
         }
         m_campaigns.push_back(root);
+        loaded = true;
         chunk.Ascend();
         chunk.Close();
     }
     chunk.Close();
-    return !m_campaigns.empty();
+#ifndef HD2_DEDICATED   // no campaigns on the server
+    AddPacks();
+#endif
+    SetCurrentIndex(m_current);
+    return loaded;
+}
+
+void C_Campaign::AddPacks()
+{
+    for (const auto &pack : GetCampaignPacks()) {
+        // (A .gdt file's key.)
+        if (FindKey(pack->key) != -1)
+            continue;
+        // (Without Sabre Squadron its place stays empty.)
+        while (GetCount() < STOCK_COUNT)
+            m_campaigns.push_back(new C_CampaignRoot());
+        m_campaigns.push_back(MakePackCampaign(*pack));
+    }
+}
+
+C_CampaignRoot *C_Campaign::MakePackCampaign(const S_CampaignPack &pack)
+{
+    const auto addVideo = [](C_CampaignContainer *parent, const C_str &file, bool briefing) {
+        if (file.IsEmpty())
+            return;
+        auto *video = new C_CampaignVideo();
+        video->m_fileName = file;
+        video->m_briefing = briefing;
+        parent->AddChild(video);
+    };
+    const auto addScreen = [](C_CampaignContainer *parent, int kind) {
+        auto *screen = new C_CampaignScreen();
+        screen->m_kind = kind;
+        screen->m_unknown15 = kind != 1;                // (as the stock campaigns')
+        parent->AddChild(screen);
+        return screen;
+    };
+    auto *root = new C_CampaignRoot();
+    root->m_key = pack.key;
+    root->m_pack = &pack;
+    for (const S_PackOperation &source : pack.operations) {
+        auto *operation = new C_CampaignOperation();
+        operation->m_id = source.name;
+        addVideo(operation, source.intro, false);
+        addScreen(operation, 2);
+        bool first = true;
+        for (const S_PackMission &entry : source.missions) {
+            auto *mission = new C_MissionDef();
+            mission->m_id = entry.name;
+            mission->m_name = entry.directory;
+            mission->m_image = entry.image;
+            mission->m_texts[0] = entry.loading;
+            mission->m_texts[1] = entry.title;
+            for (const S_PackObjective &goal : entry.objectives) {
+                auto *objective = new S_MissionObjective();
+                objective->m_id = goal.text;
+                objective->bonus = goal.bonus;
+                mission->AddObjective(objective);
+            }
+            if (entry.changeSquad && !first)
+                addScreen(mission, 1);
+            addVideo(mission, entry.briefing, true);
+            if (entry.equipment) {
+                C_CampaignScreen *screen = addScreen(mission, entry.equipment);
+                // (Back from the first mission's equipment to the squad's screen.)
+                screen->m_backAcross = first;
+                screen->m_items = entry.items;
+            }
+            addVideo(mission, entry.movie, false);
+            mission->AddChild(new C_CampaignPlay());
+            addScreen(mission, 5);
+            operation->AddChild(mission);
+            first = false;
+        }
+        if (source.end)
+            addScreen(operation, 6);
+        root->AddChild(operation);
+    }
+    addVideo(root, pack.outro, false);
+    return root;
+}
+
+void C_Campaign::SetCurrentIndex(int index)
+{
+    m_current = index;
+    const S_CampaignPack *pack = GetPack(index);
+    g_texts.SetMoreTexts(pack ? &pack->texts : nullptr);
 }
 
 bool C_Campaign::LoadRootDefinition(C_chunk *chunk, C_CampaignRoot *root)   // 0x006bbcd0
@@ -1016,7 +1118,9 @@ C_CampaignNode *C_Campaign::NextStep()                  // 0x006b8dc0
         return nullptr;
     C_CampaignContainer *flow = GetFlowNode();
     for (;;) {
-        flow->Next();
+        // Fix: the original went on for ever past the end of a single mission, or in one without steps.
+        if (!flow->Next())
+            return nullptr;
         C_CampaignNode *step = flow->GetCurrent();
         switch (step->GetType()) {
         case CAMPAIGN_NODE_OPERATION:
@@ -1183,6 +1287,74 @@ int C_Campaign::CountMissions(int campaign)             // 0x006b9350
     return count;
 }
 
+int C_Campaign::GetFirstMissionIndex(int campaign)
+{
+    int first = 0;
+    for (int c = 0; c < campaign && c < GetCount(); ++c)
+        first += CountMissions(c);
+    return first;
+}
+
+C_str C_Campaign::GetKey(int campaign) const
+{
+    return campaign >= 0 && campaign < GetCount() ? m_campaigns[campaign]->m_key : C_str();
+}
+
+const S_CampaignPack *C_Campaign::GetPack(int campaign) const
+{
+    return campaign >= 0 && campaign < GetCount() ? m_campaigns[campaign]->m_pack : nullptr;
+}
+
+const S_PackMission *C_Campaign::GetPackMission(int campaign, int missionNumber)
+{
+    const S_CampaignPack *pack = GetPack(campaign);
+    int operation = 0;
+    int mission = 0;
+    if (!pack || !FindMission(campaign, missionNumber, &operation, &mission))
+        return nullptr;
+    return &pack->operations[static_cast<size_t>(operation)].missions[static_cast<size_t>(mission)];
+}
+
+bool C_Campaign::IsSoloMission()
+{
+    if (const S_PackMission *mission = GetCurrentPackMission())
+        return mission->solo;
+    const int number = GetMissionNumber(m_current);
+    return m_current == 0 && (number == 2 || number == 15);
+}
+
+int C_Campaign::FindKey(const char *key)
+{
+    if (!key || !*key)
+        return -1;
+    for (int c = 0; c < GetCount(); ++c) {
+        if (m_campaigns[c]->m_key.EqualsNoCase(key) && CountMissions(c) > 0)
+            return c;
+    }
+    return -1;
+}
+
+int C_Campaign::GetSavedNumber(int campaign, int missionNumber)
+{
+    return GetKey(campaign).IsEmpty() ? GetFirstMissionIndex(campaign) + missionNumber : missionNumber;
+}
+
+bool C_Campaign::FindMissionIndex(int index, int *campaign, int *missionNumber)
+{
+    if (index < 0)
+        return false;
+    for (int c = 0; c < GetCount(); ++c) {
+        const int missions = CountMissions(c);
+        if (index < missions) {
+            *campaign = c;
+            *missionNumber = index;
+            return true;
+        }
+        index -= missions;
+    }
+    return false;
+}
+
 int C_Campaign::CountOperationMissions(int campaign, int operation)   // 0x006b93c0
 {
     if (campaign < 0 || campaign >= GetCount())
@@ -1324,7 +1496,20 @@ bool C_Campaign::SetupSingleMission(int campaign, int missionNumber)   // 0x006b
     auto *screen = new C_CampaignScreen();
     screen->m_kind = 2;
     m_singleMission.AddChild(screen);
-    if (missionNumber != MISSION_WITHOUT_EQUIPMENT) {
+    // (The number is a mission of the game's own; a custom campaign's has the screen if it has it in the campaign.)
+    bool equipment = missionNumber != MISSION_WITHOUT_EQUIPMENT;
+    if (!GetKey(campaign).IsEmpty()) {
+        equipment = false;
+        for (int i = 0; i < source->GetChildCount(); ++i) {
+            C_CampaignNode *child = source->GetChild(i);
+            if (!child || child->GetType() != CAMPAIGN_NODE_SCREEN)
+                continue;
+            const int kind = static_cast<C_CampaignScreen *>(child)->GetKind();
+            if (kind == C_CampaignScreen::KIND_EQUIPMENT || kind == C_CampaignScreen::KIND_EQUIPMENT_CHANGE)
+                equipment = true;
+        }
+    }
+    if (equipment) {
         screen = new C_CampaignScreen();
         screen->m_kind = C_CampaignScreen::KIND_EQUIPMENT;
         screen->m_backAcross = true;
@@ -1374,6 +1559,27 @@ bool C_Campaign::SetupMultiplayerMission()              // 0x006b8a20
     return true;
 }
 
+int C_Campaign::ReadSavedIndex(C_chunk &chunk)
+{
+    uint16_t id = 0xFFFF;
+    while (chunk.HasMore()) {
+        if (!chunk.Descend(id) || chunk.RemainingSize() < 0)
+            return -1;
+        int index = -1;
+        if (id == CHUNK_CAMPAIGN_CURRENT) {
+            ReadValue(chunk, index);
+            return index;
+        }
+        chunk.Ascend();
+    }
+    return -1;
+}
+
+bool C_Campaign::IsSavedWithCurrent(int campaign) const
+{
+    return GetKey(m_current).IsEmpty() ? GetKey(campaign).IsEmpty() : campaign == m_current;
+}
+
 bool C_Campaign::LoadGame(C_chunk &chunk)               // 0x006bff30
 {
     m_singleMissionNumber = -1;
@@ -1381,9 +1587,14 @@ bool C_Campaign::LoadGame(C_chunk &chunk)               // 0x006bff30
     while (chunk.HasMore()) {
         chunk.Descend(id);
         switch (id) {
-        case CHUNK_CAMPAIGN_CURRENT:
-            ReadValue(chunk, m_current);
+        case CHUNK_CAMPAIGN_CURRENT: {
+            // (-1: a custom campaign's, found by its key before: C_GameProfile::SelectSavedCampaign.)
+            int current = m_current;
+            ReadValue(chunk, current);
+            if (current != -1)
+                SetCurrentIndex(current);
             break;
+        }
         case CHUNK_CAMPAIGN_VERSION:
             ReadValue(chunk, m_version);
             break;
@@ -1396,7 +1607,10 @@ bool C_Campaign::LoadGame(C_chunk &chunk)               // 0x006bff30
                 SetupSingleMission(m_current, m_singleMissionNumber);
             break;
         case CHUNK_CAMPAIGN_FILES:
-            for (C_CampaignRoot *campaign : m_campaigns) {
+            for (int c = 0; c < GetCount(); ++c) {
+                if (!IsSavedWithCurrent(c))
+                    continue;
+                C_CampaignRoot *campaign = m_campaigns[c];
                 if (chunk.RemainingSize() == 0)
                     break;
                 uint16_t fileId = 0xFFFF;
@@ -1422,16 +1636,18 @@ bool C_Campaign::LoadGame(C_chunk &chunk)               // 0x006bff30
 
 bool C_Campaign::SaveGame(C_chunk &chunk)               // 0x006c02f0
 {
-    chunk.WriteChunk(CHUNK_CAMPAIGN_CURRENT, m_current);
+    chunk.WriteChunk(CHUNK_CAMPAIGN_CURRENT, GetKey(m_current).IsEmpty() ? m_current : -1);
     chunk.WriteChunk(CHUNK_CAMPAIGN_VERSION, m_version);
     chunk.WriteChunk(CHUNK_CAMPAIGN_SINGLE_NUMBER, m_singleMissionNumber);
     chunk.Begin(CHUNK_CAMPAIGN_SINGLE_MISSION);
     m_singleMission.SaveProgress(chunk);
     chunk.Ascend();
     chunk.Begin(CHUNK_CAMPAIGN_FILES);
-    for (C_CampaignRoot *campaign : m_campaigns) {
+    for (int c = 0; c < GetCount(); ++c) {
+        if (!IsSavedWithCurrent(c))
+            continue;
         chunk.Begin(CHUNK_CAMPAIGN_FILE);
-        campaign->SaveProgress(chunk);
+        m_campaigns[c]->SaveProgress(chunk);
         chunk.Ascend();
     }
     chunk.Ascend();

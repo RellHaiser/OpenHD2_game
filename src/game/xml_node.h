@@ -1,7 +1,8 @@
 // The menus' XML files (game/xml_node.cpp, original source 0x006e5df0..0x006e6fe0 and
 // 0x0061b410..0x0061be50, part 9a-ii): FontConfig.hxml and the missions' item lists. A small
 // reader: one element per node with its attributes (in their order), its children and, for an
-// element without children, its text; comments (<!-- -->) skipped. No entities, no declarations.
+// element without children, its text; comments (<!-- -->) skipped. No entities; a declaration (<?xml ?>) before
+// the first element is skipped (not the original's).
 #pragma once
 
 #include <utility>
@@ -19,6 +20,8 @@ public:
     // The file's first element into this node (the file at most 1 MB). False when it does not
     // open or read, or the element is not well formed.
     bool Load(const char *fileName);                    // 0x006e68c0
+    // The line Load gave up at (0: the file was not read; not the original's).
+    int GetErrorLine() const { return m_errorLine; }
     bool IsNamed(const char *name) const;               // 0x006e6740
     // The attribute's value (none: null).
     const char *GetAttribute(const char *name) const;   // 0x006e67a0
@@ -28,6 +31,7 @@ public:
 
     const C_str &GetName() const { return m_name; }
     const C_str &GetText() const { return m_text; }
+    const std::vector<std::pair<C_str, C_str>> &GetAttributes() const { return m_attributes; }
     int NumChildren() const { return static_cast<int>(m_children.size()); }
     C_XmlNode *GetChild(int i) const { return m_children[i]; }
 
@@ -48,4 +52,5 @@ private:
     int m_unknown0C = -1;                               // +0x0C (set with m_walk, not read)
     std::vector<std::pair<C_str, C_str>> m_attributes;  // +0x10
     std::vector<C_XmlNode *> m_children;                // +0x20
+    int m_errorLine = 0;
 };

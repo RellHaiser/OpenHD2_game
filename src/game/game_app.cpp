@@ -7,6 +7,7 @@
 
 #include "common/chunk.h"
 #include "game/campaign.h"
+#include "game/campaign_pack.h"
 #include "game/console.h"
 #include "game/debriefing.h"
 #include "game/equipment_screen.h"
@@ -18,6 +19,7 @@
 #include "game/game_internal.h"
 #include "game/game_menu.h"
 #include "game/pending.h"
+#include "game/port_texts.h"
 #include "game/profile.h"
 #include "game/resource_cache.h"
 #include "game/sound_module.h"
@@ -49,20 +51,18 @@ enum : int {
     TEXT_JOINED_MAP = 0x92C,                        // the in-game menu of a client entering a map
 };
 
-// The campaign's last missions: loading a save made between missions goes on to the next
-// one only before them (Sabre Squadron's mission 8 takes one step more).
-constexpr int LAST_ADVANCE_MISSION_HD2 = 22;
-constexpr int LAST_ADVANCE_MISSION_SS = 7;
+// (Port) The menu's message for a saved game whose campaign is gone (game/port_texts.h); the message box's kind.
+constexpr int TEXT_CAMPAIGN_MISSING = 24100;
+constexpr int MESSAGE_KIND_INFO = 2;
+// Sabre Squadron: a save made after its last mission takes one step more.
+constexpr int CAMPAIGN_SABRE_SQUADRON = 1;
 
-// The number saved games keep (chunk 2999): Sabre Squadron's missions count on after the
-// first campaign's.
+// The number saved games keep (chunk 2999).
+// Fix: the original counted a third campaign's as the first's.
 int GetSavedMissionNumber()
 {
     const int campaign = g_campaign->GetCurrentIndex();
-    int mission = g_campaign->GetMissionNumber(campaign);
-    if (campaign == 1)
-        mission += g_campaign->CountMissions(0);
-    return mission;
+    return g_campaign->GetSavedNumber(campaign, g_campaign->GetMissionNumber(campaign));
 }
 
 // What the original's number variable holds before the saved mission's number is read over it (a
@@ -94,6 +94,21 @@ void ClearScreens()
         GetIGraph()->Clear(0, 1.0f, 3);
         GetIGraph()->Flip();
     }
+#endif
+}
+
+// The menu says that a saved game's campaign is not installed.
+void ShowCampaignMissing(C_MenuState *menu)
+{
+#ifndef HD2_DEDICATED   // the server loads no saved games
+    C_str text;
+    if (g_texts.Has(TEXT_CAMPAIGN_MISSING))
+        text = g_texts.Get(TEXT_CAMPAIGN_MISSING);
+    else if (const char *translated = port_texts::Find(TEXT_CAMPAIGN_MISSING, g_gameProfile.GetLanguage().c_str()))
+        text = translated;
+    else
+        text = "The campaign of this saved game is not installed.";
+    menu->ShowMessage(MESSAGE_KIND_INFO, text, 0, 0);
 #endif
 }
 
@@ -303,6 +318,12 @@ bool C_GameApp::StartStep(C_CampaignNode *step, int /*unused*/)   // 0x006c1210 
         delete m_state;
         // Dropped: the copy protection sent a campaign whose check failed back to its start
         // (from its third mission on: the campaign files again, the squad's items gone).
+        // (The equipment screen says who goes. A folder's campaign can have a mission without one, after a solo one's.)
+        const S_PackMission *mission = g_campaign->GetCurrentPackMission();
+        if (mission && !mission->equipment) {
+            for (S_SquadSoldier *soldier : g_missionSquad->states)
+                soldier->deployed = true;
+        }
         auto *game = new C_game();
         m_state = game;
         return game->Start(g_campaign->GetCurrentMission());
@@ -695,14 +716,10 @@ bool C_GameApp::SaveGame(const C_str &fileName, bool inGame)   // 0x006c3d20
     C_chunk chunk;
     if (!chunk.Open(fileName, true))
         return false;
-    const int campaign = g_campaign->GetCurrentIndex();
-    int mission = g_campaign->GetMissionNumber(campaign);
-    if (mission < 0)
+    if (g_campaign->GetMissionNumber(g_campaign->GetCurrentIndex()) < 0)
         return false;
-    if (campaign == 1)
-        mission += g_campaign->CountMissions(0);
     chunk.Begin(CHUNK_SAVED_GAME);
-    chunk.WriteChunk(CHUNK_SAVED_MISSION, mission);
+    chunk.WriteChunk(CHUNK_SAVED_MISSION, GetSavedMissionNumber());
     g_gameProfile.SaveGameChunk(chunk);
     GetDiary()->locked = true;
     const bool ok = game->SaveGame(chunk);
@@ -718,7 +735,7 @@ bool C_GameApp::LoadGame(const C_str &fileName, bool inGame)   // 0x006c3660 (DS
     // Dropped: the copy protection's bookkeeping at the start.
     if (!inGame) {
         C_chunk chunk;
-        if (!chunk.Open(fileName, false))
+        if (!chunk.Open(fileName, false) || !g_gameProfile.SelectSavedCampaign(fileName))
             return false;
         g_gameProfile.ResetSession();
         g_gameProfile.LoadGameChunk(chunk);
@@ -737,8 +754,10 @@ bool C_GameApp::LoadGame(const C_str &fileName, bool inGame)   // 0x006c3660 (DS
     int saved = inGame;     // (the original reads the number over its argument)
     chunk.Read(saved);
     chunk.Ascend();
-    // Only a saved game of the mission played.
-    if (saved != expected)
+    // Only a saved game of the mission played (a custom campaign's numbers are its own: of the campaign too).
+    int campaign = -1;
+    if (saved != expected || !g_gameProfile.FindSavedCampaign(fileName, &campaign) ||
+        (campaign != -1 && campaign != g_campaign->GetCurrentIndex()))
         return false;
     g_gameProfile.ResetSession();
     g_gameProfile.LoadGameChunk(chunk);
@@ -762,6 +781,10 @@ bool C_GameApp::LoadFromMenu()                          // 0x006c43a0
     C_chunk chunk;
     if (!chunk.Open(fileName, false))
         return false;
+    if (!g_gameProfile.SelectSavedCampaign(fileName)) {
+        ShowCampaignMissing(static_cast<C_MenuState *>(m_state));
+        return false;
+    }
     if (quick) {
         // (The mission number is not checked.)
         if (!EnterSavedMission(chunk))
@@ -771,6 +794,12 @@ bool C_GameApp::LoadFromMenu()                          // 0x006c43a0
     g_gameProfile.ResetSession();
     g_gameProfile.LoadSavedGame(chunk);
     if (quick) {
+        // Fix: a mission the campaign no longer has was started all the same.
+        const C_MissionDef *mission = g_campaign->GetCurrentMission();
+        if (!mission || !*mission->GetName()) {
+            ShowCampaignMissing(static_cast<C_MenuState *>(m_state));
+            return false;
+        }
         // Straight into the mission.
         m_state->Stop();
         delete m_state;
@@ -784,10 +813,12 @@ bool C_GameApp::LoadFromMenu()                          // 0x006c43a0
     // A save between missions: the campaign goes on with the next mission.
     const int campaign = g_campaign->GetCurrentIndex();
     const int mission = g_campaign->GetMissionNumber(campaign);
-    if ((campaign == 0 && mission <= LAST_ADVANCE_MISSION_HD2) ||
-        (campaign == 1 && mission <= LAST_ADVANCE_MISSION_SS))
+    // (The original has the two campaigns' last missions as numbers, 23 and 8: a third campaign's end of an operation
+    // was shown again.)
+    const int last = g_campaign->CountMissions(campaign) - 1;
+    if (mission < last)
         g_campaign->AdvanceToMission();
-    else if (campaign == 1 && mission == LAST_ADVANCE_MISSION_SS + 1)
+    else if (campaign == CAMPAIGN_SABRE_SQUADRON && mission == last)
         g_campaign->NextStep();
     return StartStep(FindNextStep(false), 0);
 }
