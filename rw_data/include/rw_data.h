@@ -86,6 +86,9 @@ enum E_DtaError {
 // being opened and for errors of the FQL file (then `fileName` is the FQL file's name).
 typedef void(RW_DATA_CDECL *dtaErrorCallback)(C_DtaArchive *archive, const char *fileName, int error);
 
+// Called by dtaFindFiles for every file: its full name as its archive has it, and the archive's file name.
+typedef void(RW_DATA_CDECL *dtaFindCallback)(const char *fileName, const char *archiveName, void *context);
+
 // dtaOpenWrite flags.
 enum {
     DTA_WRITE_HIDDEN = 0x1,           // create the file with FILE_ATTRIBUTE_HIDDEN
@@ -115,6 +118,12 @@ RW_DATA_API void RW_DATA_CALL dtaDumpMemoryLeaks(bool enable);
 // A host can look the export up (GetProcAddress "_dtaModsMounted@0" on 32-bit Windows) to learn
 // that the DLL mounts the mods itself. See README.md, "Mods".
 RW_DATA_API int RW_DATA_CALL dtaModsMounted(void);
+// (Port only, ordinal 28) Lists the files in the mounted archives (not those on disk) whose names begin and end
+// so, in any case; returns their number. A name in several archives comes once, with the archive dtaOpen
+// would take it from. An `ending` keeps it fast: without one the header of every file is read. (A host that runs
+// with the original DLL too looks the export up: GetProcAddress "_dtaFindFiles@16" on 32-bit Windows.)
+RW_DATA_API int RW_DATA_CALL dtaFindFiles(const char *beginning, const char *ending, dtaFindCallback callback,
+                                          void *context);
 
 // Files ---------------------------------------------------------------------------------
 

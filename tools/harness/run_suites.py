@@ -106,6 +106,7 @@ SUITES = [
     T("carry_bodies", "carry_bodies/build.bat", TMP + r"\carry_bodies_test.exe"),
     T("coop_disguise", "coop_disguise/build.bat", TMP + r"\coop_disguise_test.exe"),
     T("physics", "physics/build.bat", TMP + r"\physics_test.exe", needs=("mingw",)),
+    T("prisoners", "prisoners/build.bat", TMP + r"\prisoners_test.exe"),
     suite("net_quantization", "net_quantization/build.bat", "net_quantization/quant_test.exe", "run",
           ["mingw"], args=[], summary=r"(\d+) cases, (\d+) failures", timeout=600),
 ]

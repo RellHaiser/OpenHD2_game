@@ -13,9 +13,12 @@
 //   Mods/Keyed.dta       packed with the test key (rejected)
 //   Mods/Off.dta         blank key: off.txt "off"
 //   Mods/NotAnArchive.dta "nope" (rejected)
+// and Packs\<name>\campaign.xml to list: Game in Game.dta, One in a_mod (with Other\One\campaign.xml) and in another
+// case in B_Mod, Two in B_Mod, Keyed in Keyed, Off in Off.
 // It follows the Rust port's tests/archive.rs mod_archives. Exit code 0 when every check passed.
 #include "rw_data.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -50,6 +53,7 @@ struct S_Api {
     decltype(&dtaClose) close;
     decltype(&dtaSetCallbackERR) setCallback;
     decltype(&dtaModsMounted) modsMounted;
+    decltype(&dtaFindFiles) findFiles;
 };
 
 S_Api g_api;
@@ -87,6 +91,7 @@ bool LoadApi(const char *path)
     ok &= Load(dll, "_dtaClose@4", g_api.close);
     ok &= Load(dll, "_dtaSetCallbackERR@4", g_api.setCallback);
     ok &= Load(dll, "_dtaModsMounted@0", g_api.modsMounted);
+    ok &= Load(dll, "_dtaFindFiles@16", g_api.findFiles);
     return ok;
 }
 
@@ -102,7 +107,7 @@ bool ChangeDir(const std::string &dir)
 #else
 bool LoadApi(const char *)
 {
-    g_api = {dtaCreate, dtaOpen, dtaRead, dtaClose, dtaSetCallbackERR, dtaModsMounted};
+    g_api = {dtaCreate, dtaOpen, dtaRead, dtaClose, dtaSetCallbackERR, dtaModsMounted, dtaFindFiles};
     return true;
 }
 
@@ -198,6 +203,27 @@ C_DtaArchive *MountGame(const std::string &dir)
     return archive;
 }
 
+// dtaFindFiles' names, each with its archive's, sorted: "name<archive|". They can be opened from the callback.
+void RW_DATA_CDECL AddFound(const char *fileName, const char *archiveName, void *context)
+{
+    const std::string archive = archiveName;
+    const int handle = g_api.open(fileName, true);
+    static_cast<std::vector<std::string> *>(context)->push_back(
+        fileName + ("<" + archive.substr(archive.find_last_of("\\/") + 1)) + (handle < 0 ? "!" : "") + "|");
+    g_api.close(handle);
+}
+
+std::string Find(const char *beginning, const char *ending)
+{
+    std::vector<std::string> found;
+    const int count = g_api.findFiles(beginning, ending, AddFound, &found);
+    std::sort(found.begin(), found.end());
+    std::string all = count == static_cast<int>(found.size()) ? "" : "wrong count ";
+    for (const std::string &file : found)
+        all += file;
+    return all;
+}
+
 bool Contains(const std::string &text, const char *part)
 {
     return text.find(part) != std::string::npos;
@@ -245,10 +271,30 @@ int main(int argc, char **argv)
     Check(Contains(log, "Keyed.dta' could not be read"), "mods.log: the keyed archive");
     Check(Contains(log, "NotAnArchive.dta' is not a .dta archive"), "mods.log: the file that is not an archive");
 
+    // Listing: a name in two archives once, the first's; nothing of the rejected ones, nor from the disk.
+    Check(Find("packs\\", "\\Campaign.xml") == "PACKS\\Two\\campaign.xml<B_Mod.DTA|Packs\\Game\\campaign.xml<Game.dta|"
+                                             "Packs\\Off\\campaign.xml<Off.dta|Packs\\One\\campaign.xml<a_mod.dta|",
+          "the files of a folder by their ending");
+    Check(Find("packs\\o", "\\campaign.xml") == "Packs\\Off\\campaign.xml<Off.dta|Packs\\One\\campaign.xml<a_mod.dta|",
+          "a part of a name to begin with");
+    Check(Find("", "\\One\\campaign.xml") == "Other\\One\\campaign.xml<a_mod.dta|Packs\\One\\campaign.xml<a_mod.dta|",
+          "an ending as long as the table's names");
+    Check(g_api.findFiles(nullptr, "", AddFound, nullptr) == 0 && g_api.findFiles("", nullptr, AddFound, nullptr) == 0 &&
+              g_api.findFiles("", "", nullptr, nullptr) == 0,
+          "a null argument finds nothing");
+    Check(Find("", "packs\\one\\campaign.xml") == "Packs\\One\\campaign.xml<a_mod.dta|", "a longer ending");
+    Check(Find("", "a.txt") == "a.txt<a_mod.dta|", "a whole short name");
+    Check(Find("a", ".txt") == "a.txt<a_mod.dta|" && Find("a.t", ".txt") == "", "the two parts do not overlap");
+    Check(Find("lz4", "") == "lz4.bin<a_mod.dta|lz4hc.bin<B_Mod.DTA|", "no ending");
+    Check(Find("loose", "") == "Loose\\loose.txt<B_Mod.DTA|", "a file on the disk too, from its archive");
+    Check(Find("packs\\", ".dat") == "" && Find("nothing", "") == "", "none");
+    Check(g_errors == 0, "listing reports no errors");
+
     // 2. Releasing the host's last archive releases the mods.
     game->Release();
     Check(g_api.modsMounted() == 0, "the mods go with the host's last archive");
     Check(Read("a.txt", true) == "<none>", "a mod's file is gone");
+    Check(Find("", "") == "", "nothing to list");
 
     // 3. A load order: B first and before loose files, Off disabled, a missing name, prefer_archives
     //    off. The next dtaCreate mounts the mods again.
@@ -261,6 +307,9 @@ int main(int argc, char **argv)
     Check(Read("a.txt", false) == "a", "a_mod is still mounted");
     Check(Read("off.txt", false) == "<none>", "Off is disabled");
     Check(Read(loose, false) == "mod b", "'+': B_Mod is searched before the disk");
+    Check(Find("packs\\", "\\campaign.xml") == "PACKS\\Two\\campaign.xml<B_Mod.DTA|PACKS\\one\\Campaign.XML<B_Mod.DTA|"
+                                             "Packs\\Game\\campaign.xml<Game.dta|",
+          "listing goes by the load order");
     log = ReadText(Join(mods, "mods.log"));
     Check(Contains(log, "B_Mod.DTA (searched before loose files)"), "mods.log: '+'");
     Check(Contains(log, "'Missing.dta' is in load_order.txt"), "mods.log: the missing name");
@@ -284,6 +333,14 @@ int main(int argc, char **argv)
         Check(!probe->SetPreferArchives(false), "prefer_archives went back to no with the mods");
         probe->Release();
     }
+
+    // A '+' archive after another: dtaOpen asks it first, and so does the listing.
+    SetModsDir(mods);
+    Check(WriteText(Join(mods, "load_order.txt"), "a_mod\n+B_Mod\n"), "load_order.txt: a_mod, then +B_Mod");
+    game = MountGame(dir);
+    Check(Read("readme.txt", false) == "mod b", "the '+' archive wins");
+    Check(Find("packs\\one\\", "") == "PACKS\\one\\Campaign.XML<B_Mod.DTA|", "the listing names it");
+    game->Release();
 
     // 5. A failed dtaCreate mounts nothing.
     SetModsDir(mods);

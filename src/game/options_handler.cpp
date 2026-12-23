@@ -7,9 +7,11 @@
 #include "game/controls.h"
 #include "game/cursor.h"
 #include "game/game.h"
+#include "game/game_texts.h"
 #include "game/items_module.h"
 #include "game/key_bindings.h"
 #include "game/menu_state.h"
+#include "game/port_texts.h"
 #include "game/profile.h"
 #include "game/screen.h"
 #include "ls3d/i3d.h"
@@ -23,11 +25,9 @@
 #include "common/settings_store.h"
 #include "game/camera_module.h"
 #include "game/game_app.h"
-#include "game/game_texts.h"
 #include "game/human_internal.h"
 #include "game/improved_options.h"
 #include "game/settings_keys.h"
-#include "game/port_texts.h"
 #include "game/setup_settings.h"
 #if LS3D_POSIX && !defined(_WIN32)
 #include <dlfcn.h>
@@ -39,6 +39,15 @@
 #include <cstdlib>
 #include <string>
 #endif
+
+C_str PortText(int id, const char *english)
+{
+    if (g_texts.Has(id))
+        return g_texts.Get(id);
+    if (const char *translated = port_texts::Find(id, g_gameProfile.GetLanguage().c_str()))
+        return C_str(translated);
+    return C_str(english);
+}
 
 namespace {
 
@@ -886,16 +895,6 @@ void ScaleUp(I3D_frame *frame, float factor)
     *parts[UpAxis(frame)] *= factor;
     frame->SetScale(scale);
     frame->Update();
-}
-
-C_str PortText(int id, const char *english)
-{
-    // The language's text files first (a translation of one's own), then the port's translations, then English.
-    if (g_texts.Has(id))
-        return g_texts.Get(id);
-    if (const char *translated = port_texts::Find(id, g_gameProfile.GetLanguage().c_str()))
-        return C_str(translated);
-    return C_str(english);
 }
 
 // A game text in capitals, as the menus' rows: the letters of Windows-1252 and 1250 too (the game's texts' code pages;

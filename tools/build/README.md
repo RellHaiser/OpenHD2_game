@@ -14,7 +14,7 @@ The port builds with CMake and Ninja, here, in CI and for the release packages.
 | `windows-x86`, `windows-x86-debug` | MSVC, 32-bit: **the reference build** | Visual Studio's *x86 Native Tools* prompt; LLVM or MinGW, for `dlltool` |
 | `windows-x86-coverage` | the same, recording which functions of the game run ([client_coverage.py](../debug/client_coverage.py)) | the same |
 | `windows-x64` | MSVC, 64-bit | Visual Studio's *x64 Native Tools* prompt |
-| `windows-x86-clang`, `windows-x64-clang` | Clang (`clang-cl`), 32-bit: **the Windows releases**; and 64-bit ([more](#clang-on-windows)) | the prompt of the same MSVC preset, and Visual Studio's *C++ Clang compiler for Windows* component |
+| `windows-x86-clang`, `windows-x64-clang` | Clang (`clang-cl`), 32-bit and 64-bit: **the Windows releases** ([more](#clang-on-windows)) | the prompt of the same MSVC preset, and Visual Studio's *C++ Clang compiler for Windows* component |
 
 ```bash
 cmake --preset linux
@@ -83,7 +83,7 @@ python tools/build/compare_builds.py A/OpenHD2.exe B/OpenHD2.exe
 ## Clang on Windows
 
 `windows-x86-clang` and `windows-x64-clang` build everything with Clang and its linker, against Microsoft's headers and
-C runtime. The Windows releases are the 32-bit one's. MSVC's `windows-x86` stays the reference, whose code the port's
+C runtime. The Windows releases are theirs. MSVC's `windows-x86` stays the reference, whose code the port's
 changes are checked against. Before Clang took over the releases (2026-12-23), its build was played, and the engines'
 tests against the original DLLs passed with it.
 
@@ -141,17 +141,18 @@ python tools\tests\compare_compilers.py msvc.bin clang.bin
 python tools/build/package.py build/linux-gcc
 ```
 
-It makes `build/linux-gcc/package/hd2-port-linux-x64.tar.gz`, or `hd2-port-windows-x86.7z` from
-`build/windows-x86-clang`.
+It makes `build/linux-gcc/package/OpenHD2-linux-x64.tar.gz`, or `OpenHD2-windows-x86.7z` from
+`build/windows-x86-clang` and `OpenHD2-windows-x64.7z` from `build/windows-x64-clang`. Each has the game and the
+dedicated server.
 `--bundle DIR` adds the libraries that `linux_bundle.sh` or `windows_bundle.py` gathered (SDL3, FFmpeg, and OpenAL Soft
-on Windows).
+on Windows). Windows x64 needs it: the game's `vorbisfile.dll` is 32-bit, so its bundle has a 64-bit one.
 
 ## Files here
 
 | File | What it is |
 |---|---|
 | `package.py` | Makes the packages. |
-| `linux_bundle.sh`, `windows_bundle.py`, `ffmpeg_win32.sh` | Gather or build the libraries a package brings along. |
+| `linux_bundle.sh`, `windows_bundle.py`, `ffmpeg_windows.sh`, `vorbis_win64.sh` | Gather or build the libraries a package brings along. |
 | `engine_headers.sh` | Downloads the headers of SDL3, OpenAL Soft and FFmpeg. |
 | `compare_builds.py` | Compares two builds of a binary. |
 | `penter.cpp` | Records the functions that run, for `HD2_COVERAGE`. |
@@ -164,13 +165,13 @@ jobs needs game files.
 
 | Job | Preset | Also | Package |
 |---|---|---|---|
-| Windows x86 Clang (required) | `windows-x86-clang` | the tests | `hd2-port-windows-x86.7z` |
+| Windows x86 Clang (required) | `windows-x86-clang` | the tests | `OpenHD2-windows-x86.7z` |
 | Windows x86 MSVC, the reference (required) | `windows-x86` | the tests | (`test-windows-x86-msvc`, not released) |
 | Windows x64 MSVC | `windows-x64` | the tests, the engine layouts | |
-| Windows x64 Clang | `windows-x64-clang` | the tests | |
-| Ubuntu GCC, x86_64 and arm64 | `linux-gcc` | the tests | `hd2-port-linux-<arch>.tar.gz` |
+| Windows x64 Clang | `windows-x64-clang` | the tests | `OpenHD2-windows-x64.7z` |
+| Ubuntu GCC, x86_64 and arm64 | `linux-gcc` | the tests | `OpenHD2-linux-<arch>.tar.gz` |
 | Ubuntu Clang, x86_64 and arm64 | `linux` | the same | |
-| FreeBSD x86_64 Clang, in a VM | `freebsd` | the same | `hd2-port-server-freebsd-x64.tar.gz` |
+| FreeBSD x86_64 Clang, in a VM | `freebsd` | the same | `OpenHD2-server-freebsd-x64.tar.gz` |
 
 Only the two Windows x86 jobs must pass for a release: another one that fails leaves its package out.
 

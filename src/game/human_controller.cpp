@@ -32,6 +32,7 @@
 #include "game/items.h"
 #include "game/knife_takedown.h"
 #include "game/pending.h"
+#include "game/prisoners.h"
 #include "game/sound_module.h"
 #include "game/team.h"
 #include "game/world.h"
@@ -1182,6 +1183,9 @@ bool C_HumanController::ExecuteCommand(const S_HumanCommand &command)
         return false;
     case HUMAN_COMMAND_TIE_UP: {
         C_Actor *actor = g_actorsModule.GetActorById(command.param1);
+        // Fix: the original's server ties up whoever a client names, at any distance, surrendered or not.
+        if (IsServer() && !IsLocalGame() && !prisoners::Allows(m_human, actor))
+            return false;
         m_interactionTarget = actor;
         if (actor && actor->GetType() == ACTOR_HUMAN && static_cast<C_Human *>(actor)->m_stats[STAT_HEALTH] > 0) {
             m_interaction = command.type;

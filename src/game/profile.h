@@ -400,13 +400,20 @@ public:
     bool SaveGame(C_chunk &chunk);                      // 0x006b4570
     bool LoadGame(C_chunk &chunk);                      // 0x006b4720
     // A play mode's save slot (SAVE_SLOT_*): its mission (-1: none) and file (the main menu's missions screen).
-    int GetSaveSlotMission(int slot) const { return m_saveSlots[slot].mission; }
-    const C_str &GetSaveSlotFile(int slot) const { return m_saveSlots[slot].file; }
+    // The mission is C_Campaign::GetSavedNumber's; a custom campaign has slots of its own.
+    int GetSaveSlotMission(int campaign, int slot) const;
+    C_str GetSaveSlotFile(int campaign, int slot) const;
 
 private:
     struct S_SaveSlotInfo {
         int mission = 0;                                // -1: none
         C_str file;
+    };
+    // What the player has of a custom campaign (campaigns.sav).
+    struct S_CustomCampaign {
+        S_CustomCampaign();
+        int progress[4];                                // as m_progress
+        S_SaveSlotInfo slots[SAVE_SLOT_COUNT];
     };
 
     // The state before reading profile.sav (the slots' files stay).
@@ -420,6 +427,13 @@ private:
     bool CheckSaves();                                  // 0x006b0660
     bool UseMissionSave(int mission);                   // 0x006b07d0
     void UpdateLastSaveText(const C_str &file);         // 0x006b4020
+    // campaigns.sav: the custom campaigns' progress and save slots by their keys, those not installed too, and the save
+    // made last when it is a custom campaign's. A file of its own: other versions of the game do not know these saves,
+    // and write profile.sav anew.
+    void LoadCustomCampaigns();
+    void SaveCustomCampaigns();
+    // The progress of `campaign` (null: none kept).
+    const int *GetProgressOf(int campaign) const;
 
     C_str m_name;                                       // +0x00
     C_str m_lastSave;                                   // +0x04 LASTSAVE
@@ -433,6 +447,11 @@ private:
     C_Debriefing m_debriefing;                          // +0xDC
     C_KeyBindings m_keyBindings;                        // +0xEC
     C_MovieList m_movies;                               // +0x100
+    // The custom campaigns by their keys (not the original's); the save made last, when it is one's (else empty).
+    std::map<std::string, S_CustomCampaign> m_customCampaigns;
+    std::map<std::string, C_Diary> m_customDiaries;
+    C_str m_customLastSave;
+    C_str m_customLastSaveText;
 };
 
 // The player profiles. With the menus' unicode font a profile's directory is "Profile_<n>" and
@@ -533,9 +552,14 @@ public:
     // PlayersProfiles\<player>\ .
     C_str GetProfileDirectory();                        // 0x006b7420
     // <profile dir>CAM_<a><b>.sav / LOW_... / CAR_... by the play mode (empty for single
-    // missions and other modes).
+    // missions and other modes); campaign `a` a custom one: CAM_<key>_<b>.sav.
     C_str GetSaveFileName(int a, int b);                // 0x006b7a00
+    // (A custom campaign has its own: CAM_<key>_quick.sav.)
     C_str GetQuickSaveFileName();                       // 0x006b7d20
+    // The campaign the saved game `fileName` is of (-1: it does not say). False: a custom one that is not installed.
+    bool FindSavedCampaign(const C_str &fileName, int *campaign);
+    // Makes it the campaign played, before the saved game is read: its parts go by it (the diary comes first).
+    bool SelectSavedCampaign(const C_str &fileName);
     // The profile directory and the name of the save made last.
     C_str GetLastSavePath();                            // 0x006b8050
     void SetLastSave(const C_str &name);                // 0x006b79f0

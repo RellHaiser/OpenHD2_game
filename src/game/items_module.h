@@ -188,6 +188,9 @@ private:
 
 extern C_ItemsModule g_itemsModule;                     // 0x0098b020
 
+// (Port) Which types of items Tables\items.sav has, without loading them; empty when it cannot be read.
+std::vector<bool> ReadItemTypes();
+
 // Definitions of the containers of `actor` (items saved in chunk 0x2775). (__thiscall
 // methods of g_itemsModule in the original.)
 bool SaveActorItems(C_Actor *actor, C_chunk &chunk);    // 0x007de3c0

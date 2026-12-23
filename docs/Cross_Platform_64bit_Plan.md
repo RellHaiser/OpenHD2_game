@@ -645,7 +645,7 @@ the existing Windows test tools before any other OS is involved.
 - Packaging: a tarball first. An AppImage or Flatpak, or the Steam Linux Runtime, later.
 
 *(2026-12-17, x86_64 on Linux Mint 22.3 (Intel HD 630 and a GTX 1070 on NVK): CI links the game and
-the server with GCC and packages `hd2-port-linux-<arch>.tar.gz` (the executables, the three libraries,
+the server with GCC and packages `OpenHD2-linux-<arch>.tar.gz` (the executables, the three libraries,
 SDL3 and a Bink-only FFmpeg 7.1; tools/build/package.py and linux_bundle.sh). The server hosts; the
 client draws through OpenGL and SDL_GPU on Vulkan, plays sound, takes the keyboard and the mouse, spawns
 and plays. Multiplayer works in every pairing tried: Linux client and server with each other, with the

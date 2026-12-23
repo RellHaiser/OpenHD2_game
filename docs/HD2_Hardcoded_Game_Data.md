@@ -288,7 +288,7 @@ behaviour.
 |-------|------|
 | `src/game/human_movement.cpp:205-228` | Mission name prefixes. **Cold** (breath vapour): `Arcti`, `Norwa`, `Prole`, `Arden`, `Co_Ar`. **Variant 1**: `Bre`, `Co_Bre`, `Norway`, `Sicily1`, `Co_Sicily1`. **Variant 2**: `Prole`, `Bur`, `Co_Bu`, `Cze`, `Sicily2`, `Co_Sicily2`. **Climate / footprint brightness**: `Arctic1` 0.32/0.45, `Arctic3` 0.26/0.45, `Africa4` 1.0/0.45. Used by breath (`src/game/human_idle.cpp:225`), footprints (`src/game/human_movement_base.cpp:1137`) and face camouflage (`src/game/human_stains.cpp:579-586`). |
 | `src/game/vehicle_effects.cpp:169` | No wheel dust or skid particles in campaign mission 8 |
-| `src/game/squad_menu.cpp:124` | Campaign 0 missions 2 and 15 are one-soldier missions |
+| `src/game/campaign.cpp` (`C_Campaign::IsSoloMission`) | Campaign 0 missions 2 and 15 are one-soldier missions |
 | `src/game/squad_menu.cpp:340, 775` | Campaign 0's first operation shows the selection screen |
 | `src/game/squad_menu.cpp:19-28` | `g_operationMedalSoldiers[8][10]`: roster entries given the Defence Medal per operation |
 | `src/game/campaign.cpp:76, 1323-1339` | Single mission 10 skips the equipment screen; the single-mission screen order is fixed |
@@ -303,9 +303,28 @@ behaviour.
 equipment screen, hidden from the single-mission list) in the mission folder or the campaign `.gdt`.
 Per-operation data (medal soldiers, end screen) in the `.gdt`.
 
-**Two campaigns are assumed.** "Index ≥ `CountMissions(0)` means campaign 1" is used throughout
-`src/game/main_menu.cpp:929-1120`. `src/game/player_profile.cpp:591-881` limits to `campaign >= 2` with
-`m_progress[2][4]`. Adding a third campaign needs code changes in all of these.
+**Two campaigns are assumed in places.** Any number of them loads, from `.gdt` files and from folders
+(`Campaigns\<folder>\campaign.xml`: [Custom_Campaigns.md](Custom_Campaigns.md), `src/game/campaign_pack.cpp`), and the menu's mission lists count through all of them
+(`C_Campaign::GetFirstMissionIndex`, `FindMissionIndex`). Those after the second have two buttons and screens of their own
+(`DescribeCustomScreen` in `src/game/main_menu.cpp`). The end screens, the solo missions, the cold and the camouflage
+of the table above, and the recommended and required equipment (`miss_itm.def`: 30 missions for each of four campaigns) are the
+game's own two campaigns' only; a folder's campaign has them in its file (`S_PackMission`, `S_PackOperation`).
+Still not in it: the medals given to certain soldiers for an operation (`src/game/squad_menu.cpp`), the climate and the footprints
+(by the folder's name), and a mission without the wheels' effects.
+
+**Saved games of a custom campaign** (the third file on) go by its key, not its place: `gamedata02` for `Gamedata02.gdt`,
+the `id` for a folder's.
+
+| What | The game's own two campaigns | A custom one |
+|---|---|---|
+| After a mission | `CAM_<campaign><mission>.sav` (`LOW_`, `CAR_`) | `CAM_<key>_<mission>.sav` |
+| Quick save | `CAM_quick.sav`, shared by the two | `CAM_<key>_quick.sav` |
+| In the file | the campaign's index, the progress of both | chunk 0x4B0 with the key, first in chunk 1000; the index -1; its own progress |
+| Mission number (chunk 2999) | through both campaigns | in the campaign |
+| Progress, last quick saves | `profile.sav` | `campaigns.sav` in the profile's folder, by key, also of campaigns not installed |
+
+`profile.sav` and the two campaigns' saved games are as the original writes them. A saved game whose campaign is not
+installed is refused. Missions added at a campaign's end keep its saved games valid; put in between, they do not.
 
 ---
 

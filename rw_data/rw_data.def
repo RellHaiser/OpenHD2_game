@@ -30,3 +30,5 @@ EXPORTS
     _dtaWrite@12 @26
     ; Port only: the number of mod archives mounted from the Mods folder (dta_mods.cpp).
     _dtaModsMounted@0 @27
+    ; Port only: lists the files in the mounted archives (dta_find.cpp).
+    _dtaFindFiles@16 @28

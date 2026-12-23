@@ -1,0 +1,18 @@
+<!-- Missions on their own, on Sabre Squadron's maps. docs/Custom_Campaigns.md describes the file. -->
+<CAMPAIGN id="example.missions" name="Example missions" type="missions" modes="campaign,carnage">
+  <TEXT>Missions to play one by one.</TEXT>
+  <MISSION dir="Libye2" name="THE CANYON, AGAIN" title="The Canyon, Again" image="Libye2.bmp"
+           date="Near Ain Mara - 11 October 1942 - 12:24">
+    <TEXT>The same canyon, with a rucksack full of grenades.</TEXT>
+    <OBJECTIVE text="Get to the other end of the canyon."/>
+    <OBJECTIVE text="Reach the meeting point in a vehicle."/>
+    <OBJECTIVE text="Destroy as many vehicles as you can." bonus="1"/>
+    <OBJECTIVE text="Everybody survives." bonus="1"/>
+    <OBJECTIVE text="Eliminate all enemies." listed="0"/>
+    <EQUIPMENT>
+      <ITEM item_id="20" item_num="4"/>   <AMMO item_id="20" item_num="64"/>
+      <ITEM item_id="54" item_num="30"/>
+      <ITEM item_id="123" item_num="8"/>
+    </EQUIPMENT>
+  </MISSION>
+</CAMPAIGN>

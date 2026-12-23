@@ -39,6 +39,9 @@ enum : uint32_t {
     MAIN_SCREEN_GAME_INFO = 12,                     // "Game info"
     MAIN_SCREEN_CONNECT = 13,                       // "MP Connect console" (on the "confirm" model)
     MAIN_SCREEN_ADD_SERVER = 14,                    // "ADD SERVER" (on the "password" model)
+    // (Port) The custom campaigns' (game/campaign_pack.h), on the missions screen's model.
+    MAIN_SCREEN_CUSTOM_CAMPAIGNS = 15,              // "CUSTOM CAMPAIGNS"
+    MAIN_SCREEN_CUSTOM_MISSIONS = 16,               // "CUSTOM MISSIONS"
 };
 // The menu's messages of its own (target 0).
 enum : uint32_t {
@@ -128,6 +131,26 @@ protected:
     static bool OnSingleplayerButton(void *menu, void *argument, C_Control *control, uint32_t notification,
                                      uintptr_t value);   // 0x0063b9a0
 
+    // ---- the custom campaigns' screens (port; not the original's) ----
+    // The single-player screen's two buttons for them, below its last mode's (copies of it).
+    void DescribeSingleplayerScreen(S_ScreenDesc *desc, I3D_frame *model);
+    // The custom campaigns' or missions' screen (by the description's id): as the missions screen, with four buttons:
+    // campaign, lone wolf, carnage / start, carnage, load the last save; back. False: a frame missing.
+    bool DescribeCustomScreen(S_ScreenDesc *desc, I3D_frame *model);
+    // A list of `count` lines without texts, copies of the template, clicked: `pick`; its scroll bar. (Filled when shown:
+    // FillLines.)
+    S_ControlDesc *DescribeLines(S_ScreenDesc *desc, const char *name, uint32_t scroll, I3D_frame *group,
+                                 I3D_frame *lineTemplate, int count,
+                                 bool (*pick)(void *, void *, C_Control *, uint32_t, uintptr_t));
+    // Shown: nothing picked, the list filled with the campaigns / the missions that can be played (a collection's, a
+    // campaign's completed ones); none: how to get some.
+    static bool OnCustomShown(void *menu, void *argument, C_Control *control, uint32_t notification, uintptr_t value);
+    void ShowCustomScreen(uint32_t screen);
+    // A line picked: its picture and description, the buttons of the modes it is made for on.
+    static bool OnCustomPick(void *menu, void *argument, C_Control *control, uint32_t notification, uintptr_t value);
+    // A button but back: the campaign started / the mission started, or its last save loaded.
+    static bool OnCustomButton(void *menu, void *argument, C_Control *control, uint32_t notification, uintptr_t value);
+
     // ---- the screens' further descriptions (by kind; later sub-parts) ----
     // The profile screen: the profiles found (ScanProfiles) as the list's lines (its second control). True.
     bool DescribeProfileScreen(S_ScreenDesc *desc, I3D_frame *model);       // 0x00621210
@@ -152,6 +175,8 @@ protected:
     // The play mode's save slot: its file the saved game picked; "load the last save" on only when the slot's
     // mission is `mission` (another mode: nothing).
     void ShowSaveSlot(int mission);                     // 0x0063b0f0
+    // A mission's picture and description on the screen `base` (its id's bits).
+    void ShowMission(uint32_t base, int campaign, int missionNumber);
     // The campaign's missions shown (the campaign started, played before): no save picked, the title by play
     // mode, the campaigns' list scrolled; the progress the player's in the campaign; its operations' lines
     // and their missions' up to the one after the progress.
@@ -446,6 +471,7 @@ protected:
     int m_sortTime = 0;                                 // +0x204 the browser's list: since sorted (ms)
     int m_mission = -1;                                 // +0x208 the missions screen's pick (through the campaigns)
     int m_progress = -1;                                // +0x20C the missions shown up to (100: all)
+    int m_customPick = -1;                              // (port) the custom screens' pick: a campaign / a mission's index
     bool m_operationPicked = false;                     // +0x210 an operation's line picked (a mission's clears it)
     bool m_startable = false;                           // +0x212 the create server screen's start allowed
     C_str m_profileName;                                // +0x213 the profile picked (unaligned in the original)

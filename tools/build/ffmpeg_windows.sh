@@ -1,25 +1,32 @@
 #!/bin/sh
-# Builds the 32-bit Windows FFmpeg DLLs LS3DF's video backend loads (avutil-59, avcodec-61, avformat-61, swscale-8,
-# swresample-5), cross-compiled with MinGW-w64 i686 from FFmpeg's source at engine_headers.sh's tag. Only what the
-# game's videos need (Bink, AVI, WAV), no assembly, libgcc and winpthread linked in: the DLLs import only Windows'
+# Builds the Windows FFmpeg DLLs LS3DF's video backend loads (avutil-59, avcodec-61, avformat-61, swscale-8,
+# swresample-5), 32-bit or 64-bit, cross-compiled with MinGW-w64 from FFmpeg's source at engine_headers.sh's tag. Only
+# what the game's videos need (Bink, AVI, WAV), no assembly, libgcc and winpthread linked in: the DLLs import only Windows'
 # own (kernel32, msvcrt, bcrypt).
 #
-#   sh tools/build/ffmpeg_win32.sh DIR     (DIR/bin/*.dll, DIR/COPYING.LGPLv2.1, DIR/FFMPEG-BUILD.txt)
+#   sh tools/build/ffmpeg_windows.sh x86|x64 DIR     (DIR/bin/*.dll, DIR/COPYING.LGPLv2.1, DIR/FFMPEG-BUILD.txt)
 #
-# Needs curl, tar, make and i686-w64-mingw32-gcc (Ubuntu: gcc-mingw-w64-i686). The CI's Windows x86 package brings
-# these DLLs along; FFMPEG-BUILD.txt says which source and options made them (the LGPL's source offer).
+# Needs curl, tar, make and i686-w64-mingw32-gcc or x86_64-w64-mingw32-gcc (Ubuntu: gcc-mingw-w64-i686,
+# gcc-mingw-w64-x86-64). The CI's Windows packages bring these DLLs along; FFMPEG-BUILD.txt says which source and
+# options made them (the LGPL's source offer).
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
 FFMPEG_TAG=$(sed -n 's/^FFMPEG_TAG=//p' "$here/engine_headers.sh")
-CONFIGURE="--arch=x86 --target-os=mingw32 --cross-prefix=i686-w64-mingw32- --enable-cross-compile
+usage="usage: ffmpeg_windows.sh x86|x64 DIR"
+case ${1:?$usage} in
+    x86) arch=x86 triple=i686-w64-mingw32 ;;
+    x64) arch=x86_64 triple=x86_64-w64-mingw32 ;;
+    *) echo "$usage" >&2; exit 2 ;;
+esac
+CONFIGURE="--arch=$arch --target-os=mingw32 --cross-prefix=$triple- --enable-cross-compile
  --enable-shared --disable-static --disable-programs --disable-doc --disable-network --disable-autodetect
  --disable-x86asm --disable-avdevice --disable-avfilter --disable-postproc --disable-everything --enable-w32threads
  --enable-protocol=file --enable-demuxer=bink,avi,wav
  --enable-decoder=bink,binkaudio_rdft,binkaudio_dct,rawvideo,pcm_s16le,pcm_u8,adpcm_ms,adpcm_ima_wav,msvideo1,cinepak
  --enable-swscale --enable-swresample --extra-ldflags=-static-libgcc"
 
-dir=${1:?usage: ffmpeg_win32.sh DIR}
+dir=${2:?$usage}
 mkdir -p "$dir"
 dir=$(cd "$dir" && pwd)
 work=$(mktemp -d)
@@ -39,10 +46,10 @@ mkdir -p "$dir/bin"
 for dll in avutil-59 avcodec-61 avformat-61 swscale-8 swresample-5; do
     cp "$work/install/bin/$dll.dll" "$dir/bin/"
 done
-i686-w64-mingw32-strip --strip-unneeded "$dir"/bin/*.dll
+$triple-strip --strip-unneeded "$dir"/bin/*.dll
 cp COPYING.LGPLv2.1 "$dir/"
 cat > "$dir/FFMPEG-BUILD.txt" <<EOF
-FFmpeg $FFMPEG_TAG (LGPL 2.1 or later), built by tools/build/ffmpeg_win32.sh with i686-w64-mingw32-gcc.
+FFmpeg $FFMPEG_TAG (LGPL 2.1 or later), built by tools/build/ffmpeg_windows.sh with $triple-gcc.
 
 Source: https://github.com/FFmpeg/FFmpeg/archive/refs/tags/$FFMPEG_TAG.tar.gz
 Configure options:

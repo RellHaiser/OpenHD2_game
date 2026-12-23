@@ -24,6 +24,10 @@ namespace settings_keys {
 struct S_SettingKey;
 }
 
+// (Port) One of the port's own menu texts: from the language's text files (a translation of one's own), else the
+// port's translations (game/port_texts.h), else `english`.
+C_str PortText(int id, const char *english);
+
 class C_OptionsHandler {
 public:
     explicit C_OptionsHandler(C_MenuState *menu) : m_menu(menu) {}

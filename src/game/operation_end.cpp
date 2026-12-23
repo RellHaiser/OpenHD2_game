@@ -1,7 +1,11 @@
 // The operation's end screen (game/operation_end.h, part 9g-i).
 #include "game/operation_end.h"
 
+#include <cstring>
+#include <iterator>
+
 #include "game/campaign.h"
+#include "game/campaign_pack.h"
 #include "game/controls.h"
 #include "game/pending.h"
 #include "game/profile.h"
@@ -19,6 +23,24 @@ constexpr int CONTROL_LABEL = 0x12, CONTROL_TEXT = 0x13;
 // The keys (DirectInput's codes).
 constexpr int KEY_ESCAPE = 1, KEY_SPACE = 0x39;
 constexpr int ROWS_PER_CAMPAIGN = 10, OPERATIONS = 8;
+#ifndef HD2_DEDICATED   // no pictures on the server
+// The photo on the first row's screen (the same on all; the screen is 1 wide, 0.75 high) and the depth over it, under the
+// texts' -0.002; the menus' pictures' texture mode (controls.cpp's).
+constexpr float PHOTO_LEFT = 80.0f / 1024, PHOTO_RIGHT = 483.0f / 1024, PHOTO_TOP = -116.0f / 1024,
+                PHOTO_BOTTOM = -393.0f / 1024, PHOTO_DEPTH = -0.001f;
+constexpr uint32_t PICTURE_TEXTURE_MODE = 0x400;
+#endif
+
+// The operation played of a folder's campaign (null: another's).
+const S_PackOperation *PackOperation()
+{
+    C_Campaign *campaign = g_gameProfile.m_campaign;
+    const S_CampaignPack *pack = campaign->GetPack(campaign->GetCurrentIndex());
+    const int operation = campaign->GetOperationIndex(campaign->GetCurrentIndex());
+    return pack && operation >= 0 && static_cast<size_t>(operation) < pack->operations.size()
+               ? &pack->operations[static_cast<size_t>(operation)]
+               : nullptr;
+}
 
 }   // namespace
 
@@ -49,6 +71,16 @@ const S_OperationEnd *C_OperationEndMenu::GetOperationEnd()
         if (operation >= 0 && operation < OPERATIONS)
             return &g_operationEnds[operation + current * ROWS_PER_CAMPAIGN];
     }
+    // (Port) Not the tutorial's history: the campaign's own.
+    if (!campaign->GetKey(current).IsEmpty()) {
+        static S_OperationEnd custom;
+        custom = g_operationEnds[0];
+        const S_PackOperation *operation = PackOperation();
+        custom.historyText = static_cast<uint32_t>(operation && operation->endText >= 0
+                                                       ? operation->endText
+                                                       : campaign->GetOperationId(current, campaign->GetOperationIndex(current)));
+        return &custom;
+    }
     return &g_operationEnds[0];
 }
 
@@ -65,6 +97,7 @@ bool C_OperationEndMenu::BuildScreens()
             return false;
         if ((desc->id & 0xFC000000) == 1u << SCREEN_ID_SHIFT)
             DescribeScreen(desc, model);
+        AddPicture(model);
         auto *screen = new C_Screen(m_scene, model);
         screen->Build(desc);
         screen->HandleMessages(desc->messages);
@@ -95,6 +128,58 @@ bool C_OperationEndMenu::DescribeScreen(S_ScreenDesc *desc, I3D_frame *model)
         AddDescMessage(history, 0, CONTROL_MSG_SET_COLOUR, GetOperationEnd()->colour);
     }
     return true;
+}
+
+void C_OperationEndMenu::AddPicture(I3D_frame *model)
+{
+#ifndef HD2_DEDICATED   // no textures in LS3DRF.dll
+    const S_PackOperation *operation = PackOperation();
+    auto *screen = static_cast<I3D_object_visual *>(model->FindChildFrame("screen", FRAME_MASK_VISUAL));
+    IImage *image = nullptr;
+    if (!operation || operation->endImage.IsEmpty() || !screen ||
+        GetIGraph()->LoadTexture(operation->endImage.c_str(), nullptr, PICTURE_TEXTURE_MODE, &image) < 0)
+        return;
+    struct S_Vertex {
+        S_vector pos, normal;
+        float u, v;
+    };
+    static_assert(sizeof(S_Vertex) == 0x20, "a mesh level's");
+    const S_vector towards(0.0f, 0.0f, -1.0f);
+    const S_Vertex corners[4] = {{S_vector(PHOTO_LEFT, PHOTO_TOP, PHOTO_DEPTH), towards, 0.0f, 0.0f},
+                                 {S_vector(PHOTO_RIGHT, PHOTO_TOP, PHOTO_DEPTH), towards, 1.0f, 0.0f},
+                                 {S_vector(PHOTO_RIGHT, PHOTO_BOTTOM, PHOTO_DEPTH), towards, 1.0f, 1.0f},
+                                 {S_vector(PHOTO_LEFT, PHOTO_BOTTOM, PHOTO_DEPTH), towards, 0.0f, 1.0f}};
+    const uint16_t indices[] = {0, 1, 2, 0, 2, 3, 2, 1, 0, 3, 2, 0};   // (both sides)
+    I3D_driver *driver = I3DGetDriver();
+    I3D_material *material = driver->CreateMaterial();
+    material->CopyFrom(screen->GetVisualMesh()->GetLevel(0)->GetFaceGroup(0)->material);
+    material->SetTexture(reinterpret_cast<I3D_texture *>(image));
+    image->Release();
+    I3D_mesh_level *level = driver->CreateMeshLevel();
+    std::memcpy(level->AllocVertices(4), corners, sizeof corners);
+    level->UnlockVertices();
+    I3D_face_group *group = driver->CreateFaceGroup();
+    group->SetMaterial(material);
+    material->Release();
+    std::memcpy(group->AllocFaces(static_cast<int>(std::size(indices)) / 3), indices, sizeof indices);
+    group->Unlock();
+    level->AddFaceGroup(group);
+    level->Unknown2C();
+    I3D_mesh *mesh = driver->CreateMesh();
+    mesh->SetLevel(level, 0);
+    level->Release();
+    auto *picture = static_cast<I3D_object_visual *>(driver->CreateVisual(I3DVISUAL_OBJECT));
+    picture->SetMesh(mesh, 0);
+    mesh->Release();
+    picture->LinkTo(model, 0);
+    picture->SetName("picture");
+    picture->RefreshLevels();
+    picture->SetOn(true);
+    picture->Update();
+    m_models.push_back(picture);
+#else
+    (void)model;
+#endif
 }
 
 bool C_OperationEndMenu::OnInput(float *, float *)

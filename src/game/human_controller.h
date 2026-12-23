@@ -359,6 +359,8 @@ public:
     bool IsWeaponRaised() const { return m_weaponRaised; }
     // The item in the human's hands as the controller last saw it (UpdateHandsItem).
     C_Item *GetHandsItem() const { return m_handsItem; }
+    // (Port: game/prisoners.)
+    bool IsTyingUp(const C_Actor *actor) const { return m_interaction == HUMAN_COMMAND_TIE_UP && m_interactionTarget == actor; }
     // ms since the human last made a noise of his own (firing ...; inferred from the uses:
     // noisy humans are easier to see and hear less, calm victims of a kill make it a stealth
     // kill).
@@ -1728,6 +1730,8 @@ public:
     bool IsSpectating() override { return m_spectating; }         // 0x005a4400 (DS 0x005b14f0)
     // The server's state (CTRL_MSG_23).
     bool IsSurrendered() override { return m_surrendered; }      // 0x005a4410
+    // (Port: C_Human::ReadState.)
+    void SetSurrendered(bool on) { m_surrendered = on; }
     bool Unknown104() override { return false; }        // 0x005a4420 (DS 0x005b1530)
     // Objectives games: the VIP.
     void SetVip(bool vip) { m_vip = vip; }

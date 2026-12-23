@@ -23,6 +23,7 @@
 #include "game/item_defs.h"
 #include "game/items.h"
 #include "game/pending.h"
+#include "game/prisoners.h"
 #include "game/soldier.h"
 #include "ls3d/i3d.h"
 #include "script/script.h"
@@ -270,6 +271,9 @@ void C_EnemyController::Update(int frameTime)
 {
     if (!(m_moveFlags & (MOVE_DEAD | MOVE_UNCONSCIOUS)))
         UpdateNetwork(frameTime);
+    else if (!(m_moveFlags & MOVE_DEAD))
+        // Fix: the original sends a tied-up man's place no more: who joins later sees him where the mission put him.
+        prisoners::KeepPlaceSent(m_human, m_netObject, frameTime);
     FlushMessages(true);
 }
 

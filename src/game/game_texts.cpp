@@ -59,6 +59,8 @@ int C_GameTexts::Find(int id) const
 C_str C_GameTexts::Get(int id) const
 {
     const int index = Find(id);
+    if (index == -1 && m_more && m_more->Has(id))
+        return m_more->Get(id);
     if (index == -1)
         return C_fstr("__undefined index <%d> in all_txt __", id);
     return m_texts[static_cast<size_t>(index)].text;
@@ -66,7 +68,7 @@ C_str C_GameTexts::Get(int id) const
 
 bool C_GameTexts::Add(int id, const char *text, bool unknown8)
 {
-    if (id == -1 || Has(id))
+    if (id == -1 || Find(id) != -1)
         return false;
     S_GameText entry;
     entry.text = text;
