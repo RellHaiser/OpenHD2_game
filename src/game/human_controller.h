@@ -5,9 +5,9 @@
 // The base class is hand-ported (game/human_controller.cpp; its network messages in
 // game/controller_messages.*), and so is the AI's base C_AIController (game/ai_*.cpp). The
 // derived controllers are not yet (their code is at 0x00524c60..0x00547xxx and 0x00548xxx..
-// 0x00591xxx, translated mechanically in src/tier1): for them this header declares the
-// members C_Human and the ported script code call by name. Methods the original calls
-// without a vtable are declared with their addresses.
+// 0x00591xxx): for them this header declares the members C_Human and the ported script code
+// call by name. Methods the original calls without a vtable are declared with their
+// addresses.
 #pragma once
 
 #include <cstdint>

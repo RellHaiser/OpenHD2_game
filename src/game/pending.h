@@ -1,6 +1,6 @@
 // Declarations of game functionality that ported code calls but whose own source
-// files have not been hand-ported yet (their mechanical translation lives in
-// src/tier1). Each entry moves to its proper header when its file is ported.
+// files have not been hand-ported yet. Each entry moves to its proper header when its
+// file is ported.
 #pragma once
 
 #include <cstdint>
