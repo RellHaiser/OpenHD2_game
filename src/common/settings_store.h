@@ -565,4 +565,11 @@ inline C_Store &Store()
     return store;
 }
 
+// Whether the port's settings are read from it, so that a menu's changes to it count.
+inline bool HoldsPortSettings()
+{
+    S_Value marker;
+    return !LegacyFilesOnly() && Store().Get(kVersionSection, kVersionKey, marker);
+}
+
 }  // namespace settings

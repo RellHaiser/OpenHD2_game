@@ -539,11 +539,11 @@ void TestKeyTable()
         }
     }
     Check(setupKeys == 18, "Keys: 18 set-up keys");
-    Check(std::size(kKeys) == 107, "Keys: 107 rows", std::to_string(std::size(kKeys)));
+    Check(std::size(kKeys) == 108, "Keys: 108 rows", std::to_string(std::size(kKeys)));
     // The defaults that are not the original's.
     const struct { const char *section, *name; long value; } defaults[] = {
         {"Fixes", "Simulation", 1},       {"Game", "KnifeTakedown", 1},          {"Graphics", "HorPlus", 1},
-        {"Graphics", "MenuBars", 0},      {"Graphics", "HudShape", 1},           {"Render", "MinimizeOnFocusLoss", 0},
+        {"Game", "CoopKnifeTakedown", 1}, {"Graphics", "MenuBars", 0},      {"Graphics", "HudShape", 1},           {"Render", "MinimizeOnFocusLoss", 0},
         {"Display", "WaitInactive", 0},   {"Graphics", "NearPortalDistance", 100}};
     for (const auto &d : defaults) {
         const S_SettingKey *key = Find(d.section, d.name);

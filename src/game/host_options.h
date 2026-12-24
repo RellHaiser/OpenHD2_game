@@ -3,14 +3,15 @@
 // games): a mark, and a bit for each option. Original clients and servers still play along. A client whose host is an
 // original one, or has none on, has none.
 //
-// The host's own come from its [Game] settings (game/improved_options.h); a console command of the same meaning
+// The host's own come from its [Game] settings (game/improved_options.h), which the create server screen sets; a console
+// command of the same meaning
 // ("compass", "knifetakedowns", "carrybodies", "coopdisguise": net/net_console_commands.cpp) goes before the setting.
 #pragma once
 
 namespace host_options {
 
 enum E_HostOption {
-    KNIFE_TAKEDOWN = 0x01,      // [Game] KnifeTakedown (game/knife_takedown.h)
+    KNIFE_TAKEDOWN = 0x01,      // [Game] CoopKnifeTakedown, in single player KnifeTakedown (game/knife_takedown.h)
     CARRY_BODIES = 0x02,        // [Game] CarryBodies (game/carry_bodies.h)
     DISGUISE = 0x04,            // [Game] CoopDisguise (game/coop_disguise.h)
     COMPASS = 0x08,             // [Game] Compass (game/net_compass.h); in every network game
@@ -24,6 +25,8 @@ bool IsOn(E_HostOption option);
 void Set(E_HostOption option, bool on);
 // What the console shows: a client the host's, else what this machine's session has (in co-op, for co-op's).
 bool Get(E_HostOption option);
+// What the sessions this machine hosts have (co-op's in co-op), whatever game it is in now.
+bool GetOwn(E_HostOption option);
 
 // What to send for the rule's `value`; read back: the options noted for IsOn, and the rule's own value.
 int WriteRule(int value, bool cooperative);

@@ -34,10 +34,11 @@ enum E_Apply {
     APPLY_RESTART,   // when the game starts again (the engine's options, the set-up, the language)
 };
 
+// (PAGE_HOST: the options of the games this machine hosts, on the create server screen and not the options'.)
 // (PAGE_PROFILE: the profile's options, shown by the original pages' controls and the port's profile rows, never as a
 // row of their own.)
 enum E_Page { PAGE_VIEW, PAGE_DISPLAY, PAGE_GRAPHICS, PAGE_ADVANCED, PAGE_SOUND, PAGE_MOUSE, PAGE_GAME, PAGE_HIDDEN,
-              PAGE_PROFILE };
+              PAGE_PROFILE, PAGE_HOST };
 
 // The renderers a key matters on.
 constexpr unsigned BACKEND_D3D8 = 1;     // the original's Direct3D 8 path
@@ -75,9 +76,11 @@ constexpr S_SettingKey kKeys[] = {
     {"Fixes", "Simulation", KIND_BOOL, 0, 1, 1, 1, nullptr, APPLY_RESTART, BACKEND_ANY, PAGE_GAME, nullptr, NO_FIELD},
     {"Game", "KnifeTakedown", KIND_BOOL, 0, 1, 1, 1, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_GAME, nullptr, NO_FIELD},
     {"Game", "TakedownCue", KIND_BOOL, 0, 1, 1, 1, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_GAME, "Game/KnifeTakedown", NO_FIELD},
-    {"Game", "CarryBodies", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_GAME, nullptr, NO_FIELD},
-    {"Game", "CoopDisguise", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_GAME, nullptr, NO_FIELD},
-    {"Game", "Compass", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_GAME, nullptr, NO_FIELD},
+    {"Game", "CarryBodies", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_HOST, nullptr, NO_FIELD},
+    {"Game", "CoopDisguise", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_HOST, nullptr, NO_FIELD},
+    {"Game", "Compass", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_HOST, nullptr, NO_FIELD},
+    // (Missing: as KnifeTakedown, improved::CoopKnifeTakedown.)
+    {"Game", "CoopKnifeTakedown", KIND_BOOL, 0, 1, 1, 1, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_HOST, nullptr, NO_FIELD},
     // (Read when the game starts, but no reason to ask for a restart.)
     {"Game", "SkipIntro", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_GAME, nullptr, NO_FIELD},
     {"Graphics", "VehicleLighting", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_GRAPHICS, nullptr, NO_FIELD},

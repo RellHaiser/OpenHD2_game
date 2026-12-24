@@ -83,6 +83,7 @@ C_game *GetGame() { return g_testGame; }
 void I3D_frame::UpdateWMatrixProc() {}
 namespace improved {
 bool KnifeTakedown() { return false; }
+bool CoopKnifeTakedown() { return false; }
 bool CarryBodies() { return false; }
 bool CoopDisguise() { return g_option; }
 bool Compass() { return false; }
