@@ -66,13 +66,16 @@ bool StartDedicatedServer(char *file)
         char cmd[] = "-cmd", exec[] = "-exec";
         char *arguments[] = {program, cmd, exec, file, nullptr};
         pid_t process;
-        // (Asked for first: not every system's posix_spawn says that there is no such program.)
+        // (Asked for first: not every system's posix_spawn says that there is no such program. Not waited for: the game
+        // ends itself once the server is started.)
         if (access(program, X_OK) == 0 && posix_spawn(&process, program, nullptr, nullptr, arguments, environ) == 0)
             return true;
 #endif
 #else
         char program[32], command[256];
         std::snprintf(program, sizeof program, "%s.exe", name);
+        // (The file's name not quoted, though a port under 10000 gives it a space: exec takes the rest of the line as the
+        // name, quotes too.)
         std::snprintf(command, sizeof command, "%s -cmd -exec %s", program, file);
         STARTUPINFOA startup;
         GetStartupInfoA(&startup);
