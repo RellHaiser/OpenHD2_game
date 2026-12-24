@@ -2,6 +2,7 @@
 // per-frame update and the head look, save / load, the mission lifecycle and frame setup, the
 // shared animation table, damage. (The autonomous controllers it swaps to are part 2d.)
 #include "common/crt.h"
+#include "game/host_options.h"
 #include "game/melee_tracker.h"
 
 #include "common/win_shim.h"
@@ -25,7 +26,6 @@
 #include "game/resource_cache.h"                        // g_modelCache (ReloadModel)
 #include "game/sound_module.h"
 #include "game/sound_table.h"                           // SOUND_CHAPTER_*
-#include "game/improved_options.h"
 #include "ls3d/i3d.h"
 #include "ls3d/rw_data.h"                               // dtaOpen (LoadAnimTable)
 #include "common/ms_rand.h"
@@ -1315,7 +1315,7 @@ void __stdcall C_MeleeTracker::OnSoundHeard(const S_HeardSound *sound)   // 0x00
     }
     // Quirk kept: a new sighting is stamped with timeGetTime() (ms), a refreshed one with the
     // microsecond counter's low half. (1.12-improved, B10: with the simulation fixes on, both with the counter's.)
-    const DWORD now = improved::SimulationFixes() ? static_cast<DWORD>(MicrosecondsNow()) : timeGetTime();
+    const DWORD now = host_options::SimulationFixes() ? static_cast<DWORD>(MicrosecondsNow()) : timeGetTime();
     const S_vector4 pos = {sound->pos.x, sound->pos.y, sound->pos.z, sound->posW};
     S_MeleeTrackerSighting *sighting = AllocMeleeTrackerSighting(sound->chapter, pos, source, now);
     sighting->loudness = static_cast<int>(loudness);

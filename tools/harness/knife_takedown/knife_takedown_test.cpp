@@ -219,6 +219,7 @@ bool CoopKnifeTakedown() { return g_coopOption < 0 ? g_option : g_coopOption != 
 bool CarryBodies() { return false; }
 bool CoopDisguise() { return false; }
 bool Compass() { return false; }
+bool SimulationFixes() { return false; }
 }
 
 namespace {

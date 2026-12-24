@@ -77,7 +77,7 @@ void Reload()
 
 bool SimulationFixes()
 {
-    // (Read once, not again after Reload: every machine of a multiplayer game must agree on it.)
+    // (Read once, not again after Reload: a game keeps what it began with.)
     static const bool on = ReadOption("Fixes", "Simulation", 1) != 0;
     return on;
 }

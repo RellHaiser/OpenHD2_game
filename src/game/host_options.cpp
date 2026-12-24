@@ -16,7 +16,7 @@ constexpr int RULE_MARK = 0x4B00;
 constexpr int RULE_BITS = 0xFF;
 
 // Every network game's; the others are co-op's.
-constexpr int EVERY_GAMES = COMPASS;
+constexpr int EVERY_GAMES = COMPASS | SIMULATION_FIXES;
 
 int g_hosts = 0;                    // the options in the last rules read
 int g_set = 0, g_setOn = 0;         // the options the console has set, and those it has set on
@@ -33,6 +33,8 @@ int Settings()
         options |= DISGUISE;
     if (improved::Compass())
         options |= COMPASS;
+    if (improved::SimulationFixes())
+        options |= SIMULATION_FIXES;
     return options;
 }
 
@@ -51,6 +53,17 @@ bool IsOn(E_HostOption option)
     if (!(option & EVERY_GAMES) && !g_gameProfile.IsCooperativeGame())
         return false;
     return ((IsServer() ? Own() : g_hosts) & option) != 0;
+}
+
+bool SimulationFixes()
+{
+    if (!IsLocalGame()) {
+        if (!IsServer())
+            return (g_hosts & SIMULATION_FIXES) != 0;
+        if (g_set & SIMULATION_FIXES)
+            return (g_setOn & SIMULATION_FIXES) != 0;
+    }
+    return improved::SimulationFixes();
 }
 
 void Set(E_HostOption option, bool on)

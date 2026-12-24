@@ -211,7 +211,7 @@ const struct {
     {"adminpass", SETTING_ADMIN_PASS}, {"sessionname", SETTING_SESSION_NAME}, {"style", SETTING_STYLE},
     {"domain", SETTING_DOMAIN},        {"voicechat", SETTING_VOICE},        {"rpctoken", SETTING_TOKEN},
     {"compass", SETTING_SWITCH},       {"knifetakedowns", SETTING_LAUNCH_SWITCH}, {"carrybodies", SETTING_LAUNCH_SWITCH},
-    {"coopdisguise", SETTING_LAUNCH_SWITCH},
+    {"coopdisguise", SETTING_LAUNCH_SWITCH}, {"simulationfixes", SETTING_LAUNCH_SWITCH},
 };
 
 // A whole number that fits an int: a JSON number, or a string that is one.

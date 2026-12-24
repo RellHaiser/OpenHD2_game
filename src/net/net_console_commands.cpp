@@ -78,12 +78,13 @@ enum E_Keyword : int {
     KEY_LIST_OBJECTIVES = 0x38,
     KEY_VR12 = 0x39,
     KEY_NONE = 0x40,
-    KEY_COMPASS = 0x42,                         // (Port) .. 0x45: the host's options (game/host_options.h)
+    KEY_COMPASS = 0x42,                         // (Port) .. 0x46: the host's options (game/host_options.h)
     KEY_KNIFE_TAKEDOWNS = 0x43,
     KEY_CARRY_BODIES = 0x44,
     KEY_COOP_DISGUISE = 0x45,
+    KEY_SIMULATION_FIXES = 0x46,
 #ifdef HD2_DEDICATED
-    KEY_RPC_TOKEN = 0x46,                       // (the port's: the management protocol's token, net/rpc_game.h)
+    KEY_RPC_TOKEN = 0x47,                       // (the port's: the management protocol's token, net/rpc_game.h)
 #endif
 };
 
@@ -107,6 +108,7 @@ const char *const KEYWORDS[] = {
     "kickplayer", "nextmap", "restart", "port", "password", "quit", "voicechat", "listmaps", "adminpass", "adminlogin",
     "svcmd", "maxping", "maxfreq", "asay", "maxinactivity", "listobjectives", "vr12", "sc03", "sc06", "truespeech",
     "gsm", "adpcm", "pcm", "none", "dumpentity", "compass", "knifetakedowns", "carrybodies", "coopdisguise",
+    "simulationfixes",
 #ifdef HD2_DEDICATED
     "rpctoken",
 #endif
@@ -115,7 +117,7 @@ constexpr int KEYWORD_COUNT = sizeof KEYWORDS / sizeof KEYWORDS[0];
 #ifdef HD2_DEDICATED
 static_assert(KEYWORD_COUNT == KEY_RPC_TOKEN + 1, "rpctoken is the table's last keyword");
 #endif
-static_assert(KEY_NONE == 0x40 && KEY_COOP_DISGUISE == 0x45, "the port's keywords follow the original's 0x42");
+static_assert(KEY_NONE == 0x40 && KEY_SIMULATION_FIXES == 0x46, "the port's keywords follow the original's 0x42");
 constexpr int EMPTY_KEYWORD = 14;                       // (its id 0)
 
 // Commands and files read (the rest of the line, words).
@@ -199,6 +201,7 @@ host_options::E_HostOption HostOption(int keyword)
     case KEY_KNIFE_TAKEDOWNS: return host_options::KNIFE_TAKEDOWN;
     case KEY_CARRY_BODIES: return host_options::CARRY_BODIES;
     case KEY_COOP_DISGUISE: return host_options::DISGUISE;
+    case KEY_SIMULATION_FIXES: return host_options::SIMULATION_FIXES;
     default: return host_options::COMPASS;
     }
 }
@@ -661,7 +664,8 @@ bool C_CommandProcessor::Execute(const char *command)
         case KEY_COMPASS:
         case KEY_KNIFE_TAKEDOWNS:
         case KEY_CARRY_BODIES:
-        case KEY_COOP_DISGUISE: {
+        case KEY_COOP_DISGUISE:
+        case KEY_SIMULATION_FIXES: {
             // (Port) A host's: the compass at any time, the others only before a session. Else what the game has is shown,
             // a value or not.
             const host_options::E_HostOption option = HostOption(keyword);
