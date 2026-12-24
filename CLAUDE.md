@@ -9,7 +9,7 @@ features. Paths under `_re/` in comments and documents are in HD2_SabreSquadron,
 **No game data or assets in this repository:** never commit the game's files (`.dta`, original DLLs, unpacked data), nor models, animations,
 textures, sounds or text files for the game. Those go into the companion mod, [OpenHD2_mod](https://github.com/RellHaiser/OpenHD2_mod) (a private
 repository), whose `mod/` folder is laid out like the game's (`Models`, `Text/<language>` ...). Preferably it holds only what we made or modified.
-(The port's own menu texts are code: `port_texts.h`.)
+The texts of menus and messages belong there too ([Texts](#texts)).
 
 ## Commands
 
@@ -87,7 +87,7 @@ document in `ls3df/docs`.
 ## Rules for changes
 
 - **Keep a change of behaviour behind an option.** The usual path: a reader in `improved_options.cpp`, documented in the header's comment; a row in
-  `settings_keys.h` (the Options menu is built from it); menu texts in `port_texts.h`, in all five languages; `docs/Features.md` and
+  `settings_keys.h` (the Options menu is built from it); its texts in the companion mod ([Texts](#texts)); `docs/Features.md` and
   `docs/HD2_1.12_Improved_Fixes.md`.
 - **An option that affects other players** is the host's: it goes through `host_options.h`, not this machine's setting. The simulation fixes ask
   `host_options::SimulationFixes()`.
@@ -99,6 +99,19 @@ document in `ls3df/docs`.
   contraction, and the flags in `cmake/` are deliberate.
 - **Frame rates go above the original's 100.** What the original does once per frame needs `frame_steps.h`.
 - **Third-party code or libraries** go into `THIRD-PARTY-NOTICES.md` with their licence (`tools/build/README.md`, *Licences*).
+
+## Texts
+
+A new text gets a new key in `mod/Text/<language>/TEXTY_AA_OPENHD2.txt` of [OpenHD2_mod](https://github.com/RellHaiser/OpenHD2_mod), in every
+language's folder there, not in this repository. A line is `<key>    "<text>"`, in the language's Windows code page (Czech 1250, the others 1252).
+
+- **A key must not be one of the original game's.** The game keeps the first text it loads for a key and drops later ones without a word, and its own
+  loose files load before a mod's archive. Check every `.txt` in the original's `Text/<language>` folder. If the original's files are not at hand, ask;
+  do not guess.
+- 24000 to 24999 is the port's range so far. Do not use a key again that `port_texts.h` or the mod has.
+- The code shows a text with `PortText(id, english)`: the loaded text files' first, then `port_texts.h`'s, else `english`.
+- `src/game/port_texts.h` has the port's texts up to now, with their translations. That was an oversight, to be corrected by moving them to the
+  mod: add nothing to it.
 
 ## Server commands and hd2sm
 
