@@ -40,7 +40,8 @@ port_test(test_version)
 foreach(build 0 1)
   add_executable(test_version_${build} test_version.cpp)
   target_include_directories(test_version_${build} PRIVATE "${PROJECT_SOURCE_DIR}/src")
-  target_compile_definitions(test_version_${build} PRIVATE BUILD_112=${build} HD2_COMPAT_112=${build})
+  target_compile_definitions(test_version_${build} PRIVATE BUILD_112=${build} HD2_COMPAT_112=${build}
+                             _CRT_SECURE_NO_WARNINGS)
   add_test(NAME test_version_${build} COMMAND test_version_${build})
 endforeach()
 
