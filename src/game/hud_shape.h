@@ -12,6 +12,8 @@
 // on a narrower screen: Side 0, Widen 1 and the band the whole screen, everything as in the original.
 #pragma once
 
+#include <vector>
+
 #include "game/hud_shape_size.h"
 #include "game/improved_options.h"
 #include "ls3d/igraph.h"
@@ -29,8 +31,7 @@ struct S_Panel {
     const I3D_frame *frame;
     float size;
 };
-inline S_Panel g_panels[16];
-inline int g_panelCount = 0;
+inline std::vector<S_Panel> g_panels;
 } // namespace detail
 
 inline void End()
@@ -38,7 +39,7 @@ inline void End()
     detail::g_scene = nullptr;
     detail::g_shape = {0.0f, 1.0f, 0};
     detail::g_size = 1.0f;
-    detail::g_panelCount = 0;
+    detail::g_panels.clear();
 }
 
 inline void Begin(const I3D_scene *scene, int screenWidth, int screenHeight)
@@ -65,18 +66,17 @@ inline float Widen() { return detail::g_shape.widen; }
 // The panels' size.
 inline float Size() { return detail::g_size; }
 
-// A panel to `size` times the original's (its place is the caller's).
+// A panel to `size` times the original's (its place is the caller's). The texts on it take it when they are attached
+// again (C_TextBox::AttachTo).
 inline void SetPanelSize(I3D_frame *frame, float size)
 {
-    detail::S_Panel *const end = detail::g_panels + detail::g_panelCount;
-    detail::S_Panel *panel = detail::g_panels;
-    while (panel != end && panel->frame != frame)
+    auto panel = detail::g_panels.begin();
+    while (panel != detail::g_panels.end() && panel->frame != frame)
         ++panel;
-    if (panel == end) {
-        if (size == 1.0f || detail::g_panelCount == static_cast<int>(sizeof detail::g_panels / sizeof *detail::g_panels))
+    if (panel == detail::g_panels.end()) {
+        if (size == 1.0f)
             return;
-        ++detail::g_panelCount;
-        *panel = {frame, 1.0f};
+        panel = detail::g_panels.insert(panel, {frame, 1.0f});
     }
     if (panel->size == size)
         return;
@@ -89,12 +89,12 @@ inline void SetPanelSize(I3D_frame *frame, float size)
 // The size of the panel `frame` is or is in (1: none).
 inline float SizeOf(const I3D_frame *frame)
 {
-    if (detail::g_panelCount == 0)
+    if (detail::g_panels.empty())
         return 1.0f;
     for (; frame; frame = frame->GetParent()) {
-        for (int i = 0; i < detail::g_panelCount; ++i) {
-            if (detail::g_panels[i].frame == frame)
-                return detail::g_panels[i].size;
+        for (const detail::S_Panel &panel : detail::g_panels) {
+            if (panel.frame == frame)
+                return panel.size;
         }
     }
     return 1.0f;

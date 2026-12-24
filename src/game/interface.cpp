@@ -195,16 +195,17 @@ void SizeHud(I3D_scene *scene)
     }
     // The orders' icons (their scale: C_InfoSelector::Update) and the chosen one's marker.
     const auto place = [scene, size](const char *name) {
-        if (I3D_frame *frame = scene->FindFrame(name, FRAME_MASK_ANY)) {
+        I3D_frame *frame = scene->FindFrame(name, FRAME_MASK_ANY);
+        if (frame) {
             const S_vector pos = frame->GetPos();
             frame->SetPosInline(S_vector(hud_shape::FromCorner(pos.x, hud_shape::Right(), size), pos.y * size, pos.z));
             frame->Update();
         }
+        return frame;
     };
-    place("infosel");
-    if (I3D_frame *marker = scene->FindFrame("infosel", FRAME_MASK_ANY)) {
-        const S_vector scale = marker->GetScale();
-        marker->SetScale(S_vector(scale.x * size, scale.y * size, scale.z * size));
+    if (I3D_frame *marker = place("infosel")) {
+        const S_vector own = marker->GetScale();
+        marker->SetScale(S_vector(own.x * size, own.y * size, own.z * size));
         marker->Update();
     }
     for (int i = 0; i < 10; ++i) {
@@ -458,6 +459,8 @@ bool C_Interface::Done()
         m_scene = nullptr;
     }
     hud_shape::End();
+    for (S_RightPart &part : g_rightParts)
+        part.frame = nullptr;
     m_flags = 0;
     for (I3D_texture *&icon : m_stateIcons)
         icon = nullptr;

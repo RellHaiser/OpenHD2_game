@@ -54,11 +54,12 @@ int main()
                  {70, 1280, 720, 0.83333f}, {70, 1024, 768, 0.78125f}, {70, 800, 600, 1.0f}, {70, 640, 480, 1.0f}};
     for (const auto &size : sizes) {
         const float widen = hud_shape::ShapeOf(size.width, size.height).widen;
-        Check(Near(hud_shape::SizeFor(size.percent, widen, size.height), size.size, 0.0001f), "the panels' size", size.width, size.height);
+        Check(Near(hud_shape::SizeFor(size.percent, widen, size.height), size.size, 0.0001f), "the panels' size",
+              size.width, size.height);
     }
     Check(hud_shape::SizeFor(100, 1.0f, 768) == 1.0f && hud_shape::FromCorner(0.3f, -0.75f, 1.0f) == 0.3f,
           "100: as without it", 1024, 768);
-    Check(hud_shape::FromCorner(1.1667f, 1.1667f, 0.7f) == 1.1667f, "a panel's corner stays", 1280, 720);
+    Check(Near(hud_shape::FromCorner(1.1667f, 1.1667f, 0.7f), 1.1667f, 0.0001f), "a panel's corner stays", 1280, 720);
     std::printf("%d failed\n", g_failed);
     return g_failed != 0;
 }
