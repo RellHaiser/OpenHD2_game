@@ -26,7 +26,7 @@ Two programs do it differently. The 32-bit Windows build has no settings pages i
 the original's set-up from the registry. The dedicated server reads its own `HD2_Improved.ini`, or takes the options from
 [its config](#game).
 
-Unless a table says otherwise, a setting is off by default, and off is how the original does it. [ls3df_ini.md](../ls3df/docs/ls3df_ini.md) and
+Most settings are off by default, and off is how the original does it; the tables name the exceptions. [ls3df_ini.md](../ls3df/docs/ls3df_ini.md) and
 [HD2_1.12_Improved_Fixes.md](HD2_1.12_Improved_Fixes.md) describe them in detail.
 
 ## Campaigns and mods
@@ -46,13 +46,13 @@ Unless a table says otherwise, a setting is off by default, and off is how the o
 | Monitor | `[Display] Adapter` | The display the game is on |
 | Resolution | `[Display] Width`, `Height` | Any size, also one the display does not list |
 | Window mode | `[Display] Fullscreen` | In a window or full screen. Full screen is borderless: it covers the display and leaves the desktop's mode as it is. A new installation starts full screen, at the display's size. A window opens where it was when the game was last left from its menu (`WindowX`, `WindowY`) |
-| Widescreen | `[Graphics] HorPlus`, `MenuBars`, `[Render] Pillarbox` | The view keeps its height and gains at the sides ("Hor+"), menus keep their 4:3 shape or are stretched, or the whole game is drawn at 4:3, with bars or stretched over the screen. A new installation starts with the wider view and 4:3 menus |
+| Widescreen | `[Graphics] HorPlus`, `MenuBars`, `[Render] Pillarbox` | The view keeps its height and gains at the sides ("Hor+"), menus keep their 4:3 shape or are stretched, or the whole game is drawn at 4:3, with bars or stretched over the screen. The default is the wider view with stretched menus |
 | Stretch to the screen | `[Render] Stretch` | A picture of another shape fills the display instead of having bars. Greyed out in a window, with 4:3 WITH BARS and 4:3 STRETCHED, when the resolution has the display's shape, and when another monitor is chosen (the game takes its size) |
 | VSync | `[Render] PresentMode` | `vsync`, `mailbox` (the newest whole frame, without waiting) or `immediate` |
 | Frame limit | `[Graphics] FrameLimit` | The most frames a second, 40 to 240. The default is the original's 100. Takes effect at once |
 | Low latency | `[Render] LowLatency` | Shows a frame as soon after your input as it can: on a fast PC 6 to 7 ms after the game reads it, instead of 24 to 26 ([measured](../ls3df/docs/ls3df_ini.md#low-latency-measured)) |
-| Minimize on alt-tab | `[Render] MinimizeOnFocusLoss` | On by default. Off: full screen stays on the display when another window has the focus |
-| Pause in the background | `[Display] WaitInactive` | On by default |
+| Minimize on alt-tab | `[Render] MinimizeOnFocusLoss` | Off by default: full screen stays on the display when another window has the focus. The original minimizes |
+| Pause in the background | `[Display] WaitInactive` | Off by default: the game and its sound go on while another window has the focus, a mission too, without the mouse and the keyboard. The original pauses |
 
 ## View
 
@@ -62,7 +62,7 @@ Unless a table says otherwise, a setting is off by default, and off is how the o
 | Weapon FOV | `[Graphics] WeaponFieldOfView` | The same for the hands and the weapon |
 | Original sights zoom | `[Graphics] OriginalSightsFov` | Sights, scopes and binoculars keep the original's angles whatever the field of view |
 | Aimed weapon tilt | `[Graphics] SightsTilt` | An aimed weapon tilts a little, so that it hides less of the screen. The aim is unchanged |
-| Unstretched HUD | `[Graphics] HudShape` | On screens wider than 4:3 the in-game HUD is not stretched: round compass, crosshair and scopes, the panels at the screen's edges. On in a new installation; from the next mission. Greyed out with 4:3 WITH BARS, 4:3 STRETCHED and a 4:3 or narrower resolution, where it changes nothing |
+| Unstretched HUD | `[Graphics] HudShape` | On screens wider than 4:3 the in-game HUD is not stretched: round compass, crosshair and scopes, the panels at the screen's edges. On by default; a change counts from the next mission. Greyed out with 4:3 WITH BARS, 4:3 STRETCHED and a 4:3 or narrower resolution, where it changes nothing |
 | HUD size % | `[Graphics] HudSize` | With the setting above, or where that one is greyed out, the size of the HUD's panels and their texts, 70 to 125 per cent. The crosshair, the scopes, the maps, the information pages and the command map keep theirs. At most as large as fits side by side (120 at 16:10, 100 at 4:3) and never smaller than at 800x600 (83 in 720 lines); from the next mission |
 | Cutscenes fill the screen | `[Graphics] CutsceneFill` | On screens wider than 16:9, without the bars at the sides |
 
@@ -145,13 +145,13 @@ The reverb that some missions of Sabre Squadron have can be heard again too.
 
 | Setting | Key | What it does |
 |---|---|---|
-| Knife takedowns | `[Game] KnifeTakedown` | The stab in the back goes by where the two soldiers stand, not by one ray along the aim. Also in co-op, by the host's setting |
+| Knife takedowns | `[Game] KnifeTakedown` | On by default. The stab in the back goes by where the two soldiers stand, not by one ray along the aim. Also in co-op, by the host's setting |
 | Takedown cue | `[Game] TakedownCue` | On by default, with the one above: the game's "Silent Kill" shows when a takedown would work |
 | Carry bodies in co-op | `[Game] CarryBodies` | Dead enemies can be picked up, carried and put down in co-op too, by the host's setting |
 | Uniforms and disguise in co-op | `[Game] CoopDisguise` | Uniforms can be swapped with a tied enemy and disguise the player in co-op too, by the host's setting, on maps that do not lock the enemies' uniforms |
 | Multiplayer compass | `[Game] Compass` | A soldier who carries the compass sees it in multiplayer too, by the host's setting: all of it in co-op, only the needle in the other games. The map has to allow the item (9) in `mpmaplist.txt` |
 | Skip intro movies | `[Game] SkipIntro` | The game starts in the main menu, without the logos and the intro. The intro can still be watched from the menu's FILMS |
-| Simulation fixes | `[Fixes] Simulation` | Fixes to AI, vehicles, physics and timing ([list](HD2_1.12_Improved_Fixes.md#the-simulation-fixes)). In multiplayer, everyone needs the same setting |
+| Simulation fixes | `[Fixes] Simulation` | On by default. Fixes to AI, vehicles, physics and timing ([list](HD2_1.12_Improved_Fixes.md#the-simulation-fixes)). In multiplayer, everyone needs the same setting: turn it off to play with the original's clients and servers |
 | Language | `[Game] Language` | The language of the texts, of those installed |
 
 A server's config can set the co-op options and the compass with the console commands `knifetakedowns`, `carrybodies`, `coopdisguise` and

@@ -16,7 +16,7 @@
 //   HardwareTnL=1
 //   VSync=0                ; full screen only
 //   TripleBuffer=0         ; full screen only
-//   WaitInactive=1         ; pause while the window is not in front
+//   WaitInactive=0         ; 1: pause while the window is not in front
 //   TrueColorTextures=1    ; 32-bit textures
 //   HalfSizeTextures=0     ; textures at half size
 //   CompressedTextures=0   ; DXT compressed textures
