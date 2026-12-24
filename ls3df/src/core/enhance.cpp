@@ -3,6 +3,7 @@
 
 #include "platform/module.h"
 
+#include <algorithm>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
@@ -54,7 +55,8 @@ S_enhancements ReadIni()
     o.lowLatency = platform::IniInt("Render", "LowLatency", 0, path) != 0;
     o.minimizeOnFocusLoss = platform::IniInt("Render", "MinimizeOnFocusLoss", 1, path) != 0;
     o.stretch = platform::IniInt("Render", "Stretch", 0, path) != 0;
-    o.pillarbox = platform::IniInt("Render", "Pillarbox", 0, path) != 0;
+    // (Within the menu's range, so that both take a hand-written value the same way.)
+    o.pillarbox = std::clamp(platform::IniInt("Render", "Pillarbox", 0, path), 0, 2);
     o.msaa = platform::IniInt("Render", "MSAA", 0, path);
     o.alphaToCoverage = platform::IniInt("Render", "AlphaToCoverage", 0, path) != 0;
     o.occlusion = platform::IniInt("Render", "AmbientOcclusion", 0, path) != 0;

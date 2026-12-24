@@ -42,8 +42,8 @@ Unless a table says otherwise, a setting is off by default, and off is how the o
 | Monitor | `[Display] Adapter` | The display the game is on |
 | Resolution | `[Display] Width`, `Height` | Any size, also one the display does not list |
 | Window mode | `[Display] Fullscreen` | In a window or full screen. Full screen is borderless: it covers the display and leaves the desktop's mode as it is. A window opens where it was when the game was last left from its menu (`WindowX`, `WindowY`) |
-| Widescreen | `[Graphics] HorPlus`, `MenuBars`, `[Render] Pillarbox` | The view keeps its height and gains at the sides ("Hor+"), menus keep their 4:3 shape or are stretched, or the whole game is 4:3 with bars |
-| Stretch to the screen | `[Render] Stretch` | A picture of another shape fills the display instead of having bars. Greyed out in a window, with 4:3 WITH BARS, when the resolution has the display's shape, and when another monitor is chosen (the game takes its size) |
+| Widescreen | `[Graphics] HorPlus`, `MenuBars`, `[Render] Pillarbox` | The view keeps its height and gains at the sides ("Hor+"), menus keep their 4:3 shape or are stretched, or the whole game is drawn at 4:3, with bars or stretched over the screen |
+| Stretch to the screen | `[Render] Stretch` | A picture of another shape fills the display instead of having bars. Greyed out in a window, with 4:3 WITH BARS and 4:3 STRETCHED, when the resolution has the display's shape, and when another monitor is chosen (the game takes its size) |
 | VSync | `[Render] PresentMode` | `vsync`, `mailbox` (the newest whole frame, without waiting) or `immediate` |
 | Frame limit | `[Graphics] FrameLimit` | The most frames a second, 40 to 240. The default is the original's 100. Takes effect at once |
 | Low latency | `[Render] LowLatency` | Shows a frame as soon after your input as it can: on a fast PC 6 to 7 ms after the game reads it, instead of 24 to 26 ([measured](../ls3df/docs/ls3df_ini.md#low-latency-measured)) |
