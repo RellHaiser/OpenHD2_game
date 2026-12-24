@@ -1248,7 +1248,8 @@ std::vector<C_OptionsHandler::S_PortChoice> WindowChoices()
 
 // Widescreen: the view widened for the screen (HorPlus) with the menus kept 4:3 (MenuBars) or stretched across it, the
 // original (neither), or the game drawn at 4:3, with bars at the sides or stretched (the engine's Pillarbox). (The
-// original's view with 4:3 menus is not offered: a hand-made one shows the nearest.)
+// original's view with 4:3 menus is not offered: a hand-made one shows the nearest. At 4:3 the view's and the menus' keys
+// have no effect: Pillarbox alone tells those two.)
 std::vector<C_OptionsHandler::S_PortChoice> WidescreenChoices()
 {
     const settings_keys::S_SettingKey *view = settings_keys::Find("Graphics", "HorPlus");
@@ -1257,8 +1258,9 @@ std::vector<C_OptionsHandler::S_PortChoice> WidescreenChoices()
     if (!view || !menus || !bars)
         return {};
     const auto choice = [&](int text, const char *english, const char *v, const char *m, const char *b) {
+        const bool wide = *b == '0';
         return C_OptionsHandler::S_PortChoice{PortText(text, english).c_str(),
-                                              {{view, v, true}, {menus, m, true}, {bars, b, true}}};
+                                              {{view, v, wide}, {menus, m, wide}, {bars, b, true}}};
     };
     return {choice(TEXT_MENU_BARS, "4:3 MENUS", "1", "1", "0"), choice(TEXT_STRETCHED_MENUS, "STRETCH MENUS", "1", "0", "0"),
             choice(TEXT_CHOICE_OFF, "OFF", "0", "0", "0"), choice(TEXT_PILLARBOX, "4:3 WITH BARS", "0", "0", "1"),
@@ -2075,9 +2077,9 @@ void C_OptionsHandler::RefreshPortRows()
     for (S_PortRow &row : m_rows) {
         const settings_keys::S_SettingKey &key = *row.key;
         // Inactive: a back end's option on another, an option whose parent is off, the sights' angles at 80 degrees,
-        // the stretch with the picture drawn at 4:3 (that choice says how it is shown) or with nothing to stretch (the size
-        // has the display's shape); the gamma in a window, a detail switch but at the custom level (the morphing's in
-        // a game).
+        // the stretch with the picture drawn at 4:3 (that choice says how it is shown) or with nothing to stretch (the
+        // size has the display's shape); the gamma in a window, a detail switch but at the custom level (the
+        // morphing's in a game).
         bool active = (key.backends & m_backend) != 0;
         if (const settings_keys::S_SettingKey *parent = KeyByPath(key.parent))
             active = active && valueOf(parent) != 0;
