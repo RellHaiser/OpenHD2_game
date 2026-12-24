@@ -2309,10 +2309,10 @@ struct S_HostRow {
     const char *english;
 };
 const S_HostRow HOST_ROWS[] = {
-    {0x24713000, host_options::COMPASS, "Compass", "yn_compass", 24109, "MULTIPLAYER COMPASS"},
+    {0x24713000, host_options::COMPASS, "Compass", "yn_compass", 24109, "COMPASS"},
     {0x24714000, host_options::KNIFE_TAKEDOWN, "CoopKnifeTakedown", "yn_knife", 24096, "KNIFE TAKEDOWNS"},
-    {0x24715000, host_options::CARRY_BODIES, "CarryBodies", "yn_bodies", 24098, "CARRY BODIES IN CO-OP"},
-    {0x24716000, host_options::DISGUISE, "CoopDisguise", "yn_disguise", 24099, "DISGUISE IN CO-OP"}};
+    {0x24715000, host_options::CARRY_BODIES, "CarryBodies", "yn_bodies", 24098, "CARRY BODIES"},
+    {0x24716000, host_options::DISGUISE, "CoopDisguise", "yn_disguise", 24099, "DISGUISE"}};
 
 bool HasHostRows()
 {
