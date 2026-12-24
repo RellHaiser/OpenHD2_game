@@ -533,13 +533,22 @@ void TestKeyTable()
                 fields[b] = true;
             }
             // The default is g_setup's (game/app.cpp): the same table of values, kept here.
-            S_LS3DSetup defaults = {0x0C, 0, 1024, 768, 32, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 1, 0, 0, 0, 1, 1, 4, 0};
+            S_LS3DSetup defaults = {0x0C, 0, 1024, 768, 32, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 4, 0};
             CheckEqual(std::to_string(setup_settings::FieldOf(defaults, key)), std::to_string(key.defaultValue),
                        ("Keys: the set-up default is g_setup's: " + name).c_str());
         }
     }
     Check(setupKeys == 18, "Keys: 18 set-up keys");
-    Check(std::size(kKeys) == 107, "Keys: 107 rows", std::to_string(std::size(kKeys)));
+    Check(std::size(kKeys) == 108, "Keys: 108 rows", std::to_string(std::size(kKeys)));
+    // The defaults that are not the original's.
+    const struct { const char *section, *name; long value; } defaults[] = {
+        {"Fixes", "Simulation", 1},       {"Game", "KnifeTakedown", 1},          {"Graphics", "HorPlus", 1},
+        {"Graphics", "MenuBars", 0},      {"Graphics", "HudShape", 1},           {"Render", "MinimizeOnFocusLoss", 0},
+        {"Display", "WaitInactive", 0},   {"Graphics", "NearPortalDistance", 100}, {"Game", "CoopKnifeTakedown", 1}};
+    for (const auto &d : defaults) {
+        const S_SettingKey *key = Find(d.section, d.name);
+        Check(key && key->defaultValue == d.value, "Keys: the port's default", d.name);
+    }
     const S_SettingKey *limit = Find("graphics", "framelimit");
     Check(limit && !Logarithmic(*limit) && PositionOf(*limit, 100) == 60 && ValueAt(*limit, 61) == 101,
           "Keys: the frame limit's slider goes by one frame a second");

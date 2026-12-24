@@ -53,7 +53,7 @@ S_enhancements ReadIni()
     o.sdlGpuStats = platform::IniInt("Render", "SDLGPUStats", 0, path) != 0;
     platform::IniString("Render", "PresentMode", "", o.presentMode, sizeof o.presentMode, path);
     o.lowLatency = platform::IniInt("Render", "LowLatency", 0, path) != 0;
-    o.minimizeOnFocusLoss = platform::IniInt("Render", "MinimizeOnFocusLoss", 1, path) != 0;
+    o.minimizeOnFocusLoss = platform::IniInt("Render", "MinimizeOnFocusLoss", 0, path) != 0;
     o.stretch = platform::IniInt("Render", "Stretch", 0, path) != 0;
     // (Within the menu's range, so that both take a hand-written value the same way.)
     o.pillarbox = std::clamp(platform::IniInt("Render", "Pillarbox", 0, path), 0, 2);

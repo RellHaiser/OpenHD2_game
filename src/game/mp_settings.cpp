@@ -7,7 +7,9 @@
 #include <cstdio>
 #include <cstring>
 #include <string.h>
+#include <utility>
 
+#include "game/compat_112.h"
 #include "game/controls.h"
 #include "game/host_options.h"
 #include "game/mp_game_setup.h"
@@ -313,6 +315,17 @@ void S_MultiplayerSettings::WriteDescription(const char *fileName)
     std::fprintf(file, "allowcrosshair %d\n", allowCrosshair);
     std::fprintf(file, "spawnonstart %d\n", spawnOnStart);
     std::fprintf(file, "teamlives %d\n", teamLives);
+#if !HD2_COMPAT_112
+    // (Port) The host's options, for the server that reads the file: one without them (the original's) says that it does
+    // not know the keyword and reads on.
+    const std::pair<const char *, host_options::E_HostOption> options[] = {
+        {"compass", host_options::COMPASS},
+        {"knifetakedowns", host_options::KNIFE_TAKEDOWN},
+        {"carrybodies", host_options::CARRY_BODIES},
+        {"coopdisguise", host_options::DISGUISE}};
+    for (const auto &option : options)
+        std::fprintf(file, "%s %d\n", option.first, host_options::GetOwn(option.second) ? 1 : 0);
+#endif
     // The voice chat's codec (the game's session's, not this one's; 0: none written).
     // Fix: its name written (the original passed the keyword's table entry by value to %s).
     const int codec = g_mpSettings->unknown178;

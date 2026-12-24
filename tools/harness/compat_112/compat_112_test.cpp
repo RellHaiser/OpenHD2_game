@@ -37,14 +37,14 @@ bool WriteSettings(const std::string &program)
     std::FILE *file = std::fopen(path.c_str(), "w");
     if (!file)
         return false;
-    std::fputs("[Fixes]\nSimulation=1\n[Game]\nKnifeTakedown=1\nCarryBodies=1\nCoopDisguise=1\nCompass=1\n"
+    std::fputs("[Fixes]\nSimulation=1\n[Game]\nKnifeTakedown=1\nCoopKnifeTakedown=1\nCarryBodies=1\nCoopDisguise=1\nCompass=1\n"
                "[Graphics]\nFrameLimit=144\n", file);
     return std::fclose(file) == 0;
 }
 
 void TestSettings()
 {
-    CHECK(improved::KnifeTakedown() && improved::CarryBodies() && improved::CoopDisguise() &&
+    CHECK(improved::KnifeTakedown() && improved::CoopKnifeTakedown() && improved::CarryBodies() && improved::CoopDisguise() &&
           improved::Compass());
 }
 

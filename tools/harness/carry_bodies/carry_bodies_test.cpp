@@ -161,6 +161,7 @@ void C_BitStream::WriteBits(uint32_t value, int bits)
 void I3D_frame::UpdateWMatrixProc() {}
 namespace improved {
 bool KnifeTakedown() { return false; }
+bool CoopKnifeTakedown() { return false; }
 bool CarryBodies() { return g_option; }
 bool CoopDisguise() { return false; }
 bool Compass() { return false; }

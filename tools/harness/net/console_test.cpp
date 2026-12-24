@@ -243,6 +243,7 @@ bool C_GameProfile::IsCooperativeGame() const { return m_mpSettings->gameType ==
 bool g_iniOption;
 namespace improved {
 bool KnifeTakedown() { return g_iniOption; }
+bool CoopKnifeTakedown() { return g_iniOption; }
 bool CarryBodies() { return g_iniOption; }
 bool CoopDisguise() { return g_iniOption; }
 bool Compass() { return g_iniOption; }
@@ -489,6 +490,11 @@ void TestHostOptions()
         CHECK(host_options::ReadRule(sent) == 1);
         CHECK(Run((word + " 0").c_str()) && All() == on);
         CHECK(host_options::IsOn(o.option) == compass);
+        // (What it would host with stays its own, for the create server screen.)
+        CHECK(host_options::GetOwn(o.option));
+        host_options::Set(o.option, false);
+        CHECK(!host_options::GetOwn(o.option) && host_options::Get(o.option));
+        host_options::Set(o.option, true);
         CHECK(host_options::ReadRule(1) == 1);
         CHECK(Run(o.word) && All() == off);
         // Off at the console goes before a setting that is on.

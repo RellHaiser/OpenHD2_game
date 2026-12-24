@@ -213,6 +213,9 @@ float RandFloat() { return 0.0f; }
 void I3D_frame::UpdateWMatrixProc() {}
 namespace improved {
 bool KnifeTakedown() { return g_option; }
+// (The hosted games' own setting; not set: as the one above.)
+int g_coopOption = -1;
+bool CoopKnifeTakedown() { return g_coopOption < 0 ? g_option : g_coopOption != 0; }
 bool CarryBodies() { return false; }
 bool CoopDisguise() { return false; }
 bool Compass() { return false; }
@@ -660,6 +663,21 @@ void TestRule()
         g_option = false;
         CHECK(!knife_takedown::IsOn());
     }
+    // Single player and the games it hosts each by their own setting.
+    for (const bool single : {false, true}) {
+        for (const int hosted : {0, 1}) {
+            g_option = single;
+            improved::g_coopOption = hosted;
+            g_gameRole = GAME_ROLE_LOCAL;
+            CHECK(knife_takedown::IsOn() == single);
+            CHECK((host_options::WriteRule(1, true) != 1) == (hosted != 0));
+            for (const uint32_t role : {SERVER, LISTENING}) {
+                g_gameRole = role;
+                CHECK(knife_takedown::IsOn() == (hosted != 0));
+            }
+        }
+    }
+    improved::g_coopOption = -1;
     g_option = true;
     g_gameRole = SERVER;
     g_cooperative = false;

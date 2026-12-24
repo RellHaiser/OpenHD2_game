@@ -2,15 +2,15 @@
 //
 // The fixes of crashes, hangs and the network's trust need no option: what original clients and servers send is
 // checked, not changed. The fixes of simulation bugs whose results other machines in a multiplayer game also compute
-// (vehicles, dogs, aircraft, AI targeting) would make a fixed machine disagree with an original one, so they are off
-// unless the player or the server's admin turns them on, in HD2_Improved.ini next to the executable (the 64-bit and
+// (vehicles, dogs, aircraft, AI targeting) make a fixed machine disagree with an original one, so they have an option:
+// on, unless the player or the server's admin turns them off, in HD2_Improved.ini next to the executable (the 64-bit and
 // other portable builds: in settings.ini, the port's one settings file, which takes HD2_Improved.ini in on the first
 // run, ls3d::platform::SettingsPath; the dedicated server keeps to its HD2_Improved.ini):
 //
 //   [Fixes]
-//   Simulation=1      ; the simulation fixes (default 0: the original's behaviour)
+//   Simulation=0      ; without the simulation fixes, the original's behaviour (default 1: with them)
 //
-// Turn it on only when every machine of a multiplayer game runs a 1.12-improved build, or for single player.
+// Every machine of a multiplayer game must have the same: turn it off to play with original clients or servers.
 //
 // The graphics improvements change only what this machine shows, so any machine can turn them on:
 //
@@ -22,13 +22,13 @@
 //                     ; posed seat weapon do; those in hidden seats, inside a tank, never have one), while
 //                     ; the engine draws the sun's shadows from its map (LS3DF.ini SunShadows): the projected
 //                     ; shadows darken twice where a soldier's lies on the vehicle's
-//   HorPlus=1         ; on a screen wider than 4:3 the view keeps 4:3's height and widens at the sides (default
-//                     ; 0: the original keeps the width, so a wide screen loses the top and bottom)
+//   HorPlus=0         ; on a screen wider than 4:3 the view keeps the width as the original's does, so a wide screen
+//                     ; loses the top and bottom (default 1: it keeps 4:3's height and widens at the sides)
 //   MenuBars=1        ; on a screen wider than 4:3 the menus keep their 4:3 shape, in the middle with black bars at
 //                     ; the sides (default 0: stretched to the screen's width)
-//   HudShape=1        ; on a screen wider than 4:3 the in-game HUD keeps its 4:3 shape: round scopes and compass, the
-//                     ; panels at the screen's edges, the rest in the middle (default 0: stretched to the screen's
-//                     ; width). From the next mission on
+//   HudShape=0        ; on a screen wider than 4:3 the in-game HUD is stretched to the screen's width as the original's
+//                     ; is (default 1: it keeps its 4:3 shape: round scopes and compass, the panels at the screen's
+//                     ; edges, the rest in the middle). From the next mission on
 //   HudSize=85        ; with HudShape, or on a 4:3 or narrower screen, the size of the HUD's panels and their texts in
 //                     ; per cent, 70 - 125 (default 100). The crosshair, the scopes, the maps and the information
 //                     ; pages keep theirs
@@ -66,15 +66,17 @@
 //                        ; as without (default 0: the original's fixed thirds and sixths, whatever the zoom)
 //
 // The game options change how single player and co-op play, and but for the compass nothing in the other multiplayer
-// games. The host's KnifeTakedown, CarryBodies and CoopDisguise (in co-op) and Compass (in every multiplayer game) count
-// for every player with this build (the dedicated server: its HD2_Improved.ini, or the console's commands before it):
+// games. The host's CoopKnifeTakedown, CarryBodies and CoopDisguise (in co-op) and Compass (in every multiplayer game)
+// count for every player with this build (set on the create server screen; the dedicated server: its HD2_Improved.ini, or
+// the console's commands before it):
 //
 //   [Game]
-//   KnifeTakedown=1      ; the knife's stab in the back goes by where the two stand: behind an enemy on its feet, near and
-//                        ; turned to it, nothing between them. On the fire key, else an ordinary stab, and alone on
-//                        ; the second fire key; the knife need not be raised first (default 0: the original's ray
-//                        ; along the aim, which looking down misses with)
+//   KnifeTakedown=1      ; the default: the knife's stab in the back goes by where the two stand, behind an enemy on its
+//                        ; feet, near and turned to it, nothing between them. On the fire key, else an ordinary stab,
+//                        ; and alone on the second fire key; the knife need not be raised first. 0: the original's ray
+//                        ; along the aim, which looking down misses with
 //   TakedownCue=0        ; with it, no "Silent Kill" under the crosshair while it would work (default 1: shown)
+//   CoopKnifeTakedown=1  ; the same in the co-op games this machine hosts (default: as KnifeTakedown)
 //   CarryBodies=1        ; co-op: dead enemies' bodies can be picked up and put down as in single player (default 0: as in
 //                        ; the original, only there)
 //   CoopDisguise=1       ; co-op: uniforms can be swapped with a tied enemy and disguise their wearer as in single player
@@ -109,9 +111,10 @@ float WeaponViewFov(float fov, float aspect);
 float SightsFov(float fov);
 // Weapons are tilted out of the way through their iron sights (SightsTilt).
 bool SightsTilt();
-// This machine's KnifeTakedown (whether takedowns are on in the game that runs: knife_takedown::IsOn), and the word under
-// the crosshair.
+// This machine's KnifeTakedown for single player, and for the co-op games it hosts (whether takedowns are on in the game
+// that runs: knife_takedown::IsOn), and the word under the crosshair.
 bool KnifeTakedown();
+bool CoopKnifeTakedown();
 bool TakedownCue();
 // This machine's CarryBodies (whether bodies can be carried in the game that runs: carry_bodies::IsOn).
 bool CarryBodies();

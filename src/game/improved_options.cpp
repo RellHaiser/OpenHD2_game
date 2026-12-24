@@ -6,7 +6,9 @@
 
 #include "common/win_shim.h"
 #include "game/compat_112.h"
+#if HD2_COMPAT_112
 #include "game/pending.h"
+#endif
 #include "../../ls3df/src/platform/module.h"
 #if LS3D_POSIX && !defined(_WIN32)
 #include <dlfcn.h>
@@ -80,7 +82,7 @@ void Reload()
 bool SimulationFixes()
 {
     // (Read once, not again after Reload: a game keeps what it began with.)
-    static const bool on = ReadOption("Fixes", "Simulation", 0) != 0;
+    static const bool on = ReadOption("Fixes", "Simulation", 1) != 0;
 #if HD2_COMPAT_112
     // (Single player only: the original's machines have none, and every machine of a multiplayer game must agree on it.)
     return on && (g_gameRole & GAME_ROLE_LOCAL) == GAME_ROLE_LOCAL;
@@ -160,7 +162,7 @@ bool HorPlus()
 #else
     static bool on;
     static unsigned seen;
-    return Cached(on, seen, [] { return ReadOption("Graphics", "HorPlus", 0) != 0; });
+    return Cached(on, seen, [] { return ReadOption("Graphics", "HorPlus", 1) != 0; });
 #endif
 }
 
@@ -258,7 +260,14 @@ bool KnifeTakedown()
 {
     static bool on;
     static unsigned seen;
-    return Cached(on, seen, [] { return ReadOption("Game", "KnifeTakedown", 0) != 0; });
+    return Cached(on, seen, [] { return ReadOption("Game", "KnifeTakedown", 1) != 0; });
+}
+
+bool CoopKnifeTakedown()
+{
+    static bool on;
+    static unsigned seen;
+    return Cached(on, seen, [] { return ReadOption("Game", "CoopKnifeTakedown", KnifeTakedown()) != 0; });
 }
 
 bool TakedownCue()
@@ -336,7 +345,7 @@ bool HudShape()
 #else
     static bool on;
     static unsigned seen;
-    return Cached(on, seen, [] { return ReadOption("Graphics", "HudShape", 0) != 0; });
+    return Cached(on, seen, [] { return ReadOption("Graphics", "HudShape", 1) != 0; });
 #endif
 }
 
