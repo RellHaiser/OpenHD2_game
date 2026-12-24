@@ -169,8 +169,10 @@ void WidenHud(I3D_scene *scene)
         std::snprintf(name, sizeof(name), "info%02d", i);
         move(name, side);
     }
-    // The whole screen: the hit's and the camera's pictures, the command map's border, the vote and the big message.
-    // What lies on them keeps its shape, but for the texts' places (not drawn), which stay over their buttons.
+    // The whole screen: the hit's and the camera's pictures, the command map's border, the vote (never shown) and the big
+    // message. In the model all five are as wide as the layout with their pivot in its middle, so the scale widens them to
+    // both edges. What lies on them moves apart with them and keeps its shape, but for the texts' places (not drawn),
+    // which stay over their buttons.
     for (const char *name : {"injury", "camera", "Border", "voting", "Htext"}) {
         I3D_frame *frame = scene->FindFrame(name, FRAME_MASK_ANY);
         if (!frame)
@@ -792,7 +794,7 @@ void C_Interface::DrawMaskSides()
         return;
     IGraph *graph = GetIGraph();
     I3D_driver *driver = I3DGetDriver();
-    const bool state3 = driver->GetState(3) != 0;
+    const bool state3 = driver->GetState(3) != 0;   // the depth test
     driver->SetState(3, 0);
     graph->SetTexture(nullptr, 0);
     const float width = static_cast<float>(graph->ScrnX());

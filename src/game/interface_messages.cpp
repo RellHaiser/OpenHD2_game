@@ -554,10 +554,9 @@ void C_MessageLog::GetAreaRect(float *left, float *top, float *right, float *bot
     *top = bound.bbox.min.y + AREA_MARGIN;
     *left = hud_shape::ToPixels(*left);
     *top = *top * m_screenHeight * SCREEN_Y_SCALE;
-    *right = hud_shape::ToPixels(*right);
+    // (In the layout, as the original's pixels: HudShape's begin left of its 0.)
+    *right = *right < 0.0f ? m_screenWidth : hud_shape::ToPixels(*right);
     *bottom = *bottom * m_screenHeight * SCREEN_Y_SCALE;
-    if (*right < 0.0f)
-        *right = m_screenWidth;
     if (*bottom > m_screenHeight) {
         *bottom = m_screenHeight;
         return;

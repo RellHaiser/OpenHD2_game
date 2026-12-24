@@ -9,6 +9,7 @@
 // on a narrower screen: Side 0, Widen 1 and the band the whole screen, everything as in the original.
 #pragma once
 
+#include "game/hud_shape_size.h"
 #include "game/improved_options.h"
 #include "ls3d/igraph.h"
 
@@ -18,28 +19,23 @@ namespace hud_shape {
 
 namespace detail {
 inline const I3D_scene *g_scene = nullptr;      // the interface's, while its HUD keeps its shape
-inline float g_side = 0.0f;
-inline float g_widen = 1.0f;
-inline int g_width = 0;                         // the band's, in pixels (0: the whole screen)
+inline S_Shape g_shape = {0.0f, 1.0f, 0};
 } // namespace detail
 
 inline void End()
 {
     detail::g_scene = nullptr;
-    detail::g_side = 0.0f;
-    detail::g_widen = 1.0f;
-    detail::g_width = 0;
+    detail::g_shape = {0.0f, 1.0f, 0};
 }
 
 inline void Begin(const I3D_scene *scene, int screenWidth, int screenHeight)
 {
     End();
-    if (!improved::HudShape() || screenHeight <= 0 || screenWidth * 3 <= screenHeight * 4)
+    if (!improved::HudShape())
         return;
-    detail::g_scene = scene;
-    detail::g_widen = static_cast<float>(screenWidth) * 3.0f / (static_cast<float>(screenHeight) * 4.0f);
-    detail::g_side = (detail::g_widen - 1.0f) * 0.5f;
-    detail::g_width = screenHeight * 4 / 3;
+    detail::g_shape = ShapeOf(screenWidth, screenHeight);
+    if (detail::g_shape.width != 0)
+        detail::g_scene = scene;
 }
 
 inline bool IsOn() { return detail::g_scene != nullptr; }
@@ -47,13 +43,13 @@ inline bool IsOn() { return detail::g_scene != nullptr; }
 inline bool IsBandOf(const I3D_scene *scene) { return scene && scene == detail::g_scene; }
 
 // How far the screen goes past the layout at each side, in the layout's units; the screen's edges; its width.
-inline float Side() { return detail::g_side; }
-inline float Left() { return -detail::g_side; }
-inline float Right() { return 1.0f + detail::g_side; }
-inline float Widen() { return detail::g_widen; }
+inline float Side() { return detail::g_shape.side; }
+inline float Left() { return -detail::g_shape.side; }
+inline float Right() { return 1.0f + detail::g_shape.side; }
+inline float Widen() { return detail::g_shape.widen; }
 
 // The band's width and left edge in pixels.
-inline int BandWidth() { return detail::g_width ? detail::g_width : GetIGraph()->ScrnX(); }
+inline int BandWidth() { return detail::g_shape.width ? detail::g_shape.width : GetIGraph()->ScrnX(); }
 inline int BandLeft() { return improved::BandLeft(BandWidth(), GetIGraph()->ScrnX()); }
 
 // The layout's x and the screen's.
