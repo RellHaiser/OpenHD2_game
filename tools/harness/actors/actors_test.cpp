@@ -617,6 +617,8 @@ void C_Mine::Setup(C_Human *owner, int itemId, int arg)
     m_owner = owner;
     m_itemId = itemId;
 }
+// (Half a metre above the frame: not the frame's place, nor the actor's position.)
+S_vector C_Mine::GetLaidPos() const { return m_frame->GetWorldPos() + S_vector(0.0f, 0.5f, 0.0f); }
 
 namespace {
 // ============================================================ helpers
