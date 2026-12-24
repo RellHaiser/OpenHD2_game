@@ -6,6 +6,7 @@
 typedef int socklen_t;
 #else
 #include "net/sockets.h"
+#include <sys/stat.h>
 #include <unistd.h>
 #define GetCurrentProcessId() static_cast<DWORD>(getpid())
 #endif
@@ -545,8 +546,15 @@ struct T_Client : IDirectPlay8Client {
 #include "netcommands_tests.inc"
 #endif
 
-int main()
+int main(int argc, char **argv)
 {
+#ifdef NET_SESSION_TEST
+    if (argc > 1 && std::strcmp(argv[1], "-cmd") == 0)
+        return RunAsServer(argc, argv);
+    g_program = argv[0];
+#else
+    (void)argc, (void)argv;
+#endif
     std::setvbuf(stdout, nullptr, _IONBF, 0);
 #if defined(NET_COMMANDS_TEST)
     RunNetCommandsTests();
