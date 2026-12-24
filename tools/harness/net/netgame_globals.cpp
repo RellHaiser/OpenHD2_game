@@ -14,3 +14,4 @@ int g_netMaxFreq, g_netMaxPing, g_netMaxInactivity;
 // The game's version (1.2).
 int g_versionMajor = 1;
 int g_versionMinor = 2;
+int g_versionPatch = 0;

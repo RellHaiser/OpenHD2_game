@@ -1,6 +1,6 @@
-# Makes a draft GitHub Release for a tag (v*, e.g. v2026-12-17) from build.yml's and macos.yml's packages. A tag on the
-# 1.12-compatible branch ends in -1.12 (v2026-12-17-1.12): downloads.yml tells the two builds apart by it, when it puts the
-# published release into the README.
+# Makes a draft GitHub Release for a tag (v*, e.g. v1.13.0) from build.yml's and macos.yml's packages. A tag on the
+# 1.12-compatible branch starts with v1.12. (v1.12.1) or ends in -1.12 (v2026-12-17-1.12): downloads.yml tells the two builds
+# apart by it, when it puts the published release into the README. The game's version is in src/game/game_version.h.
 #
 # The build is build.yml itself (workflow_call), so a change to how the port is built is made there
 # once and this file stays as it is. A release goes out only if build.yml's required jobs (Windows x86, Clang's and

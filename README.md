@@ -59,8 +59,8 @@ repository builds on it with improvements and new features, most of them optiona
 - **Custom campaigns and missions:** a folder or a single file each, with a place of their own in the menu.
 - **Mods without overwriting files:** put an archive in the `Mods` folder, take it out again.
 - **Multiplayer stays open:** a dedicated server of its own, and a list of Internet servers from a community master server, in
-  place of GameSpy's, which is gone. To play with the original's clients and servers, take the 1.12-compatible build, or turn
-  the simulation fixes off.
+  place of GameSpy's, which is gone. This is version 1.13: the original, 1.12, and this
+  game refuse each other. To play with the original's servers and players, take the 1.12-compatible build.
 
 **[All features and settings →](docs/Features.md)**
 
@@ -248,7 +248,7 @@ Paths under `_re/` in comments and documents are in [HD2_SabreSquadron](https://
 - **Bugs:** open an [issue](https://github.com/RellHaiser/OpenHD2_game/issues) with your system, the renderer, what you did, and
   `OpenHD2.RPT` if there is one.
 - **Code:** pull requests go to `main`. Follow the style around you, keep a change of behaviour behind an option, and leave
-  the network format as it is, so that original clients and servers can still join.
+  the network format as it is: the 1.12-compatible build has this code too, and has to play with original clients and servers.
 - **The original's code,** and what matches it, belongs in
   [HD2_SabreSquadron](https://github.com/RellHaiser/HD2_SabreSquadron).
 - **Third-party code or libraries:** add them to [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), with their licence.

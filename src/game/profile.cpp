@@ -13,6 +13,7 @@
 #include "game/campaign.h"
 #include "game/game.h"
 #include "game/game_internal.h"
+#include "game/game_version.h"
 #include "game/human.h"
 #include "game/pending.h"
 #include "script/script_module.h"
@@ -49,8 +50,10 @@ constexpr int MULTIPLAYER_DIFFICULTY = 3;
 
 } // namespace
 
-int g_versionMajor = 1;                                 // 0x00845070
-int g_versionMinor = 12;                                // 0x00845074
+// (Port: the build's; the original's are 1 and 12.)
+int g_versionMajor = GAME_VERSION_MAJOR;                // 0x00845070
+int g_versionMinor = GAME_VERSION_MINOR;                // 0x00845074
+int g_versionPatch = GAME_VERSION_PATCH;                // 0x009820f4 (nothing writes the original's: zero)
 
 void __stdcall GetGameVersion(int *major, int *minor)   // 0x006b6d50
 {
