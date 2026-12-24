@@ -7,7 +7,11 @@ to the whole repository and adds FreeBSD.
 
 Written 2026-12-14 from a survey of `devel64` at `d2bf31b6`.
 
-## Where things stand
+**Now (2026-12-24):** the goal is reached for the most part. The game and the server run as 64-bit programs on Windows x64, Linux x64
+and arm64, and macOS on Apple silicon, and the server on FreeBSD x64. Open: the game on FreeBSD, an Intel Mac, network games with a Mac,
+and a signed `.app` bundle. The table and the phases below are the plan as it was written, with dated notes on what was done.
+
+## Where things stood at the start
 
 | Part | Ready | Not ready |
 |---|---|---|
@@ -727,6 +731,23 @@ and, without one, draw through SDL_GPU on their own (`platform/sdl3`; checked on
 *(2026-12-17: no Mac is at hand, so nothing here can be played or tested. CI compiles the engine and the
 game on macOS arm64 and runs the crash-report test. What can be done without one is build work only:
 linking and packaging in CI, and the MSL shaders.)*
+
+*(2026-12-23: CI builds, tests and packages the game and the server for Apple silicon and for Intel Macs, for macOS 11 or
+later: `OpenHD2-macos-<arch>.tar.gz` with SDL3, OpenAL Soft, FFmpeg and libvorbisfile in it (`macos.yml`, `macos_bundle.sh`).
+They are test packages, signed ad hoc and not released. On GitHub's Macs the tests pass, every library loads, the game opens its
+window with OpenGL 4.1 and keeps running without data, and the classes are laid out on arm64 as on x86_64 (`macos_layout.py`).
+Open: the game with its data on a Mac, the MSL shaders (OpenGL is the only renderer there), a `.app` bundle, and signing and
+notarisation.)*
+
+*(2026-12-23, later: the game runs with its data on an M1 Mac, in the menu and in a mission, full screen, with OpenGL, and the server runs there too. macOS asks about
+each library of an unsigned download as it is loaded, so the engine loads the sound's and the videos' before its window. Open: an Intel
+Mac, network games with a Mac, and the rest of the list above.)*
+
+*(2026-12-23, Metal: the MSL shaders are made from the SPIR-V by spirv-cross (`ls3df/tools/shaders.py`) and kept in the tree
+(`gfx/sdlgpu/msl`), and `[Render] SDLGPU=1`, or METAL in the Setup menu, draws with them; OpenGL stays the default. `macos.yml`
+compiles them and starts the game with them where the runner's GPU allows.)*
+
+*(2026-12-24: the game was run with Metal on an Apple silicon Mac, and its picture is fine. An Intel Mac is still untested.)*
 
 ## Verification
 

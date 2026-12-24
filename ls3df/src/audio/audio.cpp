@@ -12,6 +12,11 @@ Device *g_pAudio = nullptr;
 
 void ChooseDevice()
 {
+    // (Decided on the first call: on macOS that is IGraph::Init's, before the sound driver's.)
+    static bool chosen;
+    if (chosen)
+        return;
+    chosen = true;
     g_pAudio = OpenALDevice();
     EnhancementLog(g_pAudio ? "sound through OpenAL Soft" : "OpenAL Soft not found: no sound");
 }

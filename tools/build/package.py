@@ -70,7 +70,7 @@ Third-party code and its licences: THIRD-PARTY-NOTICES.txt and the licenses fold
 README_MACOS = """\
 Hidden & Dangerous 2: Sabre Squadron, the port (macOS, {arch})
 
-A test build: macOS is not supported yet. It is for {macs}, macOS {minimum} or later.
+For {macs}, macOS {minimum} or later.
 
 Copy every file here into a copy of an installed game's folder (the one with HD2_SabreSquadron.exe and its Maps, Missions
 and *.dta files). The build is not signed by an Apple developer, so macOS blocks it when a browser downloaded it. In

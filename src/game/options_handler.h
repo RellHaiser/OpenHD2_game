@@ -165,6 +165,11 @@ private:
     void BuildPageRows(S_ScreenDesc *desc, const S_PortTemplates &t);
     // True while the MONITOR row shows another display than the file's (the RESOLUTION row then inactive, not written).
     bool MonitorChanged() const;
+    // The size chosen in pixels (another monitor chosen: its desktop's). False: not known.
+    bool ChosenSize(long long &w, long long &h) const;
+    // True when the game's picture is not wider than 4:3, by the Widescreen choice or the size: nothing stretches the HUD.
+    // (The size not known: false.)
+    bool PictureIsNarrow() const;
     // True when the size chosen has the display's shape: full screen has no bars, and nothing to stretch. (Not known:
     // false.)
     bool PictureFillsDisplay() const;
@@ -215,7 +220,7 @@ private:
     // The question whether to start the game again now (its yes: OPTIONS_MSG_RESTART).
     void OfferRestart();
     // The rows' controls: the inactive ones (another back end's options, an option whose parent is off, the sights'
-    // angles at 80 degrees, the stretch with nothing to stretch).
+    // angles at 80 degrees, the stretch and the HUD's shape with nothing to stretch).
     void RefreshPortRows();
     // A key's value as the rows have it (a row of choices: its choice's), else as the file has it.
     long RowValue(const settings_keys::S_SettingKey &key) const;

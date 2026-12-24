@@ -59,8 +59,11 @@ This runs the tests that need no game files. Each preset has it, except `windows
 | Test | What it tests |
 |---|---|
 | `rw_data_test_ci_path`, `rw_data_test_dta`, `rw_data_test_mods` | rw_data: its path layer, its log against the original's, its Mods folder ([run_test.py](../../rw_data/tests/run_test.py)). On 32-bit Windows `rw_data_test_dta` also runs the original `rw_data.dll`, when `RW_DATA_ORIGINAL` names it |
+| `rw_data_test_dta_pack` | The archive packer: a mod too large for one archive is spread over several ([test_dta_pack.py](../../rw_data/tests/test_dta_pack.py)) |
 | `test_rpc` | The dedicated server's management protocol, over the loopback |
 | `test_settings_store` | The settings store and the registry calls over it (not in 32-bit Windows builds, which use the registry) |
+| `test_frame_clock`, `test_frame_steps` | The main loop's clock and frame limit, and what the original does once a frame, at frame rates above 100 |
+| `test_hud_shape` | Where the unstretched HUD's edges are for each shape of screen, and the limits of its size |
 | `test_crash_report` | The crash report's signal handler (not on Windows) |
 | `ls3df_boundaries`, `ls3drf_boundaries` | Each engine's Windows, Direct3D and other system calls stay in their backends (`tools/check.py` of each) |
 
@@ -181,6 +184,7 @@ python tools/build/third_party.py sources OpenHD2-third-party-sources.tar.gz
 | `package.py` | Makes the packages. |
 | `linux_bundle.sh`, `macos_bundle.sh`, `windows_bundle.py`, `ffmpeg_windows.sh`, `vorbis_win64.sh` | Gather or build the libraries a package brings along. |
 | `third_party.py` | The licences a package needs, and the archive of the LGPL libraries' sources. |
+| `downloads.py` | Fills the download table of the main README from the published releases. |
 | `engine_headers.sh` | Downloads the headers of SDL3, OpenAL Soft and FFmpeg. |
 | `compare_builds.py` | Compares two builds of a binary. |
 | `penter.cpp` | Records the functions that run, for `HD2_COVERAGE`. |
@@ -203,6 +207,8 @@ jobs needs game files.
 Only the two Windows x86 jobs and the sources must pass for a release: another one that fails leaves its package out.
 
 - `macos.yml` builds, tests and packages the `macos-arm64` and `macos-x64` presets, on `main` and by hand (Actions, macOS,
-  Run workflow). Its packages are the artifacts `test-macos-arm64` and `test-macos-x64`: macOS is not supported yet, and
-  GitHub often has no Mac free.
+  Run workflow), and `release.yml` runs it for a tag. Its packages are the artifacts `OpenHD2-macos-arm64` and
+  `OpenHD2-macos-x64`. Pull requests do not run it, and a release goes out without them if need be: GitHub often has no Mac free.
+- `downloads.yml` fills the README's download table ([`downloads.py`](downloads.py)) when a release is published, and commits
+  that to `main`. The 1.12-compatible build has columns of its own: its releases have a tag on that branch that ends in `-1.12`.
 - `tests.yml` runs the harness suites ([tools/harness](../harness/README.md)).

@@ -29,7 +29,7 @@ constexpr uint32_t SEARCHING = 0x12;                    // (net/net_search.cpp's
 constexpr uint32_t NETWORK_ROLES[] = {GAME_ROLE_SERVER, GAME_ROLE_CLIENT, GAME_ROLE_CLIENT_TEST,
                                       GAME_ROLE_SERVER | GAME_ROLE_CLIENT, SEARCHING};
 constexpr host_options::E_HostOption OPTIONS[] = {host_options::KNIFE_TAKEDOWN, host_options::CARRY_BODIES,
-                                                  host_options::DISGUISE};
+                                                  host_options::DISGUISE, host_options::COMPASS};
 
 bool WriteSettings(const std::string &program)
 {
@@ -37,13 +37,15 @@ bool WriteSettings(const std::string &program)
     std::FILE *file = std::fopen(path.c_str(), "w");
     if (!file)
         return false;
-    std::fputs("[Fixes]\nSimulation=1\n[Game]\nKnifeTakedown=1\nCarryBodies=1\nCoopDisguise=1\n", file);
+    std::fputs("[Fixes]\nSimulation=1\n[Game]\nKnifeTakedown=1\nCarryBodies=1\nCoopDisguise=1\nCompass=1\n"
+               "[Graphics]\nFrameLimit=144\n", file);
     return std::fclose(file) == 0;
 }
 
 void TestSettings()
 {
-    CHECK(improved::KnifeTakedown() && improved::CarryBodies() && improved::CoopDisguise());
+    CHECK(improved::KnifeTakedown() && improved::CarryBodies() && improved::CoopDisguise() &&
+          improved::Compass());
 }
 
 // Asked in a network game first: the option is read once, the game's kind each time.
@@ -55,6 +57,20 @@ void TestSimulation()
         g_gameRole = GAME_ROLE_LOCAL;
         CHECK(improved::SimulationFixes());
     }
+}
+
+// The chosen limit in single player, the original's in a network game. (The test is built as the server for its settings
+// file, and the server's limit is its maxfreq: build.bat builds it a second time as the game for this.)
+void TestFrameLimit()
+{
+#ifndef HD2_DEDICATED
+    for (const uint32_t role : NETWORK_ROLES) {
+        g_gameRole = role;
+        CHECK(improved::FrameLimit() == 100);
+        g_gameRole = GAME_ROLE_LOCAL;
+        CHECK(improved::FrameLimit() == 144);
+    }
+#endif
 }
 
 void TestHostOptions()
@@ -70,7 +86,7 @@ void TestHostOptions()
             for (int bits = 0; bits < 0x100; ++bits) {
                 CHECK(host_options::ReadRule(0x4B00 | bits) == 1);
                 for (const host_options::E_HostOption option : OPTIONS)
-                    CHECK(!host_options::IsOn(option));
+                    CHECK(!host_options::IsOn(option) && !host_options::Get(option));
             }
             // An original host's rule keeps its value.
             for (const int value : {0, 1, 7, -1})
@@ -79,6 +95,15 @@ void TestHostOptions()
         g_gameRole = GAME_ROLE_LOCAL;
         for (const host_options::E_HostOption option : OPTIONS)
             CHECK(host_options::IsOn(option));
+    }
+    // What a console sets (this build's has no such command) is not sent either.
+    for (const host_options::E_HostOption option : OPTIONS) {
+        host_options::Set(option, true);
+        for (const uint32_t role : NETWORK_ROLES) {
+            g_gameRole = role;
+            CHECK(host_options::WriteRule(1, true) == 1 && host_options::WriteRule(1, false) == 1);
+            CHECK(!host_options::IsOn(option) && !host_options::Get(option));
+        }
     }
 }
 
@@ -92,6 +117,7 @@ int main(int, char **argv)
     CHECK(WriteSettings(argv[0]));
     TestSettings();
     TestSimulation();
+    TestFrameLimit();
     TestHostOptions();
     std::printf("compat_112: %d checks, %d failures\n", checks, failures);
     return failures != 0;

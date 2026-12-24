@@ -20,6 +20,7 @@
 #include <deque>
 #include <vector>
 
+#include "game/frame_steps.h"
 #include "game/human_weapon_pose.h"
 #include "ls3d/math.h"
 #include "ls3d/layout.h"
@@ -538,6 +539,7 @@ public:
     S_MixerQueue<S_MixerCarry> m_carryQueue;      // +0x364
     S_MixerQueue<S_MixerActivity> m_activityQueue;    // +0x388
     uint8_t m_unknown3A4[0xC] = {};
+    C_FrameStepTime m_frameTime;                        // (Port) the stages' and the tracks'
 
 private:
     // Plays the new animation of a track from the time `anims` asks (MIXER_SYNC_*).
@@ -622,6 +624,7 @@ public:
     I3D_sound *m_breathSound = nullptr;                 // +0x7C
     int m_breathSoundTime = -1;                         // +0x80 ms left of the sound
     float m_breathVolume = -1.0f;                       // +0x84
+    float m_exhaustionRest = 0.0f;                      // (the port's: the part of a ms not taken off m_exhaustion yet)
 
 private:
     // Puts the blended weights on the channels (`force`: the target states at once).
@@ -1409,6 +1412,7 @@ public:
     C_HumanWeaponPose *m_weaponPose = nullptr;          // +0xDC0 (allocated)
     bool m_detached = false;                            // +0xDC4
     int m_unknownDC8 = 0;                               // +0xDC8 counts down per frame
+    C_FrameStepCounter m_pitchHoldSteps;                // (the port's) for m_unknownA18
 };
 
 // The movement sound bank (0x0098a690): 20 groups of up to 6 sound files played in a shuffled

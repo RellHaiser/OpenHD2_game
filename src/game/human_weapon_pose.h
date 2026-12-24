@@ -10,6 +10,7 @@
 
 #include <cstdint>
 #include "common/crt.h"
+#include "game/frame_steps.h"
 
 #include "ls3d/math.h"
 
@@ -724,4 +725,5 @@ public:
     int m_dropSound = -1;                               // +0x6918 (-2: done)
     float m_savedRolls[RAGDOLL_BODY_COUNT] = {};        // +0x691C the parts' rolls as built
     int m_unknown6948[2] = {};
+    C_FrameStepTime m_deathFrameTime;                   // (Port) m_deathTime's
 };

@@ -168,6 +168,11 @@ void C_Reticle::Done()
     m_binoculars = nullptr;
 }
 
+bool C_Reticle::IsMaskShown() const
+{
+    return (m_mask && m_mask->IsOn()) || (m_binoculars && m_binoculars->IsOn());
+}
+
 // (Quirk kept: a reticle is only ever switched on here; mode 6 takes them all off.)
 void C_Reticle::SetMode(int mode)
 {

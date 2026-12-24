@@ -121,6 +121,14 @@ The first opens the window; the second packs from the command line (`--key` also
 `blank` or `LOW:HIGH` in hex, `--compression lzss|lz4|lz4hc|none` picks the compression,
 `--level 3..12` the LZ4 HC level (default 9), `--store` turns it off).
 
+An archive cannot be larger than 2 GB. An unencrypted one that would be is spanned: `MyMod_0.dta`, `MyMod_1.dta`
+and so on are written instead of `MyMod.dta`. Each is an archive of its own, holding whole files, and the `Mods`
+folder mounts them all; `load_order.txt` needs a line for each. Only a single file that does not fit in 2 GB by
+itself stops the packer. `--no-span` (or the window's checkbox) turns spanning off, and encrypted archives never
+span: the game mounts those by their names and would not find the others. The packer names archives left over
+from an earlier pack (`MyMod.dta` after it has become `MyMod_0.dta`, say) but does not delete them; do that, or
+the game goes on loading their files.
+
 LZ4 (block type 2, see section 4.6 of the docs) is designed for fast decoding but is an addition of
 this port: the original `rw_data.dll` reads type 2 as stored data, so archives packed with
 `--compression lz4` need the port's DLL. LZSS stays the default. `--compression lz4hc` writes

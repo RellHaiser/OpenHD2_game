@@ -8,6 +8,7 @@
 #include "game/cursor.h"
 #include "game/game.h"
 #include "game/game_texts.h"
+#include "game/hud_shape_size.h"
 #include "game/items_module.h"
 #include "game/key_bindings.h"
 #include "game/menu_state.h"
@@ -743,7 +744,8 @@ constexpr int TEXT_DISPLAY_BUTTON = 24000, TEXT_DISPLAY_TITLE = 24001, TEXT_GRAP
               TEXT_GRAPHICS_TITLE = 24007, TEXT_RESTART_NOTE = 24008, TEXT_CHOICE_OFF = 24009;
 // The display page's choices.
 constexpr int TEXT_WINDOWED = 24060, TEXT_FULL_SCREEN = 24061, TEXT_MENU_BARS = 24062, TEXT_STRETCHED_MENUS = 24063,
-              TEXT_PILLARBOX = 24064, TEXT_ON = 24066, TEXT_MAILBOX = 24067, TEXT_RESTART_QUESTION = 24068,
+              TEXT_PILLARBOX = 24064, TEXT_4_3_STRETCHED = 24065, TEXT_ON = 24066, TEXT_MAILBOX = 24067,
+              TEXT_RESTART_QUESTION = 24068,
               TEXT_ADVANCED = 24090, TEXT_REVERB_MISSING = 24094, TEXT_REVERB_ALL = 24095;
 constexpr uint32_t TEXT_DETAIL_LEVELS = 0x96E, TEXT_DETAIL_SWITCHES = 0x972;
 // The rows' labels by key (a number's: its box's title), in capitals as the original's check boxes.
@@ -761,6 +763,7 @@ const S_PortLabel PORT_LABELS[] = {
     {"Port", "Monitor", 24076, "MONITOR"},
     {"Render", "Stretch", 24054, "STRETCH TO THE SCREEN"},
     {"Render", "PresentMode", 24055, "VSYNC"},
+    {"Graphics", "FrameLimit", 24110, "FRAME LIMIT"},
     {"Render", "LowLatency", 24056, "LOW LATENCY"},
     {"Render", "MinimizeOnFocusLoss", 24057, "MINIMIZE ON ALT-TAB"},
     {"Display", "WaitInactive", 24058, "PAUSE IN THE BACKGROUND"},
@@ -769,6 +772,8 @@ const S_PortLabel PORT_LABELS[] = {
     {"Graphics", "WeaponFieldOfView", 24003, "WEAPON FOV"},
     {"Graphics", "OriginalSightsFov", 24004, "ORIGINAL SIGHTS ZOOM"},
     {"Graphics", "SightsTilt", 24091, "AIMED WEAPON TILT"},
+    {"Graphics", "HudShape", 24111, "UNSTRETCHED HUD"},
+    {"Graphics", "HudSize", 24112, "HUD SIZE %"},
     {"Graphics", "CutsceneFill", 24005, "CUTSCENES FILL THE SCREEN"},
     {"Graphics", "VehicleLighting", 24020, "VEHICLE LIGHTING"},
     {"Graphics", "SoldierLighting", 24021, "SOLDIER LIGHTING"},
@@ -810,6 +815,7 @@ const S_PortLabel PORT_LABELS[] = {
     {"Game", "TakedownCue", 24097, "TAKEDOWN CUE"},
     {"Game", "CarryBodies", 24098, "CARRY BODIES IN CO-OP"},
     {"Game", "CoopDisguise", 24099, "DISGUISE IN CO-OP"},
+    {"Game", "Compass", 24109, "MULTIPLAYER COMPASS"},
     {"Game", "SkipIntro", 24108, "SKIP INTRO MOVIES"},
     {"Graphics", "TrilinearFiltering", 24077, "TRILINEAR FILTERING"},
     {"Graphics", "TrueColorTextures", 24078, "32-BIT IMAGE TEXTURES"},
@@ -827,8 +833,10 @@ const S_PortLabel PORT_LABELS[] = {
 };
 // The display page's keys after its choices: the picture's and the window's ("Section/Name"), then (after the gamma)
 // the view's ([Graphics]).
-const char *const DISPLAY_KEYS[] = {"Render/LowLatency", "Render/MinimizeOnFocusLoss", "Display/WaitInactive"};
-const char *const VIEW_KEYS[] = {"FieldOfView", "WeaponFieldOfView", "OriginalSightsFov", "SightsTilt", "CutsceneFill"};
+const char *const DISPLAY_KEYS[] = {"Graphics/FrameLimit", "Render/LowLatency", "Render/MinimizeOnFocusLoss",
+                                    "Display/WaitInactive"};
+const char *const VIEW_KEYS[] = {"FieldOfView", "WeaponFieldOfView", "OriginalSightsFov", "SightsTilt", "HudShape",
+                                 "HudSize", "CutsceneFill"};
 constexpr const char VIEW_SECTION[] = "Graphics";
 // The most sizes the resolution offers.
 constexpr int MAX_SIZES = 64;
@@ -1187,7 +1195,9 @@ std::vector<C_OptionsHandler::S_PortChoice> RendererChoices()
 #ifdef _WIN32
     add("direct3d12", "DIRECT3D 12");
 #endif
-#ifndef __APPLE__       // (LS3DF has no shaders for Metal yet, and ignores [Render] SDLGPU there)
+#ifdef __APPLE__
+    add("metal", "METAL");
+#else
     add("vulkan", "VULKAN");
 #endif
     return choices;
@@ -1244,8 +1254,9 @@ std::vector<C_OptionsHandler::S_PortChoice> WindowChoices()
 }
 
 // Widescreen: the view widened for the screen (HorPlus) with the menus kept 4:3 (MenuBars) or stretched across it, the
-// original (neither), or the game drawn at 4:3 with bars at the sides (the engine's Pillarbox). (The original's view
-// with 4:3 menus is not offered: a hand-made one shows the nearest.)
+// original (neither), or the game drawn at 4:3, with bars at the sides or stretched (the engine's Pillarbox). (The
+// original's view with 4:3 menus is not offered: a hand-made one shows the nearest. At 4:3 the view's and the menus' keys
+// have no effect: Pillarbox alone tells those two.)
 std::vector<C_OptionsHandler::S_PortChoice> WidescreenChoices()
 {
     const settings_keys::S_SettingKey *view = settings_keys::Find("Graphics", "HorPlus");
@@ -1254,11 +1265,13 @@ std::vector<C_OptionsHandler::S_PortChoice> WidescreenChoices()
     if (!view || !menus || !bars)
         return {};
     const auto choice = [&](int text, const char *english, const char *v, const char *m, const char *b) {
+        const bool wide = *b == '0';
         return C_OptionsHandler::S_PortChoice{PortText(text, english).c_str(),
-                                              {{view, v, true}, {menus, m, true}, {bars, b, true}}};
+                                              {{view, v, wide}, {menus, m, wide}, {bars, b, true}}};
     };
     return {choice(TEXT_MENU_BARS, "4:3 MENUS", "1", "1", "0"), choice(TEXT_STRETCHED_MENUS, "STRETCH MENUS", "1", "0", "0"),
-            choice(TEXT_CHOICE_OFF, "OFF", "0", "0", "0"), choice(TEXT_PILLARBOX, "4:3 WITH BARS", "0", "0", "1")};
+            choice(TEXT_CHOICE_OFF, "OFF", "0", "0", "0"), choice(TEXT_PILLARBOX, "4:3 WITH BARS", "0", "0", "1"),
+            choice(TEXT_4_3_STRETCHED, "4:3 STRETCHED", "0", "0", "2")};
 }
 
 // The presents: waiting for the display (vsync), the newest frame each refresh (mailbox), or at once.
@@ -1451,7 +1464,7 @@ void C_OptionsHandler::BuildPageRows(S_ScreenDesc *desc, const S_PortTemplates &
     AddPageRows(desc, 0xA00000, "gameoptions", GAME_ROWS, "PO", {"subtitles", "parental lock"},
                 {"Fixes/Simulation", "Game/KnifeTakedown", "Game/TakedownCue",
 #if !HD2_COMPAT_112
-                 "Game/CarryBodies", "Game/CoopDisguise",   // (co-op's alone)
+                 "Game/CarryBodies", "Game/CoopDisguise", "Game/Compass",   // (network games' alone)
 #endif
                  "Game/SkipIntro"}, t, true);
 }
@@ -2026,23 +2039,18 @@ bool C_OptionsHandler::MonitorChanged() const
                        [](const S_PortRow &row) { return row.key == &MONITOR_KEY && row.value != row.stored; });
 }
 
-bool C_OptionsHandler::PictureFillsDisplay() const
+bool C_OptionsHandler::ChosenSize(long long &w, long long &h) const
 {
-    // (Another display: its desktop's size is written.)
-    if (MonitorChanged())
-        return true;
-    const settings_keys::S_SettingKey *adapter = settings_keys::Find("Display", "Adapter");
     const settings_keys::S_SettingKey *width = settings_keys::Find("Display", "Width");
     const settings_keys::S_SettingKey *height = settings_keys::Find("Display", "Height");
-    using T_modesOf = int (*)(int, int *, int);
-    const auto modesOf = reinterpret_cast<T_modesOf>(EngineExport("LS3DF_DisplayModesOf"));
-    int display[2] = {};
-    if (!adapter || !width || !height || !modesOf || modesOf(static_cast<int>(StoredValue(*adapter)), display, 1) < 1)
+    if (!width || !height)
         return false;
-    // (Not RowValue: the MONITOR row has these keys too, with its desktop's size.)
-    long long w = StoredValue(*width), h = StoredValue(*height);
+    // (Not RowValue: the MONITOR and the RESOLUTION row both have these keys.)
+    const settings_keys::S_SettingKey *const chosen = MonitorChanged() ? &MONITOR_KEY : &RESOLUTION_KEY;
+    w = StoredValue(*width);
+    h = StoredValue(*height);
     for (const S_PortRow &row : m_rows) {
-        if (row.key != &RESOLUTION_KEY || row.value < 0 || static_cast<size_t>(row.value) >= row.choices.size())
+        if (row.key != chosen || row.value < 0 || static_cast<size_t>(row.value) >= row.choices.size())
             continue;
         for (const S_PortWrite &write : row.choices[static_cast<size_t>(row.value)].writes) {
             if (write.key == width)
@@ -2051,7 +2059,31 @@ bool C_OptionsHandler::PictureFillsDisplay() const
                 h = std::atol(write.value.c_str());
         }
     }
-    if (w <= 0 || h <= 0)
+    return w > 0 && h > 0;
+}
+
+bool C_OptionsHandler::PictureIsNarrow() const
+{
+    const settings_keys::S_SettingKey *bars = settings_keys::Find("Render", "Pillarbox");
+    if (bars && (bars->backends & m_backend) != 0 && RowValue(*bars) != 0)
+        return true;
+    long long w, h;
+    return ChosenSize(w, h) && hud_shape::ShapeOf(static_cast<int>(w), static_cast<int>(h)).width == 0;
+}
+
+bool C_OptionsHandler::PictureFillsDisplay() const
+{
+    // (Another display: its desktop's size is written.)
+    if (MonitorChanged())
+        return true;
+    const settings_keys::S_SettingKey *adapter = settings_keys::Find("Display", "Adapter");
+    using T_modesOf = int (*)(int, int *, int);
+    const auto modesOf = reinterpret_cast<T_modesOf>(EngineExport("LS3DF_DisplayModesOf"));
+    int display[2] = {};
+    if (!adapter || !modesOf || modesOf(static_cast<int>(StoredValue(*adapter)), display, 1) < 1)
+        return false;
+    long long w, h;
+    if (!ChosenSize(w, h))
         return false;
     // The picture as the engine fits it (gfx/fixed PictureRectangle: in whole pixels, rounded): the bars together at
     // most a pixel wide, so 1366 x 768 counts as the shape of 1920 x 1080 and of 3840 x 2160.
@@ -2070,13 +2102,16 @@ void C_OptionsHandler::RefreshPortRows()
     const bool fullScreen = (GetIGraph()->GetInfo()->flags & IGRAPH_FULLSCREEN) != 0;
     const long level = valueOf(&LEVEL_KEY);
     const bool monitorChanged = MonitorChanged();
+    const settings_keys::S_SettingKey *hudShape = settings_keys::Find(VIEW_SECTION, "HudShape");
+    const settings_keys::S_SettingKey *hudSize = settings_keys::Find(VIEW_SECTION, "HudSize");
+    const bool narrow = PictureIsNarrow();
     std::vector<uint32_t> lists;
     for (S_PortRow &row : m_rows) {
         const settings_keys::S_SettingKey &key = *row.key;
         // Inactive: a back end's option on another, an option whose parent is off, the sights' angles at 80 degrees,
-        // the stretch with the picture drawn at 4:3 (the engine keeps its shape) or with nothing to stretch (the size
-        // has the display's shape); the gamma in a window, a detail switch but at the custom level (the morphing's in
-        // a game).
+        // the stretch with the picture drawn at 4:3 (that choice says how it is shown) or with nothing to stretch (the
+        // size has the display's shape), the HUD's shape in a 4:3 or narrower picture, its size while it is stretched;
+        // the gamma in a window, a detail switch but at the custom level (the morphing's in a game).
         bool active = (key.backends & m_backend) != 0;
         if (const settings_keys::S_SettingKey *parent = KeyByPath(key.parent))
             active = active && valueOf(parent) != 0;
@@ -2084,6 +2119,10 @@ void C_OptionsHandler::RefreshPortRows()
             active = active && valueOf(fov) != ORIGINAL_FOV;
         if (bars && std::strcmp(key.section, "Render") == 0 && std::strcmp(key.name, "Stretch") == 0)
             active = active && valueOf(bars) == 0 && !PictureFillsDisplay();
+        if (&key == hudShape)
+            active = active && !narrow;
+        if (hudShape && &key == hudSize)
+            active = active && (narrow || valueOf(hudShape) != 0);
         if (&key == &RESOLUTION_KEY)
             active = active && !monitorChanged;
         if (row.profile == PROFILE_GAMMA)

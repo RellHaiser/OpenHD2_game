@@ -194,4 +194,7 @@ struct S_ServerBrowser {                                // 0x620 bytes
 
 void SbFreeSharedStrings();                             // 0x0073a2d0
 S_HashTable *SbSharedStrings();                         // 0x0073a240 the keys' and values' strings, counted (this thread's)
+// The master server's domain, under which its hosts are named as GameSpy's were: "<game>.master." (heartbeats) and
+// "<game>.ms<hash>." (the server list; "hd2.ms14."). (The original's: "gamespy.com", shut down.)
+#define MASTER_DOMAIN "openhd2.org"
 extern const char *g_sbMasterOverride;                  // 0x00982de4 the master server's name instead of the usual

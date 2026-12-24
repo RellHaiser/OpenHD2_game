@@ -2,6 +2,8 @@
 
 As of 10 December 2026.
 
+The list was made in the decompilation, [HD2_SabreSquadron](https://github.com/RellHaiser/HD2_SabreSquadron), which "main" and "this repository" mean here. OpenHD2 fixes many of them: [the fixes](HD2_1.12_Improved_Fixes.md).
+
 ## Scope and classification
 
 This is the list of bugs and oddities in the Sabre Squadron game client that a modernization pass could fix, drawn from the port as of commit `423c027c`. The port's main branch keeps the original's behaviour, bugs included, so most items below are in both the original and the port; fixes are meant for a separate branch or repository.
@@ -219,7 +221,7 @@ The port plays, but it needs its own engine DLL, and two problems seen in co-op 
 | P3 | `_re/RUNNING.md` | Dropped enemy weapons seen floating above the ground in co-op. The client places a resting item where the server says, as the original does; not yet compared with the original client on the same server. | Medium |
 | P4 | `game/module.cpp:57` | A module message of type 25 crashed a client under Wine. The port now drops the rest of the packet; what put the stream out of step is unknown (C11 is a candidate). | Medium |
 | P5 | build settings | Game results, saves and network quantization depend on x87 floats at 24-bit precision (`/arch:IA32`, `_controlfp(_PC_24)` in `app.cpp:628`). Any move to SSE2 or 64-bit changes them. | Medium |
-| P6 | `game/app.cpp:399-417` | The frame limiter waits on a 10 ms multimedia timer: about 96 frames a second at 96% of real time. The original's own ratio was not measured. | Medium |
+| P6 | `game/app.cpp:399-417` | The frame limiter waits on a 10 ms multimedia timer: about 96 frames a second at 96% of real time. The original's own ratio was not measured. *(OpenHD2: fixed, with a high-resolution timer and an exact clock, Q21.)* | Medium |
 | P7 | build settings | The port is large-address-aware; the original is not. Like the original it has no DEP and no ASLR (base 0x400000, not relocatable). | Low |
 | P8 | `_re/RUNNING.md:57` | `vtable_audit.py` (which had looked for the engine beside the checkout, not in `ls3df/`, and so compared nothing) now compares 751 slots and also tells pointers from integers. `ISND_source::SetSound` and `CreateJointOverride` / `Add` no longer differ. Its new check found arguments that only break in 64-bit, since fixed: `IntersectFrame`, `PickFrame`, `GetLightIntensity`, `Relight` (a float passed as an integer), `SetPoseWeight` (likewise), `Reproject`, `SaveShot`, a texture's `Lock` and the driver's `Init`. `I3D_joint::UnknownA8` (slot 0xA8) is still past the LS3DF header, behind a debug switch. | Low |
 
@@ -267,8 +269,8 @@ These shape how the game starts and runs. Changing them is low risk for play but
 | Q18 | `game/app.cpp:104-150`; `game/game_app.cpp:148-193` | Switches are found with `strstr` anywhere in the command line, folder names included: a folder named with ` -c` puts the game in console mode and hides its window. |
 | Q19 | `game/app.cpp:83-96` | Video settings are a 0x23-byte `LS3D_setup` blob read only from `HKLM` (under `WOW6432Node`). The port checks the version of the value it read; the original compared the current settings' own version, so it always passed. |
 | Q20 | `game/app.cpp:674-727` | An instance mutex and a broadcast message stop a second copy; exit result 2 restarts the executable. |
-| Q21 | `game/app.cpp:399-417` | The game advances in 10 ms ticks tied to the frame limiter. |
-| Q22 | `net/gamespy_browser.cpp:811`; `net/gamespy_qr2.cpp:178` | The server list and master server are fixed to `gamespy.com` hosts, which no longer exist; internet play needs a DNS or hosts redirect. |
+| Q21 | `game/app.cpp` (`LimitFrameTime`) | The game advances in whole milliseconds, once a frame, and the frame limiter holds a frame at 10 ms or more: never above 100 frames a second. A frame that was held counts as 10 ms even when the wait took longer, so the game's clock falls behind. Measured on the 64-bit port (December 2026): 96.5 frames a second, and the game 3.6 % slower than real time. The original was not measured. OpenHD2 fixes the clock ([Q21](HD2_1.12_Improved_Fixes.md#simulation-always-on)); 100 is the default limit, and `FrameLimit` sets others. |
+| Q22 | `net/gamespy_browser.cpp:811`; `net/gamespy_qr2.cpp:178` | The server list and master server are fixed to `gamespy.com` hosts, which no longer exist; internet play needs a DNS or hosts redirect. *(OpenHD2: `openhd2.org` hosts, a community master; no redirect needed.)* |
 | Q23 | `net/net_session.cpp` (`Connect`); `net/net_create.cpp:26` | Joining or hosting calls the Windows XP firewall API on the system. Its version test (`major == 5 \|\| minor == 1`) is also true on Windows 7; on Windows 8 and later it does nothing. |
 | Q24 | `game/mp_settings.cpp:209-237` | A server's rules overwrite the client's frame limit, ping and inactivity limits. |
 | Q25 | `net/gamespy_util.cpp:1007` | GameSpy's unique id is written to `HKCU` (`Crypt`); everything else in the registry is only read. |
@@ -282,7 +284,7 @@ Start with multiplayer input: those fixes need no protocol change, because the g
 3. **Stabilise the open port problems (P2-P4).** Reproduce the co-op heal crash under the checked build, compare dropped-item placement with the original client on one server, and log the stream position whenever the module-type guard fires.
 4. **Fix saved-game state loss (F1-F4)** without changing the save format, so saves stay readable by the original game; add length checks to each subsystem's loader.
 5. **Fix the interface bugs (U1-U5)** and the latent hangs and null reads in the menus.
-6. **Modernize the platform (Q18-Q25, X1-X3, P5-P7).** Real argument parsing, per-user settings, a configurable master server, no system firewall changes without asking, a high-resolution frame timer. Pin x87 behaviour with tests before any SSE2 or 64-bit move, then turn on DEP and ASLR.
+6. **Modernize the platform (Q18-Q25, X1-X3, P5-P7).** Real argument parsing, per-user settings, a configurable master server (OpenHD2 has a community one, Q22), no system firewall changes without asking, a high-resolution frame timer (done in OpenHD2, Q21). Pin x87 behaviour with tests before any SSE2 or 64-bit move, then turn on DEP and ASLR.
 7. **Fix simulation bugs behind an option (B1-B16).** Several run on every machine in a multiplayer game (B2, B3, B7, B15), so ship them to clients and servers together or leave them off by default.
 8. **Leave the quirks (Q1-Q17) as they are** unless a mod asks for a change, then gate it.
 

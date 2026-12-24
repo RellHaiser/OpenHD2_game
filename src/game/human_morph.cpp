@@ -441,8 +441,12 @@ void C_HumanMorph::Update(int time)
                                                     PANT_THRESHOLD);
                 }
             }
-            if (decay)
-                m_exhaustion = static_cast<int>(static_cast<float>(m_exhaustion) - static_cast<float>(time) * 1.3f);
+            if (decay) {
+                // Fix: the original rounded each frame's part up: the breath came back faster the shorter the frames.
+                const float drop = static_cast<float>(time) * 1.3f + m_exhaustionRest;
+                m_exhaustion -= static_cast<int>(drop);
+                m_exhaustionRest = drop - static_cast<float>(static_cast<int>(drop));
+            }
             if (m_breathState == 1 && static_cast<float>(m_exhaustion) <= PANT_THRESHOLD) {
                 m_heavyBreath = false;
                 m_breathTime = 0;

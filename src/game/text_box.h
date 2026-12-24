@@ -252,6 +252,11 @@ protected:
     uint8_t m_margin = 10;                              // +0x90
     uint32_t m_colour = 0;                              // +0x94 every word's (0: their styles')
     uint32_t m_background = 0;                          // +0x98 the box filled (0: none)
+    // (Port) A box of the HUD that keeps its shape: placed in its band, but it may lie beside it (AttachTo).
+    bool m_pastBand = false;
+    // (Port) The size of the HUD's panel it is on, which its fonts and columns take. Read by AttachTo: a panel given another
+    // size needs its texts attached again.
+    float m_size = 1.0f;
 };
 
 // The render's debugging switches (never set: 0): the overflowing boxes' clips outlined, +0x76's

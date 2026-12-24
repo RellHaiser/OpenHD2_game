@@ -21,6 +21,10 @@ namespace improved {
 
 namespace {
 
+// (The original's limit; the highest: a frame of 4 ms, the shortest that was tested.)
+constexpr int FRAME_LIMIT_DEFAULT = 100;
+[[maybe_unused]] constexpr int FRAME_LIMIT_MIN = 40, FRAME_LIMIT_MAX = 240;
+
 // The port's settings file: settings.ini, or HD2_Improved.ini in the executable's folder until the game's first run has
 // taken it in (ls3d::platform::SettingsPath). The dedicated server keeps to its HD2_Improved.ini: its folder may be a
 // client's, and its [Fixes] are the server's rule, not a player's choice.
@@ -282,9 +286,35 @@ bool CoopDisguise()
     return Cached(on, seen, [] { return ReadOption("Game", "CoopDisguise", 0) != 0; });
 }
 
+bool Compass()
+{
+    static bool on;
+    static unsigned seen;
+    return Cached(on, seen, [] { return ReadOption("Game", "Compass", 0) != 0; });
+}
+
 bool SkipIntro()
 {
     return ReadOption("Game", "SkipIntro", 0) != 0;
+}
+
+int FrameLimit()
+{
+#ifdef HD2_DEDICATED
+    return FRAME_LIMIT_DEFAULT;   // (not asked: the server's limit is its maxfreq)
+#else
+    static int limit;
+    static unsigned seen;
+    const int chosen = Cached(limit, seen, [] {
+        return std::clamp(ReadOption("Graphics", "FrameLimit", FRAME_LIMIT_DEFAULT), FRAME_LIMIT_MIN, FRAME_LIMIT_MAX);
+    });
+#if HD2_COMPAT_112
+    // (In a network game the original's at most: above it was not tried with other players yet.)
+    if ((g_gameRole & GAME_ROLE_LOCAL) != GAME_ROLE_LOCAL)
+        return std::min(chosen, FRAME_LIMIT_DEFAULT);
+#endif
+    return chosen;
+#endif
 }
 
 bool MenuBars()
@@ -296,6 +326,28 @@ bool MenuBars()
     // must agree on it until the game starts again.)
     static const bool on = ReadOption("Graphics", "MenuBars", 0) != 0;
     return on;
+#endif
+}
+
+bool HudShape()
+{
+#ifdef HD2_DEDICATED
+    return false;   // (no picture on the server)
+#else
+    static bool on;
+    static unsigned seen;
+    return Cached(on, seen, [] { return ReadOption("Graphics", "HudShape", 0) != 0; });
+#endif
+}
+
+int HudSize()
+{
+#ifdef HD2_DEDICATED
+    return 100;     // (no picture on the server)
+#else
+    static int size;
+    static unsigned seen;
+    return Cached(size, seen, [] { return std::clamp(ReadOption("Graphics", "HudSize", 100), 70, 125); });
 #endif
 }
 

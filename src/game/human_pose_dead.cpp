@@ -12,6 +12,7 @@
 
 #include "game/actor.h"
 #include "game/collision.h"
+#include "game/frame_steps.h"
 #include "game/game.h"
 #include "game/human.h"
 #include "game/human_internal.h"
@@ -514,7 +515,8 @@ void C_HumanWeaponPose::UpdateDeathAnim()
     I3D_animation_set *anim = m_deathAnim;
     if (!anim)
         return;
-    m_deathTime = static_cast<int>(static_cast<double>(m_time) * DEATH_ANIM_SPEED + m_deathTime);
+    m_deathFrameTime.Advance(m_time);
+    m_deathTime += m_deathFrameTime.Of([](float ms) { return static_cast<int>(static_cast<double>(ms) * DEATH_ANIM_SPEED); });
     int time = m_deathTime;
     if (anim->GetEndTime() < time)
         time = m_deathAnim->GetEndTime();
@@ -660,7 +662,8 @@ const S_CollisionVolume *C_HumanWeaponPose::SlideDeadBody()
         return GetFrameActor(volume->frame) == m_vehicle;
     };
     // The slide: up to two moves, each stopped at the first point to hit something (the speed
-    // then sliding along it).
+    // then sliding along it, a tenth of it lost in a step).
+    const float friction = m_time >= FRAME_STEP_MS ? 0.9f : std::pow(0.9f, FrameStepPart(m_time));
     for (int tries = 2;;) {
         --tries;
         S_vector normals[3] = {S_vector(0, 0, 0), S_vector(0, 0, 0), S_vector(0, 0, 0)};
@@ -689,9 +692,9 @@ const S_CollisionVolume *C_HumanWeaponPose::SlideDeadBody()
             break;
         const S_vector &normal = normals[first];
         const S_vector slide = normal * PoseDotZYX(normal, PoseXYZ(m_slideVelocity));
-        m_slideVelocity.x = (m_slideVelocity.x - slide.x) * 0.9f;
-        m_slideVelocity.y = (m_slideVelocity.y - slide.y) * 0.9f;
-        m_slideVelocity.z = (m_slideVelocity.z - slide.z) * 0.9f;
+        m_slideVelocity.x = (m_slideVelocity.x - slide.x) * friction;
+        m_slideVelocity.y = (m_slideVelocity.y - slide.y) * friction;
+        m_slideVelocity.z = (m_slideVelocity.z - slide.z) * friction;
         if (part < 1e-8f || tries == 0)
             break;
     }

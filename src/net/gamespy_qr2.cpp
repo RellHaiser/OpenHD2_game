@@ -176,7 +176,7 @@ int InitWithSocket(S_Qr2Record **out, SOCKET socket, int port, const char *gameN
         FindLocalIps();
     if (isPublic) {
         char master[0x40];
-        std::sprintf(master, "%s.master.gamespy.com", gameName);
+        std::sprintf(master, "%s.master." MASTER_DOMAIN, gameName);
         if (!GetSockAddr(master, MASTER_PORT, &record->masterAddress))
             return QR2_DNS_ERROR;
     }

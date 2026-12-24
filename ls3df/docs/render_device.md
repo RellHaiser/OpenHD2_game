@@ -6,7 +6,7 @@ in [`src/gfx/gfx.h`](../src/gfx/gfx.h). It has three backends:
   Direct3D 8 unchanged. The DLL therefore makes exactly the Direct3D calls the original made, and
   the differential tests compare equal.
 - **SDL_GPU** ([`src/gfx/sdlgpu`](../src/gfx/sdlgpu)), chosen with `[Render] SDLGPU=1` in
-  LS3DF.ini: Direct3D 8's fixed-function model drawn by shaders, on Direct3D 12 or Vulkan
+  LS3DF.ini: Direct3D 8's fixed-function model drawn by shaders, on Direct3D 12, Vulkan or Metal
   ([below](#the-sdl_gpu-backend)).
 - **OpenGL 3.3** ([`src/gfx/opengl`](../src/gfx/opengl)), chosen with `[Render] OpenGL=1`: the same
   model on GPUs and drivers without those APIs ([below](#the-opengl-33-backend)).
@@ -102,7 +102,7 @@ Phase 3 of the [cross-platform plan](cross_platform.md): the engine draws throug
 uses Direct3D 12 or Vulkan on Windows (Vulkan on Linux, Metal on macOS). Chosen with
 `[Render] SDLGPU=1` ([ls3df_ini.md](ls3df_ini.md#render)); without SDL3.dll (3.2 or later) the DLL
 draws with Direct3D 8. `SDLGPUDriver=direct3d12` or `vulkan` picks the API (otherwise SDL's
-choice), and `SDLGPUDebug=1` turns on the API's validation. The window is the SDL3 platform's
+choice; macOS has Metal alone), and `SDLGPUDebug=1` turns on the API's validation. The window is the SDL3 platform's
 ([platform.md](platform.md#the-sdl3-implementation)), or the engine's own window wrapped by SDL.
 
 **The fixed-function pipeline as shaders.** One vertex shader and one pixel shader
@@ -122,6 +122,14 @@ captures showed that. Every stage's texture is sampled outside any branch: Vulka
 sample in a branch no reliable mip level. The engine's one vertex shader (the sky's: `dp4` into
 `oPos`, `mov oD0`) is read and run as a mode of the same shader. `tools/shaders.py` compiles them
 with `dxc`: DXIL for Direct3D 12 with the Windows SDK's, SPIR-V for Vulkan with the Vulkan SDK's.
+For Metal it turns the SPIR-V into MSL with `spirv-cross` (the Vulkan SDK's, or a package's), keeping the
+bindings: SDL_GPU numbers them alike for both.
+
+**The kept shaders.** The SPIR-V and the MSL are in the repository (`gfx/sdlgpu/spirv`, `gfx/sdlgpu/msl`), each with
+a stamp of the sources they were made from, for builds without those compilers. After a change to a shader, build once
+with both installed and commit what is remade; `tools/checks/metal_shaders.py` (at the repository's root, run by CI)
+fails when the MSL is of older sources or its bindings are not the ones the backend loads it with. The MSL's vertex
+shaders also write the point size, 1, which Metal leaves undefined otherwise.
 
 **Pipelines.** What an SDL_GPU pipeline fixes makes the pipeline, cached by those settings:
 - blending, the colour write mask;

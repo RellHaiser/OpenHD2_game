@@ -1035,6 +1035,21 @@ std::string SelfTestCapture(Device *d, HWND window, bool fullscreen)
                 return "";
             }
         }
+        // A 4:3 picture on a 16:9 display, by Pillarbox and Stretch: whether it fills the display.
+        const S_enhancements asked = Enhancements();
+        for (const auto &c : {std::array<int, 3>{0, 0, 0}, std::array<int, 3>{0, 1, 1}, std::array<int, 3>{1, 0, 0},
+                              std::array<int, 3>{1, 1, 0}, std::array<int, 3>{2, 0, 1}, std::array<int, 3>{2, 1, 1}}) {
+            S_enhancements o = asked;
+            o.pillarbox = c[0];
+            o.stretch = c[1] != 0;
+            SetEnhancements(o);
+            const fixed::S_rectangle a = fixed::PictureRectangle(1920, 1080, 1440, 1080);
+            SetEnhancements(asked);
+            if (a.x != (c[2] ? 0 : 240) || a.y != 0 || a.w != (c[2] ? 1920 : 1440) || a.h != 1080) {
+                std::printf("self-test: Pillarbox %d, Stretch %d: %d,%d %dx%d  FAIL\n", c[0], c[1], a.x, a.y, a.w, a.h);
+                return "";
+            }
+        }
     }
 
     // A managed checker texture with its mip levels.

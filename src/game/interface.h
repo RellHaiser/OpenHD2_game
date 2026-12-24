@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "game/frame_steps.h"
 #include "game/text_box.h"
 #include "ls3d/math.h"
 
@@ -94,6 +95,8 @@ public:
     void Remove(C_Human *human);                        // 0x00493f40
     // The human's blips go at once: it is being deleted (not in the original, which kept them).
     void Forget(const C_Human *human);
+    // (Port) Network games: these humans have blips, new ones fading in, and the others' fade out.
+    void ShowOnly(const std::vector<C_Human *> &humans);
 
 private:
     I3D_frame *m_ally = nullptr;                        // "kul_us"
@@ -540,6 +543,8 @@ public:
     // A scope's aim mode (C_ScopeComp::GetAimMode): 0..3 a rifle's reticle, 4 the binoculars, 6
     // none (5: nothing changes).
     void SetMode(int mode);                             // 0x004a8cc0
+    // (Port) Whether a mask covers the screen around what they show.
+    bool IsMaskShown() const;
 
 private:
     I3D_frame *m_mask = nullptr;                        // "sniper" (around the reticles)
@@ -1481,7 +1486,7 @@ public:
     // The inventory screen (single player: the active soldier's, with `container` also its
     // contents; multiplayer: the selected member's, co-op containers asked from the server).
     void ShowInventory(bool show, C_Actor *container);  // 0x0049de90
-    // The compass shows while the active soldier carries one (single player, nothing open).
+    // The compass shows while the active soldier carries one (single player, port: and net_compass::IsOn; nothing open).
     void UpdateCompassShown();                          // 0x0049f1c0
 
 private:
@@ -1508,9 +1513,10 @@ private:
     void OnMemberClicked2(int id);                      // 0x0049dd60
     // The lower panel's next position: up, low, down.
     void CycleDownPanel();                              // 0x0049dfe0
-    void RefreshDownPanel();                            // 0x0049e1b0
+    void RefreshDownPanel(float size);                  // 0x0049e1b0
     // Corner marks around the screen box of the actor picked (the signals) or usable.
     void DrawPickOutline();                             // 0x0049e260
+    void DrawMaskSides();                               // (Port)
 
     I3D_scene *m_scene = nullptr;
     I3D_frame *m_camera = nullptr;                      // +0x04
@@ -1556,6 +1562,7 @@ private:
     C_TextBox m_debugText;                              // +0x6B85C "Camera pos: 0,0,0" on "Border"
     C_Actor *m_pickedActor = nullptr;                   // +0x6B8F8 under the crosshair
     C_Actor *m_usableActor = nullptr;                   // +0x6B8FC near enough to use
+    C_FrameStepCounter m_pickSteps;                     // (the port's) for m_pickMisses
 };
 
 // The interface's click ("button.wav"; the panels play it).

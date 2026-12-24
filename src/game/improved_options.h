@@ -26,6 +26,12 @@
 //                     ; 0: the original keeps the width, so a wide screen loses the top and bottom)
 //   MenuBars=1        ; on a screen wider than 4:3 the menus keep their 4:3 shape, in the middle with black bars at
 //                     ; the sides (default 0: stretched to the screen's width)
+//   HudShape=1        ; on a screen wider than 4:3 the in-game HUD keeps its 4:3 shape: round scopes and compass, the
+//                     ; panels at the screen's edges, the rest in the middle (default 0: stretched to the screen's
+//                     ; width). From the next mission on
+//   HudSize=85        ; with HudShape, or on a 4:3 or narrower screen, the size of the HUD's panels and their texts in
+//                     ; per cent, 70 - 125 (default 100). The crosshair, the scopes, the maps and the information
+//                     ; pages keep theirs
 //   CutsceneFill=1    ; on a screen wider than 16:9 the cutscenes fill its width, less of their top and bottom shown
 //                     ; (up to 2.4:1; wider, bars at the sides for the rest) (default 0: 16:9, bars at the sides)
 //   FieldOfView=100   ; the player's view wider or narrower: the angle, 60 - 120 degrees across a 4:3 screen, that
@@ -38,6 +44,7 @@
 //   SightsTilt=1         ; through iron sights the weapon is tilted a little (3 degrees), the muzzle up, about the tip
 //                        ; of its front sight: the rear sight and the receiver drop out of the way, the tip stays
 //                        ; where the shots go (default 0: the original's aligned sights)
+//   FrameLimit=144       ; the most frames a second, 40 - 240 (default 100: the original's)
 //
 // The sound options change only what this machine plays, not what the AI hears:
 //
@@ -58,9 +65,9 @@
 //   ZoomMatched=1        ; through the iron sights, a scope and the binoculars the view moves across the screen as fast
 //                        ; as without (default 0: the original's fixed thirds and sixths, whatever the zoom)
 //
-// The game options change how single player and co-op play, and nothing in the other multiplayer games. In co-op the
-// host's KnifeTakedown, CarryBodies and CoopDisguise count for every player with this build (the dedicated server: its
-// HD2_Improved.ini):
+// The game options change how single player and co-op play, and but for the compass nothing in the other multiplayer
+// games. The host's KnifeTakedown, CarryBodies and CoopDisguise (in co-op) and Compass (in every multiplayer game) count
+// for every player with this build (the dedicated server: its HD2_Improved.ini, or the console's commands before it):
 //
 //   [Game]
 //   KnifeTakedown=1      ; the knife's stab in the back goes by where the two stand: behind an enemy on its feet, near and
@@ -72,6 +79,8 @@
 //                        ; the original, only there)
 //   CoopDisguise=1       ; co-op: uniforms can be swapped with a tied enemy and disguise their wearer as in single player
 //                        ; (default 0: as in the original, only there)
+//   Compass=1            ; multiplayer: a soldier who carries the compass sees it, in co-op with its radar and its marks of
+//                        ; sounds, in the other games the needle alone (default 0: as in the original, single player only)
 //   SkipIntro=1          ; this machine's: the game starts in the main menu, without the three logos and the intro film
 //                        ; (default 0: played; the menu's FILMS has the intro either way)
 #pragma once
@@ -108,9 +117,17 @@ bool TakedownCue();
 bool CarryBodies();
 // This machine's CoopDisguise (whether uniforms disguise in the co-op game that runs: coop_disguise::IsOn).
 bool CoopDisguise();
+// This machine's Compass (whether network games show it: net_compass::IsOn).
+bool Compass();
 // The game starts in the main menu, without the logos and the intro (SkipIntro). Asked once, at the start: not cached.
 bool SkipIntro();
 bool MenuBars();
+// The most frames a second (FrameLimit; in the 1.12-compatible build 100 at most in a network game: game/compat_112.h).
+int FrameLimit();
+// (Asked once for each interface, hud_shape::Begin: its frames, texts and cursor must agree on it.)
+bool HudShape();
+// The HUD's panels' size in per cent (HudSize), asked with it: used with HudShape, and at 4:3 or narrower.
+int HudSize();
 bool CutsceneFill();
 // The menus' part of the screen, in pixels. The menu state sets it while it runs (with the screen's size; false: the
 // whole screen again): with MenuBars on a screen wider than 4:3, a 4:3 band in the middle as tall as the screen.
