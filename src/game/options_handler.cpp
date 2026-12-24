@@ -12,7 +12,6 @@
 #include "game/items_module.h"
 #include "game/key_bindings.h"
 #include "game/menu_state.h"
-#include "game/port_texts.h"
 #include "game/profile.h"
 #include "game/screen.h"
 #include "ls3d/i3d.h"
@@ -43,11 +42,7 @@
 
 C_str PortText(int id, const char *english)
 {
-    if (g_texts.Has(id))
-        return g_texts.Get(id);
-    if (const char *translated = port_texts::Find(id, g_gameProfile.GetLanguage().c_str()))
-        return C_str(translated);
-    return C_str(english);
+    return g_texts.Has(id) ? g_texts.Get(id) : C_str(english);
 }
 
 namespace {
@@ -738,9 +733,9 @@ namespace {
 constexpr int CONTROL_TITLED_EDIT = 0xE, CONTROL_SPIN = 0x10, CONTROL_HIDING_LIST = 0x23;
 constexpr uint32_t VALUE_STYLE = 0xD;
 constexpr uint32_t CHILD_PART_MASK = 0xF;
-// The port's texts (24000..24999; until the text files have them, English).
+// The port's texts (24000..24999: the companion mod's text files; without them, English).
 constexpr int TEXT_DISPLAY_BUTTON = 24000, TEXT_DISPLAY_TITLE = 24001, TEXT_GRAPHICS_BUTTON = 24006,
-              TEXT_GRAPHICS_TITLE = 24007, TEXT_RESTART_NOTE = 24008, TEXT_CHOICE_OFF = 24009;
+              TEXT_GRAPHICS_TITLE = 24007, TEXT_CHOICE_OFF = 24009;
 // The display page's choices.
 constexpr int TEXT_WINDOWED = 24060, TEXT_FULL_SCREEN = 24061, TEXT_MENU_BARS = 24062, TEXT_STRETCHED_MENUS = 24063,
               TEXT_PILLARBOX = 24064, TEXT_4_3_STRETCHED = 24065, TEXT_ON = 24066, TEXT_MAILBOX = 24067,

@@ -108,11 +108,10 @@ language's folder there, not in this repository. A line is `<key>    "<text>"`, 
 - **A key must not be one of the original game's.** The game keeps the first text it loads for a key and drops later ones without a word, and its own
   loose files load before a mod's archive.
 - **Take the next free key from 24000 to 24999:** the original has none there, in any language (checked in December 2026). Free means neither in
-  `port_texts.h`, nor elsewhere in `src/game`, nor in the mod. For a key outside that range, check every `.txt` in all of the original's `Text/<language>`
-  folders: the languages do not have quite the same keys.
-- The code shows a text with `PortText(id, english)`: the loaded text files' first, then `port_texts.h`'s, else `english`.
-- `src/game/port_texts.h` has the port's texts up to now, with their translations. That was an oversight, to be corrected by moving them to the
-  mod: add nothing to it.
+  `src/game` nor in the mod. For a key outside that range, check every `.txt` in all of the original's `Text/<language>` folders: the languages do
+  not have quite the same keys.
+- The code shows a text with `PortText(id, english)`: the loaded text files', else `english`. So the English is in both places, to be kept the same,
+  and without the mod the port's texts are in English in every language. No translations in the code.
 
 ## Server commands and hd2sm
 
