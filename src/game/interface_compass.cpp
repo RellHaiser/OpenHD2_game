@@ -101,6 +101,7 @@ S_RadarBlip::S_RadarBlip(C_Human *human_, I3D_frame *ally, I3D_frame *enemy) : h
     visual->SetOn(true);
     visual->LinkTo(source->GetParent(), 1);
     visual->SetPosInline(source->GetPos());
+    visual->SetScale(source->GetScale());   // (HudSize: the link kept the size in the world)
     const S_vector &pos = source->GetPos();
     radius = MagnitudeOfSquare((pos.x * pos.x + pos.y * pos.y) + pos.z * pos.z);
     visual->SetRot(source->GetRot());

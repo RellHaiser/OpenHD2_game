@@ -102,6 +102,7 @@ void C_InfoSelector::Update(C_Human *human)
     // Quirk kept: an order of another kind (5) shows the previous order's icon. Fix: none for the
     // first one (the original's was not set).
     I3D_texture *icon = nullptr;
+    const float size = hud_shape::Size();
     int i = 0;
     // Fix: at most ICONS orders shown (the original went on past its icons).
     for (; i < human->GetOrderCount() && i < ICONS; ++i) {
@@ -130,13 +131,14 @@ void C_InfoSelector::Update(C_Human *human)
         }
         I3D_frame *frame = m_icons[i];
         if (!order->selected) {
-            frame->SetScale(S_vector(1.0f, 1.0f, 1.0f));
+            frame->SetScale(S_vector(size, size, size));
         } else {
             // The chosen order larger, the marker in front of it.
-            frame->SetScale(S_vector(1.1f, 1.1f, 1.1f));
+            const float larger = 1.1f * size;
+            frame->SetScale(S_vector(larger, larger, larger));
             S_vector pos = frame->GetWorldPos();
             pos.z = pos.z - 1.0f;
-            m_marker->SetScale(S_vector(1.1f, 1.1f, 1.1f));
+            m_marker->SetScale(S_vector(larger, larger, larger));
             m_marker->SetPos(pos);
             m_marker->SetOn(true);
             m_marker->Update();
@@ -499,7 +501,7 @@ void C_WeaponSelector::Layout()
             entry->shade->SetOn(true);
         }
         entry->visual->Update();
-        pos.y = pos.y - 0.045f;
+        pos.y = pos.y - 0.045f * hud_shape::SizeOf(m_frame);
     }
     UpdateAmounts();
 }

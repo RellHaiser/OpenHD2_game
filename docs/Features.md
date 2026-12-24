@@ -59,6 +59,7 @@ Unless a table says otherwise, a setting is off by default, and off is how the o
 | Original sights zoom | `[Graphics] OriginalSightsFov` | Sights, scopes and binoculars keep the original's angles whatever the field of view |
 | Aimed weapon tilt | `[Graphics] SightsTilt` | An aimed weapon tilts a little, so that it hides less of the screen. The aim is unchanged |
 | HUD keeps its shape | `[Graphics] HudShape` | On screens wider than 4:3 the in-game HUD is not stretched: round compass, crosshair and scopes, the panels at the screen's edges. On in a new installation; from the next mission |
+| HUD size % | `[Graphics] HudSize` | With the setting above, the size of the HUD's panels and their texts, 70 to 125 per cent. The crosshair, the scopes, the maps, the information pages and the command map keep theirs. At most as large as fits side by side (120 at 16:10, 100 at 4:3) and never smaller than at 800x600 (83 in 720 lines); from the next mission |
 | Cutscenes fill the screen | `[Graphics] CutsceneFill` | On screens wider than 16:9, without the bars at the sides |
 
 ## Graphics

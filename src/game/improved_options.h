@@ -29,6 +29,8 @@
 //   HudShape=1        ; on a screen wider than 4:3 the in-game HUD keeps its 4:3 shape: round scopes and compass, the
 //                     ; panels at the screen's edges, the rest in the middle (default 0: stretched to the screen's
 //                     ; width). From the next mission on
+//   HudSize=85        ; with HudShape, the size of the HUD's panels and their texts in per cent, 70 - 125 (default
+//                     ; 100). The crosshair, the scopes, the maps and the information pages keep theirs
 //   CutsceneFill=1    ; on a screen wider than 16:9 the cutscenes fill its width, less of their top and bottom shown
 //                     ; (up to 2.4:1; wider, bars at the sides for the rest) (default 0: 16:9, bars at the sides)
 //   FieldOfView=100   ; the player's view wider or narrower: the angle, 60 - 120 degrees across a 4:3 screen, that
@@ -122,6 +124,8 @@ bool MenuBars();
 int FrameLimit();
 // (Asked once for each interface, hud_shape::Begin: its frames, texts and cursor must agree on it.)
 bool HudShape();
+// Its panels' size in per cent (HudSize; 100 without HudShape), asked with it.
+int HudSize();
 bool CutsceneFill();
 // The menus' part of the screen, in pixels. The menu state sets it while it runs (with the screen's size; false: the
 // whole screen again): with MenuBars on a screen wider than 4:3, a 4:3 band in the middle as tall as the screen.

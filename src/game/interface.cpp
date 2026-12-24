@@ -67,6 +67,9 @@ constexpr float CAMERA_ORTHO_SCALE = 2.0f;
 constexpr int DRIVER_STATE_15 = 0x15;
 constexpr int DRIVER_STATE_19 = 0x19;
 
+// The layout's lower edge.
+constexpr float SCREEN_BOTTOM = -0.75f;
+
 // The lower panel's three heights.
 constexpr float DOWN_PANEL_X = 0.451414f;
 constexpr float DOWN_PANEL_UP = -1.28972f;
@@ -126,23 +129,107 @@ C_Team *PlayerTeam()
     return g_teamManager.GetPlayerTeam();
 }
 
-void PlaceExplosiveTimer(C_ExplosiveTimer &timer, const float *pos)
+void PlaceExplosiveTimer(C_ExplosiveTimer &timer, const float *pos, float size = hud_shape::Size())
 {
-    // (HudShape: at the screen's right.)
-    const float place[3] = {pos[0] + hud_shape::Side(), pos[1], pos[2]};
+    // (HudShape: at the screen's right; HudSize: from its lower corner there.)
+    const float place[3] = {hud_shape::FromCorner(pos[0] + hud_shape::Side(), hud_shape::Right(), size),
+                            hud_shape::FromCorner(pos[1], SCREEN_BOTTOM, size), pos[2]};
+    hud_shape::SetPanelSize(timer.GetFrame(), size);
     timer.SetPos(place);
 }
 
-// The lower panel at one of its heights (HudShape: at the screen's left).
-void PlaceDownPanel(I3D_frame *panel, float y)
+// The lower panel's parts at the screen's right: their places in it with the panel at its left and its own size.
+struct S_RightPart {
+    const char *name;
+    I3D_frame *frame;
+    float x;
+} g_rightParts[] = {{"tabl02", nullptr, 0.0f}, {"signals", nullptr, 0.0f}};
+
+// (HudShape, HudSize) The lower panel's size, its right parts kept at the screen's right edge.
+void SizeDownPanel(I3D_frame *panel, float size)
 {
-    panel->SetPos(S_vector(DOWN_PANEL_X - hud_shape::Side(), y, 0.0f));
+    hud_shape::SetPanelSize(panel, size);
+    for (const S_RightPart &part : g_rightParts) {
+        if (!part.frame)
+            continue;
+        const S_vector pos = part.frame->GetPos();
+        part.frame->SetPosInline(S_vector(part.x + hud_shape::Widen() / size - 1.0f, pos.y, pos.z));
+        part.frame->Update();
+    }
+}
+
+// The lower panel at one of its heights (HudShape: at the screen's left; HudSize: from its lower corner there).
+void PlaceDownPanel(I3D_frame *panel, float y, float size)
+{
+    if (hud_shape::SizeOf(panel) != size)
+        SizeDownPanel(panel, size);
+    panel->SetPos(S_vector(hud_shape::FromCorner(DOWN_PANEL_X - hud_shape::Side(), hud_shape::Left(), size),
+                           hud_shape::FromCorner(y, SCREEN_BOTTOM, size), 0.0f));
+}
+
+// (HudSize) The panels in the screen's corners scaled about them, the progress bar and the inventory's parts where they
+// are. (The explosives' timer: PlaceExplosiveTimer. The inventory: its Init places it.)
+void SizeHud(I3D_scene *scene)
+{
+    const float size = hud_shape::Size();
+    if (size == 1.0f)
+        return;
+    const auto scale = [scene, size](const char *name, float cornerX, float cornerY) {
+        if (I3D_frame *frame = scene->FindFrame(name, FRAME_MASK_ANY)) {
+            const S_vector pos = frame->GetPos();
+            hud_shape::SetPanelSize(frame, size);
+            frame->SetPosInline(S_vector(hud_shape::FromCorner(pos.x, cornerX, size),
+                                         hud_shape::FromCorner(pos.y, cornerY, size), pos.z));
+            frame->Update();
+        }
+    };
+    for (const char *name : {"kompas", "mpobjectives"})
+        scale(name, hud_shape::Left(), 0.0f);
+    for (const char *name : {"select_weapon", "mp_scoretable", "carnage_stats"})
+        scale(name, hud_shape::Right(), 0.0f);
+    for (const char *name : {"inventory", "description", "prgbrbk"}) {
+        if (I3D_frame *frame = scene->FindFrame(name, FRAME_MASK_ANY)) {
+            hud_shape::SetPanelSize(frame, size);
+            frame->Update();
+        }
+    }
+    // The orders' icons (their scale: C_InfoSelector::Update) and the chosen one's marker.
+    const auto place = [scene, size](const char *name) {
+        I3D_frame *frame = scene->FindFrame(name, FRAME_MASK_ANY);
+        if (frame) {
+            const S_vector pos = frame->GetPos();
+            frame->SetPosInline(S_vector(hud_shape::FromCorner(pos.x, hud_shape::Right(), size), pos.y * size, pos.z));
+            frame->Update();
+        }
+        return frame;
+    };
+    if (I3D_frame *marker = place("infosel")) {
+        const S_vector own = marker->GetScale();
+        marker->SetScale(S_vector(own.x * size, own.y * size, own.z * size));
+        marker->Update();
+    }
+    for (int i = 0; i < 10; ++i) {
+        char name[16];
+        std::snprintf(name, sizeof(name), "info%02d", i);
+        place(name);
+    }
+    if (I3D_frame *panel = scene->FindFrame("down_panel", FRAME_MASK_ANY)) {
+        const S_vector pos = panel->GetPos();
+        SizeDownPanel(panel, size);
+        panel->SetPosInline(S_vector(hud_shape::FromCorner(pos.x, hud_shape::Left(), size),
+                                     hud_shape::FromCorner(pos.y, SCREEN_BOTTOM, size), pos.z));
+        panel->Update();
+    }
 }
 
 // (HudShape) The model's parts from their 4:3 places to the wider screen's edges, what covers the screen as wide as it.
 // Before the panels take their places from them.
 void WidenHud(I3D_scene *scene)
 {
+    for (S_RightPart &part : g_rightParts) {
+        part.frame = scene->FindFrame(part.name, FRAME_MASK_ANY);
+        part.x = part.frame ? part.frame->GetPos().x : 0.0f;
+    }
     if (!hud_shape::IsOn())
         return;
     const float side = hud_shape::Side();
@@ -160,8 +247,8 @@ void WidenHud(I3D_scene *scene)
         move(name, -side);
     // The right: of the lower panel the weapon and the squad's commands; the weapons' list, the scores, the orders'
     // icons. (The explosives' timer: PlaceExplosiveTimer.)
-    for (const char *name : {"tabl02", "signals"})
-        move(name, 2.0f * side);
+    if (I3D_frame *panel = scene->FindFrame("down_panel", FRAME_MASK_ANY))
+        SizeDownPanel(panel, 1.0f);
     for (const char *name : {"select_weapon", "mp_scoretable", "carnage_stats", "infosel"})
         move(name, side);
     for (int i = 0; i < 10; ++i) {
@@ -304,6 +391,7 @@ bool C_Interface::Init()
     camera->SetOrthoScale(CAMERA_ORTHO_SCALE / hud_shape::Widen());
     camera->Update();
     WidenHud(m_scene);
+    SizeHud(m_scene);
 
     // A white ambient light.
     auto *light = static_cast<I3D_light *>(driver->CreateFrame(FRAME_LIGHT));
@@ -371,6 +459,8 @@ bool C_Interface::Done()
         m_scene = nullptr;
     }
     hud_shape::End();
+    for (S_RightPart &part : g_rightParts)
+        part.frame = nullptr;
     m_flags = 0;
     for (I3D_texture *&icon : m_stateIcons)
         icon = nullptr;
@@ -1503,7 +1593,7 @@ void C_Interface::ShowInventory(bool show, C_Actor *container)
 void C_Interface::CycleDownPanel()
 {
     if (m_flags & INTERFACE_PANEL_UP) {
-        PlaceDownPanel(m_downPanel, DOWN_PANEL_LOW);
+        PlaceDownPanel(m_downPanel, DOWN_PANEL_LOW, hud_shape::SizeOf(m_downPanel));
         m_flags = (m_flags & ~INTERFACE_PANEL_UP) | INTERFACE_PANEL_LOW;
         if (IsLocalGame()) {
             if (g_playMode->mode == PLAY_MODE_CARNAGE)
@@ -1512,10 +1602,10 @@ void C_Interface::CycleDownPanel()
             m_scoreTable.GetFrame()->SetOn(false);
         }
     } else if (m_flags & INTERFACE_PANEL_LOW) {
-        PlaceDownPanel(m_downPanel, DOWN_PANEL_DOWN);
+        PlaceDownPanel(m_downPanel, DOWN_PANEL_DOWN, hud_shape::SizeOf(m_downPanel));
         m_flags = (m_flags & ~INTERFACE_PANEL_LOW) | INTERFACE_PANEL_DOWN;
     } else if (m_flags & INTERFACE_PANEL_DOWN) {
-        PlaceDownPanel(m_downPanel, DOWN_PANEL_UP);
+        PlaceDownPanel(m_downPanel, DOWN_PANEL_UP, hud_shape::SizeOf(m_downPanel));
         m_flags = (m_flags & ~INTERFACE_PANEL_DOWN) | INTERFACE_PANEL_UP;
         if (IsLocalGame()) {
             if (g_playMode->mode == PLAY_MODE_CARNAGE)
@@ -1534,8 +1624,8 @@ void C_Interface::CycleDownPanel()
     UpdateCompassShown();
 }
 
-// The lower panel back at its position (after the command map).
-void C_Interface::RefreshDownPanel()
+// The lower panel at its position, `size` times the original's (the command map's, and back after it).
+void C_Interface::RefreshDownPanel(float size)
 {
     float y = 0.0f;
     bool place = true;
@@ -1548,14 +1638,17 @@ void C_Interface::RefreshDownPanel()
     else
         place = false;
     if (place)
-        PlaceDownPanel(m_downPanel, y);
+        PlaceDownPanel(m_downPanel, y, size);
     m_downPanel->Update();
     for (int i = MEMBER_PANELS; i-- > 0;)
         m_members[i].Relayout();
     m_weaponPanel.Relayout();
     m_signals.Relayout();
     m_rollMenu.Relayout();
-    // (The stance panel is not laid out again here.)
+    // (The original does not lay out the stance panel again here: its timer stayed at the last height. HudSize's size
+    // changes here.)
+    if (hud_shape::Size() != 1.0f)
+        m_stancePanel.Relayout();
     UpdateCompassShown();
 }
 
@@ -1736,13 +1829,14 @@ void C_Interface::OpenCommandMap(bool open)
             return;
         m_savedFlags = m_flags & INTERFACE_PANEL_MASK;
         m_flags = (m_flags & ~(INTERFACE_PANEL_LOW | INTERFACE_PANEL_DOWN)) | INTERFACE_PANEL_UP;
-        RefreshDownPanel();
+        // (The map's own buttons are above the panel: the original's size there.)
+        RefreshDownPanel(1.0f);
         if (GetGame()->IsFirstPersonView()) {
             m_savedFlags |= INTERFACE_FPV_SAVED;
             PlayerTeam()->GetActivePlayer()->PlayerSetViewMode(0);
             GetGame()->ShowFirstPersonView(false);
         }
-        PlaceExplosiveTimer(m_explosiveTimer, TIMER_POS_COMMAND_MAP);
+        PlaceExplosiveTimer(m_explosiveTimer, TIMER_POS_COMMAND_MAP, 1.0f);
         m_commandPanel.Open(true);
         m_inventory.Show(false);
         m_signals.Open(false, nullptr, nullptr);
@@ -1755,7 +1849,7 @@ void C_Interface::OpenCommandMap(bool open)
     } else {
         if (m_commandPanel.IsOpen()) {
             m_flags ^= (m_flags ^ m_savedFlags) & INTERFACE_PANEL_MASK;
-            RefreshDownPanel();
+            RefreshDownPanel(hud_shape::Size());
             if (m_savedFlags & INTERFACE_FPV_SAVED)
                 GetGame()->ShowFirstPersonView(true);
             PlaceExplosiveTimer(m_explosiveTimer, TIMER_POS);

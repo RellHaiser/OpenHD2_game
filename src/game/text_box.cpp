@@ -550,9 +550,10 @@ void C_TextBox::AttachTo(I3D_scene *scene, I3D_frame *visual)
     m_pastBand = hud_shape::IsBandOf(scene);
     if (m_pastBand)
         m_screenWidth = static_cast<int16_t>(hud_shape::BandWidth());
+    m_size = hud_shape::SizeOf(visual);
     const float width = static_cast<float>(m_screenWidth);
     const float height = static_cast<float>(m_screenHeight);
-    const float margin = static_cast<float>(static_cast<int>(width * MARGIN_UNIT * static_cast<float>(m_margin)));
+    const float margin = static_cast<float>(static_cast<int>(width * MARGIN_UNIT * static_cast<float>(m_margin) * m_size));
     m_left = width * box.min.x + margin;
     m_top = height * box.min.y * -INTERFACE_Y_SCALE - 1.0f;
     m_right = width * box.max.x - margin;
@@ -614,7 +615,7 @@ bool C_TextBox::SelectStyle(int style)
 
 int C_TextBox::FontSize() const
 {
-    return static_cast<int>(static_cast<float>(m_screenHeight) * m_style->size + 0.5f);
+    return static_cast<int>(static_cast<float>(m_screenHeight) * m_size * m_style->size + 0.5f);
 }
 
 int C_TextBox::Advance(int ch, int size)
@@ -709,17 +710,19 @@ int C_TextBox::FlowRun(const S_TextRun &run)
 namespace {
 
 // A flow's measures from the selected style, in pixels: the font size, the column's width, the room
-// in the line (the column's width when it is less), the line's space above and below its base.
+// in the line (the column's width when it is less), the line's space above and below its base. (`panelSize`: C_TextBox's
+// m_size.)
 struct S_FlowMeasures {
     int size, column, room, above, below;
 };
 
-S_FlowMeasures FlowMeasures(const S_TextStyleDesc &style, int screenWidth, int screenHeight, const S_TextLine &line)
+S_FlowMeasures FlowMeasures(const S_TextStyleDesc &style, int screenWidth, int screenHeight, float panelSize,
+                            const S_TextLine &line)
 {
-    const float height = static_cast<float>(screenHeight);
+    const float height = static_cast<float>(screenHeight) * panelSize;
     S_FlowMeasures m;
     m.size = static_cast<int>(height * style.size + 0.5f);
-    m.column = static_cast<int>(static_cast<float>(screenWidth) * style.width + 0.5f);
+    m.column = static_cast<int>(static_cast<float>(screenWidth) * panelSize * style.width + 0.5f);
     m.room = line.remaining;
     if (m.column > 0 && m.column < m.room)
         m.room = m.column;
@@ -734,7 +737,7 @@ int C_TextBox::FlowWords(const S_TextRun &run)
 {
     C_str text = run.text;
     S_TextLine *line = m_lines.back();
-    S_FlowMeasures m = FlowMeasures(*m_style, m_screenWidth, m_screenHeight, *line);
+    S_FlowMeasures m = FlowMeasures(*m_style, m_screenWidth, m_screenHeight, m_size, *line);
     if (!m_style->wraps) {
         // One word, cut to the column.
         AddWord(line, text, run.style, TextWidth(text, FontSize()), m.size, m.above, m.below);
@@ -791,7 +794,7 @@ int C_TextBox::FlowUtf8(const S_TextRun &run)
 {
     C_str text = run.text;
     S_TextLine *line = m_lines.back();
-    S_FlowMeasures m = FlowMeasures(*m_style, m_screenWidth, m_screenHeight, *line);
+    S_FlowMeasures m = FlowMeasures(*m_style, m_screenWidth, m_screenHeight, m_size, *line);
     if (!m_style->wraps) {
         AddWord(line, text, run.style, TextWidth(text, FontSize()), m.size, m.above, m.below);
         S_TextWord *word = line->words.back();
@@ -848,7 +851,7 @@ bool C_TextBox::Layout()
             piece->height = static_cast<int16_t>(FontSize());
             piece->width = static_cast<int16_t>(TextWidth(run.text, FontSize()));
             if (m_style->width != 0.0f) {
-                const float maxWidth = static_cast<float>(m_screenWidth) * m_style->width;
+                const float maxWidth = static_cast<float>(m_screenWidth) * m_size * m_style->width;
                 if (static_cast<float>(piece->width) > maxWidth) {
                     piece->text = Truncate(piece->text, static_cast<float>(piece->height), maxWidth);
                     piece->width = static_cast<int16_t>(TextWidth(piece->text, FontSize()));
@@ -976,7 +979,7 @@ void C_TextBox::AlignLine(S_TextLine *line, bool last, int index)
     if (m_editing && m_selection == index) {
         // The edited line moved left when its caret does not fit. (The caret measured with the
         // style and font selected last, at the line's style's size.)
-        const int caret = Advance('_', static_cast<int>(static_cast<float>(m_screenHeight) * style->size + 0.5f));
+        const int caret = Advance('_', static_cast<int>(static_cast<float>(m_screenHeight) * m_size * style->size + 0.5f));
         const float room = static_cast<float>(line->remaining - caret);
         if (room <= 0.0f) {
             x = room + x;

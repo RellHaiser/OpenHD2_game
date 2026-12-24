@@ -327,6 +327,19 @@ bool HudShape()
 #endif
 }
 
+int HudSize()
+{
+#ifdef HD2_DEDICATED
+    return 100;     // (no picture on the server)
+#else
+    static int size;
+    static unsigned seen;
+    return Cached(size, seen, [] {
+        return HudShape() ? std::clamp(ReadOption("Graphics", "HudSize", 100), 70, 125) : 100;
+    });
+#endif
+}
+
 bool CutsceneFill()
 {
 #ifdef HD2_DEDICATED
