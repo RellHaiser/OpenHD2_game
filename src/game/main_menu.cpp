@@ -18,7 +18,10 @@
 #include "game/controls.h"
 #include "game/cursor.h"
 #include "game/game_app.h"
+#include "game/compat_112.h"
 #include "game/game_texts.h"
+#include "game/host_options.h"
+#include "game/improved_options.h"
 #include "game/mp_game_setup.h"
 #include "game/options_handler.h"
 #include "game/pending.h"
@@ -27,7 +30,11 @@
 #include "game/session_menu.h"
 #include "game/text_style.h"
 #include "ls3d/i3d.h"
+#include "ls3d/igraph.h"
 #include "common/ms_rand.h"
+#if LS3D_PORTABLE && !defined(HD2_DEDICATED)
+#include "common/settings_store.h"
+#endif
 
 int g_gameInfoStyles[GAME_INFO_STYLES] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
 S_ServerStatus *g_gameInfoStatus;
@@ -2293,6 +2300,42 @@ constexpr int VOICE_CODECS = 8;
 // The map list presets' texts (in order, then their label), the list's label.
 constexpr uint32_t TEXT_PRESET_FIRST = 0x4EE8, PRESETS = 5;
 
+// (Port) The host's options: the options list's last rows (their ids by their places), their settings in [Game], their
+// texts. Portable builds with settings.ini only, and not the 1.12-compatible one (HasHostRows).
+struct S_HostRow {
+    uint32_t id;
+    host_options::E_HostOption option;
+    const char *key, *name;
+    int textId;
+    const char *english;
+};
+const S_HostRow HOST_ROWS[] = {
+    {0x24713000, host_options::COMPASS, "Compass", "yn_compass", 24109, "COMPASS"},
+    {0x24714000, host_options::KNIFE_TAKEDOWN, "CoopKnifeTakedown", "yn_knife", 24096, "KNIFE TAKEDOWNS"},
+    {0x24715000, host_options::CARRY_BODIES, "CarryBodies", "yn_bodies", 24098, "CARRY BODIES"},
+    {0x24716000, host_options::DISGUISE, "CoopDisguise", "yn_disguise", 24099, "DISGUISE"}};
+
+bool HasHostRows()
+{
+#if LS3D_PORTABLE && !defined(HD2_DEDICATED) && !HD2_COMPAT_112     // (network games' alone)
+    return settings::HoldsPortSettings();
+#else
+    return false;
+#endif
+}
+
+// A row's choice: written to the settings, and this run's (before the setting, as the console's: the later one counts).
+void ChooseHostOption(const S_HostRow &row, bool on)
+{
+#if LS3D_PORTABLE && !defined(HD2_DEDICATED)
+    if (settings::Store().Set("Game", row.key, settings::TYPE_TEXT, on ? "1" : "0"))
+        improved::Reload();
+    else
+        dbgPrintf("Create server: %s not saved", row.key);
+#endif
+    host_options::Set(row.option, on);
+}
+
 // A map list's scrolling: its scroll bar, its rows, its step, shown or hidden, the lines from the template's
 // place.
 void DescribeMapListScroll(S_ControlDesc *list, uint32_t scroll, uint32_t shown, I3D_frame *lineTemplate)
@@ -2476,11 +2519,12 @@ bool C_MainMenu::DescribeOptionsPanel(S_ScreenDesc *desc, I3D_frame *model)
         AddDescMessage(line, 0, CONTROL_MSG_ADD_CALLBACK, CONTROL_NOTIFY_0B, self, Callback(&OnServerOptionChanged));
     };
     // A yes / no pair.
-    const auto yesNo = [&](const char *name, uint32_t text) {
+    const auto yesNo = [&](const char *name, uint32_t text) -> S_ControlDesc * {
         S_ControlDesc *line = row(CONTROL_CHECK_GROUP, name, yesNoTemplate, text);
         AddDescMessage(line, 0, CONTROL_MSG_FACE_FRONT, 0);
         AddDescMessage(line, 0, CONTROL_MSG_SET_MARGIN, 0);
         AddDescMessage(line, 0, CONTROL_MSG_ADD_CALLBACK, CONTROL_NOTIFY_CHANGED, self, Callback(&OnServerOptionChanged));
+        return line;
     };
     S_ControlDesc *difficulty = row(CONTROL_TITLED_COMBO, "coop difficulty", comboTemplate, 0x4EF2);
     AddDescMessage(difficulty, 0, CONTROL_MSG_SET_HEADER_TEXT_ID, STYLE_VALUE, 0x4EFE);
@@ -2513,6 +2557,11 @@ bool C_MainMenu::DescribeOptionsPanel(S_ScreenDesc *desc, I3D_frame *model)
     AddDescMessage(port, 0, CONTROL_MSG_SET_RANGE, 0x400, 0xFFFA);
     AddDescMessage(port, 0, CONTROL_MSG_SET_MAX_LENGTH, 5);
     AddDescMessage(port, 0, CONTROL_MSG_ADD_CALLBACK, CONTROL_NOTIFY_0B, self, Callback(&OnServerOptionChanged));
+    if (HasHostRows()) {
+        for (const S_HostRow &option : HOST_ROWS)
+            AddDescMessage(yesNo(option.name, 0), 0, CONTROL_MSG_SET_TEXT, STYLE_BUTTON,
+                           PortText(option.textId, option.english));
+    }
     AddDescMessage(list, 0, CONTROL_MSG_REFRESH, 0);
     return true;
 }
@@ -2687,6 +2736,14 @@ void C_MainMenu::ShowServerOptions(int type)
                                               {ROW_CROSSHAIR, rules.allowCrosshair}};
     for (const auto &flag : flags)
         PostTo(flag.first, CONTROL_MSG_SET_CHECKED_QUIET, static_cast<uint32_t>(flag.second));
+    // (Port) The host's options: the compass in every game, the others in co-op. (Not without the rows: the list takes a
+    // message to a row it has not as its own, and would take no input any more.)
+    if (HasHostRows()) {
+        for (const S_HostRow &option : HOST_ROWS) {
+            PostTo(option.id, CONTROL_MSG_SET_CHECKED_QUIET, host_options::GetOwn(option.option));
+            EnableRow(option.id, option.option == host_options::COMPASS || type == GAME_TYPE_COOPERATIVE);
+        }
+    }
     // Inverse damage with friendly fire only; the respawn time with respawning only.
     EnableRow(ROW_INVERSE_DAMAGE, rules.friendlyFire != 0);
     EnableRow(ROW_RESPAWN_TIME, rules.allowRespawn != 0);
@@ -2765,7 +2822,12 @@ bool C_MainMenu::OnServerOptionChanged(void *menu, void *, C_Control *control, u
     case ROW_CROSSHAIR: rules.allowCrosshair = self->GetControlValue(row); break;
     case CREATE_PASSWORD: setup.password = self->GetEditText(CREATE_PASSWORD); break;
     case CREATE_PORT: setup.port = self->GetControlValue(CREATE_PORT); break;
-    default: break;
+    default:
+        for (const S_HostRow &option : HOST_ROWS) {
+            if (option.id == row)
+                ChooseHostOption(option, self->GetControlValue(row) != 0);
+        }
+        break;
     }
     EnableRow(ROW_INVERSE_DAMAGE, rules.friendlyFire != 0);
     EnableRow(ROW_RESPAWN_TIME, rules.allowRespawn != 0);

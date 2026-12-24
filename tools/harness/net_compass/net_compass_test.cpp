@@ -99,6 +99,7 @@ float RandFloat() { return 1.0f; }
 void I3D_frame::UpdateWMatrixProc() {}
 namespace improved {
 bool KnifeTakedown() { return false; }
+bool CoopKnifeTakedown() { return false; }
 bool CarryBodies() { return false; }
 bool CoopDisguise() { return false; }
 bool Compass() { return g_option; }

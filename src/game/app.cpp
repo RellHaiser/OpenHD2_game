@@ -72,11 +72,11 @@ static void LoadStringResource(HINSTANCE module, UINT id, LPSTR buffer, int size
 // indirection tables with this code. They have no effect on the game logic and are
 // not reproduced (game/copy_protection.h).
 
-S_LS3DSetup g_setup = {                            // 0x008aedf8, defaults from 0x006db380
+S_LS3DSetup g_setup = {                            // 0x008aedf8, defaults from 0x006db380 (Port: but waitInactive, 1 there)
     0x0C, 0, 1024, 768, 32, 0,
     0, 0, 0, 0, 1, 0,
     0, 1, 1, 1,
-    0, 0, 0, 1,
+    0, 0, 0, 0,
     1, 4, 0,
 };
 HINSTANCE g_instance;                              // 0x008aedf4
@@ -459,17 +459,15 @@ static bool IsFirstStart()
     return true;
 }
 
-// The first start's settings where the original's defaults are dated: the view widened for a wide screen with the menus
-// kept 4:3 (the Widescreen choice 4:3 MENUS) and the HUD in its own shape, and full screen at the display's own size
-// (the engine's LS3DF_DisplayModes, the desktop's first). Returns what was written, for the log.
+// The first start's settings: full screen at the display's own size (the engine's LS3DF_DisplayModes, the desktop's
+// first), and the Widescreen choice STRETCH MENUS, the default, so that the engine finds a file to read whatever the
+// display (without one it keeps to the original). Returns what was written, for the log.
 static std::string WriteFirstStartSettings()
 {
     std::vector<settings::S_Section> sections = {
         {"Graphics",
-         {{"HorPlus", settings::TYPE_TEXT, "1"},
-          {"MenuBars", settings::TYPE_TEXT, "1"},
-          {"HudShape", settings::TYPE_TEXT, "1"}}}};
-    std::string done = "first start: the view widened, the menus and the HUD 4:3";
+         {{"HorPlus", settings::TYPE_TEXT, "1"}, {"MenuBars", settings::TYPE_TEXT, "0"}}}};
+    std::string done = "first start: the view widened, the menus stretched";
     using T_modes = int (*)(int *, int);
 #if !LS3D_POSIX
     const HMODULE engine = GetModuleHandleA("LS3DF.dll");
@@ -536,6 +534,9 @@ bool InitGame(HINSTANCE instance)                  // 0x006dc390 (DS 0x00725690)
     g_netGame.Init();
     if (!InitGraphics())
         return false;
+    // (Port: every machine of a multiplayer game needs the same. The 1.12-compatible build's have none there.)
+    dbgPrintf("Settings: the simulation fixes are %s%s ([Fixes] Simulation)", improved::SimulationFixes() ? "on" : "off",
+              HD2_COMPAT_112 ? ", single player only" : "");
 #if LS3D_PORTABLE && !defined(HD2_DEDICATED)
     if (!settingsTaken.empty())
         dbgPrintf("Settings: %s", settingsTaken.c_str());

@@ -25,11 +25,11 @@ constexpr int EVERY_GAMES = COMPASS;
 int g_hosts = 0;                    // the options in the last rules read
 int g_set = 0, g_setOn = 0;         // the options the console has set, and those it has set on
 
-// This machine's settings.
+// This machine's settings for the sessions it hosts.
 int Settings()
 {
     int options = 0;
-    if (improved::KnifeTakedown())
+    if (improved::CoopKnifeTakedown())
         options |= KNIFE_TAKEDOWN;
     if (improved::CarryBodies())
         options |= CARRY_BODIES;
@@ -51,7 +51,7 @@ int Own()
 bool IsOn(E_HostOption option)
 {
     if (IsLocalGame())
-        return (Settings() & option) != 0;
+        return option == KNIFE_TAKEDOWN ? improved::KnifeTakedown() : (Settings() & option) != 0;
     if (!IN_NETWORK_GAMES || (!(option & EVERY_GAMES) && !g_gameProfile.IsCooperativeGame()))
         return false;
     return ((IsServer() ? Own() : g_hosts) & option) != 0;
@@ -67,6 +67,11 @@ bool Get(E_HostOption option)
 {
     // (Before a session the console's machine is a server too.)
     return IN_NETWORK_GAMES && ((IsServer() ? Own() : g_hosts) & option) != 0;
+}
+
+bool GetOwn(E_HostOption option)
+{
+    return (Own() & option) != 0;
 }
 
 int WriteRule(int value, bool cooperative)

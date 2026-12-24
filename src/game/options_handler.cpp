@@ -25,7 +25,6 @@
 #include "common/os_files.h"
 #include "common/settings_store.h"
 #include "game/camera_module.h"
-#include "game/compat_112.h"
 #include "game/game_app.h"
 #include "game/human_internal.h"
 #include "game/improved_options.h"
@@ -813,9 +812,6 @@ const S_PortLabel PORT_LABELS[] = {
     {"Game", "Language", 24075, "LANGUAGE"},
     {"Game", "KnifeTakedown", 24096, "KNIFE TAKEDOWNS"},
     {"Game", "TakedownCue", 24097, "TAKEDOWN CUE"},
-    {"Game", "CarryBodies", 24098, "CARRY BODIES IN CO-OP"},
-    {"Game", "CoopDisguise", 24099, "DISGUISE IN CO-OP"},
-    {"Game", "Compass", 24109, "MULTIPLAYER COMPASS"},
     {"Game", "SkipIntro", 24108, "SKIP INTRO MOVIES"},
     {"Graphics", "TrilinearFiltering", 24077, "TRILINEAR FILTERING"},
     {"Graphics", "TrueColorTextures", 24078, "32-BIT IMAGE TEXTURES"},
@@ -1418,8 +1414,7 @@ void C_OptionsHandler::BuildPortPages(S_ScreenDesc *desc, I3D_frame *model, S_Co
                                       I3D_frame *buttonGroup)
 {
     m_rows.clear();
-    settings::S_Value marker;
-    if (settings::LegacyFilesOnly() || !settings::Store().Get(settings::kVersionSection, settings::kVersionKey, marker)) {
+    if (!settings::HoldsPortSettings()) {
         dbgPrintf("Options: no port pages (the settings stay in the old files)");
         return;
     }
@@ -1462,11 +1457,7 @@ void C_OptionsHandler::BuildPageRows(S_ScreenDesc *desc, const S_PortTemplates &
     AddPageRows(desc, 0x800000, "keysscreen", CONTROLS_ROWS, "PC", {"scrollbar", "text_minimal normal maximal"},
                 {"Mouse/SensitivityPercent", "Mouse/FullTurns", "Mouse/ZoomMatched"}, t, false);
     AddPageRows(desc, 0xA00000, "gameoptions", GAME_ROWS, "PO", {"subtitles", "parental lock"},
-                {"Fixes/Simulation", "Game/KnifeTakedown", "Game/TakedownCue",
-#if !HD2_COMPAT_112
-                 "Game/CarryBodies", "Game/CoopDisguise", "Game/Compass",   // (network games' alone)
-#endif
-                 "Game/SkipIntro"}, t, true);
+                {"Fixes/Simulation", "Game/KnifeTakedown", "Game/TakedownCue", "Game/SkipIntro"}, t, true);
 }
 
 void C_OptionsHandler::AddSliderBoxes(S_ScreenDesc *desc, const S_PortTemplates &t)

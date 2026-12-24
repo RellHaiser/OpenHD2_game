@@ -618,13 +618,103 @@ void TestHost()
     g_gameProfile.m_player = nullptr;
 }
 
+// The servers of TestHostDedicated are copies of this program: run as one (-cmd -exec FILE), it writes its name and
+// arguments to started.txt in the working directory and ends.
+const char *g_program;             // this program
+int RunAsServer(int argc, char **argv)
+{
+    std::string name = argv[0];
+    name = name.substr(name.find_last_of("/\\") + 1);
+    if (FILE *f = std::fopen("started.tmp", "wt")) {
+        std::fprintf(f, "%s", name.c_str());
+        for (int i = 1; i < argc; ++i)
+            std::fprintf(f, " %s", argv[i]);
+        std::fclose(f);
+        std::rename("started.tmp", "started.txt");
+    }
+    return 0;
+}
+
+#ifdef _WIN32
+const std::string kProgramEnd = ".exe";
+#else
+const std::string kProgramEnd;
+#endif
+
+bool CopyProgram(const std::string &from, const std::string &to)
+{
+    FILE *in = std::fopen(from.c_str(), "rb"), *out = in ? std::fopen(to.c_str(), "wb") : nullptr;
+    char data[4096];
+    for (size_t n; out && (n = std::fread(data, 1, sizeof data, in)) != 0;)
+        std::fwrite(data, 1, n, out);
+    if (in)
+        std::fclose(in);
+    if (!out)
+        return false;
+    std::fclose(out);
+#ifndef _WIN32
+    chmod(to.c_str(), 0755);
+#endif
+    return true;
+}
+
+// What the server just started wrote (waited for: up to 10 s), and the file removed.
+std::string Started()
+{
+    char text[200] = "";
+    for (int i = 0; i < 200 && !text[0]; ++i) {
+        Sleep(50);
+        if (FILE *f = std::fopen("started.txt", "rt")) {
+            if (!std::fgets(text, sizeof text, f))
+                text[0] = 0;
+            std::fclose(f);
+        }
+    }
+    std::remove("started.txt");
+    return text;
+}
+
+// (A program that just ended may still be held for a moment.)
+void RemoveProgram(const std::string &name)
+{
+    for (int i = 0; i < 100 && std::remove(name.c_str()) != 0; ++i)
+        Sleep(50);
+}
+
+// Which server is started: the port's when it is there, else the one of the original's name.
+void TestDedicatedProgram(C_NetGame &net)
+{
+    const std::string port = "OpenHD2DS" + kProgramEnd, original = "hd2ds_sabresquadron" + kProgramEnd;
+    const std::string arguments = " -cmd -exec XDServer_11001.txt";
+    std::remove("started.txt");
+    for (void *&slot : g_stateVtable)
+        slot = reinterpret_cast<void *>(&FakeSetPendingState);
+    GetGameApp()->m_state = reinterpret_cast<C_GameState *>(&g_stateObject);
+    CHECK(CopyProgram(g_program, original));
+    g_log.clear();
+    CHECK(net.HostDedicated(false) && Logged("pending state 4"));
+    CHECK(Started().find("hd2ds_sabresquadron") == 0);
+    CHECK(CopyProgram(g_program, port));
+    CHECK(net.HostDedicated(false));
+    const std::string both = Started();
+    CHECK(both.find("OpenHD2DS") == 0 && both.size() > arguments.size() &&
+          both.compare(both.size() - arguments.size(), arguments.size(), arguments) == 0);
+    RemoveProgram(original);
+    CHECK(net.HostDedicated(false));
+    CHECK(Started().find("OpenHD2DS") == 0);
+    RemoveProgram(port);
+    g_log.clear();
+    CHECK(!net.HostDedicated(false) && !Logged("pending state 4"));
+    GetGameApp()->m_state = nullptr;
+}
+
 void TestHostDedicated()
 {
     C_NetGame &net = Fresh();
     g_testMp.unknown174 = 1;
     g_testMp.port = 11001;
     g_log.clear();
-    // (No hd2ds_sabresquadron.exe here: false.)
+    // (No server here: false.)
     CHECK(!net.HostDedicated(true) && Logged("firewall 11001 1") && Logged("describe XDServer_11001.txt") &&
           !Logged("pending state 4"));
     g_testMp.unknown174 = 0;
@@ -632,6 +722,7 @@ void TestHostDedicated()
     CHECK(!net.HostDedicated(false) && !Logged("firewall 31567 1") && Logged("describe XDServer_11001.txt"));
     g_testMp.unknown174 = 0;
     CHECK(!net.HostDedicated(true) && Logged("firewall 31567 1"));
+    TestDedicatedProgram(net);
 }
 
 void TestClientObjects()

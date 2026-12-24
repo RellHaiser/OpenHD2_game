@@ -6,6 +6,7 @@
 #include "net/sockets.h"
 #if LS3D_POSIX && !defined(_WIN32)
 #include <spawn.h>
+#include <unistd.h>
 extern char **environ;
 #endif
 
@@ -50,6 +51,44 @@ constexpr long E_PENDING_ = static_cast<HRESULT>(0x8000000AU);
 S_ServerEntry &Entry(uint8_t *storage)
 {
     return *reinterpret_cast<S_ServerEntry *>(storage);
+}
+
+// The dedicated server started on the config `file`, both in the working directory; false: no server there.
+// Fix: the port's server first, OpenHD2DS. The original starts hd2ds_sabresquadron.exe, which here is its own server or
+// none; that name is still taken when the port's is not there.
+bool StartDedicatedServer(char *file)
+{
+    for (const char *name : {"OpenHD2DS", "hd2ds_sabresquadron"}) {
+#if LS3D_POSIX
+#if !defined(_WIN32)   // (a LS3D_FORCE_POSIX check build on Windows: no posix_spawn)
+        char program[32];
+        std::snprintf(program, sizeof program, "./%s", name);
+        char cmd[] = "-cmd", exec[] = "-exec";
+        char *arguments[] = {program, cmd, exec, file, nullptr};
+        pid_t process;
+        // (Asked for first: not every system's posix_spawn says that there is no such program. Not waited for: the game
+        // ends itself once the server is started.)
+        if (access(program, X_OK) == 0 && posix_spawn(&process, program, nullptr, nullptr, arguments, environ) == 0)
+            return true;
+#endif
+#else
+        char program[32], command[256];
+        std::snprintf(program, sizeof program, "%s.exe", name);
+        // (The file's name not quoted, though a port under 10000 gives it a space: exec takes the rest of the line as the
+        // name, quotes too.)
+        std::snprintf(command, sizeof command, "%s -cmd -exec %s", program, file);
+        STARTUPINFOA startup;
+        GetStartupInfoA(&startup);
+        PROCESS_INFORMATION process;
+        if (CreateProcessA(program, command, nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup, &process)) {
+            // (Fix: the handles closed; the original leaked them.)
+            CloseHandle(process.hThread);
+            CloseHandle(process.hProcess);
+            return true;
+        }
+#endif
+    }
+    return false;
 }
 
 // The text set as the last failure's (with its result).
@@ -235,28 +274,8 @@ bool C_NetGame::HostDedicated(bool firewall)
     char file[52];
     std::sprintf(file, "XDServer_%5d.txt", g_gameProfile.m_mpSettings->port);
     g_gameProfile.m_mpSettings->WriteDescription(file);
-#if LS3D_POSIX
-    // The server beside the game (its working directory's), with the same arguments.
-#if !defined(_WIN32)   // (a LS3D_FORCE_POSIX check build on Windows: no posix_spawn)
-    char program[] = "./hd2ds_sabresquadron";
-    char cmd[] = "-cmd", exec[] = "-exec";
-    char *arguments[] = {program, cmd, exec, file, nullptr};
-    pid_t process;
-    if (posix_spawn(&process, program, nullptr, nullptr, arguments, environ) != 0)
+    if (!StartDedicatedServer(file))
         return false;
-#else
-    return false;
-#endif
-#else
-    char command[256];
-    std::sprintf(command, "hd2ds_sabresquadron.exe -cmd -exec %s", file);
-    STARTUPINFOA startup;
-    GetStartupInfoA(&startup);
-    PROCESS_INFORMATION process;
-    if (!CreateProcessA("hd2ds_sabresquadron.exe", command, nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup,
-                        &process))
-        return false;
-#endif
     GetGameApp()->m_state->SetPendingState(4);
     return true;
 }

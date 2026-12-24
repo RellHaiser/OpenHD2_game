@@ -35,6 +35,9 @@ port_test(test_frame_steps)
 # The HUD's shape on screens of every width.
 port_test(test_hud_shape)
 
+# An option that is as another when it is not set.
+port_test(test_improved_options SOURCES game/improved_options.cpp)
+
 # The settings store, the portable builds' (32-bit Windows calls the registry itself).
 if(NOT WIN32 OR CMAKE_SIZEOF_VOID_P EQUAL 8)
   port_test(test_settings_store ARGS .)
