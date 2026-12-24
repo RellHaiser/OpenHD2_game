@@ -78,7 +78,7 @@ void Reload()
 bool SimulationFixes()
 {
     // (Read once, not again after Reload: every machine of a multiplayer game must agree on it.)
-    static const bool on = ReadOption("Fixes", "Simulation", 0) != 0;
+    static const bool on = ReadOption("Fixes", "Simulation", 1) != 0;
     return on;
 }
 
@@ -153,7 +153,7 @@ bool HorPlus()
 #else
     static bool on;
     static unsigned seen;
-    return Cached(on, seen, [] { return ReadOption("Graphics", "HorPlus", 0) != 0; });
+    return Cached(on, seen, [] { return ReadOption("Graphics", "HorPlus", 1) != 0; });
 #endif
 }
 
@@ -251,7 +251,7 @@ bool KnifeTakedown()
 {
     static bool on;
     static unsigned seen;
-    return Cached(on, seen, [] { return ReadOption("Game", "KnifeTakedown", 0) != 0; });
+    return Cached(on, seen, [] { return ReadOption("Game", "KnifeTakedown", 1) != 0; });
 }
 
 bool TakedownCue()
@@ -323,7 +323,7 @@ bool HudShape()
 #else
     static bool on;
     static unsigned seen;
-    return Cached(on, seen, [] { return ReadOption("Graphics", "HudShape", 0) != 0; });
+    return Cached(on, seen, [] { return ReadOption("Graphics", "HudShape", 1) != 0; });
 #endif
 }
 

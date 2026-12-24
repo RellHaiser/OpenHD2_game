@@ -58,7 +58,7 @@ repository builds on it with improvements and new features, most of them optiona
   can go by where the two soldiers stand, in single player too.
 - **Custom campaigns and missions:** a folder or a single file each, with a place of their own in the menu.
 - **Mods without overwriting files:** put an archive in the `Mods` folder, take it out again.
-- **Multiplayer stays open:** plays with the original's clients and servers, and has a dedicated server of its own. The list of Internet
+- **Multiplayer stays open:** plays with the original's clients and servers (with the simulation fixes turned off on your side), and has a dedicated server of its own. The list of Internet
   servers comes from a community master server, in place of GameSpy's, which is gone.
 
 **[All features and settings →](docs/Features.md)**

@@ -39,8 +39,9 @@
 //   LowLatency=1               ; SDL_GPU and OpenGL: one frame in flight, and after each present a wait until the next
 //                              ; frame can be shown without queueing, so the game reads its input as late as it can;
 //                              ; OpenHD2.exe also draws each frame after the update that used its input
-//   MinimizeOnFocusLoss=0      ; SDL_GPU and OpenGL full screen: the window stays on the display when another program
-//                              ; takes the focus (it only stops being on top); 1 or missing: minimised, as Direct3D 8 is
+//   MinimizeOnFocusLoss=1      ; SDL_GPU and OpenGL full screen: the window is minimised when another program takes the
+//                              ; focus, as Direct3D 8's is; 0 or missing: it stays on the display and only stops being
+//                              ; on top
 //   Stretch=1                  ; SDL_GPU and OpenGL full screen: the picture stretched over the whole display; missing:
 //                              ; kept at its shape, with bars at the sides or at the top and bottom
 //   Pillarbox=1                ; SDL_GPU and OpenGL: the game draws at 4:3, as tall as the size it asks for, and the
@@ -129,7 +130,7 @@ struct S_enhancements {
     bool sdlGpuStats;                       // [Render] SDLGPUStats
     char presentMode[16];                   // [Render] PresentMode ("": what the game asks for)
     bool lowLatency;                        // [Render] LowLatency
-    bool minimizeOnFocusLoss;               // [Render] MinimizeOnFocusLoss (missing: true)
+    bool minimizeOnFocusLoss;               // [Render] MinimizeOnFocusLoss
     bool stretch;                           // [Render] Stretch
     int pillarbox;                          // [Render] Pillarbox (1: with bars, 2: stretched)
     int msaa;                               // [Render] MSAA (0: what the game asks for)

@@ -72,8 +72,8 @@ struct S_SettingKey {
 constexpr S_SettingKey kKeys[] = {
     // ---- the game's improvements (game/improved_options.cpp; HD2_Improved.ini before)
     // (Read once, when the game starts: every machine of a multiplayer game must agree on it.)
-    {"Fixes", "Simulation", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_RESTART, BACKEND_ANY, PAGE_GAME, nullptr, NO_FIELD},
-    {"Game", "KnifeTakedown", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_GAME, nullptr, NO_FIELD},
+    {"Fixes", "Simulation", KIND_BOOL, 0, 1, 1, 1, nullptr, APPLY_RESTART, BACKEND_ANY, PAGE_GAME, nullptr, NO_FIELD},
+    {"Game", "KnifeTakedown", KIND_BOOL, 0, 1, 1, 1, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_GAME, nullptr, NO_FIELD},
     {"Game", "TakedownCue", KIND_BOOL, 0, 1, 1, 1, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_GAME, "Game/KnifeTakedown", NO_FIELD},
     {"Game", "CarryBodies", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_GAME, nullptr, NO_FIELD},
     {"Game", "CoopDisguise", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_GAME, nullptr, NO_FIELD},
@@ -85,9 +85,9 @@ constexpr S_SettingKey kKeys[] = {
     {"Graphics", "SeatedShadows", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_NEW, PAGE_GRAPHICS, "Render/SunShadows",
      NO_FIELD},
     // (Shown as one choice on the display page, Widescreen, with MenuBars.)
-    {"Graphics", "HorPlus", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_DISPLAY, nullptr, NO_FIELD},
+    {"Graphics", "HorPlus", KIND_BOOL, 0, 1, 1, 1, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_DISPLAY, nullptr, NO_FIELD},
     {"Graphics", "MenuBars", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_RESTART, BACKEND_ANY, PAGE_DISPLAY, nullptr, NO_FIELD},
-    {"Graphics", "HudShape", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_MISSION, BACKEND_ANY, PAGE_VIEW, nullptr, NO_FIELD},
+    {"Graphics", "HudShape", KIND_BOOL, 0, 1, 1, 1, nullptr, APPLY_MISSION, BACKEND_ANY, PAGE_VIEW, nullptr, NO_FIELD},
     // (Limited to what the screen has room for: hud_shape_size.h, SizeFor. Without HudShape only at 4:3 or narrower, where
     // nothing stretches the HUD: the menu greys the two by the picture's shape, options_handler.cpp.)
     {"Graphics", "HudSize", KIND_NUMBER, 70, 125, 5, 100, nullptr, APPLY_MISSION, BACKEND_ANY, PAGE_VIEW, nullptr, NO_FIELD},
@@ -129,7 +129,7 @@ constexpr S_SettingKey kKeys[] = {
     {"Render", "PresentMode", KIND_TEXT_CHOICE, 0, 0, 0, 0, "|vsync|mailbox|immediate", APPLY_RESTART, BACKEND_NEW, PAGE_DISPLAY,
      nullptr, NO_FIELD},
     {"Render", "LowLatency", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_RESTART, BACKEND_NEW, PAGE_DISPLAY, nullptr, NO_FIELD},
-    {"Render", "MinimizeOnFocusLoss", KIND_BOOL, 0, 1, 1, 1, nullptr, APPLY_RESTART, BACKEND_NEW, PAGE_DISPLAY,
+    {"Render", "MinimizeOnFocusLoss", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_RESTART, BACKEND_NEW, PAGE_DISPLAY,
      "Display/Fullscreen", NO_FIELD},
     {"Render", "Stretch", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_RESTART, BACKEND_NEW, PAGE_DISPLAY, "Display/Fullscreen", NO_FIELD},
     // (Shown on the display page as the Widescreen choices 4:3 WITH BARS, 1, and 4:3 STRETCHED, 2.)
@@ -195,7 +195,7 @@ constexpr S_SettingKey kKeys[] = {
      SETUP_FIELD(vsync, false)},
     {"Display", "TripleBuffer", KIND_BOOL, 0, 1, 1, 1, nullptr, APPLY_RESTART, BACKEND_D3D8, PAGE_ADVANCED, "Display/Fullscreen",
      SETUP_FIELD(tripleBuffer, false)},
-    {"Display", "WaitInactive", KIND_BOOL, 0, 1, 1, 1, nullptr, APPLY_RESTART, BACKEND_ANY, PAGE_DISPLAY, nullptr,
+    {"Display", "WaitInactive", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_RESTART, BACKEND_ANY, PAGE_DISPLAY, nullptr,
      SETUP_FIELD(waitInactive, false)},
     // (I3D driver states 0x11, 0x15, 0x19)
     {"Display", "TrueColorTextures", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_RESTART, BACKEND_ANY, PAGE_ADVANCED, nullptr,
