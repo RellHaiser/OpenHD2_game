@@ -82,12 +82,12 @@ The `bans` capability is not offered.
 `respawntime`, `allowrespawn`, `friendlyfire`, `autoteambalance`, `3rdpersonview`, `spawnprotection`, `inversedamage`,
 `fallingdmg`, `floodprotect`, `allowvehicles`, `coopdifficulty`, `cooplives`, `allowcrosshair`, `spawnonstart`,
 `teamlives`; and `maxping`, `maxfreq`, `maxinactivity`, `dedicated`, `password`, `adminpass`, `voicechat`, `domain`,
-`compass`, and before the session starts `autorestart`, `port`, `sessionname`, `style`, `knifetakedowns`,
+`compass`, `climbvehicles`, and before the session starts `autorestart`, `port`, `sessionname`, `style`, `knifetakedowns`,
 `carrybodies`, `coopdisguise`, `simulationfixes`. Any other name is `-32013`.
 
 - A number may be sent as a JSON number or as a string of digits.
 - `-32014` for a value the console would not keep as given: a rule outside its limits (the console itself changes
-  such a value without a word: `maxclients 99` becomes 32; here it is refused and nothing changes), a switch (`compass`,
+  such a value without a word: `maxclients 99` becomes 32; here it is refused and nothing changes), a switch (`compass`, `climbvehicles`,
   the three co-op ones and `simulationfixes`) that is not 0 or 1, a word `voicechat`
   or `style` does not know, an empty `adminpass`.
 - A `password`, `adminpass` or `sessionname` cannot start with a digit or `-` and cannot hold `"`: the console's

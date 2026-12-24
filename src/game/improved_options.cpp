@@ -293,6 +293,13 @@ bool Compass()
     return Cached(on, seen, [] { return ReadOption("Game", "Compass", 0) != 0; });
 }
 
+bool ClimbVehicles()
+{
+    static bool on;
+    static unsigned seen;
+    return Cached(on, seen, [] { return ReadOption("Game", "ClimbVehicles", 1) != 0; });
+}
+
 bool SkipIntro()
 {
     return ReadOption("Game", "SkipIntro", 0) != 0;

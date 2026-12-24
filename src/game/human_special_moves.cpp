@@ -17,6 +17,7 @@
 #include "game/actor.h"
 #include "game/collision.h"
 #include "game/game.h"
+#include "game/host_options.h"
 #include "game/human.h"
 #include "game/human_anim_tables.h"
 #include "game/human_body.h"
@@ -35,6 +36,8 @@ const float HALF_PI = 1.57079637f;                      // 0x3fc90fdb
 // The collision filters of the body's tests (excluded volume types / flags).
 constexpr uint32_t TEST_TYPES = 0xC8002;
 constexpr uint32_t TEST_FLAGS = 0x230000;
+// What the search for an obstacle's top passes by: 1.12's, which has the vehicles too.
+constexpr uint32_t OBSTACLE_TYPES = 0xCC002 | COLLISION_TYPE_VEHICLE;
 
 // The turn in place animations ("otocP" / "otocL").
 constexpr int ANIM_TURN_RIGHT = 0x2B;
@@ -493,6 +496,12 @@ bool C_HumanSpecialMoves::TryClimbOver(S_HumanAnimState *next)
     const float foot = lowest.y - radius;
     facing.y = 0.0f;
 
+    // (Port) Onto vehicles too, as the game could before a patch took it out: with the host's ClimbVehicles, a player's
+    // own soldier. The AI keeps to 1.12's, for which the missions' ways were made.
+    const uint32_t obstacleTypes = m_owner->IsLocalPlayer() && host_options::IsOn(host_options::CLIMB_VEHICLES)
+                                       ? OBSTACLE_TYPES & ~COLLISION_TYPE_VEHICLE
+                                       : OBSTACLE_TYPES;
+
     // The top of the obstacle: spheres dropped from 2.3 m up, from 0.4 m ahead on in 0.15 m
     // steps.
     bool found = false;
@@ -502,7 +511,7 @@ bool C_HumanSpecialMoves::TryClimbOver(S_HumanAnimState *next)
     int step = 0;
     do {
         S_CollisionVolume *hit =
-            CollisionSphereTest(probe, S_vector(0.0f, -2.3f, 0.0f), radius, &hitPos, &normal, 0xCC202, TEST_FLAGS);
+            CollisionSphereTest(probe, S_vector(0.0f, -2.3f, 0.0f), radius, &hitPos, &normal, obstacleTypes, TEST_FLAGS);
         if (hit) {
             // (Not over a static weapon.)
             if ((hit->flags & 0xC0) && (hit->flags & 0x40)) {
@@ -519,7 +528,8 @@ bool C_HumanSpecialMoves::TryClimbOver(S_HumanAnimState *next)
                 const S_vector beyond(hitPos.x + facing.x * 0.275f, hitPos.y + 0.1f, hitPos.z + facing.z * 0.275f);
                 top = ground;
                 found = true;
-                if (!CollisionRayTest(beyond, S_vector(0.0f, -0.35f - radius, 0.0f), &hitPos, &normal, 0xCC202, TEST_FLAGS))
+                if (!CollisionRayTest(beyond, S_vector(0.0f, -0.35f - radius, 0.0f), &hitPos, &normal, obstacleTypes,
+                                      TEST_FLAGS))
                     movement->m_unknown96C = true;
             }
         }

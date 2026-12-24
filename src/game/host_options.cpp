@@ -16,7 +16,7 @@ constexpr int RULE_MARK = 0x4B00;
 constexpr int RULE_BITS = 0xFF;
 
 // Every network game's; the others are co-op's.
-constexpr int EVERY_GAMES = COMPASS | SIMULATION_FIXES;
+constexpr int EVERY_GAMES = COMPASS | SIMULATION_FIXES | CLIMB_VEHICLES;
 
 int g_hosts = 0;                    // the options in the last rules read
 int g_set = 0, g_setOn = 0;         // the options the console has set, and those it has set on
@@ -35,6 +35,8 @@ int Settings()
         options |= COMPASS;
     if (improved::SimulationFixes())
         options |= SIMULATION_FIXES;
+    if (improved::ClimbVehicles())
+        options |= CLIMB_VEHICLES;
     return options;
 }
 
@@ -50,9 +52,14 @@ bool IsOn(E_HostOption option)
 {
     if (IsLocalGame())
         return option == KNIFE_TAKEDOWN ? improved::KnifeTakedown() : (Settings() & option) != 0;
-    if (!(option & EVERY_GAMES) && !g_gameProfile.IsCooperativeGame())
+    if (!IsEveryGames(option) && !g_gameProfile.IsCooperativeGame())
         return false;
     return ((IsServer() ? Own() : g_hosts) & option) != 0;
+}
+
+bool IsEveryGames(E_HostOption option)
+{
+    return (option & EVERY_GAMES) != 0;
 }
 
 bool SimulationFixes()

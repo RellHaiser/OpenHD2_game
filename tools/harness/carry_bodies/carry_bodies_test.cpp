@@ -166,6 +166,7 @@ bool CarryBodies() { return g_option; }
 bool CoopDisguise() { return false; }
 bool Compass() { return false; }
 bool SimulationFixes() { return false; }
+bool ClimbVehicles() { return false; }
 }
 
 namespace {
