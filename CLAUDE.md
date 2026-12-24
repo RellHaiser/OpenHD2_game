@@ -106,9 +106,10 @@ A new text gets a new key in `mod/Text/<language>/TEXTY_AA_OPENHD2.txt` of [Open
 language's folder there, not in this repository. A line is `<key>    "<text>"`, in the language's Windows code page (Czech 1250, the others 1252).
 
 - **A key must not be one of the original game's.** The game keeps the first text it loads for a key and drops later ones without a word, and its own
-  loose files load before a mod's archive. Check every `.txt` in the original's `Text/<language>` folder. If the original's files are not at hand, ask;
-  do not guess.
-- 24000 to 24999 is the port's range so far. Do not use a key again that `port_texts.h` or the mod has.
+  loose files load before a mod's archive.
+- **Take the next free key from 24000 to 24999:** the original has none there, in any language (checked in December 2026). Free means neither in
+  `port_texts.h`, nor elsewhere in `src/game`, nor in the mod. For a key outside that range, check every `.txt` in all of the original's `Text/<language>`
+  folders: the languages do not have quite the same keys.
 - The code shows a text with `PortText(id, english)`: the loaded text files' first, then `port_texts.h`'s, else `english`.
 - `src/game/port_texts.h` has the port's texts up to now, with their translations. That was an oversight, to be corrected by moving them to the
   mod: add nothing to it.
