@@ -165,6 +165,7 @@ bool CoopKnifeTakedown() { return false; }
 bool CarryBodies() { return g_option; }
 bool CoopDisguise() { return false; }
 bool Compass() { return false; }
+bool SimulationFixes() { return false; }
 }
 
 namespace {

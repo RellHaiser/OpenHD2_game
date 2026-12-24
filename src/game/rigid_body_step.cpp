@@ -2,6 +2,7 @@
 // the box's (StepBox), the turn and move (Integrate), the contact impulse (Collide) and the contact
 // filter (FilterContact). The sums keep the original's order: each place has its own.
 #include "common/crt.h"
+#include "game/host_options.h"
 #include "game/rigid_body.h"
 
 #include <cmath>
@@ -11,7 +12,6 @@
 #include "game/particles.h"
 #include "game/rigid_body_internal.h"
 #include "game/shots.h"
-#include "game/improved_options.h"
 
 namespace {
 
@@ -444,7 +444,7 @@ void C_RigidBody::StepBox(float dt)                     // 0x004cb2b0 (DS 0x004b
         const float mz = p.z - last.z;
         // (Quirk kept: the squared move is compared with the skin. 1.12-improved, B5: with the simulation fixes on,
         // with the skin squared.)
-        const float skinTest = improved::SimulationFixes() ? m_skin * m_skin : m_skin;
+        const float skinTest = host_options::SimulationFixes() ? m_skin * m_skin : m_skin;
         if (!((mz * mz + my * my) + mx * mx > skinTest) && !retest) {
             // Against the planes the points met last: the first (from the last) the point is in.
             for (int k = RIGID_BODY_POINTS; k-- > 0;) {

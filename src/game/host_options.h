@@ -1,11 +1,12 @@
-// (Port) The host's options that count for every player of a network game: co-op's, and the compass in all of them. They
-// go to the clients with the session's rules, in one the original sends and never reads (S_MpGameRules' +0x38, 1 in its
-// games): a mark, and a bit for each option. Original clients and servers still play along. A client whose host is an
-// original one, or has none on, has none.
+// (Port) The host's options that count for every player of a network game: co-op's, and the compass and the simulation
+// fixes in all of them. They go to the clients with the session's rules, in one the original sends and never reads
+// (S_MpGameRules' +0x38, 1 in its games): a mark, and a bit for each option. Original clients and servers still play
+// along. A client whose host is an original one, or has none on, has none.
 //
 // The host's own come from its [Game] settings (game/improved_options.h), which the create server screen sets; a console
 // command of the same meaning
-// ("compass", "knifetakedowns", "carrybodies", "coopdisguise": net/net_console_commands.cpp) goes before the setting.
+// ("compass", "knifetakedowns", "carrybodies", "coopdisguise", "simulationfixes": net/net_console_commands.cpp) goes before
+// the setting. The simulation fixes are not on that screen: [Fixes] Simulation.
 #pragma once
 
 namespace host_options {
@@ -15,11 +16,14 @@ enum E_HostOption {
     CARRY_BODIES = 0x02,        // [Game] CarryBodies (game/carry_bodies.h)
     DISGUISE = 0x04,            // [Game] CoopDisguise (game/coop_disguise.h)
     COMPASS = 0x08,             // [Game] Compass (game/net_compass.h); in every network game
+    SIMULATION_FIXES = 0x10,    // [Fixes] Simulation; in every network game (every machine computes them)
 };
 
 // Whether the option is on in the game that runs: single player's own, on a server its own (the dedicated one's too), on
-// a client the host's. All but the compass: never in the network games other than co-op.
+// a client the host's. All but the compass and the simulation fixes: never in the network games other than co-op.
 bool IsOn(E_HostOption option);
+// IsOn(SIMULATION_FIXES), for the code that asks many times a frame.
+bool SimulationFixes();
 
 // The console's: the option for this machine's sessions, before its setting; single player keeps to the setting.
 void Set(E_HostOption option, bool on);

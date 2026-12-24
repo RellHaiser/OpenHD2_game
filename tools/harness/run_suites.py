@@ -81,6 +81,7 @@ SUITES = [
     T("net.commands", "net/build_commands.bat", TMP + r"\netcommands_test.exe", tree_copy="net/netcommands_test.exe"),
     T("net.game", "net/build_game.bat", TMP + r"\netgame_test.exe", tree_copy="net/netgame_test.exe"),
     T("net.console", "net/build_console.bat", TMP + r"\console_test.exe", tree_copy="net/console_test.exe"),
+    T("net.console_ds", "net/build_console_ds.bat", TMP + r"\console_ds_test.exe", tree_copy="net/console_ds_test.exe"),
     T("net.firewall", "net/build_firewall.bat", TMP + r"\firewall_test.exe", tree_copy="net/firewall_test.exe"),
     T("net.gamespy", "net/build_gamespy.bat", TMP + r"\gamespy_test.exe", tree_copy="net/gamespy_test.exe"),
     # (Forwarded object messages cleared by force, deleted once; net/fwd_test.cpp.)

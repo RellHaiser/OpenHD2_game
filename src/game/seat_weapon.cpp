@@ -9,6 +9,7 @@
 // 0x004c4010 PlayShot, 0x004c6400 StartReload, 0x004c6270 Reload, 0x004c62e0 ShowReload, 0x004c5a30
 // CanTurnTo, 0x004c5f60 CanTiltTo, 0x004c6230 CanAim).
 #include "common/crt.h"
+#include "game/host_options.h"
 #include "game/seat_weapon.h"
 
 #include <algorithm>
@@ -39,7 +40,6 @@
 #include "game/team.h"                                  // g_teamManager
 #include "game/vehicle.h"
 #include "game/world.h"                                 // C_CameraModule
-#include "game/improved_options.h"
 #include "ls3d/i3d.h"
 #include "net/bitstream.h"
 
@@ -1033,7 +1033,7 @@ void C_SeatWeapon::ShowReload(C_ItemContainer *store)   // 0x004c62e0 (DS 0x004a
     // simulation fixes on, no reload starts when the item cannot reload.)
     int ammoUid;
     const bool reloaded = m_item->Reload(m_owner, 0, &ammoUid, m_gunner && m_gunner->GetRole() == HUMAN_ROLE_ENEMY);
-    if (!reloaded && improved::SimulationFixes())
+    if (!reloaded && host_options::SimulationFixes())
         return;
     m_flags |= SEAT_WEAPON_RELOADING;
     const int time = static_cast<C_WeaponComp *>(m_item->GetDef()->GetComponent())->GetReloadTimeMs();
