@@ -5,8 +5,9 @@
 // is a 4:3 band in the middle, as tall as the screen, and x goes on past it to the screen's edges (Left .. Right). The
 // panels at the sides move out to the edges (Side), what covers the screen is widened (Widen).
 //
-// The panels' size (HudSize): each scaled about its own corner of the screen (SetPanelSize), its texts by as much
-// (SizeOf). What aims or covers the screen is not: the crosshair, the scopes, the maps, the pages, the command map.
+// The panels' size (HudSize, while nothing stretches them: with HudShape, or on a 4:3 or narrower screen): each scaled
+// about its own corner of the screen (SetPanelSize), its texts by as much (SizeOf). What aims or covers the screen is not:
+// the crosshair, the scopes, the maps, the pages, the command map.
 //
 // Taken once for each interface (C_Interface::Init .. Done), so its frames, texts and cursor always agree. Off, at 4:3 and
 // on a narrower screen: Side 0, Widen 1 and the band the whole screen, everything as in the original.
@@ -45,10 +46,12 @@ inline void End()
 inline void Begin(const I3D_scene *scene, int screenWidth, int screenHeight)
 {
     End();
-    if (!improved::HudShape())
+    const S_Shape shape = ShapeOf(screenWidth, screenHeight);
+    // (A wide screen and HudShape off: all as in the original, the size too.)
+    if (shape.width != 0 && !improved::HudShape())
         return;
-    detail::g_shape = ShapeOf(screenWidth, screenHeight);
-    if (detail::g_shape.width != 0)
+    detail::g_shape = shape;
+    if (shape.width != 0)
         detail::g_scene = scene;
     detail::g_size = SizeFor(improved::HudSize(), detail::g_shape.widen, screenHeight);
 }

@@ -334,9 +334,7 @@ int HudSize()
 #else
     static int size;
     static unsigned seen;
-    return Cached(size, seen, [] {
-        return HudShape() ? std::clamp(ReadOption("Graphics", "HudSize", 100), 70, 125) : 100;
-    });
+    return Cached(size, seen, [] { return std::clamp(ReadOption("Graphics", "HudSize", 100), 70, 125); });
 #endif
 }
 

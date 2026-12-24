@@ -8,6 +8,7 @@
 #include "game/cursor.h"
 #include "game/game.h"
 #include "game/game_texts.h"
+#include "game/hud_shape_size.h"
 #include "game/items_module.h"
 #include "game/key_bindings.h"
 #include "game/menu_state.h"
@@ -770,7 +771,7 @@ const S_PortLabel PORT_LABELS[] = {
     {"Graphics", "WeaponFieldOfView", 24003, "WEAPON FOV"},
     {"Graphics", "OriginalSightsFov", 24004, "ORIGINAL SIGHTS ZOOM"},
     {"Graphics", "SightsTilt", 24091, "AIMED WEAPON TILT"},
-    {"Graphics", "HudShape", 24111, "HUD KEEPS ITS SHAPE"},
+    {"Graphics", "HudShape", 24111, "UNSTRETCHED HUD"},
     {"Graphics", "HudSize", 24112, "HUD SIZE %"},
     {"Graphics", "CutsceneFill", 24005, "CUTSCENES FILL THE SCREEN"},
     {"Graphics", "VehicleLighting", 24020, "VEHICLE LIGHTING"},
@@ -2034,23 +2035,18 @@ bool C_OptionsHandler::MonitorChanged() const
                        [](const S_PortRow &row) { return row.key == &MONITOR_KEY && row.value != row.stored; });
 }
 
-bool C_OptionsHandler::PictureFillsDisplay() const
+bool C_OptionsHandler::ChosenSize(long long &w, long long &h) const
 {
-    // (Another display: its desktop's size is written.)
-    if (MonitorChanged())
-        return true;
-    const settings_keys::S_SettingKey *adapter = settings_keys::Find("Display", "Adapter");
     const settings_keys::S_SettingKey *width = settings_keys::Find("Display", "Width");
     const settings_keys::S_SettingKey *height = settings_keys::Find("Display", "Height");
-    using T_modesOf = int (*)(int, int *, int);
-    const auto modesOf = reinterpret_cast<T_modesOf>(EngineExport("LS3DF_DisplayModesOf"));
-    int display[2] = {};
-    if (!adapter || !width || !height || !modesOf || modesOf(static_cast<int>(StoredValue(*adapter)), display, 1) < 1)
+    if (!width || !height)
         return false;
-    // (Not RowValue: the MONITOR row has these keys too, with its desktop's size.)
-    long long w = StoredValue(*width), h = StoredValue(*height);
+    // (Not RowValue: the MONITOR and the RESOLUTION row both have these keys.)
+    const settings_keys::S_SettingKey *const chosen = MonitorChanged() ? &MONITOR_KEY : &RESOLUTION_KEY;
+    w = StoredValue(*width);
+    h = StoredValue(*height);
     for (const S_PortRow &row : m_rows) {
-        if (row.key != &RESOLUTION_KEY || row.value < 0 || static_cast<size_t>(row.value) >= row.choices.size())
+        if (row.key != chosen || row.value < 0 || static_cast<size_t>(row.value) >= row.choices.size())
             continue;
         for (const S_PortWrite &write : row.choices[static_cast<size_t>(row.value)].writes) {
             if (write.key == width)
@@ -2059,7 +2055,31 @@ bool C_OptionsHandler::PictureFillsDisplay() const
                 h = std::atol(write.value.c_str());
         }
     }
-    if (w <= 0 || h <= 0)
+    return w > 0 && h > 0;
+}
+
+bool C_OptionsHandler::PictureIsNarrow() const
+{
+    const settings_keys::S_SettingKey *bars = settings_keys::Find("Render", "Pillarbox");
+    if (bars && (bars->backends & m_backend) != 0 && RowValue(*bars) != 0)
+        return true;
+    long long w, h;
+    return ChosenSize(w, h) && hud_shape::ShapeOf(static_cast<int>(w), static_cast<int>(h)).width == 0;
+}
+
+bool C_OptionsHandler::PictureFillsDisplay() const
+{
+    // (Another display: its desktop's size is written.)
+    if (MonitorChanged())
+        return true;
+    const settings_keys::S_SettingKey *adapter = settings_keys::Find("Display", "Adapter");
+    using T_modesOf = int (*)(int, int *, int);
+    const auto modesOf = reinterpret_cast<T_modesOf>(EngineExport("LS3DF_DisplayModesOf"));
+    int display[2] = {};
+    if (!adapter || !modesOf || modesOf(static_cast<int>(StoredValue(*adapter)), display, 1) < 1)
+        return false;
+    long long w, h;
+    if (!ChosenSize(w, h))
         return false;
     // The picture as the engine fits it (gfx/fixed PictureRectangle: in whole pixels, rounded): the bars together at
     // most a pixel wide, so 1366 x 768 counts as the shape of 1920 x 1080 and of 3840 x 2160.
@@ -2078,13 +2098,16 @@ void C_OptionsHandler::RefreshPortRows()
     const bool fullScreen = (GetIGraph()->GetInfo()->flags & IGRAPH_FULLSCREEN) != 0;
     const long level = valueOf(&LEVEL_KEY);
     const bool monitorChanged = MonitorChanged();
+    const settings_keys::S_SettingKey *hudShape = settings_keys::Find(VIEW_SECTION, "HudShape");
+    const settings_keys::S_SettingKey *hudSize = settings_keys::Find(VIEW_SECTION, "HudSize");
+    const bool narrow = PictureIsNarrow();
     std::vector<uint32_t> lists;
     for (S_PortRow &row : m_rows) {
         const settings_keys::S_SettingKey &key = *row.key;
         // Inactive: a back end's option on another, an option whose parent is off, the sights' angles at 80 degrees,
         // the stretch with the picture drawn at 4:3 (that choice says how it is shown) or with nothing to stretch (the
-        // size has the display's shape); the gamma in a window, a detail switch but at the custom level (the
-        // morphing's in a game).
+        // size has the display's shape), the HUD's shape in a 4:3 or narrower picture, its size while it is stretched;
+        // the gamma in a window, a detail switch but at the custom level (the morphing's in a game).
         bool active = (key.backends & m_backend) != 0;
         if (const settings_keys::S_SettingKey *parent = KeyByPath(key.parent))
             active = active && valueOf(parent) != 0;
@@ -2092,6 +2115,10 @@ void C_OptionsHandler::RefreshPortRows()
             active = active && valueOf(fov) != ORIGINAL_FOV;
         if (bars && std::strcmp(key.section, "Render") == 0 && std::strcmp(key.name, "Stretch") == 0)
             active = active && valueOf(bars) == 0 && !PictureFillsDisplay();
+        if (&key == hudShape)
+            active = active && !narrow;
+        if (hudShape && &key == hudSize)
+            active = active && (narrow || valueOf(hudShape) != 0);
         if (&key == &RESOLUTION_KEY)
             active = active && !monitorChanged;
         if (row.profile == PROFILE_GAMMA)
