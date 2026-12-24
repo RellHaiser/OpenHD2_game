@@ -2300,7 +2300,7 @@ constexpr int VOICE_CODECS = 8;
 constexpr uint32_t TEXT_PRESET_FIRST = 0x4EE8, PRESETS = 5;
 
 // (Port) The host's options: the options list's last rows (their ids by their places), their settings in [Game], their
-// texts. Portable builds with settings.ini only; not there, the messages to them reach nothing.
+// texts. Portable builds with settings.ini only (HasHostRows).
 struct S_HostRow {
     uint32_t id;
     host_options::E_HostOption option;
@@ -2735,10 +2735,13 @@ void C_MainMenu::ShowServerOptions(int type)
                                               {ROW_CROSSHAIR, rules.allowCrosshair}};
     for (const auto &flag : flags)
         PostTo(flag.first, CONTROL_MSG_SET_CHECKED_QUIET, static_cast<uint32_t>(flag.second));
-    // (Port) The host's options: the compass in every game, the others in co-op.
-    for (const S_HostRow &option : HOST_ROWS) {
-        PostTo(option.id, CONTROL_MSG_SET_CHECKED_QUIET, host_options::GetOwn(option.option));
-        EnableRow(option.id, option.option == host_options::COMPASS || type == GAME_TYPE_COOPERATIVE);
+    // (Port) The host's options: the compass in every game, the others in co-op. (Not without the rows: the list takes a
+    // message to a row it has not as its own, and would take no input any more.)
+    if (HasHostRows()) {
+        for (const S_HostRow &option : HOST_ROWS) {
+            PostTo(option.id, CONTROL_MSG_SET_CHECKED_QUIET, host_options::GetOwn(option.option));
+            EnableRow(option.id, option.option == host_options::COMPASS || type == GAME_TYPE_COOPERATIVE);
+        }
     }
     // Inverse damage with friendly fire only; the respawn time with respawning only.
     EnableRow(ROW_INVERSE_DAMAGE, rules.friendlyFire != 0);
