@@ -109,6 +109,7 @@ SUITES = [
     T("compat_112", "compat_112/build.bat", TMP + r"\compat_112\compat_112_test.exe"),
     T("compat_112.game", "compat_112/build_game.bat", TMP + r"\compat_112_game\compat_112_game_test.exe"),
     T("compat_112.console", "compat_112/build_console.bat", TMP + r"\compat_112_console_test.exe"),
+    T("climb_vehicles", "climb_vehicles/build.bat", TMP + r"\climb_vehicles_test.exe"),
     T("net_compass", "net_compass/build.bat", TMP + r"\net_compass_test.exe"),
     T("physics", "physics/build.bat", TMP + r"\physics_test.exe", needs=("mingw",)),
     T("prisoners", "prisoners/build.bat", TMP + r"\prisoners_test.exe"),

@@ -2313,7 +2313,8 @@ const S_HostRow HOST_ROWS[] = {
     {0x24713000, host_options::COMPASS, "Compass", "yn_compass", 24109, "COMPASS"},
     {0x24714000, host_options::KNIFE_TAKEDOWN, "CoopKnifeTakedown", "yn_knife", 24096, "KNIFE TAKEDOWNS"},
     {0x24715000, host_options::CARRY_BODIES, "CarryBodies", "yn_bodies", 24098, "CARRY BODIES"},
-    {0x24716000, host_options::DISGUISE, "CoopDisguise", "yn_disguise", 24099, "DISGUISE"}};
+    {0x24716000, host_options::DISGUISE, "CoopDisguise", "yn_disguise", 24099, "DISGUISE"},
+    {0x24717000, host_options::CLIMB_VEHICLES, "ClimbVehicles", "yn_climb", 24113, "CLIMB VEHICLES"}};
 
 bool HasHostRows()
 {
@@ -2736,12 +2737,12 @@ void C_MainMenu::ShowServerOptions(int type)
                                               {ROW_CROSSHAIR, rules.allowCrosshair}};
     for (const auto &flag : flags)
         PostTo(flag.first, CONTROL_MSG_SET_CHECKED_QUIET, static_cast<uint32_t>(flag.second));
-    // (Port) The host's options: the compass in every game, the others in co-op. (Not without the rows: the list takes a
-    // message to a row it has not as its own, and would take no input any more.)
+    // (Port) The host's options: the compass and climbing onto vehicles in every game, the others in co-op. (Not without
+    // the rows: the list takes a message to a row it has not as its own, and would take no input any more.)
     if (HasHostRows()) {
         for (const S_HostRow &option : HOST_ROWS) {
             PostTo(option.id, CONTROL_MSG_SET_CHECKED_QUIET, host_options::GetOwn(option.option));
-            EnableRow(option.id, option.option == host_options::COMPASS || type == GAME_TYPE_COOPERATIVE);
+            EnableRow(option.id, host_options::IsEveryGames(option.option) || type == GAME_TYPE_COOPERATIVE);
         }
     }
     // Inverse damage with friendly fire only; the respawn time with respawning only.

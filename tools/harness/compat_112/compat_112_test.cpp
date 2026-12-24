@@ -1,5 +1,6 @@
 // The 1.12-compatible build (game/compat_112.h): with every option on in the settings, single player has them and a network
-// game has none and says so to nobody. The options are read from a real HD2_Improved.ini, as the dedicated server's.
+// game has none, but for climbing onto vehicles by the player's own setting, and says so to nobody. The options are
+// read from a real HD2_Improved.ini, as the dedicated server's.
 // MinGW; build.bat; run compat_112_test.exe ("compat_112: N checks, 0 failures").
 #include <cstdint>
 #include <cstdio>
@@ -31,21 +32,21 @@ constexpr uint32_t NETWORK_ROLES[] = {GAME_ROLE_SERVER, GAME_ROLE_CLIENT, GAME_R
 constexpr host_options::E_HostOption OPTIONS[] = {host_options::KNIFE_TAKEDOWN, host_options::CARRY_BODIES,
                                                   host_options::DISGUISE, host_options::COMPASS};
 
-bool WriteSettings(const std::string &program)
+bool WriteSettings(const std::string &program, bool climb = true)
 {
     const std::string path = program.substr(0, program.find_last_of("\\/") + 1) + "HD2_Improved.ini";
     std::FILE *file = std::fopen(path.c_str(), "w");
     if (!file)
         return false;
-    std::fputs("[Fixes]\nSimulation=1\n[Game]\nKnifeTakedown=1\nCoopKnifeTakedown=1\nCarryBodies=1\nCoopDisguise=1\nCompass=1\n"
-               "[Graphics]\nFrameLimit=144\n", file);
+    std::fprintf(file, "[Fixes]\nSimulation=1\n[Game]\nKnifeTakedown=1\nCoopKnifeTakedown=1\nCarryBodies=1\nCoopDisguise=1\nCompass=1\n"
+               "ClimbVehicles=%d\n[Graphics]\nFrameLimit=144\n", climb);
     return std::fclose(file) == 0;
 }
 
 void TestSettings()
 {
     CHECK(improved::KnifeTakedown() && improved::CoopKnifeTakedown() && improved::CarryBodies() && improved::CoopDisguise() &&
-          improved::Compass());
+          improved::Compass() && improved::ClimbVehicles());
 }
 
 // Asked in a network game first: the option is read once, the game's kind each time.
@@ -107,6 +108,28 @@ void TestHostOptions()
     }
 }
 
+// Climbing onto vehicles: the player's own setting in every game, whatever a host's mark says; nothing is sent.
+void TestClimbVehicles(const std::string &program)
+{
+    for (const bool on : {true, false, true}) {
+        CHECK(WriteSettings(program, on));
+        improved::Reload();
+        g_gameRole = GAME_ROLE_LOCAL;
+        CHECK(host_options::IsOn(host_options::CLIMB_VEHICLES) == on);
+        for (const bool cooperative : {false, true}) {
+            g_cooperative = cooperative;
+            for (const uint32_t role : NETWORK_ROLES) {
+                g_gameRole = role;
+                for (const int rule : {1, 0x4B00, 0x4B20, 0x4BFF}) {
+                    CHECK(host_options::ReadRule(rule) == 1);
+                    CHECK(host_options::IsOn(host_options::CLIMB_VEHICLES) == on);
+                }
+                CHECK(host_options::WriteRule(1, cooperative) == 1);
+            }
+        }
+    }
+}
+
 }  // namespace
 
 bool C_GameProfile::IsCooperativeGame() const { return g_cooperative; }
@@ -119,6 +142,7 @@ int main(int, char **argv)
     TestSimulation();
     TestFrameLimit();
     TestHostOptions();
+    TestClimbVehicles(argv[0]);
     std::printf("compat_112: %d checks, %d failures\n", checks, failures);
     return failures != 0;
 }

@@ -80,13 +80,14 @@ enum E_Keyword : int {
     KEY_VR12 = 0x39,
     KEY_NONE = 0x40,
 #if !HD2_COMPAT_112
-    KEY_COMPASS = 0x42,                         // (Port) .. 0x45: the host's options (game/host_options.h)
+    KEY_COMPASS = 0x42,                         // (Port) .. 0x46: the host's options (game/host_options.h)
     KEY_KNIFE_TAKEDOWNS = 0x43,
     KEY_CARRY_BODIES = 0x44,
     KEY_COOP_DISGUISE = 0x45,
+    KEY_CLIMB_VEHICLES = 0x46,
 #endif
 #ifdef HD2_DEDICATED
-    KEY_RPC_TOKEN = HD2_COMPAT_112 ? 0x42 : 0x46,   // (the port's: the management protocol's token, net/rpc_game.h)
+    KEY_RPC_TOKEN = HD2_COMPAT_112 ? 0x42 : 0x47,   // (the port's: the management protocol's token, net/rpc_game.h)
 #endif
 };
 
@@ -111,7 +112,7 @@ const char *const KEYWORDS[] = {
     "svcmd", "maxping", "maxfreq", "asay", "maxinactivity", "listobjectives", "vr12", "sc03", "sc06", "truespeech",
     "gsm", "adpcm", "pcm", "none", "dumpentity",
 #if !HD2_COMPAT_112
-    "compass", "knifetakedowns", "carrybodies", "coopdisguise",
+    "compass", "knifetakedowns", "carrybodies", "coopdisguise", "climbvehicles",
 #endif
 #ifdef HD2_DEDICATED
     "rpctoken",
@@ -122,7 +123,7 @@ constexpr int KEYWORD_COUNT = sizeof KEYWORDS / sizeof KEYWORDS[0];
 static_assert(KEYWORD_COUNT == KEY_RPC_TOKEN + 1, "rpctoken is the table's last keyword");
 #endif
 #if !HD2_COMPAT_112
-static_assert(KEY_NONE == 0x40 && KEY_COOP_DISGUISE == 0x45, "the port's keywords follow the original's 0x42");
+static_assert(KEY_NONE == 0x40 && KEY_CLIMB_VEHICLES == 0x46, "the port's keywords follow the original's 0x42");
 #endif
 constexpr int EMPTY_KEYWORD = 14;                       // (its id 0)
 
@@ -208,6 +209,7 @@ host_options::E_HostOption HostOption(int keyword)
     case KEY_KNIFE_TAKEDOWNS: return host_options::KNIFE_TAKEDOWN;
     case KEY_CARRY_BODIES: return host_options::CARRY_BODIES;
     case KEY_COOP_DISGUISE: return host_options::DISGUISE;
+    case KEY_CLIMB_VEHICLES: return host_options::CLIMB_VEHICLES;
     default: return host_options::COMPASS;
     }
 }
@@ -672,12 +674,13 @@ bool C_CommandProcessor::Execute(const char *command)
         case KEY_COMPASS:
         case KEY_KNIFE_TAKEDOWNS:
         case KEY_CARRY_BODIES:
-        case KEY_COOP_DISGUISE: {
-            // (Port) A host's: the compass at any time, the others only before a session. Else what the game has is shown,
-            // a value or not.
+        case KEY_COOP_DISGUISE:
+        case KEY_CLIMB_VEHICLES: {
+            // (Port) A host's: the compass and climbing at any time, the others only before a session. Else what
+            // the game has is shown, a value or not.
             const host_options::E_HostOption option = HostOption(keyword);
             if (ReadConsoleToken(&command, word, &value, nullptr) == TOKEN_NUMBER && server &&
-                (local || keyword == KEY_COMPASS)) {
+                (local || keyword == KEY_COMPASS || keyword == KEY_CLIMB_VEHICLES)) {
                 host_options::Set(option, value != 0);
                 GetGameApp()->SendGameMessage(0x12, 0, 0, 0, false);
             } else {

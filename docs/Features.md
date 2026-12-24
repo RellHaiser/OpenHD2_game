@@ -153,6 +153,7 @@ This build is made to play with original servers and clients, so what they could
 | Carry bodies in co-op | `[Game] CarryBodies` | Dead enemies can be picked up, carried and put down in co-op too. Not in this build |
 | Uniforms and disguise in co-op | `[Game] CoopDisguise` | Uniforms can be swapped with a tied enemy and disguise the player in co-op too, on maps that do not lock the enemies' uniforms. Not in this build |
 | Multiplayer compass | `[Game] Compass` | A soldier who carries the compass sees it in multiplayer too. Not in this build |
+| Climb onto vehicles | `[Game] ClimbVehicles` | On by default. A player's soldier can climb onto vehicles, as in the game's first version. In this build your own setting counts in every game, also on original servers |
 | Skip intro movies | `[Game] SkipIntro` | The game starts in the main menu, without the logos and the intro. The intro can still be watched from the menu's FILMS |
 | Simulation fixes | `[Fixes] Simulation` | On by default. Fixes to AI, vehicles, physics and timing ([list](HD2_1.12_Improved_Fixes.md#the-simulation-fixes)). Single player only in this build |
 | Language | `[Game] Language` | The language of the texts, of those installed |

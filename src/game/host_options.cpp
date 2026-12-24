@@ -20,7 +20,7 @@ constexpr int RULE_BITS = 0xFF;
 constexpr bool IN_NETWORK_GAMES = !HD2_COMPAT_112;
 
 // Every network game's; the others are co-op's.
-constexpr int EVERY_GAMES = COMPASS;
+constexpr int EVERY_GAMES = COMPASS | CLIMB_VEHICLES;
 
 int g_hosts = 0;                    // the options in the last rules read
 int g_set = 0, g_setOn = 0;         // the options the console has set, and those it has set on
@@ -37,6 +37,8 @@ int Settings()
         options |= DISGUISE;
     if (improved::Compass())
         options |= COMPASS;
+    if (improved::ClimbVehicles())
+        options |= CLIMB_VEHICLES;
     return options;
 }
 
@@ -52,9 +54,18 @@ bool IsOn(E_HostOption option)
 {
     if (IsLocalGame())
         return option == KNIFE_TAKEDOWN ? improved::KnifeTakedown() : (Settings() & option) != 0;
-    if (!IN_NETWORK_GAMES || (!(option & EVERY_GAMES) && !g_gameProfile.IsCooperativeGame()))
+    // (Without the host's options climbing is each player's own: his machine alone decides about a climb, and an original
+    // one plays it as any other.)
+    if (!IN_NETWORK_GAMES)
+        return option == CLIMB_VEHICLES && improved::ClimbVehicles();
+    if (!IsEveryGames(option) && !g_gameProfile.IsCooperativeGame())
         return false;
     return ((IsServer() ? Own() : g_hosts) & option) != 0;
+}
+
+bool IsEveryGames(E_HostOption option)
+{
+    return (option & EVERY_GAMES) != 0;
 }
 
 void Set(E_HostOption option, bool on)
