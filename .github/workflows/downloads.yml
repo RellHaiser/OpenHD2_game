@@ -6,7 +6,7 @@ name: Downloads
 
 on:
   release:
-    types: [published, released, edited, unpublished, deleted]
+    types: [published, edited, unpublished, deleted]
   workflow_dispatch:
 
 permissions:
@@ -38,4 +38,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "README: the newest releases' downloads" README.md
+          git pull --rebase --quiet origin main        # (something else pushed since the checkout)
           git push

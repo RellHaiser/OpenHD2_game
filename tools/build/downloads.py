@@ -36,8 +36,8 @@ def newest(releases, compat):
 
 
 def cell(release, end):
-    """A package's link with its size; `end` None: there is none for this system."""
-    text = "soon" if end and not release else "–"
+    """A package's link with its size; `end` None: there is never one for this system."""
+    text = "–" if not end else "not built" if release else "soon"
     if end and release:
         for a in release["assets"]:
             if a["name"].endswith(end):
