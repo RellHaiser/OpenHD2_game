@@ -47,7 +47,7 @@ inline void Begin(const I3D_scene *scene, int screenWidth, int screenHeight)
 {
     End();
     const S_Shape shape = ShapeOf(screenWidth, screenHeight);
-    // (Stretched: at the original's size.)
+    // (A wide screen and HudShape off: all as in the original, the size too.)
     if (shape.width != 0 && !improved::HudShape())
         return;
     detail::g_shape = shape;
