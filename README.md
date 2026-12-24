@@ -73,17 +73,16 @@ repository builds on it with improvements and new features, most of them optiona
 ### Downloads
 
 The packages of both builds are in [the table on `main`](https://github.com/RellHaiser/OpenHD2_game#downloads): this one is under
-**1.12-compatible**. It has no release yet, and the [builds of `main`](https://github.com/RellHaiser/OpenHD2_game/actions/workflows/build.yml?query=branch%3Amain)
-are the full remaster.
+**1.12-compatible**, the full remaster under **OpenHD2**.
 
 ### Steps
 
 1. **Copy the game's folder** and work in the copy. The original's programs cannot use
    OpenHD2's files.
-2. **[Build](#building) this branch,** as long as it has no release ([Downloads](#downloads)).
-3. **Put what you built** into the copied folder with `cmake --install`, as [shown there](#building). It replaces files of the
-   same name. A release's package: extract all of it there instead.
-4. **Run** `OpenHD2.exe`, or `./OpenHD2` on Linux and macOS. On a Mac, [allow the files](#macos) of a package first.
+2. **Download the 1.12-compatible build** for your system from [the table on `main`](https://github.com/RellHaiser/OpenHD2_game#downloads),
+   or [build this branch](#building).
+3. **Extract all of it** into the copied folder, and replace the files that are there.
+4. **Run** `OpenHD2.exe`, or `./OpenHD2` on Linux and macOS. On a Mac, [allow the files](#macos) first.
 
 <details>
 <summary><b>Tips and troubleshooting</b></summary>
