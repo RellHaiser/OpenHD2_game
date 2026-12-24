@@ -16,6 +16,7 @@
 #include "game/campaign.h"
 #include "game/game.h"
 #include "game/game_internal.h"
+#include "game/hud_shape.h"
 #include "game/human.h"
 #include "game/items.h"
 #include "game/items_module.h"
@@ -748,7 +749,6 @@ void C_MapScreen::UpdateTeams(int /*timeDelta*/)
     // The chat lines' rectangle from the marker (top left, bottom right; the interface's units).
     static const float CHAT_TOP_LEFT[2] = {0.01f, -0.01f};
     static const float CHAT_BOTTOM_RIGHT[2] = {0.4f, 0.01f};
-    const int width = GetIGraph()->ScrnX();
     const int height = GetIGraph()->ScrnY();
     C_Human *active = PlayerTeam()->GetActivePlayer();
     // (The VIP has his own marker.)
@@ -791,11 +791,10 @@ void C_MapScreen::UpdateTeams(int /*timeDelta*/)
             const float y1 = CHAT_BOTTOM_RIGHT[1] + at.y;
             const float y0 = CHAT_TOP_LEFT[1] + marker.visual->GetWorldPos().y;
             const float x0 = CHAT_TOP_LEFT[0] + marker.visual->GetWorldPos().x;
-            const float w = static_cast<float>(width);
             float rect[7];
-            rect[0] = x0 * w;
+            rect[0] = hud_shape::ToPixels(x0);
             rect[1] = y0 * static_cast<float>(height) * -1.33333337f;
-            rect[2] = x1 * w;
+            rect[2] = hud_shape::ToPixels(x1);
             rect[3] = y1 * static_cast<float>(height) * -1.33333337f;
             rect[4] = rect[2] - rect[0];
             rect[5] = rect[1] - rect[3];

@@ -4,6 +4,7 @@
 #include "game/interface.h"
 
 #include <cstdio>
+#include <cstring>
 #include <vector>
 
 #include "common/win_shim.h"
@@ -17,6 +18,7 @@
 #include "game/game.h"
 #include "game/game_internal.h"
 #include "game/human.h"
+#include "game/hud_shape.h"
 #include "game/human_controller.h"
 #include "game/improved_options.h"
 #include "game/item_defs.h"
@@ -126,7 +128,66 @@ C_Team *PlayerTeam()
 
 void PlaceExplosiveTimer(C_ExplosiveTimer &timer, const float *pos)
 {
-    timer.SetPos(pos);
+    // (HudShape: at the screen's right.)
+    const float place[3] = {pos[0] + hud_shape::Side(), pos[1], pos[2]};
+    timer.SetPos(place);
+}
+
+// The lower panel at one of its heights (HudShape: at the screen's left).
+void PlaceDownPanel(I3D_frame *panel, float y)
+{
+    panel->SetPos(S_vector(DOWN_PANEL_X - hud_shape::Side(), y, 0.0f));
+}
+
+// (HudShape) The model's parts from their 4:3 places to the wider screen's edges, what covers the screen as wide as it.
+// Before the panels take their places from them.
+void WidenHud(I3D_scene *scene)
+{
+    if (!hud_shape::IsOn())
+        return;
+    const float side = hud_shape::Side();
+    const float widen = hud_shape::Widen();
+    const auto move = [scene](const char *name, float x) {
+        if (I3D_frame *frame = scene->FindFrame(name, FRAME_MASK_ANY)) {
+            const S_vector pos = frame->GetPos();
+            frame->SetPosInline(S_vector(pos.x + x, pos.y, pos.z));
+            frame->Update();
+        }
+    };
+    // The left: the compass, the objectives' icons, the messages, the lower panel (the squad, the orders, the
+    // speedometer).
+    for (const char *name : {"kompas", "mpobjectives", "Text", "down_panel"})
+        move(name, -side);
+    // The right: of the lower panel the weapon and the squad's commands; the weapons' list, the scores, the orders'
+    // icons. (The explosives' timer: PlaceExplosiveTimer.)
+    for (const char *name : {"tabl02", "signals"})
+        move(name, 2.0f * side);
+    for (const char *name : {"select_weapon", "mp_scoretable", "carnage_stats", "infosel"})
+        move(name, side);
+    for (int i = 0; i < 10; ++i) {
+        char name[16];
+        std::snprintf(name, sizeof(name), "info%02d", i);
+        move(name, side);
+    }
+    // The whole screen: the hit's and the camera's pictures, the command map's border, the vote and the big message.
+    // What lies on them keeps its shape, but for the texts' places (not drawn), which stay over their buttons.
+    for (const char *name : {"injury", "camera", "Border", "voting", "Htext"}) {
+        I3D_frame *frame = scene->FindFrame(name, FRAME_MASK_ANY);
+        if (!frame)
+            continue;
+        const S_vector scale = frame->GetScale();
+        frame->SetScale(S_vector(scale.x * widen, scale.y, scale.z));
+        for (int i = frame->NumChildren(); i-- > 0;) {
+            I3D_frame *child = frame->GetChild(i);
+            const char *childName = child->GetName();
+            const char *dot = std::strrchr(childName, '.');
+            if (std::strncmp(dot ? dot + 1 : childName, "text_", 5) == 0)
+                continue;
+            const S_vector own = child->GetScale();
+            child->SetScale(S_vector(own.x / widen, own.y, own.z));
+        }
+        frame->Update();
+    }
 }
 
 // Zeroes the soldier's movement controls / every action's values of the frame.
@@ -234,10 +295,13 @@ bool C_Interface::Init()
     camera->SetRange(CAMERA_NEAR, CAMERA_FAR);
     // Fix: the 4:3 layout's shape, not the screen's (in a wider screen the model was cut at the top and
     // the bottom, its texts off it; menu_state.cpp). Before SetOrthogonal, which builds the projection.
-    camera->SetAspectRatio(4.0f / 3.0f);
+    // HudShape: the screen's shape and the scale less by as much, so the height stays and more is seen at the sides.
+    hud_shape::Begin(m_scene, graph->ScrnX(), graph->ScrnY());
+    camera->SetAspectRatio(4.0f / 3.0f * hud_shape::Widen());
     camera->SetOrthogonal(true);
-    camera->SetOrthoScale(CAMERA_ORTHO_SCALE);
+    camera->SetOrthoScale(CAMERA_ORTHO_SCALE / hud_shape::Widen());
     camera->Update();
+    WidenHud(m_scene);
 
     // A white ambient light.
     auto *light = static_cast<I3D_light *>(driver->CreateFrame(FRAME_LIGHT));
@@ -304,6 +368,7 @@ bool C_Interface::Done()
         m_scene->Release();
         m_scene = nullptr;
     }
+    hud_shape::End();
     m_flags = 0;
     for (I3D_texture *&icon : m_stateIcons)
         icon = nullptr;
@@ -667,6 +732,8 @@ void C_Interface::Render()
             m_scene->Render(0);
         m_commandPanel.RenderMarkers();
     } else if (m_scene) {
+        if (m_reticle.IsMaskShown())
+            DrawMaskSides();
         m_scene->Render(0);
     }
     m_crosshair.Render();
@@ -715,6 +782,41 @@ void C_Interface::Render()
     }
     if (m_bigMessage.IsShown())
         m_bigMessage.Render();
+}
+
+// (HudShape) The scopes' and the binoculars' masks are 4:3: black beside them, under the panels there.
+void C_Interface::DrawMaskSides()
+{
+#ifndef HD2_DEDICATED   // no rendering in LS3DRF.dll
+    if (!hud_shape::IsOn())
+        return;
+    IGraph *graph = GetIGraph();
+    I3D_driver *driver = I3DGetDriver();
+    const bool state3 = driver->GetState(3) != 0;
+    driver->SetState(3, 0);
+    graph->SetTexture(nullptr, 0);
+    const float width = static_cast<float>(graph->ScrnX());
+    const float height = static_cast<float>(graph->ScrnY());
+    // (A pixel under the mask.)
+    const float inner = static_cast<float>(hud_shape::BandLeft()) + 1.0f;
+    const float sides[2][2] = {{0.0f, inner}, {width - inner, width}};
+    for (const auto &side : sides) {
+        S_TLVertex vertices[4];
+        for (int i = 0; i < 4; ++i) {
+            S_TLVertex &vertex = vertices[i];
+            vertex.x = side[i & 1];
+            vertex.y = i < 2 ? 0.0f : height;
+            vertex.z = 0.5f;
+            vertex.rhw = 2.0f;
+            vertex.color = 0xFF000000;
+            vertex.specular = 0;
+            vertex.u = 0.0f;
+            vertex.v = 0.0f;
+        }
+        graph->DrawPrimitives(5, 2, vertices, 1);
+    }
+    driver->SetState(3, state3);
+#endif
 }
 
 void C_Interface::DrawPickOutline()
@@ -1399,7 +1501,7 @@ void C_Interface::ShowInventory(bool show, C_Actor *container)
 void C_Interface::CycleDownPanel()
 {
     if (m_flags & INTERFACE_PANEL_UP) {
-        m_downPanel->SetPos(S_vector(DOWN_PANEL_X, DOWN_PANEL_LOW, 0.0f));
+        PlaceDownPanel(m_downPanel, DOWN_PANEL_LOW);
         m_flags = (m_flags & ~INTERFACE_PANEL_UP) | INTERFACE_PANEL_LOW;
         if (IsLocalGame()) {
             if (g_playMode->mode == PLAY_MODE_CARNAGE)
@@ -1408,10 +1510,10 @@ void C_Interface::CycleDownPanel()
             m_scoreTable.GetFrame()->SetOn(false);
         }
     } else if (m_flags & INTERFACE_PANEL_LOW) {
-        m_downPanel->SetPos(S_vector(DOWN_PANEL_X, DOWN_PANEL_DOWN, 0.0f));
+        PlaceDownPanel(m_downPanel, DOWN_PANEL_DOWN);
         m_flags = (m_flags & ~INTERFACE_PANEL_LOW) | INTERFACE_PANEL_DOWN;
     } else if (m_flags & INTERFACE_PANEL_DOWN) {
-        m_downPanel->SetPos(S_vector(DOWN_PANEL_X, DOWN_PANEL_UP, 0.0f));
+        PlaceDownPanel(m_downPanel, DOWN_PANEL_UP);
         m_flags = (m_flags & ~INTERFACE_PANEL_DOWN) | INTERFACE_PANEL_UP;
         if (IsLocalGame()) {
             if (g_playMode->mode == PLAY_MODE_CARNAGE)
@@ -1444,7 +1546,7 @@ void C_Interface::RefreshDownPanel()
     else
         place = false;
     if (place)
-        m_downPanel->SetPos(S_vector(DOWN_PANEL_X, y, 0.0f));
+        PlaceDownPanel(m_downPanel, y);
     m_downPanel->Update();
     for (int i = MEMBER_PANELS; i-- > 0;)
         m_members[i].Relayout();

@@ -8,6 +8,7 @@
 
 #include "common/c_str.h"
 #include "game/game_internal.h"
+#include "game/hud_shape.h"
 #include "game/human.h"
 #include "game/item_defs.h"
 #include "game/items.h"
@@ -263,16 +264,16 @@ void C_MapCursor::HandleInput(float *held, float * /*pressed*/)
     m_pos.y = m_pos.y - held[INPUT_CURSOR_Y];
     if (!m_clip) {
         // At the screen's edges the motion stops.
-        if (m_pos.x < 0.0f) {
-            m_pos.x = 0.0f;
+        if (m_pos.x < hud_shape::Left()) {
+            m_pos.x = hud_shape::Left();
             held[INPUT_CURSOR_X] = 0.0f;
         }
         if (0.0f < m_pos.y) {
             m_pos.y = 0.0f;
             held[INPUT_CURSOR_Y] = 0.0f;
         }
-        if (CURSOR_MAX_X < m_pos.x) {
-            m_pos.x = CURSOR_MAX_X;
+        if (CURSOR_MAX_X + hud_shape::Side() < m_pos.x) {
+            m_pos.x = CURSOR_MAX_X + hud_shape::Side();
             held[INPUT_CURSOR_X] = 0.0f;
         }
         if (m_pos.y < CURSOR_MIN_Y) {
@@ -324,9 +325,8 @@ void C_MapCursor::GetMove(float *move) const
 
 void C_MapCursor::GetScreenPos(int *x, int *y) const
 {
-    const float width = static_cast<float>(GetIGraph()->ScrnX());
     const int height = GetIGraph()->ScrnY();
-    *x = Ftol(m_pos.x * width);
+    *x = Ftol(hud_shape::ToPixels(m_pos.x));
     *y = Ftol(static_cast<float>(m_pos.y * -1.3333333333333333) * static_cast<float>(height));
 }
 
@@ -339,9 +339,8 @@ void C_MapCursor::SetFromWorld(const S_vector4 &point)
 {
     S_vector4 screen;
     m_gameScene->TransformPoints(&point, &screen, 1);
-    const float width = static_cast<float>(GetIGraph()->ScrnX());
     const int height = GetIGraph()->ScrnY();
-    const float x = screen.x / width;
+    const float x = hud_shape::FromPixels(screen.x);
     m_pos.x = x;
     const float y = screen.y / static_cast<float>(height) * -0.75f;
     m_pos.y = y;
@@ -359,11 +358,11 @@ void C_MapCursor::ClampMotion(float *held, float * /*pressed*/) const
     const float x = m_pos.x + held[INPUT_CURSOR_X];
     const float y = m_pos.y - held[INPUT_CURSOR_Y];
     if (!m_clip) {
-        if (x < 0.0f)
+        if (x < hud_shape::Left())
             held[INPUT_CURSOR_X] = 0.0f;
         if (0.0f < y)
             held[INPUT_CURSOR_Y] = 0.0f;
-        if (CURSOR_MAX_X < x)
+        if (CURSOR_MAX_X + hud_shape::Side() < x)
             held[INPUT_CURSOR_X] = 0.0f;
         if (y < CURSOR_MIN_Y)
             held[INPUT_CURSOR_Y] = 0.0f;

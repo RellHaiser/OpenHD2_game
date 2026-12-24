@@ -3,6 +3,7 @@
 #include <cctype>
 #include <cmath>
 
+#include "game/hud_shape.h"
 #include "game/improved_options.h"
 #include "game/pending.h"
 #include "game/profile.h"
@@ -545,6 +546,10 @@ void C_TextBox::AttachTo(I3D_scene *scene, I3D_frame *visual)
         if (viewport[0] > 0 && part > 0 && improved::BandLeft(part, GetIGraph()->ScrnX()) == viewport[0])
             m_screenWidth = static_cast<int16_t>(part);
     }
+    // ([Graphics] HudShape) The HUD's scene covers the screen with its 4:3 layout in a band in the middle.
+    m_pastBand = hud_shape::IsBandOf(scene);
+    if (m_pastBand)
+        m_screenWidth = static_cast<int16_t>(hud_shape::BandWidth());
     const float width = static_cast<float>(m_screenWidth);
     const float height = static_cast<float>(m_screenHeight);
     const float margin = static_cast<float>(static_cast<int>(width * MARGIN_UNIT * static_cast<float>(m_margin)));
@@ -1288,29 +1293,32 @@ void C_TextBox::Render()
 
 bool C_TextBox::ClipViewport(S_IGraphViewport *viewport) const
 {
-    const float screenWidth = static_cast<float>(m_screenWidth);
+    // (A HUD box beside its band: the screen's edges, as the band's coordinates.)
+    const int band = improved::BandLeft(m_screenWidth, GetIGraph()->ScrnX());
+    const float screenLeft = m_pastBand ? static_cast<float>(-band) : 0.0f;
+    const float screenWidth = static_cast<float>(m_screenWidth) - screenLeft;
     const float screenHeight = static_cast<float>(m_screenHeight);
     // Each edge kept on the screen.
     float left = m_left, top = m_top + CLIP_TOP_MARGIN, right = m_right, bottom = m_bottom;
     if (right > screenWidth)
         right = screenWidth;
-    else if (right < 0.0f)
-        right = 0.0f;
+    else if (right < screenLeft)
+        right = screenLeft;
     if (bottom > screenHeight)
         bottom = screenHeight;
     else if (bottom < 0.0f)
         bottom = 0.0f;
     if (left > screenWidth)
         left = screenWidth;
-    else if (left < 0.0f)
-        left = 0.0f;
+    else if (left < screenLeft)
+        left = screenLeft;
     if (top > screenHeight)
         top = screenHeight;
     else if (top < 0.0f)
         top = 0.0f;
     const float width = right - left;
     const float height = top - bottom;
-    viewport->x = static_cast<int>(left) + improved::BandLeft(m_screenWidth, GetIGraph()->ScrnX());
+    viewport->x = static_cast<int>(left) + band;
     viewport->y = static_cast<int>(bottom);
     viewport->height = static_cast<int>(height + 1.0f);
     viewport->width = static_cast<int>(width + 1.0f);

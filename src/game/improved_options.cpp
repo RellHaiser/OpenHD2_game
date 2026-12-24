@@ -316,6 +316,17 @@ bool MenuBars()
 #endif
 }
 
+bool HudShape()
+{
+#ifdef HD2_DEDICATED
+    return false;   // (no picture on the server)
+#else
+    static bool on;
+    static unsigned seen;
+    return Cached(on, seen, [] { return ReadOption("Graphics", "HudShape", 0) != 0; });
+#endif
+}
+
 bool CutsceneFill()
 {
 #ifdef HD2_DEDICATED
