@@ -155,10 +155,11 @@ The reverb that some missions of Sabre Squadron have can be heard again too.
 | Simulation fixes | `[Fixes] Simulation` | On by default. Fixes to AI, vehicles, physics and timing ([list](HD2_1.12_Improved_Fixes.md#the-simulation-fixes)). In multiplayer, everyone needs the same setting: turn it off to play with the original's clients and servers |
 | Language | `[Game] Language` | The language of the texts, of those installed |
 
-The host's four are the last of the server rules on the Create Server screen, not in the options: they count for the games you host,
-and in somebody else's game the host's count. A server's config can set the co-op options and the compass with the console commands `knifetakedowns`, `carrybodies`, `coopdisguise` and
-`compass`, each with 0 or 1 ([details](HD2_1.12_Improved_Fixes.md#game-options)). The [server launcher](../tools/server_launcher/README.md)
-has boxes for them.
+The host's four are the last of the server rules on the Create Server screen, not in the options: they count for the games you
+host, and in somebody else's game the host's count. A server's config can set them with the console commands `knifetakedowns`,
+`carrybodies`, `coopdisguise` and `compass`, each with 0 or 1 ([details](HD2_1.12_Improved_Fixes.md#game-options)). The original's
+server answers each with "Unrecognised command" and runs on without them. The
+[server launcher](../tools/server_launcher/README.md) has boxes for them.
 
 The original's own options (gamma, detail level, volumes, mouse speed, subtitles, crosshair, voice chat) are in `settings.ini` too, and
 are the same for every profile.

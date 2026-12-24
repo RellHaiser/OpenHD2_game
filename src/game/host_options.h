@@ -25,7 +25,8 @@ bool IsOn(E_HostOption option);
 void Set(E_HostOption option, bool on);
 // What the console shows: a client the host's, else what this machine's session has (in co-op, for co-op's).
 bool Get(E_HostOption option);
-// What the sessions this machine hosts have (co-op's in co-op), whatever game it is in now.
+// What the sessions this machine hosts have (co-op's in co-op), whatever game it is in now: the console's before the
+// settings, so not always what settings.ini says.
 bool GetOwn(E_HostOption option);
 
 // What to send for the rule's `value`; read back: the options noted for IsOn, and the rule's own value.
