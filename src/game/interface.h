@@ -543,6 +543,8 @@ public:
     // A scope's aim mode (C_ScopeComp::GetAimMode): 0..3 a rifle's reticle, 4 the binoculars, 6
     // none (5: nothing changes).
     void SetMode(int mode);                             // 0x004a8cc0
+    // (Port) Whether a mask covers the screen around what they show.
+    bool IsMaskShown() const;
 
 private:
     I3D_frame *m_mask = nullptr;                        // "sniper" (around the reticles)
@@ -1514,6 +1516,7 @@ private:
     void RefreshDownPanel();                            // 0x0049e1b0
     // Corner marks around the screen box of the actor picked (the signals) or usable.
     void DrawPickOutline();                             // 0x0049e260
+    void DrawMaskSides();                               // (Port)
 
     I3D_scene *m_scene = nullptr;
     I3D_frame *m_camera = nullptr;                      // +0x04

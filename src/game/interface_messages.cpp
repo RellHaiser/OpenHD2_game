@@ -7,6 +7,7 @@
 
 #include "game/game.h"
 #include "game/game_internal.h"
+#include "game/hud_shape.h"
 #include "game/pending.h"
 #include "game/profile.h"
 #include "ls3d/i3d.h"
@@ -551,12 +552,11 @@ void C_MessageLog::GetAreaRect(float *left, float *top, float *right, float *bot
     *bottom = bound.bbox.max.y - AREA_MARGIN;
     *left = bound.bbox.min.x + AREA_MARGIN;
     *top = bound.bbox.min.y + AREA_MARGIN;
-    *left = m_screenWidth * *left;
+    *left = hud_shape::ToPixels(*left);
     *top = *top * m_screenHeight * SCREEN_Y_SCALE;
-    *right = m_screenWidth * *right;
+    // (In the layout, as the original's pixels: HudShape's begin left of its 0.)
+    *right = *right < 0.0f ? m_screenWidth : hud_shape::ToPixels(*right);
     *bottom = *bottom * m_screenHeight * SCREEN_Y_SCALE;
-    if (*right < 0.0f)
-        *right = m_screenWidth;
     if (*bottom > m_screenHeight) {
         *bottom = m_screenHeight;
         return;

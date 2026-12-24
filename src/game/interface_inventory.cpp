@@ -11,6 +11,7 @@
 #include "game/actor.h"
 #include "game/game.h"
 #include "game/game_internal.h"
+#include "game/hud_shape.h"
 #include "game/human.h"
 #include "game/interface_internal.h"
 #include "game/item_defs.h"
@@ -538,7 +539,7 @@ bool C_InventoryScreen::Init(I3D_scene *scene, C_MapCursor *cursor)
     m_frame = scene->FindFrame("inventory", FRAME_MASK_VISUAL);
     m_pages[0] = scene->FindFrame("items00", FRAME_MASK_DUMMY);
     m_pages[1] = scene->FindFrame("items01", FRAME_MASK_DUMMY);
-    m_frame->SetPos(S_vector(0.178f, -0.333f, 0.0f));
+    m_frame->SetPos(S_vector(0.178f + hud_shape::Left(), -0.333f, 0.0f));   // (HudShape: at the screen's left)
     m_frame->SetOn(false);
     m_frame->Update();
 

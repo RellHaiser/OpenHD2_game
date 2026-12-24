@@ -459,13 +459,16 @@ static bool IsFirstStart()
 }
 
 // The first start's settings where the original's defaults are dated: the view widened for a wide screen with the menus
-// kept 4:3 (the Widescreen choice 4:3 MENUS), and full screen at the display's own size (the engine's LS3DF_DisplayModes,
-// the desktop's first). Returns what was written, for the log.
+// kept 4:3 (the Widescreen choice 4:3 MENUS) and the HUD in its own shape, and full screen at the display's own size
+// (the engine's LS3DF_DisplayModes, the desktop's first). Returns what was written, for the log.
 static std::string WriteFirstStartSettings()
 {
     std::vector<settings::S_Section> sections = {
-        {"Graphics", {{"HorPlus", settings::TYPE_TEXT, "1"}, {"MenuBars", settings::TYPE_TEXT, "1"}}}};
-    std::string done = "first start: the view widened, the menus 4:3";
+        {"Graphics",
+         {{"HorPlus", settings::TYPE_TEXT, "1"},
+          {"MenuBars", settings::TYPE_TEXT, "1"},
+          {"HudShape", settings::TYPE_TEXT, "1"}}}};
+    std::string done = "first start: the view widened, the menus and the HUD 4:3";
     using T_modes = int (*)(int *, int);
 #if !LS3D_POSIX
     const HMODULE engine = GetModuleHandleA("LS3DF.dll");
