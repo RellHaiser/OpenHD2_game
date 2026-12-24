@@ -96,4 +96,5 @@ if(RW_DATA_TESTS)
     add_test(NAME rw_data_${test} COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_test.py"
              $<TARGET_FILE:${test}> ${dll} WORKING_DIRECTORY "${CMAKE_BINARY_DIR}/tests/rw_data")
   endforeach()
+  add_test(NAME rw_data_test_dta_pack COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dta_pack.py")
 endif()

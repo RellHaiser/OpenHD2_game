@@ -8,6 +8,8 @@ Usage: python run_test.py TEST_EXECUTABLE [DLL]
                   original DLL when RW_DATA_ORIGINAL names it or a rw_data.dll is on PATH, and compares the logs.
     test_mods     the port's Mods folder and LZ4 blocks.
 
+(test_dta_pack.py, the packer's own tests, runs by itself.)
+
 DLL is the library to test on Windows; elsewhere the tests are linked with it. The files are made in the folder the
 test is run in, beside the executable.
 """
