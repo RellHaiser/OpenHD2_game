@@ -7,7 +7,11 @@ to the whole repository and adds FreeBSD.
 
 Written 2026-12-14 from a survey of `devel64` at `d2bf31b6`.
 
-## Where things stand
+**Now (2026-12-24):** the goal is reached for the most part. The game and the server run as 64-bit programs on Windows x64, Linux x64
+and arm64, and macOS on Apple silicon, and the server on FreeBSD x64. Open: the game on FreeBSD, an Intel Mac, network games with a Mac,
+and a signed `.app` bundle. The table and the phases below are the plan as it was written, with dated notes on what was done.
+
+## Where things stood at the start
 
 | Part | Ready | Not ready |
 |---|---|---|
@@ -741,7 +745,9 @@ Mac, network games with a Mac, and the rest of the list above.)*
 
 *(2026-12-23, Metal: the MSL shaders are made from the SPIR-V by spirv-cross (`ls3df/tools/shaders.py`) and kept in the tree
 (`gfx/sdlgpu/msl`), and `[Render] SDLGPU=1`, or METAL in the Setup menu, draws with them; OpenGL stays the default. `macos.yml`
-compiles them and starts the game with them where the runner's GPU allows. Open: the game's picture with Metal on a Mac.)*
+compiles them and starts the game with them where the runner's GPU allows.)*
+
+*(2026-12-24: the game was run with Metal on an Apple silicon Mac, and its picture is fine. An Intel Mac is still untested.)*
 
 ## Verification
 

@@ -22,6 +22,10 @@ written to, the file is in `%APPDATA%\HD2SabreSquadron` on Windows, in `~/.local
 `~/Library/Application Support/HD2SabreSquadron` on macOS. There is no registry and no `setup.exe`. Settings from an `LS3DF.ini` and
 an `HD2_Improved.ini` in the game's folder are taken over at the first start.
 
+Two programs do it differently. The 32-bit Windows build has no settings pages in its menu: it reads `LS3DF.ini` and `HD2_Improved.ini`, and
+the original's set-up from the registry. The dedicated server reads its own `HD2_Improved.ini`, or takes the options from
+[its config](#game).
+
 Unless a table says otherwise, a setting is off by default, and off is how the original does it. [ls3df_ini.md](../ls3df/docs/ls3df_ini.md) and
 [HD2_1.12_Improved_Fixes.md](HD2_1.12_Improved_Fixes.md) describe them in detail.
 
@@ -41,8 +45,8 @@ Unless a table says otherwise, a setting is off by default, and off is how the o
 | Renderer | `[Render] SDLGPU`, `SDLGPUDriver`, `OpenGL` | OpenGL 3.3 (the default), Direct3D 12 (Windows), Vulkan (Windows and Linux) or Metal (macOS) |
 | Monitor | `[Display] Adapter` | The display the game is on |
 | Resolution | `[Display] Width`, `Height` | Any size, also one the display does not list |
-| Window mode | `[Display] Fullscreen` | In a window or full screen. Full screen is borderless: it covers the display and leaves the desktop's mode as it is. A window opens where it was when the game was last left from its menu (`WindowX`, `WindowY`) |
-| Widescreen | `[Graphics] HorPlus`, `MenuBars`, `[Render] Pillarbox` | The view keeps its height and gains at the sides ("Hor+"), menus keep their 4:3 shape or are stretched, or the whole game is drawn at 4:3, with bars or stretched over the screen |
+| Window mode | `[Display] Fullscreen` | In a window or full screen. Full screen is borderless: it covers the display and leaves the desktop's mode as it is. A new installation starts full screen, at the display's size. A window opens where it was when the game was last left from its menu (`WindowX`, `WindowY`) |
+| Widescreen | `[Graphics] HorPlus`, `MenuBars`, `[Render] Pillarbox` | The view keeps its height and gains at the sides ("Hor+"), menus keep their 4:3 shape or are stretched, or the whole game is drawn at 4:3, with bars or stretched over the screen. A new installation starts with the wider view and 4:3 menus |
 | Stretch to the screen | `[Render] Stretch` | A picture of another shape fills the display instead of having bars. Greyed out in a window, with 4:3 WITH BARS and 4:3 STRETCHED, when the resolution has the display's shape, and when another monitor is chosen (the game takes its size) |
 | VSync | `[Render] PresentMode` | `vsync`, `mailbox` (the newest whole frame, without waiting) or `immediate` |
 | Frame limit | `[Graphics] FrameLimit` | The most frames a second, 40 to 240. The default is the original's 100. Takes effect at once |
@@ -147,8 +151,12 @@ The reverb that some missions of Sabre Squadron have can be heard again too.
 | Uniforms and disguise in co-op | `[Game] CoopDisguise` | Uniforms can be swapped with a tied enemy and disguise the player in co-op too, by the host's setting, on maps that do not lock the enemies' uniforms |
 | Multiplayer compass | `[Game] Compass` | A soldier who carries the compass sees it in multiplayer too, by the host's setting: all of it in co-op, only the needle in the other games. The map has to allow the item (9) in `mpmaplist.txt` |
 | Skip intro movies | `[Game] SkipIntro` | The game starts in the main menu, without the logos and the intro. The intro can still be watched from the menu's FILMS |
-| Simulation fixes | `[Fixes] Simulation` | Fixes to AI, vehicles, physics and timing ([list](HD2_1.12_Improved_Fixes.md#the-hd2_improvedini-option)). In multiplayer, everyone needs the same setting |
+| Simulation fixes | `[Fixes] Simulation` | Fixes to AI, vehicles, physics and timing ([list](HD2_1.12_Improved_Fixes.md#the-simulation-fixes)). In multiplayer, everyone needs the same setting |
 | Language | `[Game] Language` | The language of the texts, of those installed |
+
+A server's config can set the co-op options and the compass with the console commands `knifetakedowns`, `carrybodies`, `coopdisguise` and
+`compass`, each with 0 or 1 ([details](HD2_1.12_Improved_Fixes.md#game-options)). The [server launcher](../tools/server_launcher/README.md)
+has boxes for them.
 
 The original's own options (gamma, detail level, volumes, mouse speed, subtitles, crosshair, voice chat) are in `settings.ini` too, and
 are the same for every profile.
@@ -161,6 +169,10 @@ are the same for every profile.
 - **Cutscenes** show on screens wider than 16:9. In the original only the subtitles do.
 - **Bug fixes:** crashes, hangs and network faults of the original ([list](HD2_1.12_Improved_Fixes.md#fixes-that-are-always-on)). Clients and
   servers of the original can still play with OpenHD2.
+- **Internet games:** the list of servers comes from a community master server at `openhd2.org`, and a server lists itself there. GameSpy's
+  is gone. Nothing has to be added to the hosts file.
+- **The right speed:** the game's clock keeps up with real time at every frame rate. The original's way of counting it loses 3 to 5 %, as
+  measured in this port.
 - **Prisoners in co-op:** a player who joins later can tie up and search the enemies who surrendered before he came, and the server lets
   nobody tie up an enemy who is armed or far away.
 - **CD keys** are not checked, by the server or the game.
