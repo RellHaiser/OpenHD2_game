@@ -49,7 +49,8 @@ bool InitGame(HINSTANCE instance);                // 0x006dc390
 void ShutdownGame();                              // 0x006dc770
 
 // Waits until minMicros after the previous call. Returns the milliseconds since that call for the game to advance by, 1 to
-// maxMs; the rest of a millisecond counts for the next call.
+// maxMs; the rest of a millisecond counts for the next call. (In the 1.12-compatible build's network games both in whole
+// milliseconds as the original does it: game/compat_112.h.)
 uint32_t LimitFrameTime(uint32_t minMicros, uint32_t maxMs);   // 0x006dcd20
 void SetKeyboardPolling(bool enable);             // 0x006dcea0
 // Microseconds from the performance counter (the meleeTracker's sighting timestamps use its low half).

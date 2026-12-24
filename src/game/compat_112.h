@@ -1,8 +1,8 @@
 // (Port) The 1.12-compatible build: in a network game it plays by the original's rules, on original servers and with
 // original clients. What needs the others to have this build too, or computes the shared game differently, works in single
 // player only: the simulation fixes (improved::SimulationFixes), the host's options (game/host_options.h; their commands in
-// net/net_console_commands.cpp and net/rpc_game.cpp are left out) and more than the original's 100 frames a second
-// (improved::FrameLimit), which was not tried with other players yet.
+// net/net_console_commands.cpp and net/rpc_game.cpp are left out) more than the original's 100 frames a second
+// (improved::FrameLimit), which was not tried with other players yet, and the exact clock (LimitFrameTime, game/app.cpp).
 //
 // 1 unless the build says otherwise; the harness suites of the features left out are built with 0.
 #pragma once

@@ -43,6 +43,20 @@ public:
         return ms;
     }
 
+    // The original's way to count, for the 1.12-compatible build's network games (game/compat_112.h): the whole
+    // milliseconds since the last frame's start, the rest dropped, and a frame that was held counted as `minMs` although
+    // the wait ends later. So the game runs a few per cent slow, as the original's players' do.
+    uint32_t OriginalElapsed(int64_t now) const
+    {
+        return now > m_frameStart ? static_cast<uint32_t>((now - m_frameStart) / 1000) : 0;
+    }
+    // A frame starts at `now`, after the wait if `elapsedMs` was under `minMs`.
+    uint32_t OriginalAdvance(int64_t now, uint32_t elapsedMs, uint32_t minMs, uint32_t maxMs)
+    {
+        m_frameStart = m_counted = now;     // (both, so that a change between the two ways makes up for nothing)
+        return elapsedMs < minMs ? minMs : elapsedMs > maxMs ? maxMs : elapsedMs;
+    }
+
 private:
     static constexpr int64_t MAX_LATE = 2000;
 

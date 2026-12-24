@@ -21,6 +21,7 @@
 
 #include "common/c_str.h"
 #include "common/chunk.h"
+#include "game/compat_112.h"
 #include "game/frame_clock.h"
 #include "game/game.h"
 #include "game/human.h"
@@ -611,6 +612,22 @@ C_GameApp *GetGameApp()                            // 0x006dcd10
     return g_gameApp;
 }
 
+// The original's wait, in whole milliseconds. (Its timer pulsed the event, which is lost when it comes before the wait: the
+// frame then took 100 ms. It sets the event now.)
+static void WaitMilliseconds(uint32_t ms)
+{
+#if !LS3D_POSIX
+    ResetEvent(g_frameTimerEvent);
+    if (timeSetEvent(ms, 0, reinterpret_cast<LPTIMECALLBACK>(g_frameTimerEvent), 0,
+                     TIME_ONESHOT | TIME_CALLBACK_EVENT_SET))
+        WaitForSingleObject(g_frameTimerEvent, 100);
+    else
+        Sleep(ms);
+#else
+    Sleep(ms < 100 ? ms : 100);
+#endif
+}
+
 // Waits until `due` (MicrosecondsNow), 100 ms at most.
 static void WaitUntil(int64_t due)
 {
@@ -621,8 +638,7 @@ static void WaitUntil(int64_t due)
         left = 100000;
 #if !LS3D_POSIX
     // A high-resolution timer: about half a millisecond late, without a change to the system's timer. Windows before 10
-    // 1803 has none: the original's multimedia timer there, in whole milliseconds. (That one pulsed its event, which is
-    // lost when it comes before the wait: the frame then took 100 ms. It sets the event now.)
+    // 1803 has none: the original's multimedia timer there.
     static const HANDLE timer =
         CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
     LARGE_INTEGER relative;
@@ -631,12 +647,7 @@ static void WaitUntil(int64_t due)
         WaitForSingleObject(timer, 100);
         return;
     }
-    ResetEvent(g_frameTimerEvent);
-    if (timeSetEvent(static_cast<UINT>((left + 999) / 1000), 0, reinterpret_cast<LPTIMECALLBACK>(g_frameTimerEvent), 0,
-                     TIME_ONESHOT | TIME_CALLBACK_EVENT_SET))
-        WaitForSingleObject(g_frameTimerEvent, 100);
-    else
-        Sleep(static_cast<DWORD>((left + 999) / 1000));
+    WaitMilliseconds(static_cast<uint32_t>((left + 999) / 1000));
 #else
     std::this_thread::sleep_for(std::chrono::microseconds(left));
 #endif
@@ -647,6 +658,17 @@ static void WaitUntil(int64_t due)
 // a server's `maxfreq 60` was 16 ms, 62.5 frames a second.)
 uint32_t LimitFrameTime(uint32_t minMicros, uint32_t maxMs)
 {
+#if HD2_COMPAT_112
+    // (A network game keeps the original's time: with a right one its soldiers would be faster than the original players',
+    // and the server's clock, which a client takes over every 5 s, would set it back each time.)
+    if ((g_gameRole & GAME_ROLE_LOCAL) != GAME_ROLE_LOCAL) {
+        const uint32_t minMs = minMicros / 1000;
+        const uint32_t elapsedMs = g_frameClock.OriginalElapsed(static_cast<int64_t>(MicrosecondsNow()));
+        if (elapsedMs < minMs)
+            WaitMilliseconds(minMs - elapsedMs);
+        return g_frameClock.OriginalAdvance(static_cast<int64_t>(MicrosecondsNow()), elapsedMs, minMs, maxMs);
+    }
+#endif
     const int64_t due = g_frameClock.Due(minMicros);
     int64_t now = static_cast<int64_t>(MicrosecondsNow());
     const bool wait = now < due;

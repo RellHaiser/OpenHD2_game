@@ -170,7 +170,7 @@ are the same for every profile.
 - **Internet games:** the list of servers comes from a community master server at `openhd2.org`, and a server lists itself there. GameSpy's
   is gone. Nothing has to be added to the hosts file.
 - **The right speed:** the game's clock keeps up with real time at every frame rate. The original's way of counting it loses 3 to 5 %, as
-  measured in this port.
+  measured in this port. In this build only in single player: in multiplayer it counts as the original does.
 - **Prisoners in co-op:** a player who joins later can tie up and search the enemies who surrendered before he came, and the server lets
   nobody tie up an enemy who is armed or far away.
 - **CD keys** are not checked, by the server or the game.

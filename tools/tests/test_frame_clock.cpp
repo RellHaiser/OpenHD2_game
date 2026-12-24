@@ -49,10 +49,70 @@ S_result Run(int frames, int64_t work, int64_t minMicros, int64_t late, int spre
     return r;
 }
 
+// The same frames counted the original's way; a held frame ends `late` after its whole milliseconds of wait.
+S_result RunOriginal(int frames, int64_t work, uint32_t minMs, int64_t late)
+{
+    C_FrameClock clock;
+    int64_t now = 5000000000;
+    clock.OriginalAdvance(now, 0, minMs, 100);
+    const int64_t start = now;
+    S_result r = {0, 0, frames, 1000, 0};
+    for (int i = 0; i < frames; ++i) {
+        now += work;
+        const uint32_t elapsed = clock.OriginalElapsed(now);
+        if (elapsed < minMs)
+            now += (minMs - elapsed) * 1000 + late;
+        const uint32_t ms = clock.OriginalAdvance(now, elapsed, minMs, 100);
+        r.game += ms;
+        r.shortest = ms < r.shortest ? ms : r.shortest;
+        r.longest = ms > r.longest ? ms : r.longest;
+    }
+    r.real = now - start;
+    return r;
+}
+
+// The 1.12-compatible build's network games.
+void TestOriginal()
+{
+    // 60 a second with vsync: 16 ms of 16.667 counted.
+    S_result r = RunOriginal(20000, 16667, 10, 0);
+    Check(r.shortest == 16 && r.longest == 16, "original, 60 a second: a frame's ms", r.shortest);
+    // Held at 10 ms, each wait 0.4 ms late: 10 counted, the clock 3.8 % slow.
+    r = RunOriginal(20000, 3000, 10, 400);
+    Check(r.shortest == 10 && r.longest == 10, "original, limit 100: a frame's ms", r.shortest);
+    const double pace = static_cast<double>(r.game) * 1000.0 / static_cast<double>(r.real);
+    Check(pace > 0.961 && pace < 0.962, "  game time / real time", pace);
+    // A long stop counts as the longest frame.
+    r = RunOriginal(1, 7300400, 10, 0);
+    Check(r.game == 100, "original, a 7.3 s stop: ms", static_cast<double>(r.game));
+
+    // From one way to the other (a network game begins, ends): nothing is made up for.
+    C_FrameClock clock;
+    int64_t now = 1000000;
+    clock.StartFrame(now, now, false);
+    clock.Advance(now, 100);
+    for (int i = 0; i < 1000; ++i) {
+        now += 16900;
+        clock.OriginalAdvance(now, clock.OriginalElapsed(now), 10, 100);
+    }
+    now += 10000;
+    Check(clock.Due(10000) == now, "back to the exact clock: the next frame's wait", 0);
+    clock.StartFrame(now, now, false);
+    const uint32_t exact = clock.Advance(now, 100);
+    Check(exact == 10, "  the next frame: ms", exact);
+    now += 12000;
+    const uint32_t elapsed = clock.OriginalElapsed(now);
+    Check(elapsed == 12, "and to the original's: ms", elapsed);
+    // The time jumps back: the shortest frame.
+    Check(clock.OriginalElapsed(now - 5000000) == 0, "original, the time jumps back: ms", 0);
+}
+
 } // namespace
 
 int main()
 {
+    TestOriginal();
+
     // Rates with a rest of a millisecond in each frame. The original dropped it: 4 % slow at 60 a second, 14 % at 144.
     for (const int rate : {30, 60, 75, 90, 144, 165, 240, 999}) {
         const S_result r = Run(20000, 1000000 / rate, 0, 0, 0);
