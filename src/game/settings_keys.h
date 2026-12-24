@@ -88,6 +88,9 @@ constexpr S_SettingKey kKeys[] = {
     {"Graphics", "HorPlus", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_DISPLAY, nullptr, NO_FIELD},
     {"Graphics", "MenuBars", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_RESTART, BACKEND_ANY, PAGE_DISPLAY, nullptr, NO_FIELD},
     {"Graphics", "HudShape", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_MISSION, BACKEND_ANY, PAGE_VIEW, nullptr, NO_FIELD},
+    // (Limited to what the screen has room for: hud_shape_size.h, SizeFor.)
+    {"Graphics", "HudSize", KIND_NUMBER, 70, 125, 5, 100, nullptr, APPLY_MISSION, BACKEND_ANY, PAGE_VIEW, "Graphics/HudShape",
+     NO_FIELD},
     {"Graphics", "CutsceneFill", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_VIEW, nullptr, NO_FIELD},
     // (Above 240 a frame would be under 4 ms, the shortest that was tested. From 40: a slider position a frame.)
     {"Graphics", "FrameLimit", KIND_NUMBER, 40, 240, 1, 100, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_DISPLAY, nullptr, NO_FIELD},

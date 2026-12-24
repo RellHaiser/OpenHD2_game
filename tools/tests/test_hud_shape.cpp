@@ -44,6 +44,21 @@ int main()
                   Near((1.0f + shape.side) * band + first, static_cast<float>(size.width), 2.0f),
               "the layout's edges are the screen's", size.width, size.height);
     }
+    // The panels' size: what is asked for as long as the lower panel's parts fit beside each other and the texts can be
+    // read.
+    const struct {
+        int percent, width, height;
+        float size;
+    } sizes[] = {{100, 1920, 1080, 1.0f}, {70, 1920, 1080, 0.7f}, {125, 1920, 1080, 1.25f}, {125, 1680, 1050, 1.2f},
+                 {115, 1680, 1050, 1.15f}, {125, 1024, 768, 1.0f}, {85, 1024, 768, 0.85f}, {125, 1280, 1024, 1.0f},
+                 {70, 1280, 720, 0.83333f}, {70, 1024, 768, 0.78125f}, {70, 800, 600, 1.0f}, {70, 640, 480, 1.0f}};
+    for (const auto &size : sizes) {
+        const float widen = hud_shape::ShapeOf(size.width, size.height).widen;
+        Check(Near(hud_shape::SizeFor(size.percent, widen, size.height), size.size, 0.0001f), "the panels' size", size.width, size.height);
+    }
+    Check(hud_shape::SizeFor(100, 1.0f, 768) == 1.0f && hud_shape::FromCorner(0.3f, -0.75f, 1.0f) == 0.3f,
+          "100: as without it", 1024, 768);
+    Check(hud_shape::FromCorner(1.1667f, 1.1667f, 0.7f) == 1.1667f, "a panel's corner stays", 1280, 720);
     std::printf("%d failed\n", g_failed);
     return g_failed != 0;
 }

@@ -1513,7 +1513,7 @@ private:
     void OnMemberClicked2(int id);                      // 0x0049dd60
     // The lower panel's next position: up, low, down.
     void CycleDownPanel();                              // 0x0049dfe0
-    void RefreshDownPanel();                            // 0x0049e1b0
+    void RefreshDownPanel(float size);                  // 0x0049e1b0
     // Corner marks around the screen box of the actor picked (the signals) or usable.
     void DrawPickOutline();                             // 0x0049e260
     void DrawMaskSides();                               // (Port)

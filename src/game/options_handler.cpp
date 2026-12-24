@@ -771,6 +771,7 @@ const S_PortLabel PORT_LABELS[] = {
     {"Graphics", "OriginalSightsFov", 24004, "ORIGINAL SIGHTS ZOOM"},
     {"Graphics", "SightsTilt", 24091, "AIMED WEAPON TILT"},
     {"Graphics", "HudShape", 24111, "HUD KEEPS ITS SHAPE"},
+    {"Graphics", "HudSize", 24112, "HUD SIZE %"},
     {"Graphics", "CutsceneFill", 24005, "CUTSCENES FILL THE SCREEN"},
     {"Graphics", "VehicleLighting", 24020, "VEHICLE LIGHTING"},
     {"Graphics", "SoldierLighting", 24021, "SOLDIER LIGHTING"},
@@ -833,7 +834,7 @@ const S_PortLabel PORT_LABELS[] = {
 const char *const DISPLAY_KEYS[] = {"Graphics/FrameLimit", "Render/LowLatency", "Render/MinimizeOnFocusLoss",
                                     "Display/WaitInactive"};
 const char *const VIEW_KEYS[] = {"FieldOfView", "WeaponFieldOfView", "OriginalSightsFov", "SightsTilt", "HudShape",
-                                 "CutsceneFill"};
+                                 "HudSize", "CutsceneFill"};
 constexpr const char VIEW_SECTION[] = "Graphics";
 // The most sizes the resolution offers.
 constexpr int MAX_SIZES = 64;
