@@ -19,7 +19,7 @@ How to build, test and package the port, and the scripts CMake and CI use: see [
 
 ## Test harness (`harness/`)
 
-30 suites that test the port's own code (network, script module, physics, actors, shots and more) with the engine faked.
+31 suites that test the port's own code (network, script module, physics, actors, shots and more) with the engine faked.
 They need a compiler and no game files: see [harness/README.md](harness/README.md).
 
 ## Checks (`checks/`)
