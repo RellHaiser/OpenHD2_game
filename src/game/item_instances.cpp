@@ -63,7 +63,8 @@ constexpr uint32_t SHOT_NOISE_INTERVAL = 1000;
 constexpr int RELOAD_SOUND_GRACE = 200;
 
 // The weapon sounds share one request (0x0098afe0) like in the original, so a field
-// one sound sets carries over to the next (e.g. the range scale of silenced shots).
+// one sound sets carries over to the next (e.g. the range scale of silenced shots, for the
+// AI: see PlayWeaponSound).
 S_SoundRequest g_weaponSound;
 
 bool IsServer() { return (g_gameRole & GAME_ROLE_SERVER) != 0; }
@@ -76,6 +77,24 @@ uint32_t Now() { return GetGame()->GetMissionTime(); }
 bool IsOwnWeaponHeard(C_Actor *shooter)
 {
     return static_cast<C_Human *>(shooter)->IsLocalPlayer() && GetGame()->IsFirstPersonView();
+}
+
+// Plays g_weaponSound; returns its slot. Fix: PlayShotSound's range scale (0.3 after a silenced
+// shot) is for the AI's noise. The original also plays the sounds after it with that range: a
+// reload is then heard 2.1 m far instead of 7, not as far as the third person camera is. The AI
+// still hears them as in the original, which is part of the simulation.
+int PlayWeaponSound()
+{
+    if (g_weaponSound.farScale == 1.0f)
+        return GetSoundModule()->Play(g_weaponSound);
+    S_SoundRequest request = g_weaponSound;
+    if (!(request.flags & SOUND_SILENT_TO_AI)) {
+        request.flags |= SOUND_AI_ONLY;
+        GetSoundModule()->Play(request);
+        request.flags = g_weaponSound.flags | SOUND_SILENT_TO_AI;
+    }
+    request.farScale = 1.0f;
+    return GetSoundModule()->Play(request);
 }
 
 // Reads a 4-byte value chunk and leaves it.
@@ -385,7 +404,7 @@ void C_WeaponItem::PlayReloadSound(C_Actor *owner, bool ambient)
     g_weaponSound.group = comp->GetReloadSound();
     g_weaponSound.source = owner;
     g_weaponSound.pos = S_vector(0.0f, 0.0f, 0.0f);
-    m_soundId = GetSoundModule()->Play(g_weaponSound);
+    m_soundId = PlayWeaponSound();
     if (!GetSoundModule()->GetSound(m_soundId))
         m_soundId = -1;
 }
@@ -504,7 +523,7 @@ void C_WeaponItem::PlayEmptySound(C_Actor *owner)
     g_weaponSound.source = owner;
     g_weaponSound.attachTo = GetFrame(0);
     g_weaponSound.flags = IsOwnWeaponHeard(owner) ? SOUND_AMBIENT : 0;
-    GetSoundModule()->Play(g_weaponSound);
+    PlayWeaponSound();
 }
 
 void C_WeaponItem::StopReloadSound()
@@ -779,12 +798,12 @@ void C_WeaponItem::PlayActionSounds(C_Actor *shooter)
         place();
         g_weaponSound.chapter = SOUND_CHAPTER_WEAPON_SHOOTING;
         g_weaponSound.group = comp->GetLastShotSound();
-        GetSoundModule()->Play(g_weaponSound);
+        PlayWeaponSound();
     }
     if (comp->GetBoltSound() < 0)
         return;
     place();
     g_weaponSound.chapter = SOUND_CHAPTER_WEAPON_MANIPULATION;
     g_weaponSound.group = comp->GetBoltSound();
-    GetSoundModule()->Play(g_weaponSound);
+    PlayWeaponSound();
 }
