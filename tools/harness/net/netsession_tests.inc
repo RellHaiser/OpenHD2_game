@@ -485,7 +485,9 @@ void TestHost()
     std::memcpy(desc.serviceProvider, &CLSID_NetDP8SP_TCPIP, 16);
     std::strcpy(desc.password, "pw");
     g_log.clear();
+    g_versionPatch = 1;
     const int result = net.Host(desc, true);
+    g_versionPatch = 0;
     CHECK(result == 0 && net.m_server != nullptr && g_gameRole == (GAME_ROLE_SERVER | GAME_ROLE_CLIENT));
     CHECK(Logged("firewall 0 0") && Logged("create 2ae5b082 1") == false && Logged("server init 1 0") &&
           Logged("server enum tcpip 0 0 0") && Logged("server enum tcpip 0 1 0") && Logged("create 934a9523 23") &&
@@ -493,7 +495,7 @@ void TestHost()
     char line[128];
     std::snprintf(line, sizeof line, "address 1 add port %d 4", TestPort(70));
     // (Flags 0x41: client-server and, the port's fix (38a422a7), DPNSESSION_NODPNSVR; the original's were 1.)
-    CHECK(Logged(line) && Logged("server caps 20 0 2000 -1 4000 0") && Logged("app print Creating H&D2 Server v1.02") &&
+    CHECK(Logged(line) && Logged("server caps 20 0 2000 -1 4000 0") && Logged("app print Creating H&D2 Server v1.02.1") &&
           Logged("server host " APP_DESC_SIZE " 65 game Srv 1 1 0 0 0 0") && Logged("address 1 release"));
     std::snprintf(line, sizeof line, "firewall %d 1", TestPort(70));
     CHECK(Logged(line) && net.m_string501C == "pw" && g_localPlayerSlot == 0 &&

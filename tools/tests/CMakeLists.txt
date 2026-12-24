@@ -35,6 +35,18 @@ port_test(test_frame_steps)
 # The HUD's shape on screens of every width.
 port_test(test_hud_shape)
 
+# The version: the branch's own build, then both.
+port_test(test_version)
+foreach(build 0 1)
+  add_executable(test_version_${build} test_version.cpp)
+  set_target_properties(test_version_${build} PROPERTIES
+                        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests/test_version_${build}")
+  target_include_directories(test_version_${build} PRIVATE "${PROJECT_SOURCE_DIR}/src")
+  target_compile_definitions(test_version_${build} PRIVATE BUILD_112=${build} HD2_COMPAT_112=${build}
+                             _CRT_SECURE_NO_WARNINGS)
+  add_test(NAME test_version_${build} COMMAND test_version_${build})
+endforeach()
+
 # An option that is as another when it is not set.
 port_test(test_improved_options SOURCES game/improved_options.cpp)
 # (Of a feature the 1.12-compatible build leaves out: game/compat_112.h.)
