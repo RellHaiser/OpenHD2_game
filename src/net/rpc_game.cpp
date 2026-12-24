@@ -213,7 +213,7 @@ const struct {
     {"domain", SETTING_DOMAIN},        {"voicechat", SETTING_VOICE},        {"rpctoken", SETTING_TOKEN},
 #if !HD2_COMPAT_112
     {"compass", SETTING_SWITCH},       {"knifetakedowns", SETTING_LAUNCH_SWITCH}, {"carrybodies", SETTING_LAUNCH_SWITCH},
-    {"coopdisguise", SETTING_LAUNCH_SWITCH},
+    {"coopdisguise", SETTING_LAUNCH_SWITCH}, {"climbvehicles", SETTING_SWITCH},
 #endif
 };
 

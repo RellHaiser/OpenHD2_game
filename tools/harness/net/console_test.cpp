@@ -247,6 +247,7 @@ bool CoopKnifeTakedown() { return g_iniOption; }
 bool CarryBodies() { return g_iniOption; }
 bool CoopDisguise() { return g_iniOption; }
 bool Compass() { return g_iniOption; }
+bool ClimbVehicles() { return g_iniOption; }
 }
 C_ItemDef *g_defs[300];
 C_ItemDef *GetItemDef(int typeId) { return typeId < 300 ? g_defs[typeId] : nullptr; }
@@ -345,7 +346,7 @@ void TestTokens()
     // The table: names at 0x204 steps, the id at +0x200, the end -1.
     CHECK(std::strcmp(g_votableCommands[41], "kickplayer") == 0 && *reinterpret_cast<int *>(g_votableCommands[41] + 0x200) == 41);
     CHECK(*reinterpret_cast<int *>(g_votableCommands[14] + 0x200) == 0 && g_votableCommands[14][0] == 0);
-    CHECK(*reinterpret_cast<int *>(g_votableCommands[HD2_COMPAT_112 ? 66 : 70] + 0x200) == -1);
+    CHECK(*reinterpret_cast<int *>(g_votableCommands[HD2_COMPAT_112 ? 66 : 71] + 0x200) == -1);
     const char *empty = "\"\"";
     CHECK(ReadConsoleToken(&empty, word, &value, g_votableCommands[0]) == 2 && value == 0);   // (the empty entry: id 0)
 }
@@ -429,7 +430,7 @@ void TestRules()
 // line with one is refused as the original refuses it, and nothing is set or sent.
 void TestHostOptions()
 {
-    for (const char *word : {"knifetakedowns", "carrybodies", "coopdisguise", "compass"}) {
+    for (const char *word : {"knifetakedowns", "carrybodies", "coopdisguise", "compass", "climbvehicles"}) {
         for (const auto role : {GAME_ROLE_LOCAL, GAME_ROLE_SERVER, GAME_ROLE_CLIENT}) {
             for (const char *value : {"", " 0", " 1"}) {
                 Reset(role);
@@ -455,11 +456,12 @@ void TestHostOptions()
     } options[] = {{"knifetakedowns", host_options::KNIFE_TAKEDOWN},
                    {"carrybodies", host_options::CARRY_BODIES},
                    {"coopdisguise", host_options::DISGUISE},
+                   {"climbvehicles", host_options::CLIMB_VEHICLES},
                    {"compass", host_options::COMPASS}};
     for (const auto &o : options) {
         const std::string word = o.word;
         const std::string off = "print " + word + "  0|", on = "print " + word + "  1|";
-        const bool compass = o.option == host_options::COMPASS;
+        const bool live = o.option == host_options::COMPASS || o.option == host_options::CLIMB_VEHICLES;
         // Before the session: the setting shown, then the console's before it.
         Reset(GAME_ROLE_LOCAL);
         g_mp.gameType = MP_GAME_COOPERATIVE;
@@ -473,23 +475,23 @@ void TestHostOptions()
         CHECK(!host_options::IsOn(o.option));
         g_gameRole = GAME_ROLE_SERVER;
         CHECK(host_options::IsOn(o.option));
-        // Hosted: only the compass is still set; the others are shown.
-        CHECK(Run((word + " 0").c_str()) && All() == (compass ? "send 18 0 0 0 0|" : on));
-        CHECK(host_options::IsOn(o.option) == !compass);
+        // Hosted: only the compass and climbing are still set; the others are shown.
+        CHECK(Run((word + " 0").c_str()) && All() == (live ? "send 18 0 0 0 0|" : on));
+        CHECK(host_options::IsOn(o.option) == !live);
         g_gameRole = GAME_ROLE_LOCAL;
         CHECK(Run((word + " 1").c_str()));
-        // The other games have the compass alone, on the server and sent to the clients.
+        // The other games have the compass and climbing alone, on the server and sent to the clients.
         g_gameRole = GAME_ROLE_SERVER;
         g_mp.gameType = MP_GAME_DEATHMATCH;
-        CHECK(host_options::IsOn(o.option) == compass);
-        CHECK(host_options::WriteRule(1, false) == (compass ? 0x4B08 : 1));
+        CHECK(host_options::IsOn(o.option) == live);
+        CHECK(host_options::WriteRule(1, false) == (live ? 0x4B00 | o.option : 1));
         const int sent = host_options::WriteRule(1, true);
         CHECK(sent == (0x4B00 | o.option));
         // A client has the host's, and changes nothing.
         g_gameRole = GAME_ROLE_CLIENT;
         CHECK(host_options::ReadRule(sent) == 1);
         CHECK(Run((word + " 0").c_str()) && All() == on);
-        CHECK(host_options::IsOn(o.option) == compass);
+        CHECK(host_options::IsOn(o.option) == live);
         // (What it would host with stays its own, for the create server screen.)
         CHECK(host_options::GetOwn(o.option));
         host_options::Set(o.option, false);
@@ -593,7 +595,7 @@ void TestHelp()
     CHECK(g_log.back() == "print dumpentity ");
 #else
     CHECK(g_log[17] == "print dumpentity compass knifetakedowns carrybodies ");
-    CHECK(g_log.back() == "print coopdisguise ");
+    CHECK(g_log.back() == "print coopdisguise climbvehicles ");
 #endif
 }
 

@@ -103,6 +103,7 @@ bool CoopKnifeTakedown() { return false; }
 bool CarryBodies() { return false; }
 bool CoopDisguise() { return false; }
 bool Compass() { return g_option; }
+bool ClimbVehicles() { return false; }
 }
 
 namespace {
