@@ -66,8 +66,9 @@
 //                        ; as without (default 0: the original's fixed thirds and sixths, whatever the zoom)
 //
 // The game options change how single player and co-op play, and but for the compass nothing in the other multiplayer
-// games. The host's KnifeTakedown, CarryBodies and CoopDisguise (in co-op) and Compass (in every multiplayer game) count
-// for every player with this build (the dedicated server: its HD2_Improved.ini, or the console's commands before it):
+// games. The host's CoopKnifeTakedown, CarryBodies and CoopDisguise (in co-op) and Compass (in every multiplayer game)
+// count for every player with this build (set on the create server screen; the dedicated server: its HD2_Improved.ini, or
+// the console's commands before it):
 //
 //   [Game]
 //   KnifeTakedown=1      ; the default: the knife's stab in the back goes by where the two stand, behind an enemy on its
@@ -75,6 +76,7 @@
 //                        ; and alone on the second fire key; the knife need not be raised first. 0: the original's ray
 //                        ; along the aim, which looking down misses with
 //   TakedownCue=0        ; with it, no "Silent Kill" under the crosshair while it would work (default 1: shown)
+//   CoopKnifeTakedown=1  ; the same in the co-op games this machine hosts (default: as KnifeTakedown)
 //   CarryBodies=1        ; co-op: dead enemies' bodies can be picked up and put down as in single player (default 0: as in
 //                        ; the original, only there)
 //   CoopDisguise=1       ; co-op: uniforms can be swapped with a tied enemy and disguise their wearer as in single player
@@ -108,9 +110,10 @@ float WeaponViewFov(float fov, float aspect);
 float SightsFov(float fov);
 // Weapons are tilted out of the way through their iron sights (SightsTilt).
 bool SightsTilt();
-// This machine's KnifeTakedown (whether takedowns are on in the game that runs: knife_takedown::IsOn), and the word under
-// the crosshair.
+// This machine's KnifeTakedown for single player, and for the co-op games it hosts (whether takedowns are on in the game
+// that runs: knife_takedown::IsOn), and the word under the crosshair.
 bool KnifeTakedown();
+bool CoopKnifeTakedown();
 bool TakedownCue();
 // This machine's CarryBodies (whether bodies can be carried in the game that runs: carry_bodies::IsOn).
 bool CarryBodies();

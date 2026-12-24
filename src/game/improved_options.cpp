@@ -254,6 +254,13 @@ bool KnifeTakedown()
     return Cached(on, seen, [] { return ReadOption("Game", "KnifeTakedown", 1) != 0; });
 }
 
+bool CoopKnifeTakedown()
+{
+    static bool on;
+    static unsigned seen;
+    return Cached(on, seen, [] { return ReadOption("Game", "CoopKnifeTakedown", KnifeTakedown()) != 0; });
+}
+
 bool TakedownCue()
 {
 #ifdef HD2_DEDICATED
