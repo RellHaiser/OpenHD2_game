@@ -8,8 +8,8 @@ How to build, test and package the port, and the scripts CMake and CI use: see [
 
 ## Tests (`tests/`)
 
-`ctest --preset NAME` runs `test_rpc`, `test_crash_report` and `test_settings_store`, with rw_data's tests and the
-engines' boundary checks ([build/README.md](build/README.md#tests)). The others run by themselves:
+`ctest --preset NAME` runs `test_rpc`, `test_crash_report`, `test_settings_store`, `test_frame_clock`, `test_frame_steps` and
+`test_hud_shape`, with rw_data's tests and the engines' boundary checks ([build/README.md](build/README.md#tests)). The others run by themselves:
 
 | Test | What it tests |
 |---|---|
@@ -19,7 +19,7 @@ engines' boundary checks ([build/README.md](build/README.md#tests)). The others 
 
 ## Test harness (`harness/`)
 
-25 suites that test the port's own code (network, script module, physics, actors, shots and more) with the engine faked.
+30 suites that test the port's own code (network, script module, physics, actors, shots and more) with the engine faked.
 They need a compiler and no game files: see [harness/README.md](harness/README.md).
 
 ## Checks (`checks/`)
@@ -30,6 +30,7 @@ They need a compiler and no game files: see [harness/README.md](harness/README.m
 | `engine_layout.py`, `engine_vtables.py`, `vtable_audit.py` | `src/ls3d`'s mirror of the engine's classes with the engines' own layouts, virtual tables and arguments |
 | `macos_layout.py` | On a Mac: the engines' and the game's classes on arm64 with those on x86_64 |
 | `macos_package.py` | On a Mac: a package's libraries load, and its server and game start |
+| `metal_shaders.py` | The engine's Metal shaders with the sources they are made of, and with the bindings the renderer uses (CI runs it) |
 | `layout_offsets.py` | A class's layout with its members' original offset comments (32-bit MinGW) |
 | `ds_port_compare.py` | Which functions compile differently for the dedicated server (with the commands of the `windows-x86` build) |
 | `name_audit.py` | Model and animation names in the source with the unpacked game's files |

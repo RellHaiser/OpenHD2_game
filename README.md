@@ -48,16 +48,18 @@ repository builds on it with improvements and new features, most of them optiona
 ## Highlights
 
 - **Modern renderers:** Direct3D 12, Vulkan, Metal and OpenGL, with sun shadows, water reflections, ambient occlusion and more.
-- **Made for today's screens:** real widescreen, a field-of-view setting and any resolution.
+- **Made for today's screens:** real widescreen with a HUD that is not stretched, HUD size and field-of-view settings, any resolution, and
+  up to 240 frames a second.
 - **Quick to react:** a low latency mode shows your input sooner. On a fast PC the screen shows it 6 to 7 ms after the game reads it,
   instead of 24 to 26.
-- **64-bit and Linux:** native builds, with the settings in the game's own menu.
+- **64-bit, on Windows, Linux and macOS:** native builds, with the settings in the game's own menu.
 - **Better sound:** 3D sound for headphones, walls that muffle, and rooms that echo.
 - **Fuller co-op:** the host can allow what only single player had: carrying bodies, and uniforms as a disguise. Knife takedowns
   can go by where the two soldiers stand, in single player too.
 - **Custom campaigns and missions:** a folder or a single file each, with a place of their own in the menu.
 - **Mods without overwriting files:** put an archive in the `Mods` folder, take it out again.
-- **Multiplayer stays open:** plays with the original's clients and servers, and has a dedicated server of its own.
+- **Multiplayer stays open:** plays with the original's clients and servers, and has a dedicated server of its own. The list of Internet
+  servers comes from a community master server, in place of GameSpy's, which is gone.
 
 **[All features and settings →](docs/Features.md)**
 
@@ -135,7 +137,7 @@ The **1.12-compatible** build is for playing with the original game: on original
 | **Windows** | `x64` | ✅ | ✅ | OpenGL · Direct3D 12 · Vulkan |
 | **Linux** | `x64` `arm64` | ✅ | ✅ | OpenGL · Vulkan |
 | **FreeBSD** | `x64` | untested | ✅ | – |
-| **macOS** | `arm64` (Apple silicon) | ✅ | ✅ | OpenGL · Metal (new, untested) |
+| **macOS** | `arm64` (Apple silicon) | ✅ | ✅ | OpenGL · Metal |
 | **macOS** | `x64` (Intel) | untested | untested | OpenGL · Metal |
 
 OpenGL is the default. The renderer can be changed in the game's Setup menu, with the other settings.
@@ -176,7 +178,8 @@ OpenHD2DS -cmd -exec ServerConfigs/NAME.cfg
 ```
 
 It runs in a folder with the game's data. The [server launcher](tools/server_launcher/README.md) edits the configurations and
-starts it from a window. Details: [hd2ds_sabresquadron](hd2ds_sabresquadron/README.md).
+starts it from a window, with the [co-op options](docs/Features.md#game) too. Details:
+[hd2ds_sabresquadron](hd2ds_sabresquadron/README.md).
 
 ## Building
 

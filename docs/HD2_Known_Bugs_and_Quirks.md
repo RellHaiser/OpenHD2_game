@@ -221,7 +221,7 @@ The port plays, but it needs its own engine DLL, and two problems seen in co-op 
 | P3 | `_re/RUNNING.md` | Dropped enemy weapons seen floating above the ground in co-op. The client places a resting item where the server says, as the original does; not yet compared with the original client on the same server. | Medium |
 | P4 | `game/module.cpp:57` | A module message of type 25 crashed a client under Wine. The port now drops the rest of the packet; what put the stream out of step is unknown (C11 is a candidate). | Medium |
 | P5 | build settings | Game results, saves and network quantization depend on x87 floats at 24-bit precision (`/arch:IA32`, `_controlfp(_PC_24)` in `app.cpp:628`). Any move to SSE2 or 64-bit changes them. | Medium |
-| P6 | `game/app.cpp:399-417` | The frame limiter waits on a 10 ms multimedia timer: about 96 frames a second at 96% of real time. The original's own ratio was not measured. | Medium |
+| P6 | `game/app.cpp:399-417` | The frame limiter waits on a 10 ms multimedia timer: about 96 frames a second at 96% of real time. The original's own ratio was not measured. *(OpenHD2: fixed, with a high-resolution timer and an exact clock, Q21.)* | Medium |
 | P7 | build settings | The port is large-address-aware; the original is not. Like the original it has no DEP and no ASLR (base 0x400000, not relocatable). | Low |
 | P8 | `_re/RUNNING.md:57` | `vtable_audit.py` (which had looked for the engine beside the checkout, not in `ls3df/`, and so compared nothing) now compares 751 slots and also tells pointers from integers. `ISND_source::SetSound` and `CreateJointOverride` / `Add` no longer differ. Its new check found arguments that only break in 64-bit, since fixed: `IntersectFrame`, `PickFrame`, `GetLightIntensity`, `Relight` (a float passed as an integer), `SetPoseWeight` (likewise), `Reproject`, `SaveShot`, a texture's `Lock` and the driver's `Init`. `I3D_joint::UnknownA8` (slot 0xA8) is still past the LS3DF header, behind a debug switch. | Low |
 
@@ -284,7 +284,7 @@ Start with multiplayer input: those fixes need no protocol change, because the g
 3. **Stabilise the open port problems (P2-P4).** Reproduce the co-op heal crash under the checked build, compare dropped-item placement with the original client on one server, and log the stream position whenever the module-type guard fires.
 4. **Fix saved-game state loss (F1-F4)** without changing the save format, so saves stay readable by the original game; add length checks to each subsystem's loader.
 5. **Fix the interface bugs (U1-U5)** and the latent hangs and null reads in the menus.
-6. **Modernize the platform (Q18-Q25, X1-X3, P5-P7).** Real argument parsing, per-user settings, a configurable master server, no system firewall changes without asking, a high-resolution frame timer. Pin x87 behaviour with tests before any SSE2 or 64-bit move, then turn on DEP and ASLR.
+6. **Modernize the platform (Q18-Q25, X1-X3, P5-P7).** Real argument parsing, per-user settings, a configurable master server (OpenHD2 has a community one, Q22), no system firewall changes without asking, a high-resolution frame timer (done in OpenHD2, Q21). Pin x87 behaviour with tests before any SSE2 or 64-bit move, then turn on DEP and ASLR.
 7. **Fix simulation bugs behind an option (B1-B16).** Several run on every machine in a multiplayer game (B2, B3, B7, B15), so ship them to clients and servers together or leave them off by default.
 8. **Leave the quirks (Q1-Q17) as they are** unless a mod asks for a change, then gate it.
 

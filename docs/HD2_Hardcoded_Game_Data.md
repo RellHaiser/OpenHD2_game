@@ -515,7 +515,7 @@ Code refers to `effects.def` and `effects_car.def` entries by index.
 - **Round timing** (`src/game/game_rounds.cpp:30-1296`): score broadcast 5 s, intermission 5 s, round-over 4 s, respawn waves, late-joiner spectating after 30 s, wipe-out bonus 2.
 - **Master server**:
   - GameSpy name, key and ID (`src/net/gamespy.h:89-91`); ports 27900/28910; host patterns `%s.master.openhd2.org` (heartbeats), `%s.ms%d.openhd2.org` (the server list: `hd2.ms14`); the original's were under `gamespy.com`; the domain is `MASTER_DOMAIN` (`src/net/gamespy_internal.h`) (`src/net/gamespy_qr2.cpp:22, 178`, `src/net/gamespy_browser.cpp:15-17, 811`).
-  - **`g_sbMasterOverride` already exists** (`src/net/gamespy_browser.cpp:808-809, 1447`) but is never set. A config key wired to it is the shortest path to a community master server.
+  - **`g_sbMasterOverride` already exists** (`src/net/gamespy_browser.cpp:810-811, 1477`) but is never set. OpenHD2's community master is in the code (`MASTER_DOMAIN`); a config key wired to this would let a player name another for the server list. The heartbeats (`gamespy_qr2.cpp`) do not read it.
 - **Dedicated-server restart** (`src/net/net_autorestart.cpp:19-25`): pipe and mutex names, exe name, intervals.
 - **Console cheats** (`src/net/net_console_vars.cpp:36-86`): the handlers belong in code; the amounts (`GIVEN_AMMO` 6, `GIVEN_THROWN` 5) and the item name table could be data.
 

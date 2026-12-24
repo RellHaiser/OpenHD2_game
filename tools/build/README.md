@@ -59,8 +59,11 @@ This runs the tests that need no game files. Each preset has it, except `windows
 | Test | What it tests |
 |---|---|
 | `rw_data_test_ci_path`, `rw_data_test_dta`, `rw_data_test_mods` | rw_data: its path layer, its log against the original's, its Mods folder ([run_test.py](../../rw_data/tests/run_test.py)). On 32-bit Windows `rw_data_test_dta` also runs the original `rw_data.dll`, when `RW_DATA_ORIGINAL` names it |
+| `rw_data_test_dta_pack` | The archive packer: a mod too large for one archive is spread over several ([test_dta_pack.py](../../rw_data/tests/test_dta_pack.py)) |
 | `test_rpc` | The dedicated server's management protocol, over the loopback |
 | `test_settings_store` | The settings store and the registry calls over it (not in 32-bit Windows builds, which use the registry) |
+| `test_frame_clock`, `test_frame_steps` | The main loop's clock and frame limit, and what the original does once a frame, at frame rates above 100 |
+| `test_hud_shape` | Where the unstretched HUD's edges are for each shape of screen, and the limits of its size |
 | `test_crash_report` | The crash report's signal handler (not on Windows) |
 | `ls3df_boundaries`, `ls3drf_boundaries` | Each engine's Windows, Direct3D and other system calls stay in their backends (`tools/check.py` of each) |
 
@@ -181,6 +184,7 @@ python tools/build/third_party.py sources OpenHD2-third-party-sources.tar.gz
 | `package.py` | Makes the packages. |
 | `linux_bundle.sh`, `macos_bundle.sh`, `windows_bundle.py`, `ffmpeg_windows.sh`, `vorbis_win64.sh` | Gather or build the libraries a package brings along. |
 | `third_party.py` | The licences a package needs, and the archive of the LGPL libraries' sources. |
+| `downloads.py` | Fills the download table of the main README from the published releases. |
 | `engine_headers.sh` | Downloads the headers of SDL3, OpenAL Soft and FFmpeg. |
 | `compare_builds.py` | Compares two builds of a binary. |
 | `penter.cpp` | Records the functions that run, for `HD2_COVERAGE`. |
