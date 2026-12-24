@@ -68,6 +68,7 @@ inline const S_Text kTexts[] = {
     {24062, {"4:3-MEN\334S", "MENUS 4:3", "MENU 4:3", "MEN\332S 4:3", "MENU 4:3"}},
     {24063, {"MEN\334S STRECKEN", "MENUS ETIRES", "MENU ADATTATI", "MEN\332S ESTIRADOS", "ROZTA\216EN\301 MENU"}},
     {24064, {"4:3 MIT BALKEN", "4:3 AVEC BANDES", "4:3 CON BANDE", "4:3 CON BARRAS", "4:3 S PRUHY"}},
+    {24065, {"4:3 GESTRECKT", "4:3 ETIRE", "4:3 ADATTATO", "4:3 ESTIRADO", "4:3 ROZTA\216EN\311"}},
     {24066, {"AN", "OUI", "S\314", "S\315", "ZAP"}},
     {24067, {"SCHNELL (MAILBOX)", "RAPIDE (MAILBOX)", "VELOCE (MAILBOX)", "R\301PIDO (MAILBOX)", "RYCHL\311 (MAILBOX)"}},
     {24068, {"Einige \304nderungen wirken erst nach einem Neustart. Jetzt neu starten?", "Certains changements demandent un red\351marrage. Red\351marrer maintenant ?", "Alcune modifiche richiedono il riavvio. Riavviare ora?", "Algunos cambios requieren reiniciar el juego. \277Reiniciar ahora?", "N\354kter\351 zm\354ny se projev\355 a\236 po restartu hry. Restartovat nyn\355?"}},
