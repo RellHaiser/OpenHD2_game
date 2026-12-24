@@ -538,7 +538,7 @@ void TestBrowserErrors()
     master.CloseClient();
     Sleep(10);
     Think(browser);
-    // Not reachable: a refused connection; an unknown host. (The real name's form: "<game>.ms<hash>.gamespy.com".)
+    // Not reachable: a refused connection; an unknown host. (The real name's form: "<game>.ms<hash>.openhd2.org".)
     master.Close();
     g_sbMasterOverride = "127.0.0.1";
     ServerBrowserUpdate(browser, 1, 0, FIELDS, 2, nullptr);
