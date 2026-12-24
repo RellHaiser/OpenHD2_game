@@ -25,6 +25,8 @@ public:
     int GetItemId() const { return m_itemId; }          // +0x90
     // Who laid it (null for mines placed in the mission).
     C_Human *GetOwner() const { return m_owner; }       // +0x9C
+    // Where it was laid: the frame's place before Setup sank it. A client sinks the place it is sent.
+    S_vector GetLaidPos() const;                        // (Port.)
     // Disarms it (and tells the clients; a server removes it).
     void Defuse();                                      // 0x005feee0 (__fastcall)
     // A human stepped on the sphere, or a car's wheel met it (the culprit: the layer, else the

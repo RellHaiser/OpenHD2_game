@@ -568,14 +568,15 @@ void TestTempSaveLoad()
 void TestTempState()
 {
     // The state a server sends: the next id, then per actor its type and id and (mines, items) the rest; debris only
-    // its type and id; a zero type ends it. A client reads it: the mines and items made, the fence found.
+    // its type and id; a zero type ends it. A client reads it: the mines and items made, the fence found. A mine's place
+    // is the one it was laid at, not the actor's position (an armed mine's is its sphere's centre).
     Fresh(GAME_ROLE_SERVER);
     C_Human *owner = AsHuman(g_actorsModule.CreateActor(ACTOR_HUMAN, nullptr, false, 2));
     S_CollisionVolume v{};
     T().AddBreakable({NewFrame(FRAME_MODEL, "fence"), nullptr, &v});
     T().CreateBreakables();                                                 // 0
     C_Mine *m = Mine(owner, TYPE_MINE, S_vector(2, 0, 0));                 // 1
-    m->m_position = V4(2, 1, 0, 1);
+    m->m_position = V4(2, 7, 0, 1);
     m->m_direction = V4(0, 0, 1, 0);
     C_ItemActor *it = ItemActor(Item(TYPE_GUN, 60), S_vector(1, 0, 0));    // 2
     it->m_position = V4(1, 2, 3, 1);
@@ -607,7 +608,7 @@ void TestTempState()
     CHECK(Lines("actor readstate") == std::vector<std::string>({"actor readstate 0 0", "actor readstate 1 1", "actor readstate 2 2", "actor readstate 3 3"}));
     CHECK(Count("human remove 2 61 1") == 1 && Count("createitem 4 0 none 60") == 1 && Count("setupitem 2 60 vel 0 0 0") == 1);
     // (The positions and directions as the message carries them.)
-    CHECK(Near(cm->GetFrame()->m_localMatrix(3), S_vector(2, 1, 0), 0.05f) && Near(ci->GetFrame()->m_worldMatrix(3), S_vector(1, 2, 3), 0.05f));
+    CHECK(Near(cm->GetFrame()->m_localMatrix(3), S_vector(2, 0.5f, 0), 0.05f) && Near(co->GetFrame()->m_localMatrix(3), S_vector(0, 0.5f, 0), 0.05f) && Near(ci->GetFrame()->m_worldMatrix(3), S_vector(1, 2, 3), 0.05f));
     CHECK(msg.ReadBits(1) == 0 || true);
     // A next id above 32767 comes back negative (16 bits, signed).
     Fresh(GAME_ROLE_SERVER);
