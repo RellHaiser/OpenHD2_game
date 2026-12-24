@@ -82,15 +82,19 @@ The `bans` capability is not offered.
 `respawntime`, `allowrespawn`, `friendlyfire`, `autoteambalance`, `3rdpersonview`, `spawnprotection`, `inversedamage`,
 `fallingdmg`, `floodprotect`, `allowvehicles`, `coopdifficulty`, `cooplives`, `allowcrosshair`, `spawnonstart`,
 `teamlives`; and `maxping`, `maxfreq`, `maxinactivity`, `dedicated`, `password`, `adminpass`, `voicechat`, `domain`,
-and before the session starts `autorestart`, `port`, `sessionname`, `style`. Any other name is `-32013`.
+`compass`, and before the session starts `autorestart`, `port`, `sessionname`, `style`, `knifetakedowns`,
+`carrybodies`, `coopdisguise`. Any other name is `-32013`. The [1.12-compatible build](../../docs/1.12_Compatible_Build.md) does not have
+`compass`, `knifetakedowns`, `carrybodies` and `coopdisguise`: `-32013` there too.
 
 - A number may be sent as a JSON number or as a string of digits.
 - `-32014` for a value the console would not keep as given: a rule outside its limits (the console itself changes
-  such a value without a word: `maxclients 99` becomes 32; here it is refused and nothing changes), a word `voicechat`
+  such a value without a word: `maxclients 99` becomes 32; here it is refused and nothing changes), a switch (`compass` and
+  the three co-op ones) that is not 0 or 1, a word `voicechat`
   or `style` does not know, an empty `adminpass`.
 - A `password`, `adminpass` or `sessionname` cannot start with a digit or `-` and cannot hold `"`: the console's
   reader takes such a word for a number. `-32014`. An empty `password` takes the password away.
-- `-32012` for `autorestart`, `port`, `sessionname` and `style` once the session is hosted, and for `rpctoken`.
+- `-32012` for `autorestart`, `port`, `sessionname`, `style`, `knifetakedowns`, `carrybodies` and `coopdisguise` once
+  the session is hosted, and for `rpctoken`.
 
 **Events**: `player_joined`, `player_in_game`, `player_left`, `chat`, `map_changed`, `round_ended`, `shutdown`.
 

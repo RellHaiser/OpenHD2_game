@@ -11,7 +11,8 @@
 //   TrueColorLightmaps=1       ; lightmap atlases in 32-bit whatever driver state 0x22 says
 //   NearPortalDistance=100     ; centimetres: a camera this close to a portal of its sector that is
 //                              ; behind it still draws the sector beyond (a gun's camera just
-//                              ; outside a bunker's embrasure sees the gun's sight); 0: off
+//                              ; outside a bunker's embrasure sees the gun's sight); 0: off;
+//                              ; missing in a file that is there: 100
 //
 //   [Sound]
 //   OpenAL=1                   ; sound through OpenAL Soft (soft_oal.dll next to the DLL) instead of
@@ -32,7 +33,7 @@
 //                              ; to the DLL, for the render tests to replay (gfx/trace)
 //   SDLGPU=1                   ; drawing through SDL_GPU (SDL3.dll next to the DLL; gfx/sdlgpu)
 //                              ; instead of Direct3D 8; Direct3D 8 when SDL3 is missing
-//   SDLGPUDriver=vulkan        ; SDL_GPU's API: direct3d12 or vulkan (empty: SDL's choice)
+//   SDLGPUDriver=vulkan        ; SDL_GPU's API: direct3d12 or vulkan (empty: SDL's choice; macOS: always metal)
 //   PresentMode=vsync          ; how SDL_GPU and OpenGL show frames: vsync, mailbox or immediate
 //                              ; (empty: what the game asks for)
 //   LowLatency=1               ; SDL_GPU and OpenGL: one frame in flight, and after each present a wait until the next
@@ -43,8 +44,9 @@
 //   Stretch=1                  ; SDL_GPU and OpenGL full screen: the picture stretched over the whole display; missing:
 //                              ; kept at its shape, with bars at the sides or at the top and bottom
 //   Pillarbox=1                ; SDL_GPU and OpenGL: the game draws at 4:3, as tall as the size it asks for, and the
-//                              ; picture is shown at its shape with bars at the sides, in a window or full screen
-//                              ; (Stretch ignored); a size no wider than 4:3 is kept
+//                              ; picture is shown at its shape with bars at the sides, in a window or full screen; a
+//                              ; size no wider than 4:3 is kept. 2: the same picture stretched over the window or the
+//                              ; display. Stretch is ignored with both
 //   MSAA=4                     ; SDL_GPU and OpenGL: that many samples a pixel (2, 4 or 8), at least
 //   AlphaToCoverage=1          ; SDL_GPU and OpenGL with MSAA: alpha-tested 3D edges smoothed too
 //   AmbientOcclusion=1         ; SDL_GPU and OpenGL: darkening where the 3D scene's surfaces meet
@@ -114,7 +116,7 @@ struct S_enhancements {
     bool colorKeyMipmaps;                   // ColorKeyMipmaps (with ImprovedMipmaps)
     bool trueColorTextures;                 // TrueColorTextures
     bool trueColorLightmaps;                // TrueColorLightmaps
-    float nearPortalDistance;               // NearPortalDistance, in metres (0: off)
+    float nearPortalDistance;               // NearPortalDistance, in metres (0: off; missing key: 1)
     bool openal;                            // [Sound] OpenAL
     bool ffmpeg;                            // [Video] FFmpeg
     bool sdl3;                              // [Platform] SDL3
@@ -129,7 +131,7 @@ struct S_enhancements {
     bool lowLatency;                        // [Render] LowLatency
     bool minimizeOnFocusLoss;               // [Render] MinimizeOnFocusLoss (missing: true)
     bool stretch;                           // [Render] Stretch
-    bool pillarbox;                         // [Render] Pillarbox
+    int pillarbox;                          // [Render] Pillarbox (1: with bars, 2: stretched)
     int msaa;                               // [Render] MSAA (0: what the game asks for)
     bool alphaToCoverage;                   // [Render] AlphaToCoverage
     bool occlusion;                         // [Render] AmbientOcclusion

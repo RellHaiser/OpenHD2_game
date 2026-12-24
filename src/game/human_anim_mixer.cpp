@@ -371,14 +371,19 @@ void C_HumanAnimMixer::UpdateStages(int /*time*/, int step, bool start, const S_
         return;
     m_stepSoundTime += step;
     const float stepTime = static_cast<float>(step);
+    // (Port, game/frame_steps.h: the times below a frame of 10 ms.)
+    const bool shortFrame = !start && step > 0 && step < FRAME_STEP_MS;
+    if (!start)
+        m_frameTime.Advance(step);
     if (!start) {
         // The stages run at the movement's clock, the body tracks also at their rate and speed.
         int times[MIXER_STAGES];
         for (int stage = 0; stage < MIXER_STAGES; ++stage) {
             m_owner->IsLocalPlayer();                   // (asked and not used)
             const float factor = m_stages[stage].speed * m_stages[stage].rate;
-            times[stage] = stage < 6 ? static_cast<int>(stepTime * MOVE_TIME_SCALE * factor)
-                                     : static_cast<int>(stepTime * MOVE_TIME_SCALE);
+            times[stage] = m_frameTime.Of([&](float ms) {
+                return stage < 6 ? static_cast<int>(ms * MOVE_TIME_SCALE * factor) : static_cast<int>(ms * MOVE_TIME_SCALE);
+            });
         }
         m_model->AdvanceStages(times);
     }
@@ -394,8 +399,11 @@ void C_HumanAnimMixer::UpdateStages(int /*time*/, int step, bool start, const S_
         if (trk.hold < 1) {
             // (FIADD in the original: the time is added exactly and the sum rounded to float once;
             // __ftol converts it to 64 bits and the low word is kept, so past INT_MAX it wraps.)
-            trk.time = static_cast<int>(
-                static_cast<int64_t>(static_cast<float>(static_cast<double>(stepTime * MOVE_TIME_SCALE) + trk.time)));
+            if (shortFrame)
+                trk.time += m_frameTime.Of([](float ms) { return static_cast<int>(ms * MOVE_TIME_SCALE); });
+            else
+                trk.time = static_cast<int>(
+                    static_cast<int64_t>(static_cast<float>(static_cast<double>(stepTime * MOVE_TIME_SCALE) + trk.time)));
             if (m_holdTime >= 0 && track == 0) {
                 const int holdTime = m_holdTime;
                 if (m_model->GetAnimTime(current) >= holdTime) {

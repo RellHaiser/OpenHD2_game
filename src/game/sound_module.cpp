@@ -11,6 +11,8 @@
 #include "game/actor.h"
 #include "game/game.h"
 #include "game/improved_options.h"
+#include "game/interface.h"
+#include "game/net_compass.h"
 #include "game/pending.h"
 #include "game/resource_cache.h"
 #include "game/room_reverb.h"
@@ -873,6 +875,8 @@ int C_SoundModule::Play(const S_SoundRequest &request)
 
     if (IsServer() && !(request.flags & SOUND_SILENT_TO_AI))
         NotifyListeners(index, (request.flags & SOUND_AI_OCCLUSION) != 0);
+    if (!(request.flags & SOUND_SILENT_TO_AI))
+        MarkCompass(index, (request.flags & SOUND_AI_OCCLUSION) != 0);
 
     if (!ISndGetDriver()->IsInitialized()) {
         int stopped = index;
@@ -1033,6 +1037,55 @@ bool C_SoundModule::RemoveListener(int index)
     return true;
 }
 
+bool C_SoundModule::Reaches(const S_SoundSlot &slot, const S_Listener &listener, bool occluded, S_HeardSound &heard)
+{
+    const S_vector soundPos = ToVector(slot.pos);
+    const S_vector ear = EarPosition(listener.frame);
+    float distance = LengthZYX(soundPos - ear);
+    if (distance > slot.farRange)
+        return false;
+    heard.listener = listener.frame;
+    if (!occluded) {
+        heard.intensity = Intensity(distance, slot.nearRange, slot.farRange);
+        return true;
+    }
+    float factor = 1.0f;
+    if (listener.human)
+        distance = PortalDistance(factor, soundPos, ear, slot.source ? slot.source->GetSector() : nullptr,
+                                  listener.human->GetSector());
+    if (distance > slot.farRange)
+        return false;
+    heard.intensity = distance > slot.nearRange ? Intensity(distance, slot.nearRange, slot.farRange) * factor : 1.0f;
+    return true;
+}
+
+void C_SoundModule::MarkCompass(int index, bool occluded)
+{
+#ifndef HD2_DEDICATED   // no compass on the server
+    if (!IsClient() || m_fadeInTime || !net_compass::IsFull())
+        return;
+    C_Human *human = g_teamManager.GetPlayerTeam()->GetActivePlayer();
+    if (!human || !human->GetFrame())
+        return;
+    const S_SoundSlot &slot = *m_slots[index];
+    S_HeardSound heard = {};
+    heard.pos = ToVector(slot.pos);
+    heard.posW = slot.pos.w;
+    heard.chapter = slot.chapter;
+    heard.source = slot.source;
+    if (!Reaches(slot, S_Listener{human->GetFrame(), human, nullptr}, occluded, heard) || !net_compass::Marks(human, heard))
+        return;
+    const S_vector dir = heard.pos - human->GetFrame()->GetWorldPos();
+    if (static_cast<float>(human->GetStat(10)) < dir.Magnitude())   // (10: the hearing range)
+        return;
+    if (C_Interface *interface_ = GetGame()->GetInterface())
+        interface_->ShowSoundDirection(S_vector(dir.x, 0.0f, dir.z), heard.chapter);
+#else
+    (void)index;
+    (void)occluded;
+#endif
+}
+
 void C_SoundModule::NotifyListeners(int index, bool occluded)
 {
     // Nobody hears anything while the mission fades in.
@@ -1048,29 +1101,10 @@ void C_SoundModule::NotifyListeners(int index, bool occluded)
     heard.posW = slot->pos.w;
     heard.chapter = slot->chapter;
     heard.source = slot->source;
-    I3D_sector *sourceSector = slot->source ? slot->source->GetSector() : nullptr;
-
     for (std::size_t i = m_listeners.size(); i-- > 0;) {
         const S_Listener &listener = m_listeners[i];
-        if (!listener.callback || !listener.frame)
-            continue;
-        const S_vector ear = EarPosition(listener.frame);
-        float distance = LengthZYX(soundPos - ear);
-        if (distance > slot->farRange)
-            continue;
-        heard.listener = listener.frame;
-        if (!occluded) {
-            heard.intensity = Intensity(distance, slot->nearRange, slot->farRange);
-        } else {
-            float factor = 1.0f;
-            if (listener.human)
-                distance = PortalDistance(factor, soundPos, ear, sourceSector, listener.human->GetSector());
-            if (distance > slot->farRange)
-                continue;
-            heard.intensity = distance > slot->nearRange ? Intensity(distance, slot->nearRange, slot->farRange) * factor
-                                                         : 1.0f;
-        }
-        listener.callback(&heard);
+        if (listener.callback && listener.frame && Reaches(*slot, listener, occluded, heard))
+            listener.callback(&heard);
     }
 }
 

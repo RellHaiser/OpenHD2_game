@@ -2,6 +2,8 @@
 
 As of 10 December 2026.
 
+The list was made in the decompilation, [HD2_SabreSquadron](https://github.com/RellHaiser/HD2_SabreSquadron), which "main" and "this repository" mean here. OpenHD2 fixes many of them: [the fixes](HD2_1.12_Improved_Fixes.md).
+
 ## Scope and classification
 
 This is the list of bugs and oddities in the Sabre Squadron dedicated server that a modernization pass could fix, drawn from the port as of commit `f847a5ff` (Server review part 4a). The port reproduces the original's behaviour by design, so most items below are present in both the original and the port. Fixes are meant for a separate branch or repository; this repository's main branch keeps the original's behaviour, bugs included.
@@ -193,7 +195,7 @@ These shape how admins run the server. Changing them is low risk for players but
 | Q20 | `game/mp_settings.cpp:277-316` | `XDServer_<port>.txt` is written to the working directory with the session password in plain text. It omits `adminpass` and `floodprotect`, so a restarted server loses its admin password. A `"` in the session name breaks the file. Ports under 10000 are space-padded in the name. |
 | Q21 | `net/net_console_commands.cpp:466`; `net/net_session.cpp:194` | The `port` command also switches the domain to internet, which turns on GameSpy reporting and the CD-key gate *(1.12-improved: no gate, S9)*. On LAN the port setting is ignored (fixed 31567), so one LAN server per machine. The server always uses four UDP ports: the port and the next three. |
 | Q22 | `net/net_autorestart.cpp` | Liveness is a named mutex per session name: two sessions with one name collide, a hung server keeps its mutex and is never restarted. The pipe has one instance with a 3 s wait; one failed read ends the pipe thread. The watchdog stops after 100 s with no sessions. |
-| Q23 | `net/gamespy_qr2.cpp:178`; `net/gamespy_gcd.cpp:376` | The master server is fixed to `<game>.master.gamespy.com`, which no longer exists. A key check with no answer passes after its retries ("Validation Timeout"). Two players sharing a key are refused as "CD Key in use". *(1.12-improved: keys are not checked, S9.)* |
+| Q23 | `net/gamespy_qr2.cpp:178`; `net/gamespy_gcd.cpp:376` | The master server is fixed to `<game>.master.gamespy.com`, which no longer exists *(OpenHD2: `<game>.master.openhd2.org`, a community master)*. A key check with no answer passes after its retries ("Validation Timeout"). Two players sharing a key are refused as "CD Key in use". *(1.12-improved: keys are not checked, S9.)* |
 | Q24 | `net/net_session.cpp:164-175`, `:266` | Addresses are IPv4 only (`inet_addr`). The port adds `DPNSESSION_NODPNSVR` when hosting, because DirectPlay forced to IPv4 fails without it. |
 
 ### Port fixes that already change behaviour
@@ -221,7 +223,7 @@ Fix the network trust bugs first: they need no protocol change, because the serv
 2. **Harden the rest of the input surface (N7-N10, S6).** No admin until `adminpass` is set, with a login attempt limit. Size and terminate join, enum and CD-key packets; rate-limit the key socket per address; check the gcd sender. Bound the console tokenizer and session-name copies.
 3. **Make the server process dependable (S1-S5, G1, G6).** One shared builder for the `XDServer` path and the session's port in the autorestart message; launch the running executable's own path. Null-guard console commands, act on a failed `Host`, reset `highPings` per window, clamp `maxfreq`, `maxping` and `maxinactivity`. Replace the modal message box with a log line.
 4. **Finish verifying the port's server (G2-G5).** Review part 4b (the server weapon pose), the open crash clusters, groups B, C and E of the inventory, and the empty stand-ins.
-5. **Modernize operations (Q15-Q24, S7, S8).** A log file and stdio console, distinct exit codes, proper argument parsing, a configurable master server, no CD-key gate (done: S9), IPv6, and the current Windows firewall API or documented manual rules. Stop writing the session password in plain text, and leave Sticky Keys alone.
+5. **Modernize operations (Q15-Q24, S7, S8).** A log file and stdio console, distinct exit codes, proper argument parsing, a configurable master server (OpenHD2 has a community one, Q23), no CD-key gate (done: S9), IPv6, and the current Windows firewall API or documented manual rules. Stop writing the session password in plain text, and leave Sticky Keys alone.
 6. **Fix simulation bugs behind a server option (B1-B20).** Several run on clients too (B2, B3, B11, B14), so fixing only the server can make it disagree with original clients; ship those with matching client fixes or leave them off by default.
 7. **Leave the quirks (Q1-Q14) as they are** unless a mod asks for a change, and then gate it per server.
 

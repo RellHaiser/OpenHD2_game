@@ -810,7 +810,7 @@ int ConnectToMaster(S_SbServerList *list)               // 0x0073b6d0
     if (g_sbMasterOverride)
         std::strcpy(host, g_sbMasterOverride);
     else
-        std::sprintf(host, "%s.ms%d.gamespy.com", list->queryForGame, HashString(list->queryForGame, 0x14));   // (0x0073b7e0: the same hash)
+        std::sprintf(host, "%s.ms%d." MASTER_DOMAIN, list->queryForGame, HashString(list->queryForGame, 0x14));   // (0x0073b7e0: the same hash)
     sockaddr_in to = {};
     to.sin_family = AF_INET;
     to.sin_port = htons(MASTER_PORT);

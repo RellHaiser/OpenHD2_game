@@ -15,6 +15,7 @@
 #include "game/checkpoints.h"
 #include "game/collision.h"
 #include "game/first_person_view.h"
+#include "game/frame_steps.h"
 #include "game/game.h"
 #include "game/human.h"
 #include "game/human_movement.h"
@@ -1693,7 +1694,7 @@ void C_CameraModule::MoveCamera(int timeDelta)
     }
 
     // The soldier the camera dummy belongs to fades out as the camera nears his body (0.1 per
-    // frame towards 1 within 0.2 m^2 of the segment from his body frame to his model, 0 past 1.2).
+    // step towards 1 within 0.2 m^2 of the segment from his body frame to his model, 0 past 1.2).
     if (!m_camera)
         return;
     C_FirstPersonView *fpv = GetGame()->GetFirstPersonView();
@@ -1720,12 +1721,13 @@ void C_CameraModule::MoveCamera(int timeDelta)
         }
     }
     if (m_fadeTarget != m_fade) {
+        const float change = 0.1f * FrameStepPart(timeDelta);
         if (m_fadeTarget > m_fade) {
-            m_fade = m_fade + 0.1f;
+            m_fade = m_fade + change;
             if (m_fade > m_fadeTarget)
                 m_fade = m_fadeTarget;
         } else {
-            m_fade = m_fade - 0.1f;
+            m_fade = m_fade - change;
             if (m_fade < m_fadeTarget)
                 m_fade = m_fadeTarget;
         }

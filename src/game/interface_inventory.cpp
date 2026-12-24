@@ -11,6 +11,7 @@
 #include "game/actor.h"
 #include "game/game.h"
 #include "game/game_internal.h"
+#include "game/hud_shape.h"
 #include "game/human.h"
 #include "game/interface_internal.h"
 #include "game/item_defs.h"
@@ -244,12 +245,13 @@ void C_InventoryScrollBar::S_Slider::Layout()
     rect[2] = range.max.x - halfWidth;
     rect[1] = range.min.y - halfHeight;
     rect[3] = range.max.y + halfHeight;
-    // Less the slider's place in its frame (whose local z runs along the screen's y).
+    // Less the slider's place in its frame (whose local z runs along the screen's y; HudSize: of the panel's size).
     const S_vector offset = normal->GetPos();
-    rect[0] = rect[0] - offset.x;
-    rect[2] = rect[2] - offset.x;
-    rect[1] = rect[1] - offset.z;
-    rect[3] = rect[3] - offset.z;
+    const float size = hud_shape::SizeOf(normal);
+    rect[0] = rect[0] - offset.x * size;
+    rect[2] = rect[2] - offset.x * size;
+    rect[1] = rect[1] - offset.z * size;
+    rect[3] = rect[3] - offset.z * size;
     rect[5] = rect[3] - rect[1];
     rect[4] = rect[2] - rect[0];
     if (rect[5] > rect[4]) {
@@ -322,7 +324,7 @@ bool C_InventoryScrollBar::S_Slider::Follow(const float *cursor, const float *mo
 {
     S_vector pos = frame->GetWorldPos();
     if (vertical && move[1] != 0.0f) {
-        pos.y = cursor[1] - normal->GetPos().z;
+        pos.y = cursor[1] - normal->GetPos().z * hud_shape::SizeOf(normal);
         if (pos.y < rect[1])
             pos.y = rect[1];
         if (pos.y > rect[3])
@@ -332,7 +334,7 @@ bool C_InventoryScrollBar::S_Slider::Follow(const float *cursor, const float *mo
         return SetPositionAt(pos.y);
     }
     if (horizontal && move[0] != 0.0f) {
-        pos.x = cursor[0] - normal->GetPos().x;
+        pos.x = cursor[0] - normal->GetPos().x * hud_shape::SizeOf(normal);
         if (pos.x < rect[0])
             pos.x = rect[0];
         if (pos.x > rect[2])
@@ -538,7 +540,9 @@ bool C_InventoryScreen::Init(I3D_scene *scene, C_MapCursor *cursor)
     m_frame = scene->FindFrame("inventory", FRAME_MASK_VISUAL);
     m_pages[0] = scene->FindFrame("items00", FRAME_MASK_DUMMY);
     m_pages[1] = scene->FindFrame("items01", FRAME_MASK_DUMMY);
-    m_frame->SetPos(S_vector(0.178f, -0.333f, 0.0f));
+    // (HudShape: at the screen's left; HudSize: from its corner there.)
+    const float size = hud_shape::SizeOf(m_frame);
+    m_frame->SetPos(S_vector(0.178f * size + hud_shape::Left(), -0.333f * size, 0.0f));
     m_frame->SetOn(false);
     m_frame->Update();
 
@@ -630,6 +634,10 @@ bool C_InventoryScreen::Init(I3D_scene *scene, C_MapCursor *cursor)
     // sector.
     m_dragIcon = I3DGetDriver()->CreateVisual(I3DVISUAL_OBJECT);
     m_dragIcon->Duplicate(m_slots[0][0].icon);
+    if (size != 1.0f) {
+        const S_vector scale = m_dragIcon->GetScale();
+        m_dragIcon->SetScale(S_vector(scale.x * size, scale.y * size, scale.z * size));
+    }
     // (The world z axis normalised as the original's inline copy: (y² + z²) + x².)
     m_dragIcon->SetDir(m_slots[0][0].icon->GetMatrix()(2).NormalizedGame(), 0.0f);
     static_cast<I3D_visual *>(m_dragIcon)->VisualFlags() |= VISFLAGS_1000;
@@ -1235,7 +1243,8 @@ void C_InventoryScreen::UpdateDescription(int timeDelta)
     // scope's magnification.
     m_description->SetOn(true);
     const S_vector4 &at = m_cursor->GetPos();
-    m_description->SetPos(S_vector(at.x + 0.15f, at.y + 0.015f, at.z + 0.1f));
+    const float size = hud_shape::SizeOf(m_description);
+    m_description->SetPos(S_vector(at.x + 0.15f * size, at.y + 0.015f * size, at.z + 0.1f));
     m_description->Update();
     m_descriptionText.AttachTo(m_scene, m_description);
     m_descriptionText.Clear();

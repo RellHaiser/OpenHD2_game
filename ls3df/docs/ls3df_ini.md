@@ -1,6 +1,6 @@
 # LS3DF.ini — optional graphics improvements
 
-The port can do a few things the original engine cannot. They are all **off by default**: without
+The port can do a few things the original engine cannot. They are **off by default** (but for `NearPortalDistance`, below): without
 an `LS3DF.ini` the DLL behaves exactly like the original (the differential tests run this way). To
 turn them on, put an `LS3DF.ini` in the same folder as `LS3DF.dll`:
 
@@ -25,7 +25,8 @@ TrueColorLightmaps=1
 NearPortalDistance=100
 ```
 
-A missing key is off. The DLL reads the file once, at start-up. The `[Sound]`, `[Video]` and
+A missing key is off, except `NearPortalDistance`, which is 100 when the file is there without it (0 turns it
+off), and where a key's description says otherwise. The DLL reads the file once, at start-up. The `[Sound]`, `[Video]` and
 `[Platform]` sections ([below](#sound)) choose the new cross-platform backends instead of
 Windows' own APIs.
 
@@ -39,7 +40,7 @@ Windows' own APIs.
 | `ColorKeyMipmaps` | 0 / 1 | With `ImprovedMipmaps`: colour-keyed textures whose material has no mip maps, such as the palm leaves of Africa1, get them, which stops much of their shimmer at a distance (details below). |
 | `TrueColorTextures` | 0 / 1 | Textures loaded from image files are 32-bit (A8R8G8B8) instead of 16-bit or DXT. DDS files keep their own format, and textures the engine fills itself (shadow maps, video, lightmaps) are left alone. |
 | `TrueColorLightmaps` | 0 / 1 | Lightmaps are always 32-bit. |
-| `NearPortalDistance` | 0–1000 (cm) | A camera standing just outside a room's opening (portal), looking away from it, still draws the room. Needed by gun cameras placed past an embrasure (details below). 100 is enough for the game's bunkers. |
+| `NearPortalDistance` | 0–1000 (cm) | A camera standing just outside a room's opening (portal), looking away from it, still draws the room. Needed by gun cameras placed past an embrasure (details below). 100, the default when the key is missing, is enough for the game's bunkers; 0: off. |
 
 **NearPortalDistance** fixes cameras that sit just outside a sector (room). The engine draws the
 camera's own sector and enters a neighbouring sector only through a portal at least partly in
@@ -149,15 +150,15 @@ CaptureFrames=1
 
 | Key | Values | What it does |
 |---|---|---|
-| `SDLGPU` | 0 / 1 | Drawing through SDL_GPU (Direct3D 12 or Vulkan) instead of Direct3D 8 (the cross-platform plan's phase 3, [render_device.md](render_device.md#the-sdl_gpu-backend)). Needs `SDL3.dll` (3.2 or later) in the game folder; without it the DLL draws with Direct3D 8. Best with `[Platform] SDL3=1`. Fullscreen is SDL's, in the desktop's mode (no mode change), the picture scaled with its shape kept. |
+| `SDLGPU` | 0 / 1 | Drawing through SDL_GPU (Direct3D 12, Vulkan or, on macOS, Metal) instead of Direct3D 8 (the cross-platform plan's phase 3, [render_device.md](render_device.md#the-sdl_gpu-backend)). Needs `SDL3.dll` (3.2 or later) in the game folder; without it the DLL draws with Direct3D 8. Best with `[Platform] SDL3=1`. Fullscreen is SDL's, in the desktop's mode (no mode change), the picture scaled with its shape kept. |
 | `OpenGL` | 0 / 1 | Drawing through OpenGL 3.3 instead of Direct3D 8, for GPUs and drivers without Direct3D 12 or Vulkan ([render_device.md](render_device.md#the-opengl-33-backend)). Needs `SDL3.dll` like `SDLGPU`, which wins when both are set. Best with `[Platform] SDL3=1`. The 64-bit and POSIX builds draw with OpenGL when neither key is set, and with SDL_GPU when the driver gives no OpenGL 3.3 context (the Raspberry Pi 5's stops at 3.1). |
 | `OpenGLStreaming` | 0 / 1 | For `OpenGL`: each frame's vertices, indices and uniforms are written into buffers made once (three regions in turn, each fenced until the GPU is done with it) instead of into new buffer storage every frame. The driver sometimes took 20 - 80 ms to give that storage for the 14 MB of a busy scene, a visible stutter; the pictures are the same. Missing: off. |
-| `SDLGPUDriver` | `direct3d12` / `vulkan` | The API SDL_GPU draws with; empty or missing: SDL's choice. |
+| `SDLGPUDriver` | `direct3d12` / `vulkan` | The API SDL_GPU draws with; empty or missing: SDL's choice. On macOS it is always Metal, whatever this says. |
 | `PresentMode` | `vsync` / `mailbox` / `immediate` | How `SDLGPU` and `OpenGL` show frames: one per refresh with the game waiting for it; the newest whole frame at each refresh, without waiting (on OpenGL, the same as `immediate`); or at once, tearing if need be. Empty or missing: what the game asks for. |
-| `LowLatency` | 0 / 1 | For `SDLGPU` and `OpenGL`: shows each frame as soon after the game reads its input as it can. SDL_GPU keeps one frame in flight instead of two, and after each present waits for the next swapchain image before the game reads its input, so the wait for the display comes before the input, not after it. OpenGL waits for the GPU to finish after each swap (the emulators' "hard GPU sync"); where the driver's swap already waits for the display (Intel's), that changes nothing. `OpenHD2.exe` also draws each frame after the update that read its input (the original draws first, so its picture is always one update old) and reads input after the frame-rate floor's sleep instead of before it. With vsync at 60 Hz, the time from reading the input to submitting the frame that shows it went from 34 ms to 2-3 ms on SDL_GPU (Direct3D 12 and Vulkan) and to 16 ms on OpenGL (Intel UHD 750); the frame rate is unchanged. With Direct3D 8 the engine presents as before, but `OpenHD2.exe`'s loop change still applies; the dedicated server runs as before. `OpenHD2.exe` reads the key from the `LS3DF.ini` next to it (the engine's is next to the DLL: the same file in the game folder). Missing: off. |
+| `LowLatency` | 0 / 1 | For `SDLGPU` and `OpenGL`: shows each frame as soon after the game reads its input as it can. SDL_GPU keeps one frame in flight instead of two, and after each present waits for the next swapchain image before the game reads its input, so the wait for the display comes before the input, not after it. OpenGL waits for the GPU to finish after each swap (the emulators' "hard GPU sync"); where the driver's swap already waits for the display (Intel's), that changes nothing. `OpenHD2.exe` also draws each frame after the update that read its input (the original draws first, so its picture is always one update old) and reads input after the frame-rate floor's sleep instead of before it. With vsync at 60 Hz, the time from reading the input to submitting the frame that shows it went from 34 ms to 2-3 ms on SDL_GPU (Direct3D 12 and Vulkan) and to 16 ms on OpenGL (Intel UHD 750); the frame rate is unchanged. From input to screen: [below](#low-latency-measured). With Direct3D 8 the engine presents as before, but `OpenHD2.exe`'s loop change still applies; the dedicated server runs as before. `OpenHD2.exe` reads the key from the `LS3DF.ini` next to it (the engine's is next to the DLL: the same file in the game folder). Missing: off. |
 | `MinimizeOnFocusLoss` | 0 / 1 | For `SDLGPU` and `OpenGL` in full screen, whose window is borderless and covers the display in the desktop's mode: 0 keeps it on the display when another program takes the focus (alt-tab, a second monitor's window, a notification); it only stops being on top, and is on top again when it gets the focus back. The game pauses while it has no focus, as before, so the last picture stays. 1 or missing: minimised, as Direct3D 8's exclusive full screen leaves the display. Windowed and Direct3D 8: no effect. |
 | `Stretch` | 0 / 1 | For `SDLGPU` and `OpenGL` in full screen, which keep the desktop's display mode and scale the game's picture into it: 1 stretches the picture over the whole display. 0 or missing: the picture keeps its shape, with black bars at the sides or at the top and bottom. With a 4:3 size in the setup (1440x1080 on a 1920x1080 display, say), 0 gives the original 4:3 picture with bars at the sides and 1 the same picture stretched to the display. These backends accept a full-screen size the display does not list. Windowed: no effect (the window is the picture's size). Direct3D 8 switches the display to the size asked for, as the original does: no effect. |
-| `Pillarbox` | 0 / 1 | For `SDLGPU` and `OpenGL`: 1 draws the game at 4:3, as tall as the size in the setup (1440x1080 for 1920x1080), and shows that picture at its shape with black bars at the sides, in a window or full screen, so the game, its menus and its HUD look as on a 4:3 screen. `Stretch` is then ignored. A size no wider than 4:3 is kept. The game's own Options set it with the Widescreen choice 4:3 WITH BARS. Direct3D 8: no effect. |
+| `Pillarbox` | 0 / 1 / 2 | For `SDLGPU` and `OpenGL`: 1 draws the game at 4:3, as tall as the size in the setup (1440x1080 for 1920x1080), and shows that picture at its shape with black bars at the sides, in a window or full screen, so the game, its menus and its HUD look as on a 4:3 screen. `Stretch` is then ignored. A size no wider than 4:3 is kept. 2 draws the same 4:3 picture and stretches it over the whole window or display, without bars, whatever `Stretch` says: everything is a third wider on a 16:9 display. The game's own Options set them with the Widescreen choices 4:3 WITH BARS and 4:3 STRETCHED. Direct3D 8: no effect. |
 | `MSAA` | 0, 2, 4, 8 | Antialiasing for `SDLGPU` and `OpenGL`: that many samples a pixel, or as many as the GPU can do. 0 or missing: what the game's setup asks for. 4 is a good choice: on the game's captures 8 is hardly different. Direct3D 8 ignores it (there, the setup or a wrapper such as dgVoodoo decides). |
 | `AlphaToCoverage` | 0 / 1 | With `MSAA`: the edges of 3D alpha-tested textures (leaves, fences, wire) are smoothed too, which MSAA alone leaves stepped. 2D drawing is left as the game drew it. |
 | `AmbientOcclusion` | 0 / 1 | For `SDLGPU` and `OpenGL`: soft darkening where the opaque 3D scene's surfaces meet, such as the folds of a uniform, under a hat's brim, or where a wall meets the ground. Leaves and the like, what is blended, the weapon in the hand and the HUD are left as they were. Direct3D 8 ignores it. |
@@ -188,6 +189,67 @@ CaptureFrames=1
 | `SDLGPUStats` | 0 / 1 | Every 5 seconds, what the frames cost (time apart, building, waiting, draws, uploads) in `LS3DF_render.log` next to the DLL. Also for `OpenGL`. |
 | `SDLGPUDebug` | 0 / 1 | The API's validation (Direct3D 12's debug layer, the Vulkan SDK's layers, OpenGL's debug output), and what is asked of it in `LS3DF_render.log`; slow, for finding faults. Also for `OpenGL`. |
 | `CaptureFrames` | 0 / 1 | **Ctrl+Shift+F11** saves the next frame the game draws to `LS3DF_frames\frame_<n>.ls3dframe` next to the DLL: every drawing call, the state and resources it uses, and the picture the game drew. The render tests replay these files on each backend and compare the pictures (the cross-platform plan's phase 3, [render_device.md](render_device.md#frame-captures)). A file can be large (tens of MB), and keeping copies of the vertex buffers costs some memory while the option is on. |
+
+### Low latency, measured
+
+In the game, in full screen, on 23 December 2026: a GeForce RTX 5070 Ti and a Ryzen 7 7800X3D, 3840x2160 at 240 Hz with G-Sync, with the
+settings below. About 1,900 frames for each row; the median, in ms.
+
+| Renderer | `LowLatency` | Input read to present | Present to screen | Input to screen |
+|---|---|---|---|---|
+| Direct3D 12 | 0 | 20.6 | 3.5 | **24.2** |
+| | 1 | 2.5 | 3.6 | **6.1** |
+| Vulkan | 0 | 20.7 | 3.8 | **24.6** |
+| | 1 | 2.6 | 3.8 | **6.5** |
+| OpenGL | 0 | 22.1 | 3.9 | **26.0** |
+| | 1 | 3.1 | 3.9 | **7.1** |
+
+The settings, the same in every run but for the renderer and `LowLatency`:
+
+```ini
+[Graphics]
+DetailLevel=2
+HorPlus=1
+FieldOfView=95
+WeaponFieldOfView=95
+AnisotropicFiltering=16
+ImprovedMipmaps=1
+VehicleLighting=1
+SoldierLighting=1
+
+[Display]
+Fullscreen=1
+Width=3840
+Height=2160
+
+[Render]
+PresentMode=vsync
+MSAA=8
+AlphaToCoverage=1
+AmbientOcclusion=1
+BicubicLightmaps=1
+SoftParticles=1
+PerPixelLighting=1
+SunShadows=1
+DetailedShadows=1
+WaterReflections=1
+WaterShoreline=1
+WaterMotion=1
+WaterGlint=1
+WaterFrameBlend=1
+LodFades=1
+
+[Diagnostics]
+Events=1
+Hitches=1
+```
+
+- The input's time is the game's own (`[Diagnostics] Events`), the screen's is PresentMon's, frame by frame on the same clock. The
+  mouse's own delay, the monitor's, and the time a movement waits for the next frame's input (5 ms on average) are not in it.
+- What is left with `LowLatency` is the frame's own work on the CPU and the GPU: no frame waited in a queue. With `LowLatency` on,
+  `PresentMode=immediate` gave the same times as `vsync` on Direct3D 12 and Vulkan (not tried on OpenGL): the game was held at 100 frames a
+  second, below the monitor's rate (100 is the default of the game's `[Graphics] FrameLimit`; higher limits were not measured this way).
+- Not measured this way: a window, where the desktop's compositor comes between the game and the screen, and other PCs.
 
 ## Diagnostics
 

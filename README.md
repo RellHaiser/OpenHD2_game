@@ -6,7 +6,7 @@
 
 **A community remaster of *Hidden & Dangerous 2: Sabre Squadron***
 
-Modern renderers, widescreen, 64-bit and Linux builds, custom campaigns, mod support and many fixes.<br>
+Modern renderers, widescreen, low input lag, 64-bit, Linux and macOS builds, custom campaigns, mods and many fixes.<br>
 Built on the [HD2_SabreSquadron](https://github.com/RellHaiser/HD2_SabreSquadron) decompilation.
 
 [![Build](https://img.shields.io/github/actions/workflow/status/RellHaiser/OpenHD2_game/build.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=build)](https://github.com/RellHaiser/OpenHD2_game/actions/workflows/build.yml)
@@ -17,14 +17,15 @@ Built on the [HD2_SabreSquadron](https://github.com/RellHaiser/HD2_SabreSquadron
 
 ![Windows](https://img.shields.io/badge/Windows-x64-0078D6?style=flat-square)
 ![Linux](https://img.shields.io/badge/Linux-x64%20%7C%20arm64-FCC624?style=flat-square&logo=linux&logoColor=black)
+![macOS](https://img.shields.io/badge/macOS-arm64%20%7C%20x64-333333?style=flat-square&logo=apple&logoColor=white)
 ![FreeBSD](https://img.shields.io/badge/FreeBSD-server-AB2B28?style=flat-square&logo=freebsd&logoColor=white)
-![Renderers](https://img.shields.io/badge/renderers-Direct3D%2012%20%7C%20Vulkan%20%7C%20OpenGL-5C2D91?style=flat-square)
+![Renderers](https://img.shields.io/badge/renderers-Direct3D%2012%20%7C%20Vulkan%20%7C%20Metal%20%7C%20OpenGL-5C2D91?style=flat-square)
 ![C++17](https://img.shields.io/badge/C%2B%2B-17-00599C?style=flat-square&logo=cplusplus&logoColor=white)
 ![CMake](https://img.shields.io/badge/CMake-Ninja-064F8C?style=flat-square&logo=cmake&logoColor=white)
 [![Decompilation](https://img.shields.io/badge/based%20on-HD2__SabreSquadron-4B5320?style=flat-square&logo=github&logoColor=white)](https://github.com/RellHaiser/HD2_SabreSquadron)
 ![Needs the original game](https://img.shields.io/badge/needs-the%20original%20game-8B0000?style=flat-square)
 
-[Highlights](#highlights) · [Installing](#installing) · [Platforms](#platforms) · [Mods](#mods) · [Building](#building) · [Documentation](#documentation) · [Contributing](#contributing) · [Licences](#licences)
+[Highlights](#highlights) · [Downloads](#downloads) · [Installing](#installing) · [Platforms](#platforms) · [Mods](#mods) · [Building](#building) · [Documentation](#documentation) · [Contributing](#contributing) · [Licences](#licences)
 
 </div>
 
@@ -53,26 +54,36 @@ repository builds on it with improvements and new features, most of them optiona
 
 ## Highlights
 
-- **Modern renderers:** Direct3D 12, Vulkan and OpenGL, with sun shadows, water reflections, ambient occlusion and more.
-- **Made for today's screens:** real widescreen, a field-of-view setting and any resolution.
-- **64-bit and Linux:** native builds, with every setting in the game's own menu.
+- **Modern renderers:** Direct3D 12, Vulkan, Metal and OpenGL, with sun shadows, water reflections, ambient occlusion and more.
+- **Made for today's screens:** real widescreen with a HUD that is not stretched, HUD size and field-of-view settings, any resolution, and
+  up to 240 frames a second in single player.
+- **Quick to react:** a low latency mode shows your input sooner. On a fast PC the screen shows it 6 to 7 ms after the game reads it,
+  instead of 24 to 26.
+- **64-bit, on Windows, Linux and macOS:** native builds, with the settings in the game's own menu.
 - **Better sound:** 3D sound for headphones, walls that muffle, and rooms that echo.
 - **Custom campaigns and missions:** a folder or a single file each, with a place of their own in the menu.
 - **Mods without overwriting files:** put an archive in the `Mods` folder, take it out again.
-- **Multiplayer stays open:** plays with the original's clients and servers, and has a dedicated server of its own.
+- **Multiplayer stays open:** plays with the original's clients and servers, and has a dedicated server of its own. The list of Internet
+  servers comes from a community master server, in place of GameSpy's, which is gone.
 
 **[All features and settings →](docs/Features.md)**
 
 ## Installing
 
+### Downloads
+
+The packages of both builds are in [the table on `main`](https://github.com/RellHaiser/OpenHD2_game#downloads): this one is under
+**1.12-compatible**. It has no release yet, and the [builds of `main`](https://github.com/RellHaiser/OpenHD2_game/actions/workflows/build.yml?query=branch%3Amain)
+are the full remaster.
+
+### Steps
+
 1. **Copy the game's folder** and work in the copy. The original's programs cannot use
    OpenHD2's files.
-2. **[Build](#building) this branch.** It has no packages of its own yet: the
-   [releases](https://github.com/RellHaiser/OpenHD2_game/releases) and the
-   [builds of `main`](https://github.com/RellHaiser/OpenHD2_game/actions/workflows/build.yml?query=branch%3Amain) are the full remaster.
+2. **[Build](#building) this branch,** as long as it has no release ([Downloads](#downloads)).
 3. **Put what you built** into the copied folder with `cmake --install`, as [shown there](#building). It replaces files of the
-   same name.
-4. **Run** `OpenHD2.exe`, or `./OpenHD2` on Linux.
+   same name. A release's package: extract all of it there instead.
+4. **Run** `OpenHD2.exe`, or `./OpenHD2` on Linux and macOS. On a Mac, [allow the files](#macos) of a package first.
 
 <details>
 <summary><b>Tips and troubleshooting</b></summary>
@@ -95,9 +106,19 @@ repository builds on it with improvements and new features, most of them optiona
 | **Windows** | `x64` | ✅ | ✅ | OpenGL · Direct3D 12 · Vulkan |
 | **Linux** | `x64` `arm64` | ✅ | ✅ | OpenGL · Vulkan |
 | **FreeBSD** | `x64` | untested | ✅ | – |
-| **macOS** | `arm64` `x64` | not yet | not yet | – |
+| **macOS** | `arm64` (Apple silicon) | ✅ | ✅ | OpenGL · Metal |
+| **macOS** | `x64` (Intel) | untested | untested | OpenGL · Metal |
 
 OpenGL is the default. The renderer can be changed in the game's Setup menu, with the other settings.
+
+### macOS
+
+The packages are not signed by an Apple developer, so macOS stops their files with a warning. To allow them, extract the package
+into the copied game folder and run this there in Terminal, once, before the first start:
+
+```bash
+xattr -dr com.apple.quarantine .
+```
 
 ## Mods
 
@@ -126,7 +147,8 @@ OpenHD2DS -cmd -exec ServerConfigs/NAME.cfg
 ```
 
 It runs in a folder with the game's data. The [server launcher](tools/server_launcher/README.md) edits the configurations and
-starts it from a window. Details: [hd2ds_sabresquadron](hd2ds_sabresquadron/README.md).
+starts it from a window. Details:
+[hd2ds_sabresquadron](hd2ds_sabresquadron/README.md).
 
 ## Building
 
@@ -180,6 +202,7 @@ Paths under `_re/` in comments and documents are in [HD2_SabreSquadron](https://
 - [Custom campaigns and missions](docs/Custom_Campaigns.md)
 - [Mission scripting language](docs/HD2_Mission_Scripting_Language.md)
 - [`.4ds` models](ls3df/docs/4ds_format.md) and [`.5ds` animations](ls3df/docs/5ds_format.md)
+- [Flowing rivers, rippling water, swaying trees](docs/Features.md#for-makers-of-maps-and-models) for maps of your own
 
 **Working on the code**
 

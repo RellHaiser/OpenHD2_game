@@ -432,8 +432,10 @@ void C_SupplyBox::Update(int frameTime)                 // 0x005fb380
     if (m_flags & SUPPLY_DISABLED)
         return;
     TickState(frameTime);
-    if (m_state == SUPPLY_FALLING)
-        m_crateDummy->Tick(static_cast<int>(static_cast<float>(static_cast<uint32_t>(frameTime)) * FALL_ANIMATION_RATE));
+    if (m_state == SUPPLY_FALLING) {
+        m_fallTime.Advance(frameTime);
+        m_crateDummy->Tick(m_fallTime.Of([](float ms) { return static_cast<int>(ms * FALL_ANIMATION_RATE); }));
+    }
     TickAnimation(frameTime);
     // The plane flies on along the crate's z.
     if (m_planeFlying) {

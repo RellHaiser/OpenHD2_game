@@ -32,7 +32,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: The shaders for Metal are of this tree's sources, with SDL_GPU's bindings
+        run: python tools/checks/metal_shaders.py
       - name: Suites
+        if: ${{ !cancelled() }}
         env:
           CXX: clang++
         run: python tools/harness/run_suites.py --portable --work "$RUNNER_TEMP/suites"

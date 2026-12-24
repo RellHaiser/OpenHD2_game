@@ -13,6 +13,7 @@
 #include "game/collision.h"
 #include "game/game.h"
 #include "game/game_internal.h"
+#include "game/hud_shape.h"
 #include "game/human.h"
 #include "game/human_controller.h"
 #include "game/interface_internal.h"
@@ -1340,7 +1341,7 @@ void C_CommandPanel::DrawBox(C_Actor *actor, const float *color)
 
 bool C_CommandPanel::IsOnMap(const S_vector4 &pos) const
 {
-    return pos.x > 0.01f && pos.x < 0.99f && pos.y < -0.01f && pos.y > -0.61f;
+    return pos.x > hud_shape::Left() + 0.01f && pos.x < hud_shape::Right() - 0.01f && pos.y < -0.01f && pos.y > -0.61f;
 }
 
 void C_CommandPanel::CursorRay(S_vector &origin, S_vector &dir) const
@@ -1493,9 +1494,8 @@ void C_CommandPanel::OnLeftDrag(float * /*held*/, float * /*pressed*/)
     const int offsetX = static_cast<int>(screenPoint.x - screenMarker.x);
     const int offsetY = static_cast<int>(screenPoint.y - screenMarker.y);
     const S_vector4 cursor = m_cursor->GetPos();
-    const float width = static_cast<float>(GetIGraph()->ScrnX());
     const float height = static_cast<float>(GetIGraph()->ScrnY());
-    const int x = static_cast<int>(cursor.x * width) - offsetX;
+    const int x = static_cast<int>(hud_shape::ToPixels(cursor.x)) - offsetX;
     const int y = static_cast<int>(static_cast<float>(cursor.y * -1.3333333333333333) * height) - offsetY;
     S_vector4 origin4;
     S_vector4 dir4;
@@ -1790,9 +1790,9 @@ void C_CommandPanel::UpdateCursorMode(const float *held, const float *pressed)
     }
     // At the screen's edges the camera moves.
     const S_vector4 &pos = m_cursor->GetPos();
-    if (pos.x < 0.01f)
+    if (pos.x < hud_shape::Left() + 0.01f)
         m_cursor->SetMode(CURSOR_LEFT);
-    else if (pos.x > 0.99f)
+    else if (pos.x > hud_shape::Right() - 0.01f)
         m_cursor->SetMode(CURSOR_RIGHT);
     else if (!(pos.y <= -0.01f))
         m_cursor->SetMode(CURSOR_FORWARD);

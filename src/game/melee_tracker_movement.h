@@ -13,6 +13,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "game/frame_steps.h"
 #include "ls3d/i3d.h"
 #include "ls3d/math.h"
 #include "ls3d/layout.h"
@@ -134,7 +135,7 @@ private:
     float m_blendScratch = 0.0f;                         // +0xDC GetBlendProgress leaves it here
     float m_speedPrevious = 0.0f;                        // +0xE0 root-motion speed of the old animation
     float m_speedCurrent = 0.0f;                         // +0xE4 and of the new one
-    uint8_t m_unknownE8[8] = {};                         // +0xE8
+    C_FrameStepTime m_frameTime;                         // (Port: in 8 unknown bytes at +0xE8) the stages'
     S_vector4 m_move = {};                               // +0xF0 move of the last update (w is scratch)
     S_vector4 m_addMove = {};                            // +0x100 what is left to add-move
     int m_addMoveTime = 0;                               // +0x110 ms elapsed
@@ -355,7 +356,8 @@ public:
     I3D_frame *m_3fc = nullptr;                          // +0x3FC
     I3D_frame *m_400 = nullptr;                          // +0x400
     I3D_frame *m_groundFrame = nullptr;                  // +0x404 frame used for the ground sector test
-    uint8_t pad408[8] = {};                              // to +0x410
+    C_FrameStepCounter m_steps;                          // +0x408 (the port's, in the padding) for m_240 and m_airSteps
+    uint8_t pad40C[4] = {};                              // to +0x410
 };
 LS3D_LAYOUT32(offsetof(C_MeleeTrackerMovement, m_mixer) == 0x10, "C_MeleeTrackerMovement.m_mixer");
 LS3D_LAYOUT32(offsetof(C_MeleeTrackerMovement, m_meleeTracker) == 0x160, "C_MeleeTrackerMovement.m_meleeTracker");

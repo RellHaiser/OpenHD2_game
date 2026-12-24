@@ -3,6 +3,7 @@
 
 #include "platform/module.h"
 
+#include <algorithm>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
@@ -35,25 +36,27 @@ S_enhancements ReadIni()
     o.colorKeyMipmaps = get("ColorKeyMipmaps") != 0;
     o.trueColorTextures = get("TrueColorTextures") != 0;
     o.trueColorLightmaps = get("TrueColorLightmaps") != 0;
-    const int nearPortal = get("NearPortalDistance");
+    const int nearPortal = platform::IniInt("Graphics", "NearPortalDistance", 100, path);
     o.nearPortalDistance = nearPortal <= 0 ? 0.0f : (nearPortal > 1000 ? 1000 : nearPortal) * 0.01f;
     o.openal = platform::IniInt("Sound", "OpenAL", 0, path) != 0;
     o.ffmpeg = platform::IniInt("Video", "FFmpeg", 0, path) != 0;
     o.sdl3 = platform::IniInt("Platform", "SDL3", 0, path) != 0;
     o.captureFrames = platform::IniInt("Render", "CaptureFrames", 0, path) != 0;
-#ifndef __APPLE__       // (SDL_GPU draws with Metal there, which the backend has no shaders for yet: OpenGL draws)
     o.sdlGpu = platform::IniInt("Render", "SDLGPU", 0, path) != 0;
-#endif
     o.openGl = platform::IniInt("Render", "OpenGL", 0, path) != 0;
     o.openGlStreaming = platform::IniInt("Render", "OpenGLStreaming", 0, path) != 0;
     platform::IniString("Render", "SDLGPUDriver", "", o.sdlGpuDriver, sizeof o.sdlGpuDriver, path);
+#ifdef __APPLE__        // (Metal is SDL_GPU's only driver there: a file from another system may name one of its own.)
+    o.sdlGpuDriver[0] = 0;
+#endif
     o.sdlGpuDebug = platform::IniInt("Render", "SDLGPUDebug", 0, path) != 0;
     o.sdlGpuStats = platform::IniInt("Render", "SDLGPUStats", 0, path) != 0;
     platform::IniString("Render", "PresentMode", "", o.presentMode, sizeof o.presentMode, path);
     o.lowLatency = platform::IniInt("Render", "LowLatency", 0, path) != 0;
     o.minimizeOnFocusLoss = platform::IniInt("Render", "MinimizeOnFocusLoss", 1, path) != 0;
     o.stretch = platform::IniInt("Render", "Stretch", 0, path) != 0;
-    o.pillarbox = platform::IniInt("Render", "Pillarbox", 0, path) != 0;
+    // (Within the menu's range, so that both take a hand-written value the same way.)
+    o.pillarbox = std::clamp(platform::IniInt("Render", "Pillarbox", 0, path), 0, 2);
     o.msaa = platform::IniInt("Render", "MSAA", 0, path);
     o.alphaToCoverage = platform::IniInt("Render", "AlphaToCoverage", 0, path) != 0;
     o.occlusion = platform::IniInt("Render", "AmbientOcclusion", 0, path) != 0;

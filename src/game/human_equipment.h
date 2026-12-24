@@ -7,6 +7,7 @@
 
 #include <cstdint>
 
+#include "game/frame_steps.h"
 #include "ls3d/math.h"
 
 class C_Actor;
@@ -208,4 +209,5 @@ private:
     int m_handsTime = NO_TIME;                          // +0xD4 700 once the hands model is set
     S_HolsterSlot m_holsters[HOLSTER_SLOT_COUNT];       // +0xD8
     uint8_t m_unknown228[8] = {};
+    C_FrameStepTime m_specialFrameTime;                 // (Port) the special model's animation
 };

@@ -528,8 +528,10 @@ bool C_BulletShot::Tick(int timeDelta)
     if (m_finished)
         return true;
     // Flares fly at half speed.
-    if (m_flare && m_velocity.y != 0.0f)
-        timeDelta = static_cast<int>(static_cast<float>(timeDelta) * 0.5f);
+    if (m_flare && m_velocity.y != 0.0f) {
+        m_flareTime.Advance(timeDelta);
+        timeDelta = m_flareTime.Of([](float ms) { return static_cast<int>(ms * 0.5f); });
+    }
 
     m_interpolation = 0;
     m_prevPos = m_pos;

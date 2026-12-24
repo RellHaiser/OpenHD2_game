@@ -7,6 +7,7 @@
 
 #include "game/game.h"
 #include "game/game_internal.h"
+#include "game/hud_shape.h"
 #include "game/pending.h"
 #include "game/profile.h"
 #include "ls3d/i3d.h"
@@ -39,6 +40,8 @@ constexpr float AREA_Y_HISTORY = -0.3f;
 // The interface's screen space: x 0..1, y 0..-0.75 (4:3).
 constexpr float SCREEN_Y_SCALE = -1.33333337f;
 constexpr float AREA_MARGIN = 0.005f;
+// A line's height, of the screen's.
+constexpr float LINE_HEIGHT = 0.022f;
 // A blank glyph is 0.4 of the height wide (the double 0x008104d0).
 constexpr double BLANK_WIDTH = 0.4;
 constexpr float VERTEX_Z = 0.02f;
@@ -91,6 +94,11 @@ void C_MessageLog::Init(I3D_scene *scene, int maxLines)
     m_area->SetPosInline(S_vector(pos.x, AREA_Y_HISTORY, pos.z));
     m_area->Update();
     GetAreaRect(&m_historyRect[0], &m_historyRect[1], &m_historyRect[2], &m_historyRect[3]);
+    // (HudSize: the lines' size; the log's left edge and lowest line beside the compass. The history has its own box, which
+    // keeps its size.)
+    m_lineHeight = LINE_HEIGHT * hud_shape::Size();
+    m_rect[0] *= hud_shape::Size();
+    m_rect[1] *= hud_shape::Size();
     m_area->SetOn(false);
     m_area->Update();
     m_mode = 0;
@@ -551,12 +559,11 @@ void C_MessageLog::GetAreaRect(float *left, float *top, float *right, float *bot
     *bottom = bound.bbox.max.y - AREA_MARGIN;
     *left = bound.bbox.min.x + AREA_MARGIN;
     *top = bound.bbox.min.y + AREA_MARGIN;
-    *left = m_screenWidth * *left;
+    *left = hud_shape::ToPixels(*left);
     *top = *top * m_screenHeight * SCREEN_Y_SCALE;
-    *right = m_screenWidth * *right;
+    // (In the layout, as the original's pixels: HudShape's begin left of its 0.)
+    *right = *right < 0.0f ? m_screenWidth : hud_shape::ToPixels(*right);
     *bottom = *bottom * m_screenHeight * SCREEN_Y_SCALE;
-    if (*right < 0.0f)
-        *right = m_screenWidth;
     if (*bottom > m_screenHeight) {
         *bottom = m_screenHeight;
         return;

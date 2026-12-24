@@ -11,13 +11,21 @@
 
 #include <objbase.h>
 #include <mmsystem.h>
+#ifndef CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
+#define CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 0x00000002
+#endif
+#else
+#include <chrono>
+#include <thread>
 #endif
 
 #include "common/c_str.h"
 #include "common/chunk.h"
+#include "game/frame_clock.h"
 #include "game/game.h"
 #include "game/human.h"
 #include "game/human_anim_tables.h"
+#include "game/improved_options.h"
 #include "game/module.h"
 #include "game/pending.h"
 #include "game/profile.h"
@@ -78,7 +86,7 @@ uint64_t MicrosecondsNow()
     LARGE_INTEGER frequency, counter;
     QueryPerformanceFrequency(&frequency);
     QueryPerformanceCounter(&counter);
-    return static_cast<uint64_t>(counter.QuadPart) * 1000000ull / static_cast<uint64_t>(frequency.QuadPart);
+    return CounterMicroseconds(static_cast<uint64_t>(counter.QuadPart), static_cast<uint64_t>(frequency.QuadPart));
 }
 
 #if !LS3D_POSIX
@@ -108,7 +116,7 @@ HANDLE g_instanceMutex;                            // 0x008aee38
 HANDLE g_frameTimerEvent;                          // 0x008aee20
 C_GameApp *g_gameApp;                              // 0x008aee24
 bool g_lowPriority;                                // 0x008aee28
-uint32_t g_lastFrameMicros;                        // 0x008aee2c
+C_FrameClock g_frameClock;                         // 0x008aee2c  (the original: the last frame's microseconds)
 int g_timeScaleRemainder;                          // 0x008aee30
 #if !LS3D_POSIX
 LONG_PTR g_originalWndProc;                        // 0x008aee3c
@@ -451,13 +459,16 @@ static bool IsFirstStart()
 }
 
 // The first start's settings where the original's defaults are dated: the view widened for a wide screen with the menus
-// kept 4:3 (the Widescreen choice 4:3 MENUS), and full screen at the display's own size (the engine's LS3DF_DisplayModes,
-// the desktop's first). Returns what was written, for the log.
+// kept 4:3 (the Widescreen choice 4:3 MENUS) and the HUD in its own shape, and full screen at the display's own size
+// (the engine's LS3DF_DisplayModes, the desktop's first). Returns what was written, for the log.
 static std::string WriteFirstStartSettings()
 {
     std::vector<settings::S_Section> sections = {
-        {"Graphics", {{"HorPlus", settings::TYPE_TEXT, "1"}, {"MenuBars", settings::TYPE_TEXT, "1"}}}};
-    std::string done = "first start: the view widened, the menus 4:3";
+        {"Graphics",
+         {{"HorPlus", settings::TYPE_TEXT, "1"},
+          {"MenuBars", settings::TYPE_TEXT, "1"},
+          {"HudShape", settings::TYPE_TEXT, "1"}}}};
+    std::string done = "first start: the view widened, the menus and the HUD 4:3";
     using T_modes = int (*)(int *, int);
 #if !LS3D_POSIX
     const HMODULE engine = GetModuleHandleA("LS3DF.dll");
@@ -600,28 +611,51 @@ C_GameApp *GetGameApp()                            // 0x006dcd10
     return g_gameApp;
 }
 
-uint32_t LimitFrameTime(uint32_t minMs, uint32_t maxMs)
+// Waits until `due` (MicrosecondsNow), 100 ms at most.
+static void WaitUntil(int64_t due)
 {
-    const uint32_t elapsed = static_cast<uint32_t>(MicrosecondsNow()) - g_lastFrameMicros;
-    const uint32_t elapsedMs = elapsed / 1000;
-    if (elapsedMs > maxMs) {
-        g_lastFrameMicros = static_cast<uint32_t>(MicrosecondsNow());
-        return maxMs;
-    }
-    if (elapsedMs < minMs) {
+    int64_t left = due - static_cast<int64_t>(MicrosecondsNow());
+    if (left <= 0)
+        return;
+    if (left > 100000)
+        left = 100000;
 #if !LS3D_POSIX
-        // Sleep the rest of the minimum frame time on a one-shot multimedia timer.
-        timeSetEvent(minMs - elapsedMs, 0, reinterpret_cast<LPTIMECALLBACK>(g_frameTimerEvent), 0,
-                     TIME_ONESHOT | TIME_CALLBACK_EVENT_PULSE);
-        WaitForSingleObject(g_frameTimerEvent, 100);
-#else
-        Sleep(minMs - elapsedMs < 100 ? minMs - elapsedMs : 100);   // (the timer's wait, at most 100 ms)
-#endif
-        g_lastFrameMicros = static_cast<uint32_t>(MicrosecondsNow());
-        return minMs;
+    // A high-resolution timer: about half a millisecond late, without a change to the system's timer. Windows before 10
+    // 1803 has none: the original's multimedia timer there, in whole milliseconds. (That one pulsed its event, which is
+    // lost when it comes before the wait: the frame then took 100 ms. It sets the event now.)
+    static const HANDLE timer =
+        CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
+    LARGE_INTEGER relative;
+    relative.QuadPart = -left * 10;
+    if (timer && SetWaitableTimer(timer, &relative, 0, nullptr, nullptr, FALSE)) {
+        WaitForSingleObject(timer, 100);
+        return;
     }
-    g_lastFrameMicros = static_cast<uint32_t>(MicrosecondsNow());
-    return elapsedMs;
+    ResetEvent(g_frameTimerEvent);
+    if (timeSetEvent(static_cast<UINT>((left + 999) / 1000), 0, reinterpret_cast<LPTIMECALLBACK>(g_frameTimerEvent), 0,
+                     TIME_ONESHOT | TIME_CALLBACK_EVENT_SET))
+        WaitForSingleObject(g_frameTimerEvent, 100);
+    else
+        Sleep(static_cast<DWORD>((left + 999) / 1000));
+#else
+    std::this_thread::sleep_for(std::chrono::microseconds(left));
+#endif
+}
+
+// Fix: the original dropped the rest of a millisecond in every frame (the game 4 % slow at 60 frames a second, 14 % at 144),
+// and counted a frame it had held as the shortest one although the wait ends later. (The original's limit is in milliseconds:
+// a server's `maxfreq 60` was 16 ms, 62.5 frames a second.)
+uint32_t LimitFrameTime(uint32_t minMicros, uint32_t maxMs)
+{
+    const int64_t due = g_frameClock.Due(minMicros);
+    int64_t now = static_cast<int64_t>(MicrosecondsNow());
+    const bool wait = now < due;
+    if (wait) {
+        WaitUntil(due);
+        now = static_cast<int64_t>(MicrosecondsNow());
+    }
+    g_frameClock.StartFrame(now, due, wait);
+    return g_frameClock.Advance(now, maxMs);
 }
 
 void SetKeyboardPolling(bool enable)
@@ -777,7 +811,13 @@ int RunGame()
     diag::S_hitchConfig hitches;
     if (diag::Enabled() && diag::ConfiguredHitches(&hitches)) {
         hitches.captures = 0;       // (the engine's recorder asks for captures)
-        diag::StartHitches(hitches, "game", diag::EV_LOOP_BEGIN, "HD2_hitches.jsonl", "\"loop_floor_ms\":10");
+        char metadata[40];
+#ifdef HD2_DEDICATED
+        std::snprintf(metadata, sizeof metadata, "\"maxfreq\":%d", g_netMaxFreq);
+#else
+        std::snprintf(metadata, sizeof metadata, "\"loop_floor_ms\":%.3f", 1000.0 / improved::FrameLimit());
+#endif
+        diag::StartHitches(hitches, "game", diag::EV_LOOP_BEGIN, "HD2_hitches.jsonl", metadata);
     }
     uint32_t iteration = 0;
 #ifndef HD2_DEDICATED
@@ -809,7 +849,7 @@ int RunGame()
         diag::Mark(diag::EV_FRAME_FLOOR_BEGIN);
         // (1.12-improved, S5: maxfreq kept within 1..1000 here too: a config's or a rule's 0 divided by zero.)
         const int maxFreq = g_netMaxFreq < 1 ? 1 : g_netMaxFreq > 1000 ? 1000 : g_netMaxFreq;
-        int timeDelta = static_cast<int>(LimitFrameTime(1000 / maxFreq, 100));
+        int timeDelta = static_cast<int>(LimitFrameTime(static_cast<uint32_t>(1000000 / maxFreq), 100));
         diag::Mark(diag::EV_FRAME_FLOOR_END, 0, static_cast<uint32_t>(timeDelta));
 #else
         UpdateThreadPriority();
@@ -829,7 +869,7 @@ int RunGame()
             pollInput();
 
         diag::Mark(diag::EV_FRAME_FLOOR_BEGIN);
-        int timeDelta = static_cast<int>(LimitFrameTime(10, 100));
+        int timeDelta = static_cast<int>(LimitFrameTime(static_cast<uint32_t>(1000000 / improved::FrameLimit()), 100));
         diag::Mark(diag::EV_FRAME_FLOOR_END, 0, static_cast<uint32_t>(timeDelta));
         if (lateRender)
             pollInput();

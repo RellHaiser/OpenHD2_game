@@ -68,6 +68,7 @@ inline const S_Text kTexts[] = {
     {24062, {"4:3-MEN\334S", "MENUS 4:3", "MENU 4:3", "MEN\332S 4:3", "MENU 4:3"}},
     {24063, {"MEN\334S STRECKEN", "MENUS ETIRES", "MENU ADATTATI", "MEN\332S ESTIRADOS", "ROZTA\216EN\301 MENU"}},
     {24064, {"4:3 MIT BALKEN", "4:3 AVEC BANDES", "4:3 CON BANDE", "4:3 CON BARRAS", "4:3 S PRUHY"}},
+    {24065, {"4:3 GESTRECKT", "4:3 ETIRE", "4:3 ADATTATO", "4:3 ESTIRADO", "4:3 ROZTA\216EN\311"}},
     {24066, {"AN", "OUI", "S\314", "S\315", "ZAP"}},
     {24067, {"SCHNELL (MAILBOX)", "RAPIDE (MAILBOX)", "VELOCE (MAILBOX)", "R\301PIDO (MAILBOX)", "RYCHL\311 (MAILBOX)"}},
     {24068, {"Einige \304nderungen wirken erst nach einem Neustart. Jetzt neu starten?", "Certains changements demandent un red\351marrage. Red\351marrer maintenant ?", "Alcune modifiche richiedono il riavvio. Riavviare ora?", "Algunos cambios requieren reiniciar el juego. \277Reiniciar ahora?", "N\354kter\351 zm\354ny se projev\355 a\236 po restartu hry. Restartovat nyn\355?"}},
@@ -110,6 +111,10 @@ inline const S_Text kTexts[] = {
     {24106, {"Es sind keine eigenen Missionen verf\374gbar. Kopieren Sie ihren Ordner nach \"Campaigns\" im Ordner des Spiels und starten Sie das Spiel neu. Die Missionen einer eigenen Kampagne erscheinen hier, sobald sie abgeschlossen sind.", "Aucune mission personnalis\351e n'est disponible. Copiez leur dossier dans \"Campaigns\", dans le dossier du jeu, puis relancez le jeu. Les missions d'une campagne personnalis\351e apparaissent ici une fois termin\351es.", "Nessuna missione personalizzata disponibile. Copiate la loro cartella in \"Campaigns\", nella cartella del gioco, e riavviate il gioco. Le missioni di una campagna personalizzata appaiono qui una volta completate.", "No hay misiones personalizadas disponibles. Copie su carpeta en \"Campaigns\", en la carpeta del juego, y reinicie el juego. Las misiones de una campa\361a personalizada aparecen aqu\355 al completarlas.", "\216\341dn\351 vlastn\355 mise nejsou k dispozici. Zkop\355rujte jejich slo\236ku do \"Campaigns\" ve slo\236ce hry a spus\235te hru znovu. Mise vlastn\355 kampan\354 se zde objev\355 po dokon\350en\355."}},
     {24107, {"Liste der Kampagnen:", "Liste des campagnes :", "Elenco delle campagne:", "Lista de campa\361as:", "Seznam kampan\355:"}},
     {24108, {"INTROFILME \334BERSPRINGEN", "PASSER LES FILMS D'INTRO", "SALTA FILMATI INIZIALI", "OMITIR PEL\315CULAS INICIALES", "P\330ESKO\310IT \332VODN\315 FILMY"}},
+    {24109, {"KOMPASS IM MEHRSPIELER", "BOUSSOLE EN MULTIJOUEUR", "BUSSOLA IN MULTIGIOCATORE", "BR\332JULA EN MULTIJUGADOR", "KOMPAS VE H\330E V\315CE HR\301\310\331"}},
+    {24110, {"BILDRATENLIMIT", "LIMITE D'IMAGES/S", "LIMITE FPS", "L\315MITE DE FPS", "LIMIT SN\315MK\331/S"}},
+    {24111, {"HUD UNVERZERRT", "ATH SANS D\311FORMATION", "HUD NON DEFORMATO", "HUD SIN DEFORMAR", "HUD BEZ ROZTA\216EN\315"}},
+    {24112, {"HUD-GR\326SSE %", "TAILLE DE L'ATH %", "DIMENSIONE HUD %", "TAMA\321O DEL HUD %", "VELIKOST HUD %"}},
 };
 
 // The text of `id` in the game's language `language` (a folder of Text: case ignored); none: nullptr.

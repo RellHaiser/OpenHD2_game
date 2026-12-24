@@ -77,6 +77,7 @@ constexpr S_SettingKey kKeys[] = {
     {"Game", "TakedownCue", KIND_BOOL, 0, 1, 1, 1, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_GAME, "Game/KnifeTakedown", NO_FIELD},
     {"Game", "CarryBodies", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_GAME, nullptr, NO_FIELD},
     {"Game", "CoopDisguise", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_GAME, nullptr, NO_FIELD},
+    {"Game", "Compass", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_GAME, nullptr, NO_FIELD},
     // (Read when the game starts, but no reason to ask for a restart.)
     {"Game", "SkipIntro", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_GAME, nullptr, NO_FIELD},
     {"Graphics", "VehicleLighting", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_GRAPHICS, nullptr, NO_FIELD},
@@ -86,7 +87,13 @@ constexpr S_SettingKey kKeys[] = {
     // (Shown as one choice on the display page, Widescreen, with MenuBars.)
     {"Graphics", "HorPlus", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_DISPLAY, nullptr, NO_FIELD},
     {"Graphics", "MenuBars", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_RESTART, BACKEND_ANY, PAGE_DISPLAY, nullptr, NO_FIELD},
+    {"Graphics", "HudShape", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_MISSION, BACKEND_ANY, PAGE_VIEW, nullptr, NO_FIELD},
+    // (Limited to what the screen has room for: hud_shape_size.h, SizeFor. Without HudShape only at 4:3 or narrower, where
+    // nothing stretches the HUD: the menu greys the two by the picture's shape, options_handler.cpp.)
+    {"Graphics", "HudSize", KIND_NUMBER, 70, 125, 5, 100, nullptr, APPLY_MISSION, BACKEND_ANY, PAGE_VIEW, nullptr, NO_FIELD},
     {"Graphics", "CutsceneFill", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_VIEW, nullptr, NO_FIELD},
+    // (Above 240 a frame would be under 4 ms, the shortest that was tested. From 40: a slider position a frame.)
+    {"Graphics", "FrameLimit", KIND_NUMBER, 40, 240, 1, 100, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_DISPLAY, nullptr, NO_FIELD},
     {"Graphics", "FieldOfView", KIND_NUMBER, 60, 120, 1, 80, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_VIEW, nullptr, NO_FIELD},
     {"Graphics", "WeaponFieldOfView", KIND_NUMBER, 60, 120, 1, 80, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_VIEW, nullptr, NO_FIELD},
     {"Graphics", "OriginalSightsFov", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_VIEW, nullptr, NO_FIELD},
@@ -104,7 +111,7 @@ constexpr S_SettingKey kKeys[] = {
      "Graphics/ImprovedMipmaps", NO_FIELD},
     {"Graphics", "TrueColorTextures", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_RESTART, BACKEND_ANY, PAGE_ADVANCED, nullptr, NO_FIELD},
     {"Graphics", "TrueColorLightmaps", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_RESTART, BACKEND_ANY, PAGE_ADVANCED, nullptr, NO_FIELD},
-    {"Graphics", "NearPortalDistance", KIND_NUMBER, 0, 1000, 10, 0, nullptr, APPLY_RESTART, BACKEND_ANY, PAGE_ADVANCED, nullptr,
+    {"Graphics", "NearPortalDistance", KIND_NUMBER, 0, 1000, 10, 100, nullptr, APPLY_RESTART, BACKEND_ANY, PAGE_ADVANCED, nullptr,
      NO_FIELD},
     {"Sound", "WallMuffling", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_SOUND, nullptr, NO_FIELD},
     {"Sound", "RoomReverb", KIND_CHOICE, 0, 2, 1, 0, "0|1|2", APPLY_LIVE, BACKEND_ANY, PAGE_SOUND, nullptr, NO_FIELD},
@@ -114,7 +121,7 @@ constexpr S_SettingKey kKeys[] = {
     {"Platform", "SDL3", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_RESTART, BACKEND_ANY, PAGE_DISPLAY, nullptr, NO_FIELD},
     {"Render", "SDLGPU", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_RESTART, BACKEND_ANY, PAGE_DISPLAY, "Platform/SDL3", NO_FIELD},
     {"Render", "OpenGL", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_RESTART, BACKEND_ANY, PAGE_DISPLAY, "Platform/SDL3", NO_FIELD},
-    {"Render", "SDLGPUDriver", KIND_TEXT_CHOICE, 0, 0, 0, 0, "|direct3d12|vulkan", APPLY_RESTART, BACKEND_SDLGPU, PAGE_DISPLAY,
+    {"Render", "SDLGPUDriver", KIND_TEXT_CHOICE, 0, 0, 0, 0, "|direct3d12|vulkan|metal", APPLY_RESTART, BACKEND_SDLGPU, PAGE_DISPLAY,
      "Render/SDLGPU", NO_FIELD},
     // (OpenGL's: its back end says it, not [Render] OpenGL, which the portable builds' default does without.)
     {"Render", "OpenGLStreaming", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_RESTART, BACKEND_OPENGL, PAGE_ADVANCED, nullptr,
@@ -125,8 +132,8 @@ constexpr S_SettingKey kKeys[] = {
     {"Render", "MinimizeOnFocusLoss", KIND_BOOL, 0, 1, 1, 1, nullptr, APPLY_RESTART, BACKEND_NEW, PAGE_DISPLAY,
      "Display/Fullscreen", NO_FIELD},
     {"Render", "Stretch", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_RESTART, BACKEND_NEW, PAGE_DISPLAY, "Display/Fullscreen", NO_FIELD},
-    // (Shown on the display page as the Widescreen choice 4:3 WITH BARS.)
-    {"Render", "Pillarbox", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_RESTART, BACKEND_NEW, PAGE_DISPLAY, nullptr, NO_FIELD},
+    // (Shown on the display page as the Widescreen choices 4:3 WITH BARS, 1, and 4:3 STRETCHED, 2.)
+    {"Render", "Pillarbox", KIND_CHOICE, 0, 2, 1, 0, "0|1|2", APPLY_RESTART, BACKEND_NEW, PAGE_DISPLAY, nullptr, NO_FIELD},
     {"Render", "MSAA", KIND_CHOICE, 0, 8, 1, 0, "0|2|4|8", APPLY_RESTART, BACKEND_NEW, PAGE_GRAPHICS, nullptr, NO_FIELD},
     {"Render", "AlphaToCoverage", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_RESTART, BACKEND_NEW, PAGE_GRAPHICS, "Render/MSAA",
      NO_FIELD},

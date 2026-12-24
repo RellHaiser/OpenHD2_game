@@ -1012,7 +1012,9 @@ void C_PlayerController::OnSoundHeard(S_RememberedSound *sound)
     S_vector dir(sound->pos.x - pos.x, 0.0f, sound->pos.z - pos.z);
     NormalizeBy(dir, dir.x * dir.x + dir.z * dir.z);
 #ifndef HD2_DEDICATED   // the server has only the server's side (no HUD)
-    if (IsClient())
+    // (Port: in network games the player's own machine marks what it plays, C_SoundModule::MarkCompass; a listening
+    // host's senses are every player's.)
+    if (IsLocalGame())
         GetGame()->GetInterface()->ShowSoundDirection(dir, sound->chapter);
 #endif
 }

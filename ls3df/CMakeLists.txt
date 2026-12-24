@@ -49,7 +49,7 @@ endif()
 # The SDL_GPU backend's shaders, compiled when dxc is found.
 set(generated "${CMAKE_CURRENT_BINARY_DIR}/generated")
 file(GLOB shaders CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/gfx/sdlgpu/shaders/*"
-     "${CMAKE_CURRENT_SOURCE_DIR}/src/gfx/sdlgpu/spirv/*")
+     "${CMAKE_CURRENT_SOURCE_DIR}/src/gfx/sdlgpu/spirv/*" "${CMAKE_CURRENT_SOURCE_DIR}/src/gfx/sdlgpu/msl/*")
 add_custom_command(OUTPUT "${generated}/sdlgpu_shaders.h" DEPENDS tools/shaders.py ${shaders}
                    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/shaders.py" "${generated}" VERBATIM)
 

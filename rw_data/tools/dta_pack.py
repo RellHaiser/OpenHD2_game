@@ -38,6 +38,11 @@ Run without arguments for the window; with arguments it packs from the command l
     python dta_pack.py MyMod PatchX02.dta --compression lz4
     python dta_pack.py MyMod PatchX02.dta --compression lz4hc --level 12
 
+An archive cannot be larger than 2 GB. An unencrypted one (--key blank) that would be is
+spanned: Plain_0.dta, Plain_1.dta and so on instead of Plain.dta. Each is a complete archive
+of whole files, and the game needs all of them. --no-span stops with an error instead, as an
+encrypted archive always does (the game mounts those by name, so it would not find the others).
+
 Every file under the folder is stored under its path relative to the folder, with
 backslashes ("Tables\\items.sav"), which is the name the game asks rw_data.dll for.
 
@@ -85,10 +90,13 @@ from __future__ import annotations
 import argparse
 import collections
 import concurrent.futures
+import concurrent.futures.process
 import hashlib
 import multiprocessing
 import os
 import queue
+import re
+import shutil
 import struct
 import sys
 import threading
@@ -99,6 +107,7 @@ BLOCK_SIZE = 0x8000            # decoded size of a block
 CHUNK_BLOCKS = 32              # blocks per compression job (1 MB)
 MAX_NAME_LENGTH = 259          # the original rw_data.dll reads names into 264-byte buffers
 MAX_ARCHIVE_SIZE = 0x7FFFFFFF  # offsets go through SetFilePointer as signed 32-bit values
+TABLE_ENTRY_SIZE = 0x1C
 CHECKSUM_SEED = 0xFF
 NAME_ENCRYPTED_BLOCKS = 0x8000
 FILETIME_UNIX_EPOCH = 116444736000000000   # 1970-01-01 in 100 ns units since 1601
@@ -661,6 +670,11 @@ class SourceFile:
         return max(1, (self.size + BLOCK_SIZE - 1) // BLOCK_SIZE)
 
     @property
+    def tables_size(self) -> int:
+        """The bytes of its header, name and block tables."""
+        return 0x20 + len(self.name) + 5 * self.block_count
+
+    @property
     def hash(self) -> int:
         return len(self.upper) << 16 | (sum(self.upper) & 0xFFFF)
 
@@ -717,60 +731,113 @@ def collect_files(folder: str, exclude=()) -> list:
     return files
 
 
+def part_name(output: str, number: int) -> str:
+    """The name of a spanned archive: Plain.dta -> Plain_0.dta, Plain_1.dta, ..."""
+    stem, extension = os.path.splitext(output)
+    return f"{stem}_{number}{extension}"
+
+
+def existing_parts(output: str, temporary: bool = False) -> list:
+    """The spanned archives of `output` on the disk (see part_name), in the order of their
+    numbers; with `temporary` their unfinished ".part" files too."""
+    directory, name = os.path.split(os.path.abspath(output))
+    stem, extension = os.path.splitext(name)
+    pattern = re.compile(re.escape(stem) + r"_(0|[1-9][0-9]*)" + re.escape(extension) +
+                         (r"(?:\.part)?" if temporary else ""), re.IGNORECASE)
+    try:
+        names = os.listdir(directory)
+    except OSError:
+        return []
+    found = [(int(match[1]), n) for n in names if (match := pattern.fullmatch(n))]
+    return [os.path.join(directory, n) for _, n in sorted(found)]
+
+
+def output_files(output: str, span: bool) -> list:
+    """The files packing to `output` may write, which are not packed themselves when they are
+    in the source folder."""
+    return [output, output + ".part"] + (existing_parts(output, temporary=True) if span else [])
+
+
 class _ArchiveWriter:
     """Writes the files of an ISD1 archive one after another, then the table and header."""
 
-    def __init__(self, f, key: int):
+    def __init__(self, f, key: int, copies: dict):
         self.f = f
         self.key = key
+        self.copies = copies   # file index -> [(index, file), ...] of the files identical to it
         self.entries = []
         self.current = None
         self.written = {}   # file index -> (data offset, size table, type table) of its blocks
+        self.reserved = 0   # what finish() writes for the files so far: duplicates and table
         f.write(b"ISD1" + bytes(20))
 
-    def begin(self, source: SourceFile, index: int = -1):
+    def begin(self, source: SourceFile, index: int):
         self.current = source
         self.current_index = index
         self.header_offset = self.f.tell()
+        self.data_offset = self.header_offset + source.tables_size
         self.types = bytearray()
         self.sizes = []
+        self.reserved += self._reserve(index)
         # Header, name and block tables are written once the blocks are known.
-        self.f.write(bytes(0x20 + len(source.name) + 5 * source.block_count))
+        self.f.write(bytes(source.tables_size))
+
+    def _reserve(self, index: int) -> int:
+        return TABLE_ENTRY_SIZE + sum(TABLE_ENTRY_SIZE + copy.tables_size
+                                      for _, copy in self.copies.get(index, ()))
 
     def add_blocks(self, blocks: list):
         for kind, stored, checksum in blocks:
             self.f.write(stored)
             self.types.append(kind)
             self.sizes.append(len(stored) | checksum << 16)
-        if self.f.tell() > MAX_ARCHIVE_SIZE:
-            raise PackError("The archive would be larger than 2 GB, which the game cannot read. "
-                            "Split the files into several archives.")
+
+    @property
+    def too_large(self) -> bool:
+        """Whether the finished archive would be larger than the game can read."""
+        return self.f.tell() + self.reserved > MAX_ARCHIVE_SIZE
+
+    def move_current(self, other: _ArchiveWriter):
+        """Moves the file being written, with its blocks so far, to another archive. (Nothing
+        in the blocks depends on where they are.)"""
+        other.begin(self.current, self.current_index)
+        other.types = self.types
+        other.sizes = self.sizes
+        self.f.seek(self.data_offset)
+        shutil.copyfileobj(self.f, other.f, 1024 * 1024)
+        self.f.seek(self.header_offset)
+        self.f.truncate()
+        self.reserved -= self._reserve(self.current_index)
+        self.current = None
 
     def end(self):
         source = self.current
-        count = source.block_count
-        if len(self.types) != count:
+        if len(self.types) != source.block_count:
             raise PackError(f"{source.path} changed while it was being packed")
         end = self.f.tell()
-        sizes = struct.pack(f"<{count}I", *self.sizes)
+        sizes = struct.pack(f"<{len(self.sizes)}I", *self.sizes)
         types = xor_key(bytes(self.types), self.key)
-        data_offset = self.header_offset + 0x20 + len(source.name) + 5 * count
         self.f.seek(self.header_offset)
-        self._write_entry(source, end - self.header_offset, sizes, types, data_offset)
+        self._write_entry(source, end - self.header_offset, sizes, types, self.data_offset)
         self.f.seek(end)
-        if self.current_index >= 0:
-            self.written[self.current_index] = (data_offset, sizes, types)
+        self.written[self.current_index] = (self.data_offset, sizes, types)
         self.current = None
 
-    def add_duplicate(self, source: SourceFile, original: int):
-        """Writes the header, name and block tables of a file identical to the already
-        written file `original`; its table entry points at that file's blocks, which the
-        reader takes from the entry's data offset."""
-        data_offset, sizes, types = self.written[original]
-        self._write_entry(source, 0x20 + len(source.name) + len(sizes) + len(types),
-                          sizes, types, data_offset)
-        if self.f.tell() > MAX_ARCHIVE_SIZE:
-            raise PackError("The archive would be larger than 2 GB, which the game cannot read.")
+    def _add_duplicates(self):
+        """Writes the header, name and block tables of the files identical to one of this
+        archive's; their table entries point at that file's blocks, which the reader takes
+        from the entry's data offset."""
+        duplicates = [(index, source, original) for original in self.written
+                      for index, source in self.copies.get(original, ())]
+        for _, source, original in sorted(duplicates, key=lambda d: d[0]):
+            try:
+                unchanged = os.stat(source.path).st_size == source.size
+            except OSError:
+                unchanged = False
+            if not unchanged:
+                raise PackError(f"{source.path} changed while it was being packed")
+            data_offset, sizes, types = self.written[original]
+            self._write_entry(source, source.tables_size, sizes, types, data_offset)
 
     def _write_entry(self, source: SourceFile, stored_size: int, sizes: bytes, types: bytes,
                      data_offset: int):
@@ -788,19 +855,98 @@ class _ArchiveWriter:
         self.entries.append((source.hash, source.upper, header_offset, data_offset))
 
     def finish(self):
+        self._add_duplicates()
         self.entries.sort(key=lambda e: (e[0], e[1]))
         table = b"".join(struct.pack("<III16s", h, header, data, upper[-16:])
                          for h, upper, header, data in self.entries)
         table = xor_key(table, self.key)
         table_offset = self.f.tell()
-        if table_offset + len(table) > MAX_ARCHIVE_SIZE:
-            raise PackError("The archive would be larger than 2 GB, which the game cannot read.")
         self.f.write(table)
         fields = [len(self.entries), table_offset, len(table), checksum16(table), 0]
         fields[4] = checksum16(b"ISD1" + struct.pack("<5I", *fields))
         self.f.seek(4)
         self.f.write(xor_key(struct.pack("<5I", *fields), self.key))
         self.f.seek(0, os.SEEK_END)
+
+
+class _ArchiveSet:
+    """The archive `output` or, with `span` and more than fits into one, the spanned archives.
+    They are written to ".part" files, which commit() gives their names."""
+
+    def __init__(self, output: str, key: int, span: bool, copies: dict):
+        self.output = output
+        self.key = key
+        self.span = span
+        self.copies = copies
+        self.temps = []
+        self.sizes = []   # of the finished archives
+        self.f = None
+        self.writer = self._open()
+
+    def _open(self) -> _ArchiveWriter:
+        temp = (part_name(self.output, len(self.temps)) if self.temps else self.output) + ".part"
+        self.f = open(temp, "w+b")
+        self.temps.append(temp)
+        return _ArchiveWriter(self.f, self.key, self.copies)
+
+    def begin(self, source: SourceFile, index: int):
+        self.writer.begin(source, index)
+
+    def add_blocks(self, blocks: list):
+        self.writer.add_blocks(blocks)
+        if not self.writer.too_large:
+            return
+        if not self.span:
+            hint = " (Only unencrypted archives can be spanned.)" if self.key else ""
+            raise PackError("The archive would be larger than 2 GB, which the game cannot read. "
+                            "Split the files into several archives." + hint)
+        if self.writer.entries:   # else the file is alone in its archive already
+            full, full_file = self.writer, self.f
+            try:
+                self.writer = self._open()
+                full.move_current(self.writer)
+                self._finish(full)
+            finally:
+                full_file.close()
+        if self.writer.too_large:
+            raise PackError(f"{self.writer.current.display_name} would need an archive larger than 2 GB, "
+                            "which the game cannot read. One file cannot be split.")
+
+    def end(self):
+        self.writer.end()
+
+    def _finish(self, writer: _ArchiveWriter):
+        writer.finish()
+        self.sizes.append(writer.f.tell())
+
+    def finish(self):
+        self._finish(self.writer)
+        self.f.close()
+
+    def commit(self) -> list:
+        """Gives the finished archives their names, replacing older ones; returns the names."""
+        paths = [self.output]
+        if len(self.temps) > 1:
+            paths = [part_name(self.output, number) for number in range(len(self.temps))]
+        for number, (temp, path) in enumerate(zip(self.temps, paths)):
+            try:
+                os.replace(temp, path)
+            except OSError as error:
+                if number == 0:
+                    raise
+                raise PackError(f"{error}\nOnly {number} of the {len(paths)} archives could be written, "
+                                "so they are incomplete: pack again.") from error
+        return paths
+
+    def discard(self):
+        """Removes the temporary files that are left."""
+        if self.f is not None:
+            self.f.close()
+        for temp in self.temps:
+            try:
+                os.remove(temp)
+            except OSError:
+                pass
 
 
 HASH_CHUNK = 1024 * 1024
@@ -862,16 +1008,22 @@ def find_duplicates(files: list, progress=None, cancel: threading.Event | None =
 
 def pack_files(files: list, output: str, key: int, compress: bool | str = True, workers: int = 0,
                progress=None, cancel: threading.Event | None = None, dedup: bool = True,
-               level: int = LZ4HC_LEVEL_DEFAULT) -> dict:
+               level: int = LZ4HC_LEVEL_DEFAULT, span: bool = True) -> dict:
     """Packs `files` (from collect_files) into the archive `output`.
 
     `compress` is a COMPRESSION_METHODS name ("lzss", "lz4", "lz4hc", "none"), or True for
-    LZSS and False for none; `level` is the LZ4 HC level (3..12). With `dedup`, files with the same contents are stored once: the others
-    get their own header and name but share the first one's blocks (see find_duplicates).
+    LZSS and False for none; `level` is the LZ4 HC level (3..12). With `dedup`, files with the
+    same contents are stored once: the others get their own header and name but share the first
+    one's blocks (see find_duplicates).
+
+    With `span`, an unencrypted archive (key 0) that would be larger than 2 GB is written as
+    several (see part_name) instead of raising PackError. A file and its duplicates are always
+    in the same one. The result's "archives" has the names of the archives written, and
+    "leftovers" those of an earlier pack that are still there and were not replaced.
 
     progress(done_bytes, total_bytes, name) is called as files are packed (from this
-    thread). Setting `cancel` stops packing (PackCancelled). The archive is written to
-    "<output>.part" and only replaces `output` when complete.
+    thread). Setting `cancel` stops packing (PackCancelled). Archives are written to
+    "<name>.part" and only replace older ones when all are complete.
     """
     if not files:
         raise PackError("There are no files to pack.")
@@ -894,7 +1046,10 @@ def pack_files(files: list, output: str, key: int, compress: bool | str = True, 
             length = min(CHUNK_BLOCKS * BLOCK_SIZE, source.size - offset)
             jobs.append((index, (source.path, offset, length, key, method, level)))
 
-    temp = output + ".part"
+    copies = collections.defaultdict(list)
+    for index, original in sorted(duplicates.items()):
+        copies[original].append((index, files[index]))
+    archives = None
     executor = None
     try:
         if workers > 1:
@@ -917,47 +1072,33 @@ def pack_files(files: list, output: str, key: int, compress: bool | str = True, 
                     yield index, job[2], _encode_job(job)
 
         done = 0
-        with open(temp, "wb") as f:
-            writer = _ArchiveWriter(f, key)
-            current = -1
+        archives = _ArchiveSet(output, key, span and key == 0, copies)
+        current = -1
+        if progress:
+            progress(0, total, files[0].display_name)
+        for index, length, blocks in results():
+            if cancel is not None and cancel.is_set():
+                raise PackCancelled()
+            if index != current:
+                if current >= 0:
+                    archives.end()
+                current = index
+                archives.begin(files[index], index)
+            archives.add_blocks(blocks)
+            done += length
             if progress:
-                progress(0, total, files[0].display_name)
-            for index, length, blocks in results():
-                if cancel is not None and cancel.is_set():
-                    raise PackCancelled()
-                if index != current:
-                    if current >= 0:
-                        writer.end()
-                    current = index
-                    writer.begin(files[index], index)
-                writer.add_blocks(blocks)
-                done += length
-                if progress:
-                    progress(done, total, files[index].display_name)
-            writer.end()
-            for index, original in sorted(duplicates.items()):
-                source = files[index]
-                try:
-                    unchanged = os.stat(source.path).st_size == source.size
-                except OSError:
-                    unchanged = False
-                if not unchanged:
-                    raise PackError(f"{source.path} changed while it was being packed")
-                writer.add_duplicate(source, original)
-                done += source.size
-            if progress:
-                progress(total, total, files[-1].display_name)
-            writer.finish()
-            archive_size = f.tell()
-        os.replace(temp, output)
+                progress(done, total, files[index].display_name)
+        archives.end()
+        if progress:
+            progress(total, total, files[-1].display_name)
+        archives.finish()
+        written = archives.commit()
     except BaseException as error:
         if executor is not None:
             executor.shutdown(wait=True, cancel_futures=True)
             executor = None
-        try:
-            os.remove(temp)
-        except OSError:
-            pass
+        if archives is not None:
+            archives.discard()
         if isinstance(error, concurrent.futures.process.BrokenProcessPool):
             raise PackError("The compression processes stopped. Try again with 1 process.") from error
         if isinstance(error, OSError):
@@ -966,7 +1107,13 @@ def pack_files(files: list, output: str, key: int, compress: bool | str = True, 
     finally:
         if executor is not None:
             executor.shutdown(wait=True)
-    return {"files": len(files), "input_size": total, "archive_size": archive_size,
+    leftovers = []
+    if key == 0:
+        names = {os.path.normcase(os.path.abspath(path)) for path in written}
+        leftovers = [path for path in [output] + existing_parts(output)
+                     if os.path.exists(path) and os.path.normcase(os.path.abspath(path)) not in names]
+    return {"files": len(files), "input_size": total, "archive_size": sum(archives.sizes),
+            "archives": written, "leftovers": leftovers,
             "duplicates": len(duplicates),
             "duplicate_size": sum(files[i].size for i in duplicates),
             "seconds": time.monotonic() - started}
@@ -1004,6 +1151,11 @@ def _format_size(size: int) -> str:
             return f"{size:,.1f} {unit}"
 
 
+def _leftovers_warning(leftovers: list) -> str:
+    return ("Not replaced, but named like these archives:\n" + "\n".join(leftovers) +
+            "\nIf they are from an earlier pack, delete them: the game would still load their files.")
+
+
 # Window --------------------------------------------------------------------------------
 
 CUSTOM_KEY = "Custom key"
@@ -1037,6 +1189,7 @@ class PackerWindow:
         self.level_var = tk.IntVar(value=LZ4HC_LEVEL_DEFAULT)
         self.workers_var = tk.IntVar(value=os.cpu_count() or 1)
         self.dedup_var = tk.BooleanVar(value=True)
+        self.span_var = tk.BooleanVar(value=True)
         self.summary_var = tk.StringVar()
         self.status_var = tk.StringVar()
 
@@ -1051,7 +1204,7 @@ class PackerWindow:
         frame = ttk.Frame(root, padding=12)
         frame.pack(fill="both", expand=True)
         frame.columnconfigure(1, weight=1)
-        frame.rowconfigure(7, weight=1)
+        frame.rowconfigure(8, weight=1)
 
         ttk.Label(frame, text="Source folder").grid(row=0, column=0, sticky="w", pady=3)
         self.source_entry = ttk.Entry(frame, textvariable=self.source_var)
@@ -1101,10 +1254,13 @@ class PackerWindow:
         self.dedup_check = ttk.Checkbutton(options, text="Store identical files once",
                                            variable=self.dedup_var)
         self.dedup_check.pack(side="left", padx=(12, 0))
+        self.span_check = ttk.Checkbutton(
+            frame, text="Over 2 GB: span several archives, _0, _1, ... (blank key only)", variable=self.span_var)
+        self.span_check.grid(row=6, column=1, columnspan=2, sticky="w", padx=6)
 
-        ttk.Label(frame, textvariable=self.summary_var).grid(row=6, column=0, columnspan=3, sticky="w", pady=(6, 2))
+        ttk.Label(frame, textvariable=self.summary_var).grid(row=7, column=0, columnspan=3, sticky="w", pady=(6, 2))
         list_frame = ttk.Frame(frame)
-        list_frame.grid(row=7, column=0, columnspan=3, sticky="nsew")
+        list_frame.grid(row=8, column=0, columnspan=3, sticky="nsew")
         self.file_list = tk.Listbox(list_frame, activestyle="none", font="TkFixedFont")
         scroll = ttk.Scrollbar(list_frame, orient="vertical", command=self.file_list.yview)
         self.file_list.configure(yscrollcommand=scroll.set)
@@ -1112,10 +1268,10 @@ class PackerWindow:
         scroll.pack(side="right", fill="y")
 
         self.progress = ttk.Progressbar(frame, maximum=1000)
-        self.progress.grid(row=8, column=0, columnspan=3, sticky="ew", pady=(10, 2))
-        ttk.Label(frame, textvariable=self.status_var).grid(row=9, column=0, columnspan=3, sticky="w")
+        self.progress.grid(row=9, column=0, columnspan=3, sticky="ew", pady=(10, 2))
+        ttk.Label(frame, textvariable=self.status_var).grid(row=10, column=0, columnspan=3, sticky="w")
         buttons = ttk.Frame(frame)
-        buttons.grid(row=10, column=0, columnspan=3, sticky="e", pady=(8, 0))
+        buttons.grid(row=11, column=0, columnspan=3, sticky="e", pady=(8, 0))
         self.pack_button = ttk.Button(buttons, text="Pack", command=self.start_pack)
         self.pack_button.pack(side="left", padx=4)
         self.cancel_button = ttk.Button(buttons, text="Cancel", state="disabled", command=self.cancel_pack)
@@ -1124,6 +1280,8 @@ class PackerWindow:
         self.key_box.bind("<<ComboboxSelected>>", self.on_key_choice)
         self.source_entry.bind("<Return>", self.load_folder)
         self.source_entry.bind("<FocusOut>", self.load_folder)
+        for variable in (self.low_var, self.high_var):
+            variable.trace_add("write", self.on_key_value)
         root.protocol("WM_DELETE_WINDOW", self.on_close)
         self.on_key_choice()
         self.load_folder()
@@ -1150,7 +1308,19 @@ class PackerWindow:
             state = "normal"
         self.low_entry.configure(state=state)
         self.high_entry.configure(state=state)
+        self.on_key_value()
         self.suggest_output()
+
+    def key_is_blank(self) -> bool:
+        try:
+            return self.current_key() == 0
+        except PackError:
+            return False
+
+    def on_key_value(self, *_):
+        """Only unencrypted archives can be spanned."""
+        enabled = self.thread is None and self.key_is_blank()
+        self.span_check.configure(state="normal" if enabled else "disabled")
 
     def suggest_output(self):
         """Names the output after the chosen archive, next to the source folder, until the
@@ -1205,7 +1375,8 @@ class PackerWindow:
         self.suggest_output()
         output = self.output_path()
         try:
-            self.show_files(collect_files(folder, exclude=[output, output + ".part"] if output else []))
+            span = self.span_var.get() and self.key_is_blank()
+            self.show_files(collect_files(folder, exclude=output_files(output, span) if output else []))
         except PackError as error:
             self.summary_var.set("The folder cannot be packed as it is:")
             for line in str(error).splitlines()[1:] or [str(error)]:
@@ -1248,7 +1419,7 @@ class PackerWindow:
             widget.configure(state="disabled" if busy else "normal")
         self.cancel_button.configure(state="normal" if busy else "disabled")
         if busy:
-            for widget in (self.key_box, self.low_entry, self.high_entry, self.level_spin):
+            for widget in (self.key_box, self.low_entry, self.high_entry, self.level_spin, self.span_check):
                 widget.configure(state="disabled")
         else:
             self.key_box.configure(state="readonly")
@@ -1267,7 +1438,8 @@ class PackerWindow:
                 raise PackError("Choose where to save the archive.")
             key = self.current_key()
             self.loaded = folder
-            files = collect_files(folder, exclude=[output, output + ".part"])
+            span = self.span_var.get() and key == 0
+            files = collect_files(folder, exclude=output_files(output, span))
             self.show_files(files)
             workers = int(self.workers_var.get())
         except PackError as error:
@@ -1279,6 +1451,12 @@ class PackerWindow:
             return
         if os.path.exists(output) and os.path.normcase(output) != os.path.normcase(self.confirmed):
             if not messagebox.askyesno("DTA Packer", f"{output} exists. Replace it?", parent=self.root):
+                return
+        parts = existing_parts(output) if span else []
+        if parts:
+            shown = "\n".join(parts[:10]) + (f"\n... and {len(parts) - 10} more" if len(parts) > 10 else "")
+            if not messagebox.askyesno("DTA Packer", "If the files need more than one archive, these are "
+                                       f"replaced:\n\n{shown}\n\nContinue?", parent=self.root):
                 return
 
         self.cancel = threading.Event()
@@ -1295,8 +1473,8 @@ class PackerWindow:
         def work():
             try:
                 result = pack_files(files, output, key, compress, workers, report, self.cancel, dedup,
-                                    level)
-                self.messages.put(("done", result, output))
+                                    level, span)
+                self.messages.put(("done", result))
             except PackCancelled:
                 self.messages.put(("cancelled",))
             except PackError as error:
@@ -1333,7 +1511,7 @@ class PackerWindow:
         self.thread = None
         self.set_busy(False)
         if finished[0] == "done":
-            result, output = finished[1], finished[2]
+            result = finished[1]
             self.progress["value"] = 1000
             ratio = 100 * result["archive_size"] / result["input_size"] if result["input_size"] else 100
             self.status_var.set(f"Packed {result['files']:,} files into {_format_size(result['archive_size'])} "
@@ -1341,13 +1519,19 @@ class PackerWindow:
             if result["duplicates"]:
                 self.status_var.set(self.status_var.get() + f" {result['duplicates']:,} duplicate files "
                                     f"({_format_size(result['duplicate_size'])}) stored once.")
-            messagebox.showinfo("DTA Packer", f"Created {output}\n\n{self.status_var.get()}", parent=self.root)
+            archives = result["archives"]
+            text = "Created " + "\n".join(archives) + f"\n\n{self.status_var.get()}"
+            if len(archives) > 1:
+                text += f"\n\nThe game needs all {len(archives)} archives."
+            if result["leftovers"]:
+                text += "\n\n" + _leftovers_warning(result["leftovers"])
+            messagebox.showinfo("DTA Packer", text, parent=self.root)
         elif finished[0] == "cancelled":
             self.progress["value"] = 0
             self.status_var.set("Cancelled; no archive was written.")
         else:
             self.progress["value"] = 0
-            self.status_var.set("Failed; no archive was written.")
+            self.status_var.set("Failed.")
             messagebox.showerror("DTA Packer", finished[1], parent=self.root)
 
     def cancel_pack(self):
@@ -1397,14 +1581,18 @@ def main(argv=None):
     parser.add_argument("--no-dedup", action="store_true",
                         help="store files with the same contents separately (by default they "
                              "share one copy of the data)")
+    parser.add_argument("--no-span", action="store_true",
+                        help="stop with an error when an unencrypted archive would be larger than "
+                             "2 GB (by default it is written as several: NAME_0.dta, NAME_1.dta, ...)")
     args = parser.parse_args(argv)
     try:
         key = parse_key(args.key)
     except ValueError as error:
         parser.error(str(error))
     output = os.path.abspath(args.output)
+    span = key == 0 and not args.no_span
     try:
-        files = collect_files(args.folder, exclude=[output, output + ".part"])
+        files = collect_files(args.folder, exclude=output_files(output, span))
         last = [0.0]
 
         def report(done, total, name):
@@ -1415,15 +1603,21 @@ def main(argv=None):
 
         method = "none" if args.store else args.compression
         result = pack_files(files, output, key, method, args.workers, report, dedup=not args.no_dedup,
-                            level=args.level)
+                            level=args.level, span=span)
     except PackError as error:
         print(f"\nerror: {error}", file=sys.stderr)
         return 1
-    print(f"\nPacked {result['files']:,} files ({_format_size(result['input_size'])}) into {output} "
+    archives = result["archives"]
+    into = archives[0] if len(archives) == 1 else f"{len(archives)} archives"
+    print(f"\nPacked {result['files']:,} files ({_format_size(result['input_size'])}) into {into} "
           f"({_format_size(result['archive_size'])}) in {result['seconds']:.1f} s")
+    if len(archives) > 1:
+        print("\n".join(archives) + "\nThe game needs all of them.")
     if result["duplicates"]:
         print(f"{result['duplicates']:,} files ({_format_size(result['duplicate_size'])}) were identical "
               f"to another file and share its data")
+    if result["leftovers"]:
+        print("warning: " + _leftovers_warning(result["leftovers"]), file=sys.stderr)
     return 0
 
 
