@@ -181,6 +181,7 @@ By what triggers them: 267 by map or script data, 236 in normal play, 65 by save
 - `interface.cpp:524`, `interface_command.cpp:1182/1207`: squads of more than six wrote past the HUD's panel and line buffers every frame on the command map.
 - `player_profile.cpp:700/849`, `profile_roster.cpp:69/137/250`, `key_bindings.cpp:451/464`: profiles and key bindings wrote uninitialised values, copied names unbounded, and misparsed short records.
 - `ai_controller.cpp:686`, `checkpoint_network.cpp:308`, `script_module_save.cpp:272/425`: a save game with a chunk cut short looped forever or read stale data.
+- `actors_module.cpp` (`C_TemporaryActorsList::WriteState`): a mine placed armed in a mission's `items.dat` has no owner, and a host read its owner's id through null (0x0047842e; the dedicated server's 0x0049533e). Any multiplayer or co-op map with such a mine crashed its host when the map started with players connected, when a player joined or when a round restarted. Single player never sends this state, which is why Africa 2 to 4, Burma 2 and Czech 6 can have them. On the original, a co-op map must leave its mines unarmed (pick-ups).
 - `checkpoint_search.cpp:76`, `mission_loader.cpp:112/219/330/659`: fixed 10,000-point arrays overran on large AI networks, and map object names were used as `printf` formats: custom maps could crash the game.
 
 Every site is marked `Fix:` in `src/`; `grep -rn "Fix:" src` lists them all.

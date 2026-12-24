@@ -48,6 +48,16 @@ C_MineComp *MineComponent(int itemId)
     return def ? static_cast<C_MineComp *>(def->GetComponent()) : nullptr;
 }
 
+// How far, and which way, Setup sinks a mine of item `itemId` on `frame`: along the frame's z axis (0: other items).
+S_vector SinkOf(I3D_frame *frame, int itemId)
+{
+    if (itemId != ITEM_MINE_HUMANS && itemId != ITEM_MINE_CARS)
+        return S_vector(0.0f, 0.0f, 0.0f);
+    const float depth = itemId == ITEM_MINE_HUMANS ? SINK_HUMANS : SINK_CARS;
+    const S_vector axis = frame->GetMatrix()(2).NormalizedGame();
+    return S_vector(axis.x * depth, axis.y * depth, axis.z * depth);
+}
+
 }  // namespace
 
 bool C_Mine::SetFrame(I3D_frame *frame)                 // 0x005fdf90
@@ -78,9 +88,7 @@ void C_Mine::Setup(C_Human *owner, int itemId, int materialId)   // 0x005fe010
     m_itemId = itemId;
     m_owner = owner;
     if (itemId == ITEM_MINE_HUMANS || itemId == ITEM_MINE_CARS) {
-        const float depth = itemId == ITEM_MINE_HUMANS ? SINK_HUMANS : SINK_CARS;
-        const S_vector axis = m_frame->GetMatrix()(2).NormalizedGame();
-        const S_vector sink(axis.x * depth, axis.y * depth, axis.z * depth);
+        const S_vector sink = SinkOf(m_frame, itemId);
         const S_vector &pos = m_frame->GetWorldPos();
         m_frame->SetPos(S_vector(pos.x - sink.x, pos.y - sink.y, pos.z - sink.z));
     }
@@ -92,6 +100,11 @@ void C_Mine::Setup(C_Human *owner, int itemId, int materialId)   // 0x005fe010
     // null).
     const C_ItemDef *def = GetItemDef(m_itemId);
     m_name = g_texts.Get(def ? def->GetTextId() : -1);
+}
+
+S_vector C_Mine::GetLaidPos() const
+{
+    return m_frame->GetWorldPos() + SinkOf(m_frame, m_itemId);
 }
 
 bool C_Mine::SaveGame(C_chunk &chunk)                   // 0x005fe440
