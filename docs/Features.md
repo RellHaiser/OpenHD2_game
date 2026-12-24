@@ -114,7 +114,7 @@ Unless a table says otherwise, a setting is off by default, and off is how the o
 
 | Setting | Key | What it does |
 |---|---|---|
-| Near portal reach | `[Graphics] NearPortalDistance` | A camera just outside a room still draws it, for guns in embrasures. 100 (cm) is enough for the game's bunkers |
+| Near portal reach | `[Graphics] NearPortalDistance` | A camera just outside a room still draws it, for guns in embrasures. On by default at 100 (cm), which is enough for the game's bunkers; 0 turns it off |
 | OpenGL buffer streaming | `[Render] OpenGLStreaming` | Against stutter with some OpenGL drivers |
 
 ## Mouse

@@ -1,6 +1,6 @@
 # LS3DF.ini — optional graphics improvements
 
-The port can do a few things the original engine cannot. They are all **off by default**: without
+The port can do a few things the original engine cannot. They are **off by default** (but for `NearPortalDistance`, below): without
 an `LS3DF.ini` the DLL behaves exactly like the original (the differential tests run this way). To
 turn them on, put an `LS3DF.ini` in the same folder as `LS3DF.dll`:
 
@@ -25,7 +25,8 @@ TrueColorLightmaps=1
 NearPortalDistance=100
 ```
 
-A missing key is off. The DLL reads the file once, at start-up. The `[Sound]`, `[Video]` and
+A missing key is off, except `NearPortalDistance`, which is 100 when the file is there without it (0 turns it
+off), and where a key's description says otherwise. The DLL reads the file once, at start-up. The `[Sound]`, `[Video]` and
 `[Platform]` sections ([below](#sound)) choose the new cross-platform backends instead of
 Windows' own APIs.
 
@@ -39,7 +40,7 @@ Windows' own APIs.
 | `ColorKeyMipmaps` | 0 / 1 | With `ImprovedMipmaps`: colour-keyed textures whose material has no mip maps, such as the palm leaves of Africa1, get them, which stops much of their shimmer at a distance (details below). |
 | `TrueColorTextures` | 0 / 1 | Textures loaded from image files are 32-bit (A8R8G8B8) instead of 16-bit or DXT. DDS files keep their own format, and textures the engine fills itself (shadow maps, video, lightmaps) are left alone. |
 | `TrueColorLightmaps` | 0 / 1 | Lightmaps are always 32-bit. |
-| `NearPortalDistance` | 0–1000 (cm) | A camera standing just outside a room's opening (portal), looking away from it, still draws the room. Needed by gun cameras placed past an embrasure (details below). 100 is enough for the game's bunkers. |
+| `NearPortalDistance` | 0–1000 (cm) | A camera standing just outside a room's opening (portal), looking away from it, still draws the room. Needed by gun cameras placed past an embrasure (details below). 100, the default when the key is missing, is enough for the game's bunkers; 0: off. |
 
 **NearPortalDistance** fixes cameras that sit just outside a sector (room). The engine draws the
 camera's own sector and enters a neighbouring sector only through a portal at least partly in

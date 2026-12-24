@@ -36,7 +36,7 @@ S_enhancements ReadIni()
     o.colorKeyMipmaps = get("ColorKeyMipmaps") != 0;
     o.trueColorTextures = get("TrueColorTextures") != 0;
     o.trueColorLightmaps = get("TrueColorLightmaps") != 0;
-    const int nearPortal = get("NearPortalDistance");
+    const int nearPortal = platform::IniInt("Graphics", "NearPortalDistance", 100, path);
     o.nearPortalDistance = nearPortal <= 0 ? 0.0f : (nearPortal > 1000 ? 1000 : nearPortal) * 0.01f;
     o.openal = platform::IniInt("Sound", "OpenAL", 0, path) != 0;
     o.ffmpeg = platform::IniInt("Video", "FFmpeg", 0, path) != 0;

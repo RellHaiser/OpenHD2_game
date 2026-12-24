@@ -108,7 +108,7 @@ constexpr S_SettingKey kKeys[] = {
      "Graphics/ImprovedMipmaps", NO_FIELD},
     {"Graphics", "TrueColorTextures", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_RESTART, BACKEND_ANY, PAGE_ADVANCED, nullptr, NO_FIELD},
     {"Graphics", "TrueColorLightmaps", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_RESTART, BACKEND_ANY, PAGE_ADVANCED, nullptr, NO_FIELD},
-    {"Graphics", "NearPortalDistance", KIND_NUMBER, 0, 1000, 10, 0, nullptr, APPLY_RESTART, BACKEND_ANY, PAGE_ADVANCED, nullptr,
+    {"Graphics", "NearPortalDistance", KIND_NUMBER, 0, 1000, 10, 100, nullptr, APPLY_RESTART, BACKEND_ANY, PAGE_ADVANCED, nullptr,
      NO_FIELD},
     {"Sound", "WallMuffling", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_SOUND, nullptr, NO_FIELD},
     {"Sound", "RoomReverb", KIND_CHOICE, 0, 2, 1, 0, "0|1|2", APPLY_LIVE, BACKEND_ANY, PAGE_SOUND, nullptr, NO_FIELD},

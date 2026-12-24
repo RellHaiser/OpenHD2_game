@@ -11,7 +11,8 @@
 //   TrueColorLightmaps=1       ; lightmap atlases in 32-bit whatever driver state 0x22 says
 //   NearPortalDistance=100     ; centimetres: a camera this close to a portal of its sector that is
 //                              ; behind it still draws the sector beyond (a gun's camera just
-//                              ; outside a bunker's embrasure sees the gun's sight); 0: off
+//                              ; outside a bunker's embrasure sees the gun's sight); 0: off;
+//                              ; missing in a file that is there: 100
 //
 //   [Sound]
 //   OpenAL=1                   ; sound through OpenAL Soft (soft_oal.dll next to the DLL) instead of
@@ -115,7 +116,7 @@ struct S_enhancements {
     bool colorKeyMipmaps;                   // ColorKeyMipmaps (with ImprovedMipmaps)
     bool trueColorTextures;                 // TrueColorTextures
     bool trueColorLightmaps;                // TrueColorLightmaps
-    float nearPortalDistance;               // NearPortalDistance, in metres (0: off)
+    float nearPortalDistance;               // NearPortalDistance, in metres (0: off; missing key: 1)
     bool openal;                            // [Sound] OpenAL
     bool ffmpeg;                            // [Video] FFmpeg
     bool sdl3;                              // [Platform] SDL3
