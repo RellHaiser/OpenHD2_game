@@ -203,6 +203,8 @@ jobs needs game files.
 Only the two Windows x86 jobs and the sources must pass for a release: another one that fails leaves its package out.
 
 - `macos.yml` builds, tests and packages the `macos-arm64` and `macos-x64` presets, on `main` and by hand (Actions, macOS,
-  Run workflow). Its packages are the artifacts `macos-arm64` and `macos-x64`. They are not in the releases, and pull requests
-  do not run it: GitHub often has no Mac free.
+  Run workflow), and `release.yml` runs it for a tag. Its packages are the artifacts `OpenHD2-macos-arm64` and
+  `OpenHD2-macos-x64`. Pull requests do not run it, and a release goes out without them if need be: GitHub often has no Mac free.
+- `downloads.yml` fills the README's download table ([`downloads.py`](downloads.py)) when a release is published, and commits
+  that to `main`. The 1.12-compatible build has columns of its own: its releases have a tag on that branch that ends in `-1.12`.
 - `tests.yml` runs the harness suites ([tools/harness](../harness/README.md)).

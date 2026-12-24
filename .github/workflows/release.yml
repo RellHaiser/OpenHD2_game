@@ -1,12 +1,14 @@
-# Makes a draft GitHub Release for a tag (v*, e.g. v2026-12-17) from build.yml's packages.
+# Makes a draft GitHub Release for a tag (v*, e.g. v2026-12-17) from build.yml's and macos.yml's packages. A tag on the
+# 1.12-compatible branch ends in -1.12 (v2026-12-17-1.12): downloads.yml tells the two builds apart by it, when it puts the
+# published release into the README.
 #
 # The build is build.yml itself (workflow_call), so a change to how the port is built is made there
 # once and this file stays as it is. A release goes out only if build.yml's required jobs (Windows x86, Clang's and
-# MSVC's, and the third-party sources) pass.
+# MSVC's, and the third-party sources) pass. Without a Mac's package it goes out too: GitHub often has no Mac free.
 #
 # What it publishes: OpenHD2-<tag>-windows-x86.7z and -windows-x64.7z (OpenHD2.exe, OpenHD2DS.exe,
 # LS3DF.dll, LS3DRF.dll and rw_data.dll with their PDBs, the DLLs they bring along, and their licences), the
-# Linux tarballs (OpenHD2-<tag>-linux-x64, -arm64), the FreeBSD server's (OpenHD2-<tag>-server-freebsd-x64), the sources
+# Linux and macOS tarballs (OpenHD2-<tag>-linux-x64, -arm64, -macos-x64, -macos-arm64), the FreeBSD server's (OpenHD2-<tag>-server-freebsd-x64), the sources
 # of FFmpeg and OpenAL Soft (OpenHD2-<tag>-third-party-sources: the LGPL wants them beside the packages), and
 # SHA256SUMS.txt. The draft's text is for you to finish
 # before you publish it.
@@ -46,9 +48,19 @@ jobs:
     permissions:
       contents: read
 
+  macos:
+    name: macOS
+    needs: check
+    uses: ./.github/workflows/macos.yml
+    with:
+      release: true
+    permissions:
+      contents: read
+
   release:
     name: Draft release
-    needs: build
+    needs: [build, macos]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -90,7 +102,7 @@ jobs:
           (cd assets && sha256sum * > SHA256SUMS.txt)
           ls -l assets
           cat assets/SHA256SUMS.txt
-          for pkg in linux-x64 linux-arm64 server-freebsd-x64; do
+          for pkg in linux-x64 linux-arm64 macos-x64 macos-arm64 server-freebsd-x64; do
             [ -e "assets/OpenHD2-${TAG}-${pkg}.tar.gz" ] || echo "::warning::No ${pkg} package: its build failed."
           done
 
@@ -107,7 +119,7 @@ jobs:
 
           Windows: windows-x86 is the 32-bit build. windows-x64 is the 64-bit one: use a copy of the game folder for it, since its DLLs replace the game's and the original 32-bit programs cannot load them. Both have the dedicated server, OpenHD2DS.exe.
 
-          Linux, and the FreeBSD dedicated server: see README-port.txt in the tarball. SHA256SUMS.txt lists every file's checksum.
+          Linux, macOS, and the FreeBSD dedicated server: see README-port.txt in the tarball. macos-arm64 is for Apple silicon, macos-x64 for Intel Macs. SHA256SUMS.txt lists every file's checksum.
 
           Mods: put mod .dta archives in a Mods folder beside the executable; their files replace the game's.
 

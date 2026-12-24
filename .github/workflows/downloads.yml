@@ -1,0 +1,42 @@
+# Fills the README's download table (tools/build/downloads.py) when a release is published, changed or taken back, and
+# commits the README to main. By hand too (Actions, Downloads, Run workflow), for example after files of a release changed.
+#
+# GitHub takes this file from the release's tag: the 1.12-compatible branch needs it as well.
+name: Downloads
+
+on:
+  release:
+    types: [published, edited, unpublished, deleted]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: downloads
+  cancel-in-progress: false
+
+jobs:
+  readme:
+    name: README's download table
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Fill it
+        run: python3 tools/build/downloads.py
+      - name: Commit
+        run: |
+          if git diff --quiet; then
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "README: the newest releases' downloads" README.md
+          git pull --rebase --quiet origin main        # (something else pushed since the checkout)
+          git push
