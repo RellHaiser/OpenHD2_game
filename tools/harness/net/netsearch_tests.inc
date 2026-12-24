@@ -115,6 +115,12 @@ void TestBrowserServers()
           entry->maxPlayers == 12 && entry->port == 11001 && entry->gameType == MP_GAME_OBJECTIVES && entry->ping == 77 &&
           entry->address == 0x0100007Fu && entry->password && entry->dedicated && !entry->voice && entry->internet &&
           entry->unknown84 == -1 && entry->unknown94 == 2 && entry->versionMajor == 1 && entry->versionMinor == 3);
+    // A version with a third number (the 1.12-compatible build's "1.12.1"): the first two.
+    server.values["gamever"] = "1.12.1";
+    OnBrowserCallback(g_browser, 1, &server, nullptr);
+    CHECK(g_foundServers.size() == 2 && g_foundServers[1]->versionMajor == 1 && g_foundServers[1]->versionMinor == 12);
+    delete g_foundServers[1];
+    g_foundServers.pop_back();
     // The defaults; the game types (any case); a long name kept within its field.
     S_SbServer bare;
     bare.values = {{"gametype", "OCCUPATION"}, {"voicechat", "1"}, {"hostname", std::string(80, 'h')}};
@@ -179,6 +185,10 @@ void TestReporting()
           ServerKey(QR2_PASSWORD) == V{"#1"} && ServerKey(QR2_ISDEDICATED) == V{"#1"} &&
           ServerKey(QR2_VOICECHAT) == V{"#1"} && ServerKey(QR2_EXPANSION) == V{"#2"} && ServerKey(2) == V{""} &&
           ServerKey(7) == V{""} && ServerKey(QR2_SKILL) == V{""}));
+    // The version's third number, when there is one.
+    g_versionPatch = 1;
+    CHECK((ServerKey(QR2_GAMEVER) == V{"1.2.1"}));
+    g_versionPatch = 0;
     mp.gameType = MP_GAME_OCCUPATION;
     V occupation = ServerKey(QR2_GAMETYPE);
     mp.gameType = MP_GAME_COOPERATIVE;

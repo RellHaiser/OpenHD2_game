@@ -226,7 +226,7 @@ int C_NetGame::Host(const S_NetSessionDesc &desc, bool firewall)
     WideName(name, desc.name);
     transport.ApplyHostSettings();
     char line[1000];
-    std::sprintf(line, "Creating H&D2 Server v%d.%02d", g_versionMajor, g_versionMinor);
+    std::sprintf(line, "Creating H&D2 Server v%d.%02d%s", g_versionMajor, g_versionMinor, VersionPatchText().c_str());
     GetGameApp()->PrintMessage(line);
     g_gameRole = g_gameProfile.m_mpSettings->dedicated ? GAME_ROLE_SERVER : GAME_ROLE_SERVER | GAME_ROLE_CLIENT;
     hr = transport.StartHost(name, &host, &error);

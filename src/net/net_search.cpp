@@ -175,7 +175,7 @@ void ReportServerKey(int key, S_Qr2Buffer *buffer, void *)
         return;
     case QR2_GAMEVER: {
         char version[100];
-        std::sprintf(version, "%d.%d", g_versionMajor, g_versionMinor);
+        std::sprintf(version, "%d.%d%s", g_versionMajor, g_versionMinor, VersionPatchText().c_str());
         qr2_buffer_add(buffer, version);
         return;
     }

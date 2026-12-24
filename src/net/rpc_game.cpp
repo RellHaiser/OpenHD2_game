@@ -270,7 +270,8 @@ public:
     std::string ServerName() override
     {
         char name[64];
-        std::snprintf(name, sizeof name, "HD2DS_Port %d.%d", g_versionMajor, g_versionMinor);
+        std::snprintf(name, sizeof name, "HD2DS_Port %d.%d%s", g_versionMajor, g_versionMinor,
+                      VersionPatchText().c_str());
         return name;
     }
     std::string GameName() override { return "sabresquadron"; }

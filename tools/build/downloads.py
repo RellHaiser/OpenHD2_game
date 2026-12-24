@@ -1,6 +1,6 @@
 """Fills the README's download table from the repository's GitHub releases: the newest release, and the newest one of the
-1.12-compatible build (a tag that ends in -1.12, on the 1.12-compatible branch). downloads.yml runs it when a release is
-published.
+1.12-compatible build (a tag that starts with v1.12. or ends in -1.12, on the 1.12-compatible branch). downloads.yml runs
+it when a release is published.
 
 Usage: python tools/build/downloads.py [--repo OWNER/NAME] [--releases FILE] [--readme FILE]
 
@@ -17,7 +17,7 @@ import subprocess
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 BEGIN = "<!-- downloads: made by tools/build/downloads.py, do not edit -->"
 END = "<!-- /downloads -->"
-SUFFIX_112 = "-1.12"
+PREFIX_112, SUFFIX_112 = "v1.12.", "-1.12"
 BADGE = '<img alt="%s" src="https://img.shields.io/badge/%s-%s?style=flat-square%s">'
 # The table's rows: (system, its badge's colour and logo, a note, the end of its package's name for x64, for arm64).
 SYSTEMS = (("Windows", "0078D6", "", "", "windows-x64.7z", None),
@@ -28,9 +28,14 @@ MONTHS = ("January", "February", "March", "April", "May", "June", "July", "Augus
           "December")
 
 
+def is_compat(tag):
+    """Whether a tag is the 1.12-compatible build's: its version (v1.12.1), or a date's with the suffix."""
+    return tag.startswith(PREFIX_112) or tag.endswith(SUFFIX_112)
+
+
 def newest(releases, compat):
     """The newest published release of the 1.12-compatible build (`compat`) or of the other; None without one."""
-    found = [r for r in releases if not r["draft"] and r["tag_name"].endswith(SUFFIX_112) == compat]
+    found = [r for r in releases if not r["draft"] and is_compat(r["tag_name"]) == compat]
     found = [r for r in found if not r["prerelease"]] or found
     return max(found, key=lambda r: r["published_at"], default=None)
 
