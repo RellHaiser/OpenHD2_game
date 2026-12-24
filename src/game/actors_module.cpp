@@ -815,11 +815,17 @@ void C_TemporaryActorsList::WriteState(C_BitStream *stream)
         msg->WriteBits(static_cast<uint32_t>(actor->GetNetId()), 16);
         switch (actor->GetType()) {
         case ACTOR_MINE: {
-            // (The original reads the owner's id without checking for an owner.)
+            // Fix: the mission's own mines have no owner, which is sent as -1. (The original, 0x0047842e and the
+            // dedicated server's 0x0049533e, reads the owner's id through null: a map with armed mines placed in its
+            // items.dat crashes the host when the state is sent: to the players there as the mission starts, at a
+            // round's restart, and to a player who joins.)
             C_Human *owner = GetMineOwner(actor);
             msg->WriteBits(static_cast<uint32_t>(owner ? owner->GetNetId() : -1), 16);
             msg->WriteBits(static_cast<uint32_t>(GetMineItemId(actor)), 16);
-            msg->WritePosition(actor->GetPosition());
+            // Fix (1.12-improved): the place it was laid at, which the client's Setup sinks into the ground again.
+            // (The original sends the actor's position: once the mine is armed that is its sphere's centre, 0.2 m
+            // up, so a player who joins sees the mine stand some 0.13 m too high, out of the ground.)
+            msg->WritePosition(static_cast<C_Mine *>(actor)->GetLaidPos());
             msg->WriteDirection3D(actor->GetDirection(), -1);
             actor->WriteState(msg);
             break;

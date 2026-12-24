@@ -123,6 +123,7 @@ Of the 625 `Fix:` comments, 409 are original bugs in code the server runs; 56 mo
 
 By trigger: 190 by map or script data, 140 by internal state, 47 by save, config or local files, and 32 by a remote client or packet. The remote ones the original server is exposed to include:
 
+- `actors_module.cpp` (`C_TemporaryActorsList::WriteState`): on a map with armed mines placed in its `items.dat`, the map starting with players connected, a player joining or a round restarting crashed the server: such a mine has no owner, and its id was read through null (0x0049533e).
 - `net_commands.cpp:168`: a chat line plus the player's name `sprintf`ed unbounded into a 0x144-byte console buffer.
 - `car_net.cpp:543`: a driving client's wheel number indexes the wheels unchecked (an out-of-range write).
 - `player_net.cpp:859`: every client control-state message leaks; memory grows without limit.
