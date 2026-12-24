@@ -1,12 +1,12 @@
-// (Port) The host's options that count for every player of a network game: co-op's, and the compass and the simulation
-// fixes in all of them. They go to the clients with the session's rules, in one the original sends and never reads
-// (S_MpGameRules' +0x38, 1 in its games): a mark, and a bit for each option. Original clients and servers still play
-// along. A client whose host is an original one, or has none on, has none.
+// (Port) The host's options that count for every player of a network game: co-op's, and the compass, the simulation
+// fixes and climbing onto vehicles in all of them. They go to the clients with the session's rules, in one the original
+// sends and never reads (S_MpGameRules' +0x38, 1 in its games): a mark, and a bit for each option. Original clients and
+// servers still play along. A client whose host is an original one, or has none on, has none.
 //
 // The host's own come from its [Game] settings (game/improved_options.h), which the create server screen sets; a console
 // command of the same meaning
-// ("compass", "knifetakedowns", "carrybodies", "coopdisguise", "simulationfixes": net/net_console_commands.cpp) goes before
-// the setting. The simulation fixes are not on that screen: [Fixes] Simulation.
+// ("compass", "knifetakedowns", "carrybodies", "coopdisguise", "simulationfixes", "climbvehicles":
+// net/net_console_commands.cpp) goes before the setting. The simulation fixes are not on that screen: [Fixes] Simulation.
 #pragma once
 
 namespace host_options {
@@ -17,11 +17,14 @@ enum E_HostOption {
     DISGUISE = 0x04,            // [Game] CoopDisguise (game/coop_disguise.h)
     COMPASS = 0x08,             // [Game] Compass (game/net_compass.h); in every network game
     SIMULATION_FIXES = 0x10,    // [Fixes] Simulation; in every network game (every machine computes them)
+    CLIMB_VEHICLES = 0x20,      // [Game] ClimbVehicles (C_HumanSpecialMoves::TryClimbOver); in every network game
 };
 
 // Whether the option is on in the game that runs: single player's own, on a server its own (the dedicated one's too), on
-// a client the host's. All but the compass and the simulation fixes: never in the network games other than co-op.
+// a client the host's. Co-op's never in the other network games.
 bool IsOn(E_HostOption option);
+// The option counts in every network game, not in co-op alone.
+bool IsEveryGames(E_HostOption option);
 // IsOn(SIMULATION_FIXES), for the code that asks many times a frame.
 bool SimulationFixes();
 

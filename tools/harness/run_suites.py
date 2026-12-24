@@ -107,6 +107,7 @@ SUITES = [
     T("knife_takedown", "knife_takedown/build.bat", TMP + r"\knife_takedown_test.exe"),
     T("carry_bodies", "carry_bodies/build.bat", TMP + r"\carry_bodies_test.exe"),
     T("coop_disguise", "coop_disguise/build.bat", TMP + r"\coop_disguise_test.exe"),
+    T("climb_vehicles", "climb_vehicles/build.bat", TMP + r"\climb_vehicles_test.exe"),
     T("net_compass", "net_compass/build.bat", TMP + r"\net_compass_test.exe"),
     T("physics", "physics/build.bat", TMP + r"\physics_test.exe", needs=("mingw",)),
     T("prisoners", "prisoners/build.bat", TMP + r"\prisoners_test.exe"),

@@ -66,8 +66,9 @@
 //   ZoomMatched=1        ; through the iron sights, a scope and the binoculars the view moves across the screen as fast
 //                        ; as without (default 0: the original's fixed thirds and sixths, whatever the zoom)
 //
-// The game options change how single player and co-op play, and but for the compass nothing in the other multiplayer
-// games. The host's CoopKnifeTakedown, CarryBodies and CoopDisguise (in co-op) and Compass (in every multiplayer game)
+// The game options change how single player and co-op play, and but for the compass and climbing onto vehicles
+// nothing in the other multiplayer games. The host's CoopKnifeTakedown, CarryBodies and CoopDisguise (in co-op) and
+// Compass and ClimbVehicles (in every multiplayer game)
 // count for every player with this build (set on the create server screen; the dedicated server: its HD2_Improved.ini, or
 // the console's commands before it):
 //
@@ -84,6 +85,8 @@
 //                        ; (default 0: as in the original, only there)
 //   Compass=1            ; multiplayer: a soldier who carries the compass sees it, in co-op with its radar and its marks of
 //                        ; sounds, in the other games the needle alone (default 0: as in the original, single player only)
+//   ClimbVehicles=0      ; in single player and every multiplayer game a player's soldier cannot climb onto vehicles, as
+//                        ; in 1.12 (default 1: he can, as before a patch of the original took it out)
 //   SkipIntro=1          ; this machine's: the game starts in the main menu, without the three logos and the intro film
 //                        ; (default 0: played; the menu's FILMS has the intro either way)
 #pragma once
@@ -123,6 +126,8 @@ bool CarryBodies();
 bool CoopDisguise();
 // This machine's Compass (whether network games show it: net_compass::IsOn).
 bool Compass();
+// This machine's ClimbVehicles (whether the game that runs has it: host_options::CLIMB_VEHICLES).
+bool ClimbVehicles();
 // The game starts in the main menu, without the logos and the intro (SkipIntro). Asked once, at the start: not cached.
 bool SkipIntro();
 bool MenuBars();

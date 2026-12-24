@@ -220,6 +220,7 @@ bool CarryBodies() { return false; }
 bool CoopDisguise() { return false; }
 bool Compass() { return false; }
 bool SimulationFixes() { return false; }
+bool ClimbVehicles() { return false; }
 }
 
 namespace {
