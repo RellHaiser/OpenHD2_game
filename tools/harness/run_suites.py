@@ -101,6 +101,7 @@ SUITES = [
     T("stains", "script_module/build_stains.bat", TMP + r"\stains_test.exe"),
     T("room_reverb", "room_reverb/build.bat", TMP + r"\room_reverb_test.exe"),
     T("shots", "shots/build.bat", TMP + r"\shots_test.exe"),
+    T("weapon_sounds", "weapon_sounds/build.bat", TMP + r"\weapon_sounds_test.exe"),
     T("actors", "actors/build.bat", TMP + r"\actors_test.exe", needs=("mingw",)),
     T("knife_takedown", "knife_takedown/build.bat", TMP + r"\knife_takedown_test.exe"),
     T("carry_bodies", "carry_bodies/build.bat", TMP + r"\carry_bodies_test.exe"),
