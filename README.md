@@ -85,7 +85,7 @@ repository builds on it with improvements and new features, most of them optiona
 <td align="center">soon</td>
 </tr>
 <tr>
-<td><img alt="macOS" src="https://img.shields.io/badge/macOS-333333?style=flat-square&logo=apple&logoColor=white"></td>
+<td><img alt="macOS" src="https://img.shields.io/badge/macOS-333333?style=flat-square&logo=apple&logoColor=white"> <sub>11 or later</sub></td>
 <td align="center">soon</td>
 <td align="center">soon</td>
 <td align="center">soon</td>

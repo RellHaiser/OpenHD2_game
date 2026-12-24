@@ -22,7 +22,7 @@ BADGE = '<img alt="%s" src="https://img.shields.io/badge/%s-%s?style=flat-square
 # The table's rows: (system, its badge's colour and logo, a note, the end of its package's name for x64, for arm64).
 SYSTEMS = (("Windows", "0078D6", "", "", "windows-x64.7z", None),
            ("Linux", "FCC624", "&logo=linux&logoColor=black", "", "linux-x64.tar.gz", "linux-arm64.tar.gz"),
-           ("macOS", "333333", "&logo=apple&logoColor=white", "", "macos-x64.tar.gz", "macos-arm64.tar.gz"),
+           ("macOS", "333333", "&logo=apple&logoColor=white", "11 or later", "macos-x64.tar.gz", "macos-arm64.tar.gz"),
            ("FreeBSD", "AB2B28", "&logo=freebsd&logoColor=white", "server", "server-freebsd-x64.tar.gz", None))
 MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November",
           "December")
