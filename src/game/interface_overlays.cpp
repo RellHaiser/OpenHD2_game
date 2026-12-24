@@ -128,8 +128,13 @@ void C_InjuryFlash::Start(bool on)
         return;
     }
     PickVideo();
-    if (!m_video)
+    if (!m_video) {
+        // Fix (1.12-improved): the frame off again when the video did not open. The original leaves it on, and as
+        // Update does nothing without a video, the mask stays for the rest of the mission.
+        m_frame->SetOn(false);
+        m_frame->Update();
         return;
+    }
     m_frame->SetOn(true);
     I3D_material *material = FirstMaterial(m_frame);
     material->SetTexture(*m_video->GetVideoTexture());
