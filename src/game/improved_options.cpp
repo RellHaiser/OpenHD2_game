@@ -6,7 +6,9 @@
 
 #include "common/win_shim.h"
 #include "game/compat_112.h"
+#if HD2_COMPAT_112
 #include "game/pending.h"
+#endif
 #include "../../ls3df/src/platform/module.h"
 #if LS3D_POSIX && !defined(_WIN32)
 #include <dlfcn.h>
