@@ -605,6 +605,10 @@ extern C_GameProfile g_gameProfile;                     // 0x008aea0c (static in
 // The game's version (the servers' must match it).
 extern int g_versionMajor;                              // 0x00845070
 extern int g_versionMinor;                              // 0x00845074
+// (Port) The third number, only shown: no server or client compares it.
+extern int g_versionPatch;                              // 0x009820f4
+// (Port) It as the end of a version's text: ".1", and nothing for 0. The original's sscanf("%d.%d") stops before it.
+inline std::string VersionPatchText() { return g_versionPatch ? "." + std::to_string(g_versionPatch) : std::string(); }
 
 // The profile's objects as the original code reaches them (the members' addresses).
 extern C_Campaign *&g_campaign;                         // 0x008aea10 (+0x04)
@@ -613,5 +617,5 @@ extern S_MissionSquad *&g_missionSquad;                 // 0x008aea20 (+0x14)
 extern S_MultiplayerSettings *&g_mpSettings;            // 0x008aea30 (+0x24)
 extern S_PlayMode *&g_playMode;                         // 0x008aea34 (+0x28)
 
-// The version numbers the menus show (1, 12).
+// The version's first two numbers.
 void __stdcall GetGameVersion(int *major, int *minor);  // 0x006b6d50
