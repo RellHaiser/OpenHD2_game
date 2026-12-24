@@ -533,6 +533,8 @@ bool InitGame(HINSTANCE instance)                  // 0x006dc390 (DS 0x00725690)
     g_netGame.Init();
     if (!InitGraphics())
         return false;
+    // (Port: every machine of a multiplayer game needs the same.)
+    dbgPrintf("Settings: the simulation fixes are %s ([Fixes] Simulation)", improved::SimulationFixes() ? "on" : "off");
 #if LS3D_PORTABLE && !defined(HD2_DEDICATED)
     if (!settingsTaken.empty())
         dbgPrintf("Settings: %s", settingsTaken.c_str());

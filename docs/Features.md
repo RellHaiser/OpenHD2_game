@@ -26,7 +26,7 @@ Two programs do it differently. The 32-bit Windows build has no settings pages i
 the original's set-up from the registry. The dedicated server reads its own `HD2_Improved.ini`, or takes the options from
 [its config](#game).
 
-Unless a table says otherwise, a setting is off by default, and off is how the original does it. [ls3df_ini.md](../ls3df/docs/ls3df_ini.md) and
+Most settings are off by default, and off is how the original does it; the tables name the exceptions. [ls3df_ini.md](../ls3df/docs/ls3df_ini.md) and
 [HD2_1.12_Improved_Fixes.md](HD2_1.12_Improved_Fixes.md) describe them in detail.
 
 ## Campaigns and mods
@@ -51,8 +51,8 @@ Unless a table says otherwise, a setting is off by default, and off is how the o
 | VSync | `[Render] PresentMode` | `vsync`, `mailbox` (the newest whole frame, without waiting) or `immediate` |
 | Frame limit | `[Graphics] FrameLimit` | The most frames a second, 40 to 240. The default is the original's 100. Takes effect at once |
 | Low latency | `[Render] LowLatency` | Shows a frame as soon after your input as it can: on a fast PC 6 to 7 ms after the game reads it, instead of 24 to 26 ([measured](../ls3df/docs/ls3df_ini.md#low-latency-measured)) |
-| Minimize on alt-tab | `[Render] MinimizeOnFocusLoss` | Off: full screen stays on the display when another window has the focus. The original minimizes |
-| Pause in the background | `[Display] WaitInactive` | Off: the game goes on while another window has the focus. The original pauses |
+| Minimize on alt-tab | `[Render] MinimizeOnFocusLoss` | Off by default: full screen stays on the display when another window has the focus. The original minimizes |
+| Pause in the background | `[Display] WaitInactive` | Off by default: the game and its sound go on while another window has the focus, a mission too, without the mouse and the keyboard. The original pauses |
 
 ## View
 

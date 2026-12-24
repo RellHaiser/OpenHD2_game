@@ -70,10 +70,10 @@
 // for every player with this build (the dedicated server: its HD2_Improved.ini, or the console's commands before it):
 //
 //   [Game]
-//   KnifeTakedown=0      ; the knife's stab in the back goes by the original's ray along the aim, which looking down
-//                        ; misses with (default 1: by where the two stand: behind an enemy on its feet, near and
-//                        ; turned to it, nothing between them. On the fire key, else an ordinary stab, and alone on
-//                        ; the second fire key; the knife need not be raised first)
+//   KnifeTakedown=1      ; the default: the knife's stab in the back goes by where the two stand, behind an enemy on its
+//                        ; feet, near and turned to it, nothing between them. On the fire key, else an ordinary stab,
+//                        ; and alone on the second fire key; the knife need not be raised first. 0: the original's ray
+//                        ; along the aim, which looking down misses with
 //   TakedownCue=0        ; with it, no "Silent Kill" under the crosshair while it would work (default 1: shown)
 //   CarryBodies=1        ; co-op: dead enemies' bodies can be picked up and put down as in single player (default 0: as in
 //                        ; the original, only there)
