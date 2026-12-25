@@ -68,13 +68,13 @@ def load_libraries(folder, arch, work):
 
 
 def start(folder, command, seconds, work, name=None, ini=None):
-    """Starts `command` in a copy of the package (named `name`), with the engine's settings `ini`. Whether it did not
+    """Starts `command` in a copy of the package (named `name`), with the settings `ini`. Whether it did not
     crash, and its logs."""
     name = name or command[0]
     copy = os.path.join(work, name)
     shutil.copytree(folder, copy)
     if ini:
-        with open(os.path.join(copy, "LS3DF.ini"), "w") as fh:
+        with open(os.path.join(copy, "settings.ini"), "w") as fh:
             fh.write(ini)
     print("%s, for up to %d s:" % (name if ini else " ".join(command), seconds))
     logs = ""

@@ -164,8 +164,8 @@ struct S_enhancements {
     int toneCurveStrength;                  // [Render] ToneCurveStrength (percent, 0 - 100)
 };
 
-// The options (the port's settings file, platform::SettingsPath: settings.ini, or LS3DF.ini before it, is read on the
-// first call).
+// The options (the port's settings file, platform::SettingsPath: settings.ini, or in the 32-bit build LS3DF.ini, is
+// read on the first call).
 const S_enhancements &Enhancements();
 // The name of the file they were read from (for the log).
 const char *EnhancementsFile();
