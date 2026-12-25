@@ -222,7 +222,9 @@ trees are flat cards crossing each other, and occlusion draws dark bands where t
 and with no scene (menus, movies) nothing of this runs. Samples that fall off the picture are left out and the
 others stand for them (reading the edge's depth there made a wall that is not, flickering at the picture's sides in
 a hallway); the radius on the picture is not narrowed near the camera (it made the occlusion grow and shrink as the
-camera moved); the blur follows a slanted surface's slope (stairs seen at a slant kept their noise).
+camera moved); the blur follows a slanted surface's slope (stairs seen at a slant kept their noise); a sample is taken at the centre of the pixel
+whose depth it reads (with that depth at the sample's own place slanted ground stood out of itself and darkened, the more the
+bigger the pixels: five times too much at `RenderScale=50`).
 
 In the game (November 2026, Africa1, Direct3D 12, Vulkan and OpenGL; 4x MSAA): smooth, no crashes, no halos; the
 hallways no longer flicker; a strength of 75 looks right (the default since). Still left: on the main building's
@@ -235,8 +237,8 @@ meadow is the worst case, and shows hardly any occlusion. `AmbientOcclusionFast`
 a frame at 1280x720 on an Intel UHD 750). It makes a depth copy of half the size each way first, a texel of which is one pixel's own
 depth, never a mean, so that a sample's place and depth belong together. The occlusion and its blurs are made at that size from
 that copy, and the multiply enlarges them: each pixel takes the texels around it that are of its own surface, or, where none is,
-the nearest in depth. 1.2 - 3.6 ms instead; on the captures up to 22 of 255 from the full one along the line where a wall meets the
-ground (strength 100), 0.4 or less on average. Off, the pictures are the same as before it, byte for byte.
+the nearest in depth. 1.2 - 3.6 ms instead; on the captures up to 20 of 255 from the full one along the line where a wall meets the
+ground (strength 100), 0.2 or less on average. Off, the pictures are the same as before it, byte for byte.
 
 **Bicubic lightmaps** (`[Render] BicubicLightmaps`: both backends). A lit object's draw tells the device which
 texture is its lightmap (`MarkLightmap`; a capture records it as `OP_LIGHTMAP`), and the device marks that texture.
