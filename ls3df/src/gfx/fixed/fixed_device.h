@@ -24,6 +24,7 @@ constexpr int kSunTile = 256;
 constexpr int kSunTiles = 8;
 constexpr int kSunMapSize = kSunTile * kSunTiles;
 static_assert(kSunTiles * kSunTiles >= kMaxSunCasters, "a tile for each caster");
+constexpr int kSunSlices = 24;     // (S_shadowUniforms; the shader's SUN_SLICES)
 // LS3DF.ini WaterReflections: the reflection's target, half the back buffer's size (rounded up).
 inline UINT ReflectionSize(UINT backBufferSize) { return (backBufferSize + 1) / 2; }
 
@@ -108,7 +109,13 @@ struct S_shadowUniforms {
     F4 casterTile[kMaxSunCasters];  // where in the map a point takes the caster's shadow: x0, y0, x1, y1 (texels)
     F4 casterFade[kMaxSunCasters];  // the volume's start (light-space z), 1 / its length, the intensity, the
                                     // facing limit (a surface facing away from the light more takes none)
+    // What holds all the casters' volumes, cut into slices along each axis of light space: a point is in slice
+    // floor(z * scale + offset), and takes at most the casters that all its three slices have a bit for.
+    F4 sliceScale, sliceOffset;
+    I4 slicesXY[kSunSlices];        // the casters reaching into the x slice: 0 - 31, 32 - 63; into the y slice likewise
+    I4 slicesZ[kSunSlices];         // x, y: into the z slice
 };
+static_assert(sizeof(S_shadowUniforms) <= 4096, "SDL_GPU binds 4 KB of a uniform block");
 
 // ---------------------------------------------------------------- resources
 
@@ -231,6 +238,7 @@ struct S_command {
     uint32_t count = 0;             // indices (indexed) or vertices
     bool indexed = false;
     uint32_t vertexUniforms = 0, pixelUniforms = 0;     // in the frame's blocks
+    bool solid = false;             // its pixel stage discards none (no alpha test, no cross-fade): PSDepth does for its depth
     S_texture *textures[kStages] = {};
     S_samplerKey samplers[kStages] = {};
     bool shadowed = false;          // the draw takes sun shadows: slot 3 is the casters' map (LS3DF.ini SunShadows)
