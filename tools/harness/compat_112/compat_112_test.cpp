@@ -1,6 +1,6 @@
 // The 1.12-compatible build (game/compat_112.h): with every option on in the settings, single player has them and a network
 // game has none, but for climbing onto vehicles by the player's own setting, and says so to nobody. The options are
-// read from a real HD2_Improved.ini, as the dedicated server's.
+// read from a real settings file.
 // MinGW; build.bat; run compat_112_test.exe ("compat_112: N checks, 0 failures").
 #include <cstdint>
 #include <cstdio>
@@ -11,6 +11,7 @@
 #include "game/improved_options.h"
 #include "game/pending.h"
 #include "game/profile.h"
+#include "ls3d/win_types.h"
 
 namespace {
 
@@ -33,9 +34,16 @@ constexpr host_options::E_HostOption OPTIONS[] = {host_options::KNIFE_TAKEDOWN, 
                                                   host_options::DISGUISE, host_options::COMPASS,
                                                   host_options::SIMULATION_FIXES};
 
+// The file the build reads (ls3d::platform::SettingsPath): the server and the 32-bit Windows game have no settings.ini.
+#if LS3D_PORTABLE && !defined(HD2_DEDICATED)
+constexpr char SETTINGS_FILE[] = "settings.ini";
+#else
+constexpr char SETTINGS_FILE[] = "HD2_Improved.ini";
+#endif
+
 bool WriteSettings(const std::string &program, bool climb = true)
 {
-    const std::string path = program.substr(0, program.find_last_of("\\/") + 1) + "HD2_Improved.ini";
+    const std::string path = program.substr(0, program.find_last_of("\\/") + 1) + SETTINGS_FILE;
     std::FILE *file = std::fopen(path.c_str(), "w");
     if (!file)
         return false;

@@ -242,9 +242,9 @@ inline void IniString(const char *section, const char *key, const char *fallback
 
 // ---------------------------------------------------------------- the port's settings file
 
-// The port's settings are in one file, settings.ini, which the game writes (its Options, and its first run, which takes in
-// the LS3DF.ini and HD2_Improved.ini that held them before). HD2_SETTINGS=none in the environment keeps to those two
-// files instead: the tests (no file must stay the original's behaviour) and runs that write them.
+// The port's settings are in one file, settings.ini, which the game writes (its first run and its Options); in the 32-bit
+// Windows build, whose game has neither, in LS3DF.ini and HD2_Improved.ini. HD2_SETTINGS=none in the environment keeps to
+// those two files in every build: the tests (no file must stay the original's behaviour) and runs that write them.
 inline bool LegacySettingsOnly()
 {
     const char *value = std::getenv("HD2_SETTINGS");
@@ -296,17 +296,25 @@ inline const std::string &SettingsDirectory(const void *address)
     return dir;
 }
 
-// The file to read the port's settings from: settings.ini (SettingsDirectory) once it holds them, which its [Settings]
-// Version says; until the game's first run has taken them in, or with LegacySettingsOnly, `legacy` (LS3DF.ini,
-// HD2_Improved.ini) next to the module that contains `address`, as before. False when no path fits.
+// The file to read the port's settings from: settings.ini (SettingsDirectory), whether it is there or not. In the 32-bit
+// Windows build only one that holds them, which its [Settings] Version says (a 64-bit game's in the same folder), else
+// `legacy` (LS3DF.ini, HD2_Improved.ini) next to the module that contains `address`; with LegacySettingsOnly always that.
+// False when no path fits.
 inline bool SettingsPath(const void *address, const char *legacy, char *path, size_t size)
 {
     if (!LegacySettingsOnly()) {
         const std::string file = SettingsDirectory(address) + "settings.ini";
+#if LS3D_PORTABLE
+        if (file.size() >= size)
+            return false;
+        std::memcpy(path, file.c_str(), file.size() + 1);
+        return true;
+#else
         if (file.size() < size && FileExists(file.c_str()) && IniInt("Settings", "Version", 0, file.c_str()) > 0) {
             std::memcpy(path, file.c_str(), file.size() + 1);
             return true;
         }
+#endif
     }
     return ModuleFilePath(address, legacy, path, size);
 }

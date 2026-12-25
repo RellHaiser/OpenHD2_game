@@ -1411,7 +1411,7 @@ void C_OptionsHandler::BuildPortPages(S_ScreenDesc *desc, I3D_frame *model, S_Co
 {
     m_rows.clear();
     if (!settings::HoldsPortSettings()) {
-        dbgPrintf("Options: no port pages (the settings stay in the old files)");
+        dbgPrintf("Options: no port pages (settings.ini cannot be written, or HD2_SETTINGS=none)");
         return;
     }
     S_PortTemplates t;

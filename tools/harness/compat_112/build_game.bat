@@ -1,6 +1,6 @@
 @echo off
 rem The same test (build.bat) built as the game, not the server: the frame limit too, which the server has not. MinGW; runs
-rem compat_112_game_test.exe ("compat_112: N checks, 0 failures") in a folder of its own, for its HD2_Improved.ini.
+rem compat_112_game_test.exe ("compat_112: N checks, 0 failures") in a folder of its own, for its settings file.
 set PATH=C:\nim-2.2.6\dist\mingw32\bin;%PATH%
 cd /d %~dp0
 set SRC=..\..\..\src

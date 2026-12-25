@@ -117,8 +117,8 @@ private:
     // A page's group: hidden; when shown, the other pages hidden.
     S_ControlDesc *AddPage(S_ScreenDesc *desc, const char *name, uint32_t page);
 
-    // (Port) The settings.ini pages, built in the portable builds only (none with HD2_SETTINGS=none, or before
-    // settings.ini has taken in the old files: the game would not read what they write). A row: a key of
+    // (Port) The settings.ini pages, built in the portable builds only (none with HD2_SETTINGS=none, or when
+    // settings.ini cannot be written). A row: a key of
     // settings_keys::kKeys, its controls (a number: its slider and its box; a choice: its spin; on / off: its check
     // box), the list it is on, its value shown and the one in the file, whether it is active (-1: not known).
     // A row of choices (the renderer, the resolution, ...) has a label key of its own and writes one or more keys: its
