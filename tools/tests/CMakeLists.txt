@@ -58,8 +58,17 @@ if(NOT WIN32 OR CMAKE_SIZEOF_VOID_P EQUAL 8)
   endif()
 endif()
 
-# The crash report's signal handler (Windows' is dbghelp's: tools/harness/script_module/crash_test.cpp).
-if(NOT WIN32)
+# The crash report: its formats, and a child that crashes (Windows' exception filter, the others' signal handler).
+if(WIN32)
+  port_test(test_crash_report SOURCES game/crash_report.cpp common/c_str.cpp)
+  # The game's flags, not the tests' warnings: it includes the game's headers. With a .pdb: the call stack's names and
+  # lines come from it.
+  set_property(TARGET test_crash_report PROPERTY COMPILE_OPTIONS)
+  hd2_compile_flags(test_crash_report)
+  target_compile_definitions(test_crash_report PRIVATE LS3D_API= RW_DATA_API=)
+  target_link_options(test_crash_report PRIVATE /DEBUG)
+  target_link_libraries(test_crash_report PRIVATE user32.lib)
+else()
   port_test(test_crash_report SOURCES game/crash_report.cpp)
   # -O1, with frame information for the unwinder; -rdynamic: the test's functions named in the call stack.
   target_compile_options(test_crash_report PRIVATE -O1)
