@@ -1117,12 +1117,16 @@ public:
             if (!SunCasterValid(c))
                 continue;
             float casterMin = FLT_MAX;
+            lightVertices.resize(b.first + static_cast<size_t>(c.numVertices) * 3);
+            float *to = lightVertices.data() + b.first;
             for (uint32_t v = 0; v < c.numVertices; ++v) {
                 const float *p = c.vertices + static_cast<size_t>(v) * 4;
                 const float x = p[0] * light.m[0][0] + p[1] * light.m[1][0] + p[2] * light.m[2][0] + light.m[3][0];
                 const float y = p[0] * light.m[0][1] + p[1] * light.m[1][1] + p[2] * light.m[2][1] + light.m[3][1];
                 const float z = p[0] * light.m[0][2] + p[1] * light.m[1][2] + p[2] * light.m[2][2] + light.m[3][2];
-                lightVertices.insert(lightVertices.end(), {x, y, z});
+                *to++ = x;
+                *to++ = y;
+                *to++ = z;
                 b.x0 = std::min(b.x0, x);
                 b.y0 = std::min(b.y0, y);
                 b.x1 = std::max(b.x1, x);
@@ -1529,11 +1533,15 @@ public:
             d.Type = D3DLIGHT_DIRECTIONAL;
             d.Diffuse = {1, 1, 1, 0};
             d.Direction = {0, 0, 1};
-            l = lights.emplace(index, S_light{d, false, 0}).first;
+            l = lights.emplace(index, S_light{d, false}).first;
         }
-        if (enable && !l->second.on)
-            l->second.order = ++lightOrder;
+        if ((enable != FALSE) == l->second.on)
+            return D3D_OK;
         l->second.on = enable != FALSE;
+        if (enable)
+            lightsOn.push_back(&l->second);
+        else
+            lightsOn.erase(std::find(lightsOn.begin(), lightsOn.end(), &l->second));
         return D3D_OK;
     }
     HRESULT CreateVertexShader(const DWORD *declaration, const DWORD *function, DWORD *handle, DWORD) override
@@ -1611,15 +1619,21 @@ public:
         const size_t bytes = static_cast<size_t>(numVertices) * streamStride;
         if (first + bytes > stream0->data.size())
             return D3DERR_INVALIDCALL;
-        std::vector<uint16_t> list;
-        list.reserve(n);
-        for (uint32_t i = 0; i < n; ++i) {
-            uint32_t v;
-            if (indexBytes == 4)
-                std::memcpy(&v, indices->data.data() + (startIndex + i) * 4, 4);
-            else
-                v = reinterpret_cast<const uint16_t *>(indices->data.data())[startIndex + i];
-            list.push_back(static_cast<uint16_t>(v - minIndex));
+        std::vector<uint16_t> &list = indexScratch;
+        if (indexBytes == 2) {
+            const uint16_t *from = reinterpret_cast<const uint16_t *>(indices->data.data()) + startIndex;
+            list.assign(from, from + n);
+            if (minIndex)
+                for (uint16_t &v : list)
+                    v = static_cast<uint16_t>(v - minIndex);
+        } else {
+            list.resize(n);
+            const uint8_t *from = indices->data.data() + static_cast<size_t>(startIndex) * 4;
+            for (uint32_t i = 0; i < n; ++i) {
+                uint32_t v;
+                std::memcpy(&v, from + static_cast<size_t>(i) * 4, 4);
+                list[i] = static_cast<uint16_t>(v - minIndex);
+            }
         }
         // A mesh's face groups are drawn one by one, each with all of the mesh's vertices (a soldier has some 25): they are
         // copied for the first one, and again only when the buffer was written since.
@@ -1933,7 +1947,6 @@ private:
     struct S_light {
         D3DLIGHT8 light;
         bool on;
-        unsigned order;
     };
 
     // ---- the device's making
@@ -2010,6 +2023,7 @@ private:
         viewport = {0, 0, present.BackBufferWidth, present.BackBufferHeight, 0, 1};
         currentMaterial = {};
         lights.clear();
+        lightsOn.clear();
         vertexFormat = 0;
         std::memset(constants, 0, sizeof constants);
     }
@@ -2324,13 +2338,8 @@ private:
         u.lighting.materialEmissive = Color(currentMaterial.Emissive);
         u.lighting.materialPower = {currentMaterial.Power, 0, 0, 0};
         // The enabled lights (the first 8, in the order they were enabled).
-        std::vector<const S_light *> on;
-        for (const auto &l : lights)
-            if (l.second.on)
-                on.push_back(&l.second);
-        std::sort(on.begin(), on.end(), [](const S_light *a, const S_light *b) { return a->order < b->order; });
         int n = 0;
-        for (const S_light *l : on) {
+        for (const S_light *l : lightsOn) {
             if (n == kMaxLights)
                 break;
             const D3DLIGHT8 &d = l->light;
@@ -3143,8 +3152,9 @@ private:
     D3DMATRIX world = Identity(), view = Identity(), projection = Identity(), textureMatrix[8];
     D3DVIEWPORT8 viewport = {};
     D3DMATERIAL8 currentMaterial = {};
-    std::map<DWORD, S_light> lights;
-    unsigned lightOrder = 0;
+    std::unordered_map<DWORD, S_light> lights;  // (its elements stay where they are: lightsOn)
+    std::vector<const S_light *> lightsOn;      // the enabled ones, in the order they were enabled
+    std::vector<uint16_t> indexScratch;         // DrawIndexedPrimitive's
     DWORD vertexFormat = 0;
     F4 constants[96] = {};
     std::map<DWORD, S_shader> shaders;

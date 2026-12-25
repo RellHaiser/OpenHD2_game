@@ -697,18 +697,27 @@ public:
         const auto align = [&](size_t n) { return (n + uniformAlignment - 1) / uniformAlignment * uniformAlignment; };
         const size_t vertexStride = align(sizeof(S_vertexUniforms)), pixelStride = align(sizeof(S_pixelUniforms));
         const size_t pixelStart = vertexStride * frame.vertexBlocks.size();
-        uniformBytes.resize(pixelStart + pixelStride * frame.pixelBlocks.size());
-        for (size_t i = 0; i < frame.vertexBlocks.size(); ++i)
-            std::memcpy(uniformBytes.data() + i * vertexStride, &frame.vertexBlocks[i], sizeof(S_vertexUniforms));
-        for (size_t i = 0; i < frame.pixelBlocks.size(); ++i)
-            std::memcpy(uniformBytes.data() + pixelStart + i * pixelStride, &frame.pixelBlocks[i], sizeof(S_pixelUniforms));
-        if (streaming) {
-            uniformBase = StreamWrite(2, GL_UNIFORM_BUFFER, uniformBuffer, uniformBytes.data(), uniformBytes.size());
-        } else {
-            gl.glBufferData(GL_UNIFORM_BUFFER, static_cast<GLsizeiptr>(uniformBytes.size()), uniformBytes.data(), GL_STREAM_DRAW);
+        const size_t uniformSize = pixelStart + pixelStride * frame.pixelBlocks.size();
+        if (!streaming && gl.glBufferSubData && vertexStride == sizeof(S_vertexUniforms) && pixelStride == sizeof(S_pixelUniforms)) {
+            gl.glBufferData(GL_UNIFORM_BUFFER, static_cast<GLsizeiptr>(uniformSize), nullptr, GL_STREAM_DRAW);
+            gl.glBufferSubData(GL_UNIFORM_BUFFER, 0, static_cast<GLsizeiptr>(pixelStart), frame.vertexBlocks.data());
+            gl.glBufferSubData(GL_UNIFORM_BUFFER, static_cast<GLintptr>(pixelStart), static_cast<GLsizeiptr>(uniformSize - pixelStart),
+                               frame.pixelBlocks.data());
             uniformBase = 0;
+        } else {
+            uniformBytes.resize(uniformSize);
+            for (size_t i = 0; i < frame.vertexBlocks.size(); ++i)
+                std::memcpy(uniformBytes.data() + i * vertexStride, &frame.vertexBlocks[i], sizeof(S_vertexUniforms));
+            for (size_t i = 0; i < frame.pixelBlocks.size(); ++i)
+                std::memcpy(uniformBytes.data() + pixelStart + i * pixelStride, &frame.pixelBlocks[i], sizeof(S_pixelUniforms));
+            if (streaming) {
+                uniformBase = StreamWrite(2, GL_UNIFORM_BUFFER, uniformBuffer, uniformBytes.data(), uniformBytes.size());
+            } else {
+                gl.glBufferData(GL_UNIFORM_BUFFER, static_cast<GLsizeiptr>(uniformBytes.size()), uniformBytes.data(), GL_STREAM_DRAW);
+                uniformBase = 0;
+            }
         }
-        diag::Mark(diag::EV_GL_UNIFORMS_END, job, uniformBytes.size());
+        diag::Mark(diag::EV_GL_UNIFORMS_END, job, uniformSize);
 
         // What the draws that take sun shadows read of the casters (LS3DF.ini SunShadows; bound whatever the frame:
         // the program has the block); the casters, each into its tile of the map.
