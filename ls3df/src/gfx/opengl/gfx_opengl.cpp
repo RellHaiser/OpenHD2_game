@@ -438,6 +438,11 @@ public:
             for (GLuint *b : {&vertexBuffer, &indexBuffer, &uniformBuffer})
                 if (*b)
                     gl.glDeleteBuffers(1, b), *b = 0;
+            for (GLsync &fence : presentFences) {
+                if (fence)
+                    gl.glDeleteSync(fence);
+                fence = nullptr;
+            }
             if (vao)
                 gl.glDeleteVertexArrays(1, &vao), vao = 0;
             if (whiteTexture)
@@ -1066,6 +1071,19 @@ public:
             diag::Mark(diag::EV_PRESENT_WAIT_BEGIN);
             gl.glFinish();
             diag::Mark(diag::EV_PRESENT_WAIT_END);
+        } else if (gl.glFenceSync && gl.glClientWaitSync && gl.glDeleteSync) {
+            // At most kQueuedFrames frames handed over and not yet drawn, as SDL_GPU keeps them. Intel's driver on Windows
+            // takes far more, and then holds one swap until the GPU has caught up: a frame of 100 ms after several of 10.
+            GLsync &fence = presentFences[presentIndex];
+            presentIndex = (presentIndex + 1) % kQueuedFrames;
+            if (fence) {
+                diag::Mark(diag::EV_PRESENT_WAIT_BEGIN);
+                // (A second at most: a GPU that is gone would never signal.)
+                gl.glClientWaitSync(fence, GL_SYNC_FLUSH_COMMANDS_BIT, 1000000000ull);
+                diag::Mark(diag::EV_PRESENT_WAIT_END);
+                gl.glDeleteSync(fence);
+            }
+            fence = gl.glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
         }
         stats->acquire += std::chrono::steady_clock::now() - start;
         gl.glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
@@ -1550,6 +1568,9 @@ private:
     bool streaming = false;                 // LS3DF.ini OpenGLStreaming, and the driver has what it needs
     size_t streamCapacity[3] = {};          // a region's bytes: vertices, indices, uniform blocks
     GLsync streamFences[kStreamRegions] = {};
+    static constexpr int kQueuedFrames = 2;
+    GLsync presentFences[kQueuedFrames] = {};
+    int presentIndex = 0;
     int streamRegion = 0;
     size_t vertexBase = 0, indexBase = 0, uniformBase = 0;  // this job's region in each buffer
     GLuint framebuffer = 0, colorTarget = 0, depthTarget = 0;
