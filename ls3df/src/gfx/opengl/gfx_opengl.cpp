@@ -1079,8 +1079,13 @@ public:
             if (fence) {
                 diag::Mark(diag::EV_PRESENT_WAIT_BEGIN);
                 // (A second at most: a GPU that is gone would never signal.)
-                gl.glClientWaitSync(fence, GL_SYNC_FLUSH_COMMANDS_BIT, 1000000000ull);
+                const GLenum waited = gl.glClientWaitSync(fence, GL_SYNC_FLUSH_COMMANDS_BIT, 1000000000ull);
                 diag::Mark(diag::EV_PRESENT_WAIT_END);
+                if ((waited == GL_TIMEOUT_EXPIRED || waited == GL_WAIT_FAILED) && !presentWaitLogged) {
+                    presentWaitLogged = true;
+                    EnhancementLog("OpenGL: the wait for an earlier frame %s (logged once)",
+                                   waited == GL_WAIT_FAILED ? "failed" : "took over a second");
+                }
                 gl.glDeleteSync(fence);
             }
             fence = gl.glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
@@ -1570,6 +1575,7 @@ private:
     GLsync streamFences[kStreamRegions] = {};
     static constexpr int kQueuedFrames = 2;
     GLsync presentFences[kQueuedFrames] = {};
+    bool presentWaitLogged = false;
     int presentIndex = 0;
     int streamRegion = 0;
     size_t vertexBase = 0, indexBase = 0, uniformBase = 0;  // this job's region in each buffer
