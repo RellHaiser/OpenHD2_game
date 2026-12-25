@@ -44,7 +44,7 @@ constexpr int kNextFrameSlot = 4;
 
 // What a run of commands draws into (each its own pipelines): the frame's targets; a depth texture alone (the sun's
 // shadow map, the scene's depth); the reflection's target, one sample a pixel (LS3DF.ini WaterReflections).
-enum E_pass { PASS_FRAME, PASS_DEPTH, PASS_REFLECTION };
+enum E_pass { PASS_FRAME, PASS_DEPTH, PASS_REFLECTION, PASS_DEPTH_SOLID };   // (the last: of PASS_DEPTH's draws, the solid ones)
 
 // A shader in each format it was built in (sdlgpu_shaders.h; a format left out has no bytes): DXIL for Direct3D 12,
 // SPIR-V for Vulkan, MSL for Metal. SHADER_CODE(kPresentVS): that shader's.
@@ -193,6 +193,7 @@ public:
         };
         vertexShader = shader(SHADER_CODE(kFixedFunctionVS), "VSMain", SDL_GPU_SHADERSTAGE_VERTEX, 0);
         pixelShader = shader(SHADER_CODE(kFixedFunctionPS), "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 3);
+        depthShader = shader(SHADER_CODE(kFixedFunctionDepthPS), "PSDepth", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0);
         presentVS = shader(SHADER_CODE(kPresentVS), "VSMain", SDL_GPU_SHADERSTAGE_VERTEX, 0, 0);
         presentPS = shader(SHADER_CODE(kPresentPS), "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 0);
         if (Enhancements().occlusion) {
@@ -217,7 +218,7 @@ public:
             if (!bloomVS || !bloomPS[0] || !bloomPS[1])
                 EnhancementLog("LS3DF.ini Bloom: the shaders do not load (%s), drawing without", api.SDL_GetError());
         }
-        if (!vertexShader || !pixelShader || !presentVS || !presentPS) {
+        if (!vertexShader || !pixelShader || !depthShader || !presentVS || !presentPS) {
             EnhancementLog("LS3DF.ini SDLGPU: the shaders do not load (%s)", api.SDL_GetError());
             ReleaseDevice();
             return false;
@@ -312,7 +313,7 @@ public:
         for (auto &s : samplers)
             api.SDL_ReleaseGPUSampler(gpu, s.second);
         samplers.clear();
-        for (auto *cache : {&depthPipelines, &reflectionPipelines}) {
+        for (auto *cache : {&depthPipelines, &solidDepthPipelines, &reflectionPipelines}) {
             for (auto &p : *cache)
                 if (p.second)
                     api.SDL_ReleaseGPUGraphicsPipeline(gpu, p.second);
@@ -355,11 +356,11 @@ public:
         if (whiteTexture)
             api.SDL_ReleaseGPUTexture(gpu, whiteTexture);
         whiteTexture = nullptr;
-        for (SDL_GPUShader *s : {vertexShader, pixelShader, presentVS, presentPS, occlusionVS, occlusionPS[0], occlusionPS[1], occlusionPS[2],
+        for (SDL_GPUShader *s : {vertexShader, pixelShader, depthShader, presentVS, presentPS, occlusionVS, occlusionPS[0], occlusionPS[1], occlusionPS[2],
                                  resampleVS, resamplePS, bloomVS, bloomPS[0], bloomPS[1]})
             if (s)
                 api.SDL_ReleaseGPUShader(gpu, s);
-        vertexShader = pixelShader = presentVS = presentPS = occlusionVS = occlusionPS[0] = occlusionPS[1] = occlusionPS[2] = nullptr;
+        vertexShader = pixelShader = depthShader = presentVS = presentPS = occlusionVS = occlusionPS[0] = occlusionPS[1] = occlusionPS[2] = nullptr;
         resampleVS = resamplePS = bloomVS = bloomPS[0] = bloomPS[1] = nullptr;
         if (window)
             api.SDL_ReleaseWindowFromGPUDevice(gpu, window);
@@ -763,19 +764,22 @@ public:
         const bool depthOnly = target == PASS_DEPTH;
         SDL_GPUGraphicsPipeline *boundPipeline = nullptr;
         S_pipelineKey boundKey = {};
+        E_pass boundKind = target;
         uint32_t boundVertexUniforms = ~0u, boundPixelUniforms = ~0u;
         SDL_GPUTextureSamplerBinding boundSamplers[kSamplerSlots] = {};
         for (uint32_t index = first; index < last; ++index) {
             const S_command &c = commands[index];
             if (depthOnly && !(c.key.depthTest && c.key.depthWrite))
                 continue;
-            if (!boundPipeline || !(c.key == boundKey)) {
-                SDL_GPUGraphicsPipeline *pipeline = Pipeline(c.key, *c.layout, target);
+            const E_pass kind = depthOnly && c.solid ? PASS_DEPTH_SOLID : target;
+            if (!boundPipeline || kind != boundKind || !(c.key == boundKey)) {
+                SDL_GPUGraphicsPipeline *pipeline = Pipeline(c.key, *c.layout, kind);
                 if (!pipeline)
                     continue;
                 api.SDL_BindGPUGraphicsPipeline(pass, pipeline);
                 boundPipeline = pipeline;
                 boundKey = c.key;
+                boundKind = kind;
             }
             const S_viewport v = scaled ? ScaledViewport(c.viewport, sx, sy) : c.viewport;
             const S_scissor r = scaled ? ScaledScissor(c.scissor, sx, sy) : c.scissor;
@@ -1357,7 +1361,7 @@ private:
     SDL_GPUGraphicsPipeline *Pipeline(const S_pipelineKey &key, const S_layout &layout, E_pass kind)
     {
         std::map<S_pipelineKey, SDL_GPUGraphicsPipeline *> &cache =
-            kind == PASS_DEPTH ? depthPipelines : kind == PASS_REFLECTION ? reflectionPipelines : pipelines;
+            kind == PASS_DEPTH ? depthPipelines : kind == PASS_DEPTH_SOLID ? solidDepthPipelines : kind == PASS_REFLECTION ? reflectionPipelines : pipelines;
         auto p = cache.find(key);
         if (p != cache.end())
             return p->second;
@@ -1391,7 +1395,7 @@ private:
         target.blend_state.color_write_mask = key.writeMask;
         SDL_GPUGraphicsPipelineCreateInfo info = {};
         info.vertex_shader = vertexShader;
-        info.fragment_shader = pixelShader;
+        info.fragment_shader = kind == PASS_DEPTH_SOLID ? depthShader : pixelShader;
         info.vertex_input_state.vertex_buffer_descriptions = buffers;
         info.vertex_input_state.num_vertex_buffers = 2;
         info.vertex_input_state.vertex_attributes = attributes;
@@ -1423,7 +1427,7 @@ private:
         info.target_info.num_color_targets = 1;
         info.target_info.has_depth_stencil_target = depth != nullptr;
         info.target_info.depth_stencil_format = depthFormat;
-        if (kind == PASS_DEPTH) {
+        if (kind == PASS_DEPTH || kind == PASS_DEPTH_SOLID) {
             info.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_1;
             info.multisample_state.enable_alpha_to_coverage = false;
             info.target_info.color_target_descriptions = nullptr;
@@ -1612,7 +1616,7 @@ private:
     SDL_GPUTexture *sunMapTexture = nullptr;        // the sun's shadow map (LS3DF.ini SunShadows)
     SDL_GPUTexture *sunMapBound = nullptr;          // it, when this frame's casters are in it
     SDL_GPUGraphicsPipeline *occlusionMake = nullptr, *occlusionBlur = nullptr, *occlusionApply = nullptr;
-    std::map<S_pipelineKey, SDL_GPUGraphicsPipeline *> depthPipelines;
+    std::map<S_pipelineKey, SDL_GPUGraphicsPipeline *> depthPipelines, solidDepthPipelines;
     // LS3DF.ini WaterReflections: the reflection's target, its pipelines, and it when this frame's is drawn.
     SDL_GPUTexture *reflectionColor = nullptr, *reflectionDepth = nullptr, *reflectionBound = nullptr;
     std::map<S_pipelineKey, SDL_GPUGraphicsPipeline *> reflectionPipelines;
@@ -1632,7 +1636,7 @@ private:
     bool rampLoaded = false;
     SDL_GPUTextureFormat depthFormat = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
     bool cleared = false;
-    SDL_GPUShader *vertexShader = nullptr, *pixelShader = nullptr;
+    SDL_GPUShader *vertexShader = nullptr, *pixelShader = nullptr, *depthShader = nullptr;
     SDL_GPUBuffer *vertexBuffer = nullptr, *indexBuffer = nullptr, *defaultsBuffer = nullptr;
     Uint32 vertexCapacity = 0, indexCapacity = 0;
     SDL_GPUTransferBuffer *frameTransfer = nullptr, *staging = nullptr;

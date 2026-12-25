@@ -296,6 +296,9 @@ frame's range along the light), before the frame's draws, with the depth pre-pas
 scene (not pre-transformed, before a later depth clear) has `shadow` and the camera-to-light rows in its pixel block
 and the map at stage slot 3 (its scene depth is not needed: it is not a particle); the casters' tiles and volumes are
 one block for the frame (`S_shadowUniforms`: SDL_GPU's third fragment uniform buffer, b2 space3; OpenGL's binding 3).
+A pixel does not test every caster: the block has light space cut into 24 slices along each axis (`SliceSunVolumes`), each
+with a bit for the casters whose volume reaches into it, and only those with a bit in all three of the point's slices are
+looked at, and of those only the ones that could make it darker than it is.
 The vertex stage now passes the camera-space position (`litPosition.xyz`) for every transformed draw. For each
 caster it takes, inside its tile and its volume, the pixel stage reads 4 x 4 texels around the point as a 3 x 3 box of
 bilinear samples (texels nearer the light by more than 5 cm count), and multiplies the colour by
@@ -307,6 +310,13 @@ overlays, drawn one over another, darkened twice there (a seated soldier's shado
 down: the floor under it darkens by 0.45 (128 to 70), elsewhere and marked for another caster it does not, and its
 captured frame replays to the same picture. The game's captures have no sun shadows in them: one made in the game
 with the option does.
+
+**Depth alone.** The casters' map and the scene's depth (for the ambient occlusion and the soft particles) are drawn with
+`PSDepth`, which does nothing, where no pixel of the draw can be discarded (`S_command::solid`: no alpha test, no
+cross-fade); with `PSMain`, as they were, the GPU ran all of it for each pixel. Each caster fills a 256 x 256 tile, so 30
+soldiers were more pixels than the picture. With all the enhancements on (Libya 1 in co-op, December 2026, OpenGL on an Intel
+UHD 750 at 640x480) the slices and this took a frame with 30 dead soldiers in view from 26.1 to 15.3 ms, and one with none
+from 11.9 to 9.8. The pictures are the same.
 
 **Detailed shadows** (`[Render] DetailedShadows`, with `SunShadows`: both backends). The `.6ds` shapes are coarse (the
 SAS jeep's body is 106 triangles; every soldier shares `shdpuppet`'s 26 rigid pieces), so a seated soldier's hands do

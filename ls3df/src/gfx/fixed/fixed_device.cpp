@@ -1048,6 +1048,50 @@ public:
             reinterpret_cast<S_texture *>(texture)->lightmap = true;
     }
     bool SunShadows() override { return Enhancements().sunShadows && renderer->sunMap; }
+    // The casters' volumes into the slices the shader looks a point up in: along x and y what of light space a caster's tile
+    // covers, along z its volume.
+    static void SliceSunVolumes(S_shadowUniforms &u, int count)
+    {
+        struct S_volume {
+            float low[3], high[3];
+        };
+        S_volume volumes[kMaxSunCasters], all = {{FLT_MAX, FLT_MAX, FLT_MAX}, {-FLT_MAX, -FLT_MAX, -FLT_MAX}};
+        const auto casts = [&u](int i) { return u.casterTile[i].x <= u.casterTile[i].z; };
+        for (int i = 0; i < count; ++i) {
+            if (!casts(i))
+                continue;
+            const F4 &map = u.casterMap[i], &tile = u.casterTile[i], &fade = u.casterFade[i];
+            volumes[i] = {{(tile.x - map.z) / map.x, (tile.y - map.w) / map.y, fade.x},
+                          {(tile.z - map.z) / map.x, (tile.w - map.w) / map.y, fade.x + 1.0f / fade.y}};
+            for (int a = 0; a < 3; ++a) {
+                all.low[a] = std::min(all.low[a], volumes[i].low[a]);
+                all.high[a] = std::max(all.high[a], volumes[i].high[a]);
+            }
+        }
+        float scale[3], offset[3];
+        for (int a = 0; a < 3; ++a) {
+            scale[a] = (kSunSlices - 0.5f) / std::max(all.high[a] - all.low[a], 0.01f);
+            offset[a] = 0.25f - all.low[a] * scale[a];
+        }
+        u.sliceScale = {scale[0], scale[1], scale[2], 0};
+        u.sliceOffset = {offset[0], offset[1], offset[2], 0};
+        for (int i = 0; i < count; ++i) {
+            if (!casts(i))
+                continue;
+            for (int a = 0; a < 3; ++a) {
+                // (A little wider: the shader's place for a point at the edge may round to the next slice.)
+                const auto slice = [&](float at, float margin) {
+                    return std::clamp(static_cast<int>(std::floor(at * scale[a] + offset[a] + margin)), 0, kSunSlices - 1);
+                };
+                const int last = slice(volumes[i].high[a], 0.05f);
+                for (int k = slice(volumes[i].low[a], -0.05f); k <= last; ++k) {
+                    I4 &bits = a < 2 ? u.slicesXY[k] : u.slicesZ[k];
+                    int32_t &word = a == 1 ? (i < 32 ? bits.z : bits.w) : (i < 32 ? bits.x : bits.y);
+                    word = static_cast<int32_t>(static_cast<uint32_t>(word) | 1u << (i & 31));
+                }
+            }
+        }
+    }
     // A caster with its vertices, a volume, and some triangles (each list's indices in range; cutouts with a texture
     // and texture coordinates).
     static bool SunCasterValid(const S_sunCaster &c)
@@ -1232,6 +1276,7 @@ public:
                         cutoutUniforms = AddUniforms(frame.pixelBlocks, CutoutUniforms());
                     cmd.pixelUniforms = cutoutUniforms;
                 }
+                cmd.solid = !texture;
                 sun.commands.push_back(cmd);
             };
             if (c.indices)
@@ -1242,6 +1287,7 @@ public:
                     draw(c.cutouts[k].indices, c.cutouts[k].numIndices, t);
             }
         }
+        SliceSunVolumes(u, count);
         sun.count = static_cast<uint32_t>(count);
         sunLight = light;
         shadowViewKnown = false;
@@ -2275,6 +2321,7 @@ private:
                 Water(c, primitive, vertexData, bytes, stride, indexList, &pixel);
         }
         c.pixelUniforms = AddUniforms(frame.pixelBlocks, pixel);
+        c.solid = pixel.pixelFlags.z == 0 && pixel.coverage.x == 0 && pixel.dither.z == 0.0f;
         frame.commands.push_back(c);
         return D3D_OK;
     }

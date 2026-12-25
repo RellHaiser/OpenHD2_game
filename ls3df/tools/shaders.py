@@ -18,6 +18,7 @@ SRC = os.path.join(ROOT, "src")
 SHADERS = os.path.join(SRC, "gfx", "sdlgpu", "shaders")
 SHADER_ENTRIES = [("fixed_function.hlsl", "VSMain", "vs_6_0", "kFixedFunctionVS"),
                   ("fixed_function.hlsl", "PSMain", "ps_6_0", "kFixedFunctionPS"),
+                  ("fixed_function.hlsl", "PSDepth", "ps_6_0", "kFixedFunctionDepthPS"),
                   ("present.hlsl", "VSMain", "vs_6_0", "kPresentVS"),
                   ("present.hlsl", "PSMain", "ps_6_0", "kPresentPS"),
                   ("occlusion.hlsl", "VSMain", "vs_6_0", "kOcclusionVS"),

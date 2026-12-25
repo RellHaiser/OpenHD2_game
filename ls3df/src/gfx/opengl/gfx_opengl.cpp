@@ -444,6 +444,8 @@ public:
                 gl.glDeleteTextures(1, &whiteTexture), whiteTexture = 0;
             if (program)
                 gl.glDeleteProgram(program), program = 0;
+            if (depthProgram)
+                gl.glDeleteProgram(depthProgram), depthProgram = 0;
             api.SDL_GL_DestroyContext(context);
             context = nullptr;
         }
@@ -937,6 +939,7 @@ public:
             ~S_marks() { diag::Mark(diag::EV_GL_DRAWS_END, job, commands); }
         } marks(diag::g_renderJob, last - first);
         gl.glUseProgram(program);
+        GLuint boundProgram = program;
         gl.glEnable(GL_SCISSOR_TEST);
         // Unit 3, the scene's depth that a soft particle reads (white, as far as can be, without it; and while it is
         // the target), or for a draw that takes sun shadows the shadow map (LS3DF.ini SunShadows).
@@ -959,6 +962,11 @@ public:
             const S_command &c = commands[index];
             if (depthOnly && !(c.key.depthTest && c.key.depthWrite))
                 continue;
+            const GLuint wanted = depthOnly && c.solid ? depthProgram : program;
+            if (wanted != boundProgram) {
+                gl.glUseProgram(wanted);
+                boundProgram = wanted;
+            }
             if (c.nextFrame && c.nextFrame->gpu && !depthOnly) {
                 const GLuint texture = Id(c.nextFrame->gpu), sampler = Sampler(c.nextSampler);
                 if (texture != boundUnit4) {
@@ -1401,6 +1409,10 @@ private:
 
     bool MakeProgram()
     {
+        depthProgram = LinkProgram(kFixedFunctionSource, "#define DEPTH_ONLY\n");
+        if (!depthProgram)
+            return false;
+        gl.glUniformBlockBinding(depthProgram, gl.glGetUniformBlockIndex(depthProgram, "VertexUniforms"), 0);
         program = LinkProgram(kFixedFunctionSource);
         if (!program)
             return false;
@@ -1555,7 +1567,7 @@ private:
     SDL_GLContext context = nullptr;
     D3DPRESENT_PARAMETERS present = {};
     bool s3tc = false, anisotropic = false;
-    GLuint program = 0, vao = 0, vertexBuffer = 0, indexBuffer = 0, uniformBuffer = 0, whiteTexture = 0;
+    GLuint program = 0, depthProgram = 0, vao = 0, vertexBuffer = 0, indexBuffer = 0, uniformBuffer = 0, whiteTexture = 0;
     bool streaming = false;                 // LS3DF.ini OpenGLStreaming, and the driver has what it needs
     size_t streamCapacity[3] = {};          // a region's bytes: vertices, indices, uniform blocks
     GLsync streamFences[kStreamRegions] = {};

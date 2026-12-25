@@ -352,6 +352,7 @@ BLOCK(PixelUniforms, b0, space3)
 // depth along the light; a point takes a caster's shadow where its tile covers it and it is in the caster's
 // volume (the engine's projected shadow's: from its start along the light, fading to nothing over its length).
 #define MAX_SUN_CASTERS 64
+#define SUN_SLICES 24
 BLOCK(ShadowUniforms, b2, space3)
 {
     float4 sun;                 // x: casters, y: light-space z at the map's depth 0, z: the map's depth for a unit
@@ -360,6 +361,10 @@ BLOCK(ShadowUniforms, b2, space3)
     float4 casterTile[MAX_SUN_CASTERS]; // where a point takes the caster's shadow: x0, y0, x1, y1 (texels)
     float4 casterFade[MAX_SUN_CASTERS]; // the volume's start (light-space z), 1 / its length, the intensity, the
                                         // facing limit (a surface facing away from the light more takes none)
+    float4 sliceScale;          // the casters' volumes cut into slices along x, y and z of light space: a point's
+    float4 sliceOffset;         // slices are floor(z * scale + offset)
+    int4 slicesXY[SUN_SLICES];  // bits of the casters reaching into an x slice (x: 0 - 31, y: 32 - 63), a y slice (z, w)
+    int4 slicesZ[SUN_SLICES];   // x, y: into a z slice
 };
 
 #ifdef GLSL
@@ -590,6 +595,17 @@ float ShadowWeight(int i, float f)
     return i == 0 ? 1.0 - f : (i == 3 ? f : 1.0);
 }
 
+// The lowest bit set in `bits` (not 0).
+int LowestBit(int bits)
+{
+#ifdef GLSL
+    // (GLSL 3.30 has no findLSB: the exponent of the bit alone, which a float holds exactly.)
+    return ((floatBitsToInt(float(uint(bits & -bits))) >> 23) & 255) - 127;
+#else
+    return int(firstbitlow(uint(bits)));
+#endif
+}
+
 // How much of the light reaches a point (camera space; `dx`, `dy` its change to the next pixels): each caster
 // whose shadow the draw takes and whose volume holds the point darkens it by the share of its tile's texels
 // around the point that are nearer the light, as much as the engine's projected shadow did there (its
@@ -601,6 +617,17 @@ float SunLight(float3 position, float3 dx, float3 dy)
 {
     const float4 p = float4(position, 1.0);
     const float3 lp = float3(dot(p, shadowRows[0]), dot(p, shadowRows[1]), dot(p, shadowRows[2]));
+    // The casters whose volumes come near the point: those of the draw that reach into its three slices. (Testing each
+    // of the frame's casters at each pixel made a pile of bodies cost several times its drawing.)
+    const float3 slice = floor(lp * sliceScale.xyz + sliceOffset.xyz);
+    const float last = float(SUN_SLICES - 1);
+    if (slice.x < 0.0 || slice.y < 0.0 || slice.z < 0.0 || slice.x > last || slice.y > last || slice.z > last)
+        return 1.0;
+    const int4 inX = slicesXY[int(slice.x)];
+    const int4 inY = slicesXY[int(slice.y)];
+    const int4 inZ = slicesZ[int(slice.z)];
+    int near0 = shadow.y & inX.x & inY.z & inZ.x;
+    int near1 = shadow.z & inX.y & inY.w & inZ.y;
     // The face's normal, turned to the camera (at the origin), against the light's direction (+z in its space).
     float3 n = cross(dx, dy);
     const float nn = dot(n, n);
@@ -610,11 +637,15 @@ float SunLight(float3 position, float3 dx, float3 dy)
     const float away = dot(n, shadowRows[2].xyz);
     const float depth = (lp.z - sun.y) * sun.z - sun.w;
     float light = 1.0;
-    const int count = int(sun.x);
-    for (int k = 0; k < count; ++k) {
-        const int word = k < 32 ? shadow.y : shadow.z;
-        if (((word >> (k & 31)) & 1) == 0)
-            continue;
+    while (near0 != 0 || near1 != 0) {
+        int k;
+        if (near0 != 0) {
+            k = LowestBit(near0);
+            near0 = near0 & (near0 - 1);
+        } else {
+            k = 32 + LowestBit(near1);
+            near1 = near1 & (near1 - 1);
+        }
         const float4 map = casterMap[k];
         const float4 tile = casterTile[k];
         const float2 uv = lp.xy * map.xy + map.zw;
@@ -625,6 +656,10 @@ float SunLight(float3 position, float3 dx, float3 dy)
         if (along < 0.0 || along > 1.0)
             continue;
         const float facing = saturate((fade.w - away) * 10.0 + 0.5);
+        // (No darker than the darkest so far, were all of it covered: its texels need no reading.)
+        const float most = fade.z * (1.0 - along) * facing;
+        if (1.0 - most >= light)
+            continue;
         // (Texel centres are at whole coordinates: the casters were drawn pre-transformed, as Direct3D 9's.)
         const float2 base = floor(uv);
         const float2 f = uv - base;
@@ -635,7 +670,7 @@ float SunLight(float3 position, float3 dx, float3 dy)
                 covered += d < depth ? ShadowWeight(x, f.x) * ShadowWeight(y, f.y) : 0.0;
             }
         }
-        light = min(light, 1.0 - fade.z * (1.0 - along) * facing * (covered / 9.0));
+        light = min(light, 1.0 - most * (covered / 9.0));
     }
     return light;
 }
@@ -846,7 +881,19 @@ void main()
 }
 #endif
 
-#if defined(GLSL) && defined(PIXEL_STAGE)
+// The pixel stage of a pass that keeps the depth alone (the sun's shadow map, the scene's depth), for a draw none of whose
+// pixels can be discarded: nothing to do, so the GPU need not run PSMain for each pixel to find that out.
+#if defined(GLSL) && defined(PIXEL_STAGE) && defined(DEPTH_ONLY)
+void main()
+{
+}
+#elif defined(PIXEL_STAGE) && !defined(GLSL)
+void PSDepth()
+{
+}
+#endif
+
+#if defined(GLSL) && defined(PIXEL_STAGE) && !defined(DEPTH_ONLY)
 in vec4 vDiffuse, vSpecular, vTex0, vTex1, vTex2, vLitPosition, vLitNormal;
 layout(location = 0) out vec4 outColour;
 void main()
