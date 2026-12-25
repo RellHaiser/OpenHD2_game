@@ -850,6 +850,7 @@ int Bench(int argc, char **argv)
 int main(int argc, char **argv)
 {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
+    _putenv_s("HD2_SETTINGS", "none");      // (LS3DF.ini in every build: platform::SettingsPath)
     for (int i = 1; i < argc; ++i)
         if (!std::strcmp(argv[i], "--bench")) {
             WNDCLASSA wc = {};

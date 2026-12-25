@@ -1,6 +1,6 @@
 // The game's settings store, settings.ini in the user data directory (common/user_data.h): the port's settings (its own
-// sections: [Display] [Sound] [Game] of game/setup_settings.h, the engine's and the game's options of LS3DF.ini and
-// HD2_Improved.ini) and the values the game's registry calls keep (GameSpy's unique id; common/registry.h).
+// sections: [Display] [Sound] [Game] of game/setup_settings.h, the engine's and the game's options) and the values the
+// game's registry calls keep (GameSpy's unique id; common/registry.h).
 //
 // The registry calls' values: one section per registry key, named as the key's full path, and one line per value, the
 // way .reg files write them:
@@ -511,15 +511,14 @@ constexpr const char kFileName[] = "settings.ini";
 
 // ---------------------------------------------------------------- the port's settings
 
-// settings.ini also holds the port's own settings, which LS3DF.ini and HD2_Improved.ini in the game's folder held before
-// (the engine's, and the game's improvements); [Settings] Version says it does, and the engine and the game then read it
-// (ls3d::platform::SettingsPath) and those two files no more.
+// settings.ini also holds the port's own settings (the engine's, and the game's improvements): [Settings] Version says so to
+// the 32-bit engine, which otherwise reads its LS3DF.ini (ls3d::platform::SettingsPath), and to the menu. The LS3DF.ini and
+// HD2_Improved.ini that held them before are not taken in, nor read: a forgotten debugging option would come with them.
 constexpr const char kVersionSection[] = "Settings";
 constexpr const char kVersionKey[] = "Version";
 constexpr const char kVersion[] = "1";
-constexpr const char *const kLegacyFiles[] = {"HD2_Improved.ini", "LS3DF.ini"};
 
-// HD2_SETTINGS=none in the environment: the port's settings stay in those two files (tests, runs that write them), as
+// HD2_SETTINGS=none in the environment: the port's settings are in those two files (tests, runs that write them), as
 // ls3d::platform::LegacySettingsOnly.
 inline bool LegacyFilesOnly()
 {
@@ -527,35 +526,16 @@ inline bool LegacyFilesOnly()
     return value && SameName(value, "none");
 }
 
-// The first run with one settings file: `store` takes in the values of the legacy files in `folder` (with its separator)
-// that it does not have yet, and is marked as holding the port's settings. Nothing when it is marked already, or with
-// LegacyFilesOnly. Returns what was done, for the log: empty when nothing was.
-inline std::string TakeInLegacyFiles(C_Store &store, const std::string &folder)
+// `store` marked as holding the port's settings, unless it is already, or with LegacyFilesOnly. Returns what was done, for
+// the log: empty when nothing was.
+inline std::string MarkPortSettings(C_Store &store)
 {
     S_Value marker;
     if (LegacyFilesOnly() || store.Get(kVersionSection, kVersionKey, marker))
         return std::string();
-    std::vector<S_Section> sections;
-    std::string names;
-    for (const char *name : kLegacyFiles) {
-        FILE *file = std::fopen((folder + name).c_str(), "rb");
-        if (!file)
-            continue;
-        std::string text;
-        char buffer[4096];
-        for (size_t n; (n = std::fread(buffer, 1, sizeof buffer, file)) > 0;)
-            text.append(buffer, n);
-        std::fclose(file);
-        for (S_Section &section : Parse(text))
-            sections.push_back(std::move(section));
-        names += names.empty() ? name : std::string(", ") + name;
-    }
-    sections.push_back({kVersionSection, {{kVersionKey, TYPE_TEXT, kVersion}}});
-    if (!store.AddMissing(sections))
-        return store.FilePath() + ": could not be written; the port's settings stay in " +
-               (names.empty() ? std::string("their defaults") : names);
-    return names.empty() ? store.FilePath() + ": holds the port's settings from now on"
-                         : store.FilePath() + ": took in " + names + ", which are not read from now on";
+    if (!store.AddMissing({{kVersionSection, {{kVersionKey, TYPE_TEXT, kVersion}}}}))
+        return store.FilePath() + ": could not be written; the port's settings keep their defaults";
+    return store.FilePath() + ": holds the port's settings from now on";
 }
 
 // The game's store: settings.ini in the user data directory.

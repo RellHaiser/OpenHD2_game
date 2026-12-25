@@ -128,7 +128,8 @@ side needs the system, it goes through the platform's process functions (`platfo
 - the log's path from the command line: the executable's directory as the system tells it
   (`/proc/self/exe`, `_NSGetExecutablePath`, FreeBSD's `KERN_PROC_PATHNAME`), else next to the
   engine's library;
-- LS3DF.ini: next to the engine's library on every system (`platform/module.h`).
+- the settings: `settings.ini` next to the engine's library, or in the user's data folder when that one cannot be written
+  (`platform/module.h`, SettingsPath).
 
 **The editors are Windows only.** Their child window (`IG_CHILD_WINDOW`), the window menu
 (`IG_MENU`) and their modeless dialogs (`AddDlg`, `DelDlg`) are Win32 windows, which SDL has no

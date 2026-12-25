@@ -27,8 +27,8 @@ namespace {
 constexpr int FRAME_LIMIT_DEFAULT = 100;
 [[maybe_unused]] constexpr int FRAME_LIMIT_MIN = 40, FRAME_LIMIT_MAX = 240;
 
-// The port's settings file: settings.ini, or HD2_Improved.ini in the executable's folder until the game's first run has
-// taken it in (ls3d::platform::SettingsPath). The dedicated server keeps to its HD2_Improved.ini: its folder may be a
+// The port's settings file: settings.ini, or in the 32-bit build HD2_Improved.ini in the executable's folder
+// (ls3d::platform::SettingsPath). The dedicated server keeps to its HD2_Improved.ini: its folder may be a
 // client's, and its [Fixes] are the server's rule, not a player's choice.
 bool IniPath(char (&path)[MAX_PATH])
 {

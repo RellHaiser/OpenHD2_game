@@ -309,8 +309,8 @@ inline bool ModuleFilePath(const char *name, char *path, size_t size)
 // The paths this header makes (the settings file, the hitch file next to the module).
 constexpr size_t kPathSize = 1024;
 
-// The settings file the [Diagnostics] keys are read from: the port's (platform::SettingsPath: settings.ini, or the
-// LS3DF.ini next to the module before it). The dedicated server keeps to the LS3DF.ini next to it: its folder may be a
+// The settings file the [Diagnostics] keys are read from: the port's (platform::SettingsPath: settings.ini, or in the
+// 32-bit build the LS3DF.ini next to the module). The dedicated server keeps to the LS3DF.ini next to it: its folder may be a
 // client's, whose settings are not the server's.
 inline bool SettingsFile(char *path, size_t size)
 {

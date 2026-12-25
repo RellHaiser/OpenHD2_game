@@ -438,25 +438,15 @@ struct S_RegisterActivateMessage {                 // static initializer 0x006dd
 } // namespace
 
 #if LS3D_PORTABLE && !defined(HD2_DEDICATED)
-// (Port) The port's first start on this machine: no settings file yet and neither legacy file (a GOG tool's or an
-// earlier port's settings are kept as they are).
+// (Port) The port's first start on this machine: no settings file yet.
 static bool IsFirstStart()
 {
     if (settings::LegacyFilesOnly())
         return false;
-    const auto exists = [](const std::string &path) {
-        FILE *file = std::fopen(path.c_str(), "rb");
-        if (file)
-            std::fclose(file);
-        return file != nullptr;
-    };
-    if (exists(settings::Store().FilePath()))
-        return false;
-    for (const char *name : settings::kLegacyFiles) {
-        if (exists(user_data::GameDirectory() + name))
-            return false;
-    }
-    return true;
+    FILE *file = std::fopen(settings::Store().FilePath().c_str(), "rb");
+    if (file)
+        std::fclose(file);
+    return file == nullptr;
 }
 
 // The first start's settings: full screen at the display's own size (the engine's LS3DF_DisplayModes, the desktop's
@@ -499,11 +489,11 @@ bool InitGame(HINSTANCE instance)                  // 0x006dc390 (DS 0x00725690)
     g_instance = instance;
     SetCurrentDirectoryToExe();
 #if LS3D_PORTABLE && !defined(HD2_DEDICATED)
-    // The port's settings in one file: the first run takes LS3DF.ini and HD2_Improved.ini into settings.ini, before the
-    // engine or the game reads them (common/settings_store.h).
+    // The port's settings are in settings.ini, which the first run makes before the engine or the game reads them
+    // (common/settings_store.h).
     // (Logged once the engine's log is open.)
     const bool firstStart = IsFirstStart();
-    const std::string settingsTaken = settings::TakeInLegacyFiles(settings::Store(), user_data::GameDirectory());
+    const std::string settingsMarked = settings::MarkPortSettings(settings::Store());
     // (Before the set-up is read: it starts with them.)
     const std::string firstSettings = firstStart ? WriteFirstStartSettings() : std::string();
 #endif
@@ -538,8 +528,8 @@ bool InitGame(HINSTANCE instance)                  // 0x006dc390 (DS 0x00725690)
     dbgPrintf("Settings: the simulation fixes are %s%s ([Fixes] Simulation)", improved::SimulationFixes() ? "on" : "off",
               HD2_COMPAT_112 ? ", single player only" : "");
 #if LS3D_PORTABLE && !defined(HD2_DEDICATED)
-    if (!settingsTaken.empty())
-        dbgPrintf("Settings: %s", settingsTaken.c_str());
+    if (!settingsMarked.empty())
+        dbgPrintf("Settings: %s", settingsMarked.c_str());
     if (!firstSettings.empty())
         dbgPrintf("Settings: %s", firstSettings.c_str());
     if (!configTaken.empty())
