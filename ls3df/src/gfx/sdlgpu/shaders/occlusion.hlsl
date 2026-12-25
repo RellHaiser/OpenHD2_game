@@ -161,6 +161,9 @@ float Occlusion(float2 uv, bool fast)
             sampleZ = SmallDepthAt(texel);
             at = SmallPixel(texel);
         } else {
+            // (The depth read is the nearest pixel's, so the place is that pixel's too: at the sample's own, slanted ground
+            // stood out of itself and darkened, the more the bigger the pixels, as with a low RenderScale.)
+            at = (min(floor(at * pixel.zw), pixel.zw - 1.0) + 0.5) * pixel.xy;
             sampleZ = DepthAt(at);
         }
         if (sampleZ < FAR_DEPTH) {
