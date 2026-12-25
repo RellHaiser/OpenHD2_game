@@ -72,6 +72,9 @@ struct S_DbgHelp {
     DbgAddress(WINAPI *SymLoadModule)(HANDLE, HANDLE, PCSTR, PCSTR, DbgAddress, DWORD);
     BOOL(WINAPI *SymSetContext)(HANDLE, PIMAGEHLP_STACK_FRAME, PIMAGEHLP_CONTEXT);
     BOOL(WINAPI *SymEnumSymbols)(HANDLE, ULONG64, PCSTR, PSYM_ENUMERATESYMBOLS_CALLBACK, PVOID);
+#if !defined(_M_IX86)
+    BOOL(WINAPI *SymGetTypeInfo)(HANDLE, DWORD64, ULONG, IMAGEHLP_SYMBOL_TYPE_INFO, PVOID);   // (Port; may be missing)
+#endif
 };
 S_DbgHelp s_dbgHelp;
 
@@ -100,6 +103,9 @@ bool FindDbgHelpFunctions()
     all &= Find(s_dbgHelp.SymLoadModule, DBGHELP_NAME(SymLoadModule));
     all &= Find(s_dbgHelp.SymSetContext, "SymSetContext");
     all &= Find(s_dbgHelp.SymEnumSymbols, "SymEnumSymbols");
+#if !defined(_M_IX86)
+    Find(s_dbgHelp.SymGetTypeInfo, "SymGetTypeInfo");
+#endif
     return all;
 }
 
@@ -218,15 +224,141 @@ const DWORD kMachine = IMAGE_FILE_MACHINE_AMD64;
 const DWORD kMachine = IMAGE_FILE_MACHINE_ARM64;
 #endif
 
-// A frame's local variable. The context is the fault's stack pointer.
-BOOL CALLBACK ReportLocalVariable(PSYMBOL_INFO symbol, ULONG, PVOID context)
+// The frame whose variables are listed.
+struct S_Frame {
+    const CONTEXT *context;                             // its own registers: StackWalk unwinds them with the frame
+    unsigned long long frameOffset;
+    bool innermost;                                     // the faulting function's: all its registers are known
+};
+
+// A register by CodeView's number (cvconst.h's CV_AMD64_..., CV_ARM64_...): its name, its value (a vector register's low
+// 8 bytes), and whether a call keeps it, so that a calling function's can be unwound. False: not one the report reads.
+bool ReadRegister(const CONTEXT &context, unsigned number, char (&name)[8], unsigned long long *value, bool *kept)
 {
-    const uintptr_t address = reinterpret_cast<uintptr_t>(context) + static_cast<uintptr_t>(symbol->Address) - 8;
-    uintptr_t value = 0;
-    SIZE_T got = 0;
-    ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void *>(address), &value, sizeof(value), &got);
-    ReportLine("\t[%c,%016llx] %-20s = %016llx\n", (symbol->Flags & SYMFLAG_PARAMETER) ? 'P' : ' ',
-               static_cast<unsigned long long>(address), symbol->Name, static_cast<unsigned long long>(value));
+#if defined(_M_X64)
+    // In the order of CV_AMD64_RAX (328) and on; the 32-, 16- and 8-bit parts' numbers differ in theirs.
+    static const struct {
+        const char *name;
+        DWORD64 CONTEXT::*value;
+        bool kept;
+    } REGISTERS[16] = {
+        {"rax", &CONTEXT::Rax, false}, {"rbx", &CONTEXT::Rbx, true}, {"rcx", &CONTEXT::Rcx, false}, {"rdx", &CONTEXT::Rdx, false},
+        {"rsi", &CONTEXT::Rsi, true}, {"rdi", &CONTEXT::Rdi, true}, {"rbp", &CONTEXT::Rbp, true}, {"rsp", &CONTEXT::Rsp, true},
+        {"r8", &CONTEXT::R8, false}, {"r9", &CONTEXT::R9, false}, {"r10", &CONTEXT::R10, false}, {"r11", &CONTEXT::R11, false},
+        {"r12", &CONTEXT::R12, true}, {"r13", &CONTEXT::R13, true}, {"r14", &CONTEXT::R14, true}, {"r15", &CONTEXT::R15, true},
+    };
+    static const unsigned char OLD_ORDER[8] = {0, 2, 3, 1, 7, 6, 4, 5};   // ax, cx, dx, bx, sp, bp, si, di
+    static const unsigned char LOW_BYTES[4] = {4, 5, 6, 7};               // sil, dil, bpl, spl
+    unsigned index;
+    if (number >= 328 && number <= 343)                 // rax ... r15
+        index = number - 328;
+    else if (number >= 344 && number <= 367)            // r8b ... r15b, r8w ... r15w, r8d ... r15d
+        index = 8 + (number - 344) % 8;
+    else if (number >= 17 && number <= 24)              // eax ... edi
+        index = OLD_ORDER[number - 17];
+    else if (number >= 9 && number <= 16)               // ax ... di
+        index = OLD_ORDER[number - 9];
+    else if (number >= 1 && number <= 4)                // al, cl, dl, bl
+        index = OLD_ORDER[number - 1];
+    else if (number >= 324 && number <= 327)
+        index = LOW_BYTES[number - 324];
+    else if ((number >= 154 && number <= 161) || (number >= 252 && number <= 259)) {   // xmm0 ... xmm7, xmm8 ... xmm15
+        const unsigned xmm = number <= 161 ? number - 154 : number - 252 + 8;
+        std::snprintf(name, sizeof(name), "xmm%u", xmm);
+        *value = (&context.Xmm0)[xmm].Low;
+        *kept = xmm >= 6;
+        return true;
+    } else
+        return false;
+    std::strcpy(name, REGISTERS[index].name);
+    *value = context.*REGISTERS[index].value;
+    *kept = REGISTERS[index].kept;
+    return true;
+#else
+    unsigned index;
+    if (number >= 10 && number <= 40)                   // w0 ... w30
+        index = number - 10;
+    else if (number >= 50 && number <= 80)              // x0 ... x28, fp, lr
+        index = number - 50;
+    else if (number == 81) {
+        std::strcpy(name, "sp");
+        *value = context.Sp;
+        *kept = true;
+        return true;
+    } else if ((number >= 100 && number <= 131) || (number >= 140 && number <= 171)) {   // s0 ... s31, d0 ... d31
+        const unsigned vector = number <= 131 ? number - 100 : number - 140;
+        std::snprintf(name, sizeof(name), "d%u", vector);
+        *value = context.V[vector].Low;
+        *kept = vector >= 8 && vector <= 15;
+        return true;
+    } else
+        return false;
+    std::snprintf(name, sizeof(name), "x%u", index);
+    *value = context.X[index];
+    *kept = index >= 19 && index <= 29;
+    return true;
+#endif
+}
+
+// A frame's local variable or parameter: where it is (its address, or the register that holds it) and up to 8 bytes of
+// it, or why there is no value. Unlike the original's formula (the 32-bit branch above), each symbol says itself what
+// its address is relative to: optimised code keeps variables in registers, or nowhere.
+BOOL CALLBACK ReportLocalVariable(PSYMBOL_INFO symbol, ULONG, PVOID userContext)
+{
+    const S_Frame &frame = *static_cast<const S_Frame *>(userContext);
+    // The type's size (symbol->Size is the length of a code range in optimised code).
+    ULONG64 size = 0;
+    if (!s_dbgHelp.SymGetTypeInfo
+        || !s_dbgHelp.SymGetTypeInfo(GetCurrentProcess(), symbol->ModBase, symbol->TypeIndex, TI_GET_LENGTH, &size)
+        || size == 0 || size > sizeof(ULONG64))
+        size = sizeof(ULONG64);
+
+    char where[24] = "-";
+    char missing[32] = "";                              // why there is no value
+    char name[8];
+    unsigned long long value = 0, base = 0;
+    bool kept = false;
+    bool inMemory = false;
+    if (symbol->Flags & SYMFLAG_NULL)
+        std::strcpy(missing, "<optimised out>");
+    else if (symbol->Flags & SYMFLAG_VALUEPRESENT)
+        value = symbol->Value;
+    else if (symbol->Flags & SYMFLAG_CONSTANT)
+        std::strcpy(missing, "<constant>");             // (dbghelp does not give its value)
+    else if (symbol->Flags & (SYMFLAG_REGISTER | SYMFLAG_REGREL)) {
+        if (!ReadRegister(*frame.context, symbol->Register, name, &base, &kept))
+            std::snprintf(missing, sizeof(missing), "<in register no. %lu>", symbol->Register);
+        else if (!kept && !frame.innermost)
+            std::snprintf(missing, sizeof(missing), "<lost with %s>", name);   // (the functions called may have changed it)
+        else if (symbol->Flags & SYMFLAG_REGREL)
+            inMemory = true;
+        else {
+            std::strcpy(where, name);
+            value = base;
+        }
+    } else if (symbol->Flags & SYMFLAG_FRAMEREL) {      // (Clang and MSVC give REGREL for x64)
+        base = frame.frameOffset;
+        inMemory = true;
+    } else if ((symbol->Flags & SYMFLAG_TLSREL) || symbol->Address == 0)
+        std::strcpy(missing, "<not available>");
+    else                                                // a static one: the address itself
+        inMemory = true;
+
+    if (inMemory) {
+        const unsigned long long address = base + symbol->Address;
+        std::snprintf(where, sizeof(where), "%016llx", address);
+        SIZE_T got = 0;
+        if (!ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void *>(static_cast<uintptr_t>(address)), &value,
+                               static_cast<SIZE_T>(size), &got))
+            std::strcpy(missing, "<cannot be read>");
+    } else if (size < sizeof(value))
+        value &= (1ull << (size * 8)) - 1;
+
+    const char kind = (symbol->Flags & SYMFLAG_PARAMETER) ? 'P' : ' ';
+    if (missing[0])
+        ReportLine("\t[%c,%-16s] %-20s = %s\n", kind, where, symbol->Name, missing);
+    else
+        ReportLine("\t[%c,%-16s] %-20s = %016llx\n", kind, where, symbol->Name, value);
     return TRUE;
 }
 
@@ -249,9 +381,12 @@ void ReportCallStack(CONTEXT *context)
     frame.AddrFrame.Mode = AddrModeFlat;
     ReportLine("\nCall stack:\n");
 
+    bool first = true;
     while (s_dbgHelp.StackWalk(kMachine, GetCurrentProcess(), GetCurrentThread(), &frame, context, nullptr,
                                s_dbgHelp.SymFunctionTableAccess, s_dbgHelp.SymGetModuleBase, nullptr)
            && frame.AddrFrame.Offset != 0) {
+        const bool innermost = first;
+        first = false;
         const unsigned long long pc = frame.AddrPC.Offset;
         char module[0x1000];
         std::strcpy(module, UNKNOWN_NAME);
@@ -291,9 +426,11 @@ void ReportCallStack(CONTEXT *context)
         for (int i = 0; i < 4; ++i)
             locals.Params[i] = frame.Params[i];
         locals.Virtual = frame.Virtual;
-        if (s_dbgHelp.SymSetContext(GetCurrentProcess(), &locals, nullptr))
-            s_dbgHelp.SymEnumSymbols(GetCurrentProcess(), 0, "[a-zA-Z0-9_]*", ReportLocalVariable,
-                                     reinterpret_cast<PVOID>(static_cast<uintptr_t>(context->CONTEXT_SP)));
+        // (It fails without an error when the context is the one already set: a recursive function's next frame.)
+        if (s_dbgHelp.SymSetContext(GetCurrentProcess(), &locals, nullptr) || GetLastError() == ERROR_SUCCESS) {
+            S_Frame variables = {context, frame.AddrFrame.Offset, innermost};
+            s_dbgHelp.SymEnumSymbols(GetCurrentProcess(), 0, "[a-zA-Z0-9_]*", ReportLocalVariable, &variables);
+        }
     }
 }
 #endif

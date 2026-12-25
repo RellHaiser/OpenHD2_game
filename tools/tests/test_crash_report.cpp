@@ -4,7 +4,8 @@
 //
 // On Windows it runs itself as a child that writes through a null pointer, and reads the report the exception filter
 // appended to <exe>.RPT: with the .pdb beside the executable, the call stack names the faulting function, its file and
-// its line. (tools/harness/script_module/crash_test.cpp tests the rest of the filter, in 32-bit builds.)
+// its line, and in a 64-bit build the values of each frame's parameters and locals are the frame's own.
+// (tools/harness/script_module/crash_test.cpp tests the rest of the filter, in 32-bit builds.)
 //
 // Off Windows it tests the signal handler: it runs itself as a child that really crashes, three ways (a write through a null pointer, abort(), a stack
 // overflow, which the handler reports from its own stack), and reads the report the child appended to <exe>.RPT
@@ -126,24 +127,44 @@ std::string ExePath()
 // (Read at run time, so that the compiler does not see the null pointer.)
 volatile int *volatile g_crashTarget = nullptr;
 
-__declspec(noinline) void TestCrashWriteNull(volatile int *target)
+// (In an optimised build `written` is in a register a call does not keep: only the faulting function's can be read.)
+__declspec(noinline) void TestCrashWriteNull(volatile int *target, int written)
 {
-    *target = 0x1234;
+    *target = written;
 }
 
-// (Something after the call: a tail call would leave this function out of the stack.)
-__declspec(noinline) int TestCrashCaller()
+// Calls itself `depth` times first: each frame has its own values, `onStack` in memory and `kept` (in an optimised build)
+// in a register the calls keep. (Something after the call: a tail call would leave this function out of the stack.)
+__declspec(noinline) int TestCrashCaller(int depth, int kept)
 {
-    TestCrashWriteNull(g_crashTarget);
-    return *g_crashTarget;
+    volatile int onStack = kept + 0x1000;
+    if (depth > 0)
+        return TestCrashCaller(depth - 1, kept + 1) + onStack + kept;
+    TestCrashWriteNull(g_crashTarget, 0x1234567);
+    return *g_crashTarget + onStack + kept;
 }
+
+#if !defined(_M_IX86)
+// A variable's value in the report's frame that starts at `frame`: "" when it is not listed there.
+std::string ValueOf(const std::string &report, size_t frame, const char *name)
+{
+    if (frame == std::string::npos)
+        return "";
+    const std::string variables = report.substr(frame, report.find("\n  [0x", frame) - frame);
+    const size_t at = variables.find("] " + std::string(name) + " ");
+    const size_t value = at == std::string::npos ? at : variables.find(" = ", at);
+    if (value == std::string::npos)
+        return "";
+    return variables.substr(value + 3, variables.find_first_of("\r\n", value) - value - 3);
+}
+#endif
 
 int main(int argc, char **argv)
 {
     if (argc == 2 && !std::strcmp(argv[1], "child")) {
         SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
         g_fatalErrorHandler = OnFatalError;
-        return TestCrashCaller();
+        return TestCrashCaller(2, 0x500);
     }
     TestFormats();
 
@@ -188,6 +209,19 @@ int main(int argc, char **argv)
           "null: the first frame's line, file and module", report);
     Check(first != std::string::npos && report.find("] TestCrashCaller()+0x", first) != std::string::npos,
           "null: its caller follows", report);
+#if !defined(_M_IX86)
+    // The frames' variables: a parameter of the faulting function, then each caller's own, not the fault's.
+    Check(ValueOf(report, first, "written") == "0000000001234567", "null: the faulting function's parameter", report);
+    size_t caller = first;
+    for (int kept = 0x502; kept >= 0x500; --kept) {
+        caller = report.find("] TestCrashCaller()+0x", caller == std::string::npos ? 0 : caller + 1);
+        char expected[2][17];
+        std::snprintf(expected[0], sizeof(expected[0]), "%016x", kept);
+        std::snprintf(expected[1], sizeof(expected[1]), "%016x", kept + 0x1000);
+        Check(ValueOf(report, caller, "kept") == expected[0], "null: a calling function's parameter", report);
+        Check(ValueOf(report, caller, "onStack") == expected[1], "null: a calling function's local variable", report);
+    }
+#endif
     std::remove(path.c_str());
 
     std::printf("test_crash_report: %d checks, %d failed\n", g_checks, g_failures);
