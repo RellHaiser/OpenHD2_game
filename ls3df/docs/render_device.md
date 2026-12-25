@@ -227,6 +227,14 @@ stairs and their ramp, and on a jeep's bonnet near the first-person camera, the 
 the camera, the way screen-space occlusion knows only what the picture shows. Trees need none: their textures
 darken at the foot and the lightmaps shade under them. Replays cost 0.2 - 1.1 ms a frame at 1600x1200 (RX 5700 XT).
 
+The nearer the surface, the wider the samples are spread over the depth texture, and the more they cost: a soldier lying in a
+meadow is the worst case, and shows hardly any occlusion. `AmbientOcclusionFast` is for GPUs where that matters (5.5 - 8.4 ms
+a frame at 1280x720 on an Intel UHD 750). It makes a depth copy of half the size each way first, a texel of which is one pixel's own
+depth, never a mean, so that a sample's place and depth belong together. The occlusion and its blurs are made at that size from
+that copy, and the multiply enlarges them: each pixel takes the texels around it that are of its own surface, or, where none is,
+the nearest in depth. 1.2 - 3.6 ms instead; on the captures up to 22 of 255 from the full one along the line where a wall meets the
+ground (strength 100), 0.4 or less on average. Off, the pictures are the same as before it, byte for byte.
+
 **Bicubic lightmaps** (`[Render] BicubicLightmaps`: both backends). A lit object's draw tells the device which
 texture is its lightmap (`MarkLightmap`; a capture records it as `OP_LIGHTMAP`), and the device marks that texture.
 A draw's pixel uniforms carry a bit for each stage whose texture is marked (`coverage.y`), and the ubershader samples

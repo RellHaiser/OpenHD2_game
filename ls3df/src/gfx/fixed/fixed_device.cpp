@@ -102,6 +102,10 @@ S_occlusionUniforms OcclusionUniforms(const S_occlusion &o, UINT width, UINT hei
                o.fogEnd > o.fogStart ? 1.0f / (o.fogEnd - o.fogStart) : 0.0f};
     u.pixel = {1.0f / w, 1.0f / h, w, h};
     u.direction = {stepX / w, stepY / h, 0, 0};
+    if (Enhancements().occlusionFast) {
+        const float smallW = static_cast<float>((width + 1) / 2), smallH = static_cast<float>((height + 1) / 2);
+        u.direction = {stepX / smallW, stepY / smallH, smallW, smallH};
+    }
     return u;
 }
 

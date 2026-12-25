@@ -327,7 +327,7 @@ struct S_frame {
 struct S_occlusionUniforms {
     F4 projection, shape, pixel, direction;
 };
-// Its values for a frame on a back buffer of that size, and a blur's step in pixels.
+// Its values for a frame on a back buffer of that size, and a blur's step in pixels (AmbientOcclusionFast: of the small size).
 S_occlusionUniforms OcclusionUniforms(const S_occlusion &o, UINT width, UINT height, float stepX, float stepY);
 
 // LS3DF.ini RenderScale, Sharpening, Bloom, ToneCurve: whether the scene has targets of its own, and their size for a back buffer of

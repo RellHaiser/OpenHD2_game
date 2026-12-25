@@ -52,6 +52,7 @@
 //   AlphaToCoverage=1          ; SDL_GPU and OpenGL with MSAA: alpha-tested 3D edges smoothed too
 //   AmbientOcclusion=1         ; SDL_GPU and OpenGL: darkening where the 3D scene's surfaces meet
 //   AmbientOcclusionStrength=75   ; how dark, in percent (default 75)
+//   AmbientOcclusionFast=0        ; 1: made at half the size each way, for a slower GPU (default 0)
 //   AmbientOcclusionRadius=60  ; how far it reaches, in centimetres (default 60)
 //   BicubicLightmaps=1         ; SDL_GPU and OpenGL: lightmaps through a cubic filter, which hides
 //                              ; their texels (the atlas gives each patch a border for it)
@@ -138,6 +139,7 @@ struct S_enhancements {
     bool occlusion;                         // [Render] AmbientOcclusion
     int occlusionStrength;                  // [Render] AmbientOcclusionStrength (percent)
     int occlusionRadius;                    // [Render] AmbientOcclusionRadius (centimetres)
+    bool occlusionFast;                     // [Render] AmbientOcclusionFast: at half the size each way
     bool bicubicLightmaps;                  // [Render] BicubicLightmaps
     bool softParticles;                     // [Render] SoftParticles
     int softParticlesDistance;              // [Render] SoftParticlesDistance (centimetres)
