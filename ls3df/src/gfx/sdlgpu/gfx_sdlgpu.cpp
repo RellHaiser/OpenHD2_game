@@ -807,7 +807,7 @@ public:
             if (depthOnly && !(c.key.depthTest && c.key.depthWrite))
                 continue;
             const E_pass kind = depthOnly && c.solid ? PASS_DEPTH_SOLID : target;
-            const int plain = PlainPixels(frame.pixelBlocks[c.pixelUniforms], depthOnly);
+            const int plain = kind == PASS_DEPTH_SOLID ? kPlainPixels : PlainPixels(frame.pixelBlocks[c.pixelUniforms], depthOnly);
             if (!boundPipeline || kind != boundKind || plain != boundPlain || !(c.key == boundKey)) {
                 SDL_GPUGraphicsPipeline *pipeline = Pipeline(c.key, *c.layout, kind, plain);
                 if (!pipeline)

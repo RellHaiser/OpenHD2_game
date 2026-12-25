@@ -1443,9 +1443,9 @@ private:
             char defines[40];
             std::snprintf(defines, sizeof defines, "#define PLAIN_PIXELS %d\n", v);
             plainPrograms[v] = LinkProgram(kFixedFunctionSource, defines);
-            if (!plainPrograms[v])
-                return false;
-            BindProgram(plainPrograms[v]);
+            // (One that a driver does not take, which is in the log: `program` draws its draws, only slower.)
+            if (plainPrograms[v])
+                BindProgram(plainPrograms[v]);
         }
         gl.glUseProgram(program);
         return true;
