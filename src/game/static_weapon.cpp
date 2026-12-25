@@ -1,5 +1,6 @@
 // Static weapons (C_StaticWeapon; original 0x00602a10..0x00606250).
 #include "common/crt.h"
+#include "game/host_options.h"
 #include "game/static_weapon.h"
 
 #include <cmath>
@@ -21,7 +22,6 @@
 #include "game/resource_cache.h"                        // g_modelCache
 #include "game/shots.h"                                 // g_hitZones
 #include "game/team.h"                                  // g_teamManager
-#include "game/improved_options.h"
 #include "ls3d/i3d.h"
 #include "net/bitstream.h"
 #include "script/script.h"                              // NotifyFrameHit
@@ -377,7 +377,7 @@ void C_StaticWeapon::UpdateVolume()                     // 0x00604e90
     // Quirk kept: the radius is not scaled here (StartMission scales it). (1.12-improved, B15 of the server's list:
     // scaled with the simulation fixes on.)
     float scaled = radius;
-    if (improved::SimulationFixes()) {
+    if (host_options::SimulationFixes()) {
         const S_vector scale = m_frame->GetWorldScale();
         const float maxYZ = scale.y <= scale.z ? scale.z : scale.y;
         scaled = (scale.x <= maxYZ ? maxYZ : scale.x) * radius;

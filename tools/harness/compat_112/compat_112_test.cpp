@@ -30,7 +30,8 @@ constexpr uint32_t SEARCHING = 0x12;                    // (net/net_search.cpp's
 constexpr uint32_t NETWORK_ROLES[] = {GAME_ROLE_SERVER, GAME_ROLE_CLIENT, GAME_ROLE_CLIENT_TEST,
                                       GAME_ROLE_SERVER | GAME_ROLE_CLIENT, SEARCHING};
 constexpr host_options::E_HostOption OPTIONS[] = {host_options::KNIFE_TAKEDOWN, host_options::CARRY_BODIES,
-                                                  host_options::DISGUISE, host_options::COMPASS};
+                                                  host_options::DISGUISE, host_options::COMPASS,
+                                                  host_options::SIMULATION_FIXES};
 
 bool WriteSettings(const std::string &program, bool climb = true)
 {
@@ -54,9 +55,11 @@ void TestSimulation()
 {
     for (const uint32_t role : NETWORK_ROLES) {
         g_gameRole = role;
-        CHECK(!improved::SimulationFixes());
+        CHECK(!host_options::SimulationFixes());
+        // (Nor with a host of the other build, which has them on.)
+        CHECK(host_options::ReadRule(0x4B00 | host_options::SIMULATION_FIXES) == 1 && !host_options::SimulationFixes());
         g_gameRole = GAME_ROLE_LOCAL;
-        CHECK(improved::SimulationFixes());
+        CHECK(host_options::SimulationFixes());
     }
 }
 
@@ -103,7 +106,7 @@ void TestHostOptions()
         for (const uint32_t role : NETWORK_ROLES) {
             g_gameRole = role;
             CHECK(host_options::WriteRule(1, true) == 1 && host_options::WriteRule(1, false) == 1);
-            CHECK(!host_options::IsOn(option) && !host_options::Get(option));
+            CHECK(!host_options::IsOn(option) && !host_options::Get(option) && !host_options::SimulationFixes());
         }
     }
 }

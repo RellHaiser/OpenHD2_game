@@ -1,6 +1,6 @@
 // (Port) The 1.12-compatible build: in a network game it plays by the original's rules, on original servers and with
 // original clients. What needs the others to have this build too, or computes the shared game differently, works in single
-// player only: the simulation fixes (improved::SimulationFixes), the host's options (game/host_options.h; their commands in
+// player only: the simulation fixes (host_options::SimulationFixes), the host's options (game/host_options.h; their commands in
 // net/net_console_commands.cpp and net/rpc_game.cpp are left out) more than the original's 100 frames a second
 // (improved::FrameLimit), which was not tried with other players yet, and the exact clock (LimitFrameTime, game/app.cpp).
 // Climbing onto vehicles stays in network games, by each player's own setting (host_options::IsOn): the game had it before a

@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <cstdio>
 #include <cstring>
+#include <thread>
 #if !LS3D_POSIX
 #include <direct.h>
 #else
@@ -696,7 +697,8 @@ HRESULT __stdcall IGraph::Flip()
         ++g_frameCounter;
         platform::Unlock(g_textureLock);
     }
-    platform::Pause(0);
+    // (The other threads' turn. Not Pause(0), the original's Sleep(0): SDL's waits on a timer, some 0.7 ms of every frame.)
+    std::this_thread::yield();
     HRESULT hr = gfx::g_pGfx->Present();
     if (hr == D3DERR_DEVICELOST) {
         if (IsMouseInit()) {

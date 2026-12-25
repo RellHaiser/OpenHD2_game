@@ -2,6 +2,7 @@
 // the per-frame update and its decision stages (the target, heel, path following, sight test),
 // the checkpoint pathfinder and save / load (the route around parked cars, RouteAroundCars, is in
 // game/melee_tracker_route.cpp). Still to port: the other controller variants (modes 1, 4, 7).
+#include "game/host_options.h"
 #include "game/melee_tracker_ai.h"
 
 #include <cfloat>
@@ -23,7 +24,6 @@
 #include "game/melee_tracker_movement.h"
 #include "game/sound_module.h"
 #include "game/world.h"
-#include "game/improved_options.h"
 #include "ls3d/i3d.h"
 #include "net/bitstream.h"                              // C_NetMessage
 #include "script/script.h"
@@ -925,7 +925,7 @@ void C_MeleeTrackerAI::CullSightings(int /*timeDelta*/)          // 0x005cdff0 (
         S_MeleeTrackerSighting *sighting = meleeTracker->m_sightingsBegin[i];
         // (1.12-improved, B10: with the simulation fixes on, a sighting older than 2.5 s is dropped: the stamps are all
         // the counter's then. The original's test drops only a stamp 2.5 s ahead of the counter.)
-        const bool expired = improved::SimulationFixes() ? nowLow - sighting->time > 2500000u
+        const bool expired = host_options::SimulationFixes() ? nowLow - sighting->time > 2500000u
                                                          : nowLow + 2500000u < sighting->time;
         if (expired) {
             if (sighting)
@@ -1360,7 +1360,7 @@ void C_MeleeTrackerAI::ScoreTarget(C_Actor *candidate, float *bestScore, C_Actor
     // Quirk kept: meant to fall with the distance, the score (1e6 - d) + d is ~1e6 for everyone
     // (the float rounding decides), so the first live candidate usually wins. (1.12-improved, B8: with the simulation
     // fixes on, 1e6 - d: the nearest wins.)
-    const float score = improved::SimulationFixes() ? 1e+06f - distance : (1e+06f - distance) + distance;
+    const float score = host_options::SimulationFixes() ? 1e+06f - distance : (1e+06f - distance) + distance;
     if (*bestScore < score) {
         *bestScore = score;
         *best = candidate;

@@ -2,6 +2,7 @@
 // the car was moved (0x004e9db0 Restart) and their steps:
 // 0x004f3950 SetSeatLoad, 0x004fe910 RepairParts, 0x004feea0 ResetCondition, 0x004fe850
 // LoadGlassTextures, 0x004f6080 AddLightsToSectors, 0x004f61e0 RemoveLights.
+#include "game/host_options.h"
 #include "game/vehicle.h"
 
 #include <algorithm>
@@ -11,7 +12,6 @@
 
 #include "game/pending.h"                               // g_carScene, g_tyreTypes
 #include "game/resource_cache.h"                        // g_modelCache
-#include "game/improved_options.h"
 #include "ls3d/i3d.h"
 #include "ls3d/igraph.h"
 
@@ -376,7 +376,7 @@ void C_Vehicle::Start()                                                         
         wheel->groundPlaneVolume = nullptr;
         // Quirk kept: the first tyre type (index 0) is never looked up. (1.12-improved, B14: it is with the simulation
         // fixes on.)
-        if (wheel->tyreIndex > 0 || (improved::SimulationFixes() && wheel->tyreIndex == 0)) {
+        if (wheel->tyreIndex > 0 || (host_options::SimulationFixes() && wheel->tyreIndex == 0)) {
             // Fix: a type without a table counts as no entry (the original reads through it).
             const std::vector<S_TyreSurface> *surfaces = g_tyreTypes[wheel->tyreIndex].surfaces;
             int entry = surfaces ? static_cast<int>(surfaces->size()) : 0;

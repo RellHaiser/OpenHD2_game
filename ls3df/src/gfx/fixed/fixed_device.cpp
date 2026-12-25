@@ -17,6 +17,7 @@
 #include "gfx/fixed/fixed_device.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cfloat>
 #include <chrono>
 #include <cmath>
@@ -26,6 +27,7 @@
 #include <iterator>
 #include <map>
 #include <mutex>
+#include <unordered_map>
 #include <vector>
 
 #include "core/enhance.h"
@@ -102,6 +104,10 @@ S_occlusionUniforms OcclusionUniforms(const S_occlusion &o, UINT width, UINT hei
                o.fogEnd > o.fogStart ? 1.0f / (o.fogEnd - o.fogStart) : 0.0f};
     u.pixel = {1.0f / w, 1.0f / h, w, h};
     u.direction = {stepX / w, stepY / h, 0, 0};
+    if (Enhancements().occlusionFast) {
+        const float smallW = static_cast<float>((width + 1) / 2), smallH = static_cast<float>((height + 1) / 2);
+        u.direction = {stepX / smallW, stepY / smallH, smallW, smallH};
+    }
     return u;
 }
 
@@ -301,6 +307,15 @@ struct S_buffer {
     DWORD usage = 0, fvf = 0;
     D3DFORMAT format = D3DFMT_UNKNOWN;
     ULONG refs = 1;
+    // A vertex buffer's: a new number each time it is locked to be written (never one that any buffer had before), and the
+    // locks not yet undone.
+    std::atomic<uint64_t> version{0};
+    std::atomic<int> locks{0};
+    void Touch()
+    {
+        static std::atomic<uint64_t> last{0};
+        version = ++last;
+    }
 };
 
 // mode.w flags
@@ -1037,6 +1052,50 @@ public:
             reinterpret_cast<S_texture *>(texture)->lightmap = true;
     }
     bool SunShadows() override { return Enhancements().sunShadows && renderer->sunMap; }
+    // The casters' volumes into the slices the shader looks a point up in: along x and y what of light space a caster's tile
+    // covers, along z its volume.
+    static void SliceSunVolumes(S_shadowUniforms &u, int count)
+    {
+        struct S_volume {
+            float low[3], high[3];
+        };
+        S_volume volumes[kMaxSunCasters], all = {{FLT_MAX, FLT_MAX, FLT_MAX}, {-FLT_MAX, -FLT_MAX, -FLT_MAX}};
+        const auto casts = [&u](int i) { return u.casterTile[i].x <= u.casterTile[i].z; };
+        for (int i = 0; i < count; ++i) {
+            if (!casts(i))
+                continue;
+            const F4 &map = u.casterMap[i], &tile = u.casterTile[i], &fade = u.casterFade[i];
+            volumes[i] = {{(tile.x - map.z) / map.x, (tile.y - map.w) / map.y, fade.x},
+                          {(tile.z - map.z) / map.x, (tile.w - map.w) / map.y, fade.x + 1.0f / fade.y}};
+            for (int a = 0; a < 3; ++a) {
+                all.low[a] = std::min(all.low[a], volumes[i].low[a]);
+                all.high[a] = std::max(all.high[a], volumes[i].high[a]);
+            }
+        }
+        float scale[3], offset[3];
+        for (int a = 0; a < 3; ++a) {
+            scale[a] = (kSunSlices - 0.5f) / std::max(all.high[a] - all.low[a], 0.01f);
+            offset[a] = 0.25f - all.low[a] * scale[a];
+        }
+        u.sliceScale = {scale[0], scale[1], scale[2], 0};
+        u.sliceOffset = {offset[0], offset[1], offset[2], 0};
+        for (int i = 0; i < count; ++i) {
+            if (!casts(i))
+                continue;
+            for (int a = 0; a < 3; ++a) {
+                // (A little wider: the shader's place for a point at the edge may round to the next slice.)
+                const auto slice = [&](float at, float margin) {
+                    return std::clamp(static_cast<int>(std::floor(at * scale[a] + offset[a] + margin)), 0, kSunSlices - 1);
+                };
+                const int last = slice(volumes[i].high[a], 0.05f);
+                for (int k = slice(volumes[i].low[a], -0.05f); k <= last; ++k) {
+                    I4 &bits = a < 2 ? u.slicesXY[k] : u.slicesZ[k];
+                    int32_t &word = a == 1 ? (i < 32 ? bits.z : bits.w) : (i < 32 ? bits.x : bits.y);
+                    word = static_cast<int32_t>(static_cast<uint32_t>(word) | 1u << (i & 31));
+                }
+            }
+        }
+    }
     // A caster with its vertices, a volume, and some triangles (each list's indices in range; cutouts with a texture
     // and texture coordinates).
     static bool SunCasterValid(const S_sunCaster &c)
@@ -1106,12 +1165,16 @@ public:
             if (!SunCasterValid(c))
                 continue;
             float casterMin = FLT_MAX;
+            lightVertices.resize(b.first + static_cast<size_t>(c.numVertices) * 3);
+            float *to = lightVertices.data() + b.first;
             for (uint32_t v = 0; v < c.numVertices; ++v) {
                 const float *p = c.vertices + static_cast<size_t>(v) * 4;
                 const float x = p[0] * light.m[0][0] + p[1] * light.m[1][0] + p[2] * light.m[2][0] + light.m[3][0];
                 const float y = p[0] * light.m[0][1] + p[1] * light.m[1][1] + p[2] * light.m[2][1] + light.m[3][1];
                 const float z = p[0] * light.m[0][2] + p[1] * light.m[1][2] + p[2] * light.m[2][2] + light.m[3][2];
-                lightVertices.insert(lightVertices.end(), {x, y, z});
+                *to++ = x;
+                *to++ = y;
+                *to++ = z;
                 b.x0 = std::min(b.x0, x);
                 b.y0 = std::min(b.y0, y);
                 b.x1 = std::max(b.x1, x);
@@ -1217,6 +1280,7 @@ public:
                         cutoutUniforms = AddUniforms(frame.pixelBlocks, CutoutUniforms());
                     cmd.pixelUniforms = cutoutUniforms;
                 }
+                cmd.solid = !texture;
                 sun.commands.push_back(cmd);
             };
             if (c.indices)
@@ -1227,6 +1291,7 @@ public:
                     draw(c.cutouts[k].indices, c.cutouts[k].numIndices, t);
             }
         }
+        SliceSunVolumes(u, count);
         sun.count = static_cast<uint32_t>(count);
         sunLight = light;
         shadowViewKnown = false;
@@ -1518,11 +1583,15 @@ public:
             d.Type = D3DLIGHT_DIRECTIONAL;
             d.Diffuse = {1, 1, 1, 0};
             d.Direction = {0, 0, 1};
-            l = lights.emplace(index, S_light{d, false, 0}).first;
+            l = lights.emplace(index, S_light{d, false}).first;
         }
-        if (enable && !l->second.on)
-            l->second.order = ++lightOrder;
+        if ((enable != FALSE) == l->second.on)
+            return D3D_OK;
         l->second.on = enable != FALSE;
+        if (enable)
+            lightsOn.push_back(&l->second);
+        else
+            lightsOn.erase(std::find(lightsOn.begin(), lightsOn.end(), &l->second));
         return D3D_OK;
     }
     HRESULT CreateVertexShader(const DWORD *declaration, const DWORD *function, DWORD *handle, DWORD) override
@@ -1600,17 +1669,31 @@ public:
         const size_t bytes = static_cast<size_t>(numVertices) * streamStride;
         if (first + bytes > stream0->data.size())
             return D3DERR_INVALIDCALL;
-        std::vector<uint16_t> list;
-        list.reserve(n);
-        for (uint32_t i = 0; i < n; ++i) {
-            uint32_t v;
-            if (indexBytes == 4)
-                std::memcpy(&v, indices->data.data() + (startIndex + i) * 4, 4);
-            else
-                v = reinterpret_cast<const uint16_t *>(indices->data.data())[startIndex + i];
-            list.push_back(static_cast<uint16_t>(v - minIndex));
+        std::vector<uint16_t> &list = indexScratch;
+        if (indexBytes == 2) {
+            const uint16_t *from = reinterpret_cast<const uint16_t *>(indices->data.data()) + startIndex;
+            list.assign(from, from + n);
+            if (minIndex)
+                for (uint16_t &v : list)
+                    v = static_cast<uint16_t>(v - minIndex);
+        } else {
+            list.resize(n);
+            const uint8_t *from = indices->data.data() + static_cast<size_t>(startIndex) * 4;
+            for (uint32_t i = 0; i < n; ++i) {
+                uint32_t v;
+                std::memcpy(&v, from + static_cast<size_t>(i) * 4, 4);
+                list[i] = static_cast<uint16_t>(v - minIndex);
+            }
         }
-        return Draw(type, stream0->data.data() + first, bytes, streamStride, &list);
+        // A mesh's face groups are drawn one by one, each with all of the mesh's vertices (a soldier has some 25): they are
+        // copied for the first one, and again only when the buffer was written since.
+        if (stream0->locks > 0)
+            return Draw(type, stream0->data.data() + first, bytes, streamStride, &list);
+        S_drawnVertices &drawn = drawnVertices[{stream0, first, bytes}];
+        const uint64_t version = stream0->version;
+        if (drawn.version != version)
+            drawn = {version, AddVertices(stream0->data.data() + first, bytes, streamStride)};
+        return Draw(type, stream0->data.data() + first, bytes, streamStride, &list, &drawn.offset);
     }
     HRESULT DrawPrimitiveUP(D3DPRIMITIVETYPE type, UINT primitiveCount, const void *vertices, UINT stride) override
     {
@@ -1871,6 +1954,7 @@ public:
         b->data.assign(length, 0);
         b->usage = usage;
         b->fvf = fvf;
+        b->Touch();
         *buffer = reinterpret_cast<VertexBuffer *>(b);
         return D3D_OK;
     }
@@ -1884,11 +1968,22 @@ public:
         return D3D_OK;
     }
     ULONG Release(VertexBuffer *buffer) override { return ReleaseBuffer(reinterpret_cast<S_buffer *>(buffer)); }
-    HRESULT Lock(VertexBuffer *buffer, UINT offset, UINT, BYTE **data, DWORD) override
+    HRESULT Lock(VertexBuffer *buffer, UINT offset, UINT, BYTE **data, DWORD flags) override
     {
-        return LockBuffer(reinterpret_cast<S_buffer *>(buffer), offset, data);
+        auto *b = reinterpret_cast<S_buffer *>(buffer);
+        const HRESULT hr = LockBuffer(b, offset, data);
+        if (hr == D3D_OK) {
+            ++b->locks;
+            if (!(flags & D3DLOCK_READONLY))
+                b->Touch();
+        }
+        return hr;
     }
-    HRESULT Unlock(VertexBuffer *) override { return D3D_OK; }
+    HRESULT Unlock(VertexBuffer *buffer) override
+    {
+        --reinterpret_cast<S_buffer *>(buffer)->locks;
+        return D3D_OK;
+    }
     ULONG Release(IndexBuffer *buffer) override { return ReleaseBuffer(reinterpret_cast<S_buffer *>(buffer)); }
     HRESULT Lock(IndexBuffer *buffer, UINT offset, UINT, BYTE **data, DWORD) override
     {
@@ -1902,7 +1997,6 @@ private:
     struct S_light {
         D3DLIGHT8 light;
         bool on;
-        unsigned order;
     };
 
     // ---- the device's making
@@ -1979,6 +2073,7 @@ private:
         viewport = {0, 0, present.BackBufferWidth, present.BackBufferHeight, 0, 1};
         currentMaterial = {};
         lights.clear();
+        lightsOn.clear();
         vertexFormat = 0;
         std::memset(constants, 0, sizeof constants);
     }
@@ -2085,12 +2180,31 @@ private:
     }
 
     // ---- the frame's recording
+    // The vertices of buffers that the frame has a copy of: where it is, and of which S_buffer::version.
+    struct S_vertexRange {
+        const S_buffer *buffer;
+        size_t first, bytes;
+        bool operator==(const S_vertexRange &o) const { return buffer == o.buffer && first == o.first && bytes == o.bytes; }
+    };
+    struct S_vertexRangeHash {
+        size_t operator()(const S_vertexRange &r) const
+        {
+            return (reinterpret_cast<uintptr_t>(r.buffer) >> 4) * 31 + r.first * 2654435761u + r.bytes;
+        }
+    };
+    struct S_drawnVertices {
+        uint64_t version = 0;
+        uint32_t offset = 0;
+    };
+    std::unordered_map<S_vertexRange, S_drawnVertices, S_vertexRangeHash> drawnVertices;
+
     uint32_t AddVertices(const void *data, size_t bytes, uint32_t stride)
     {
         (void)stride;
         const size_t at = (frame.vertices.size() + 15) & ~static_cast<size_t>(15);   // (each draw binds its own start)
-        frame.vertices.resize(at + bytes);
-        std::memcpy(frame.vertices.data() + at, data, bytes);
+        const auto *const from = static_cast<const uint8_t *>(data);
+        frame.vertices.resize(at);
+        frame.vertices.insert(frame.vertices.end(), from, from + bytes);
         return static_cast<uint32_t>(at);
     }
     template <class U>
@@ -2115,7 +2229,7 @@ private:
     }
 
     HRESULT Draw(D3DPRIMITIVETYPE type, const void *vertexData, size_t bytes, UINT stride,
-                 const std::vector<uint16_t> *indexList)
+                 const std::vector<uint16_t> *indexList, const uint32_t *vertexOffset = nullptr)
     {
         const S_layout *layout = CurrentLayout();
         if (!layout || !stride || !bytes)
@@ -2138,7 +2252,7 @@ private:
         default: break;
         }
         S_command c;
-        c.vertexOffset = AddVertices(vertexData, bytes, stride);
+        c.vertexOffset = vertexOffset ? *vertexOffset : AddVertices(vertexData, bytes, stride);
         if (indexList) {
             c.indexed = true;
             c.indexOffset = static_cast<uint32_t>(frame.indices.size());
@@ -2210,7 +2324,10 @@ private:
             if (waterMark)
                 Water(c, primitive, vertexData, bytes, stride, indexList, &pixel);
         }
+        if (pixel.coverage.z)
+            frame.occlusion.depthRead = true;
         c.pixelUniforms = AddUniforms(frame.pixelBlocks, pixel);
+        c.solid = pixel.pixelFlags.z == 0 && pixel.coverage.x == 0 && pixel.dither.z == 0.0f;
         frame.commands.push_back(c);
         return D3D_OK;
     }
@@ -2274,13 +2391,8 @@ private:
         u.lighting.materialEmissive = Color(currentMaterial.Emissive);
         u.lighting.materialPower = {currentMaterial.Power, 0, 0, 0};
         // The enabled lights (the first 8, in the order they were enabled).
-        std::vector<const S_light *> on;
-        for (const auto &l : lights)
-            if (l.second.on)
-                on.push_back(&l.second);
-        std::sort(on.begin(), on.end(), [](const S_light *a, const S_light *b) { return a->order < b->order; });
         int n = 0;
-        for (const S_light *l : on) {
+        for (const S_light *l : lightsOn) {
             if (n == kMaxLights)
                 break;
             const D3DLIGHT8 &d = l->light;
@@ -3011,6 +3123,7 @@ private:
                     Release(reinterpret_cast<Texture *>(t));
         frame.commands.clear();
         frame.vertices.clear();
+        drawnVertices.clear();
         frame.indices.clear();
         frame.vertexBlocks.clear();
         frame.pixelBlocks.clear();
@@ -3092,8 +3205,9 @@ private:
     D3DMATRIX world = Identity(), view = Identity(), projection = Identity(), textureMatrix[8];
     D3DVIEWPORT8 viewport = {};
     D3DMATERIAL8 currentMaterial = {};
-    std::map<DWORD, S_light> lights;
-    unsigned lightOrder = 0;
+    std::unordered_map<DWORD, S_light> lights;  // (its elements stay where they are: lightsOn)
+    std::vector<const S_light *> lightsOn;      // the enabled ones, in the order they were enabled
+    std::vector<uint16_t> indexScratch;         // DrawIndexedPrimitive's
     DWORD vertexFormat = 0;
     F4 constants[96] = {};
     std::map<DWORD, S_shader> shaders;

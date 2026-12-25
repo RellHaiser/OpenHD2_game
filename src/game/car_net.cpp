@@ -14,9 +14,9 @@
 
 #include "game/actors_module.h"                         // g_actorsModule
 #include "game/car_internal.h"
+#include "game/host_options.h"
 #include "game/human.h"
 #include "game/human_movement.h"                        // C_HumanLighting
-#include "game/improved_options.h"
 #include "game/items.h"
 #include "game/items_module.h"                          // g_itemsModule
 #include "game/pending.h"                               // g_netReplication, g_localPlayerSlot
@@ -511,7 +511,7 @@ void C_Car::UpdateNetwork(int time)                     // 0x004d3380
     S_vector4 heading = {};
     // (Quirk kept: the frame's ms, where the vehicle's own solver passes seconds. 1.12-improved, B3: seconds with the
     // simulation fixes on.)
-    m_vehicle.UpdateWheelContacts(&heading, improved::SimulationFixes() ? seconds : ms, &down, false);
+    m_vehicle.UpdateWheelContacts(&heading, host_options::SimulationFixes() ? seconds : ms, &down, false);
     // The rear axle's wheels (the middle two of the list): their centres' velocities.
     const float inverse = 1.0f / seconds;
     for (int i = m_vehicle.m_wheelCount / 2; i < m_vehicle.m_wheelCount / 2 + 2; ++i) {

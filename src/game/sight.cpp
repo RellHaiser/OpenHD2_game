@@ -1,5 +1,6 @@
 // The sight module (0x0046d5d0..0x004702f0): see game/sight.h.
 #include "common/crt.h"
+#include "game/host_options.h"
 #include "game/sight.h"
 
 #include <cstring>
@@ -9,7 +10,6 @@
 #include "game/game.h"
 #include "game/human.h"
 #include "game/melee_tracker.h"
-#include "game/improved_options.h"
 #include "ls3d/i3d.h"
 
 C_SightModule g_sightModule(MODULE_SIGHT, "Sight");     // 0x0089b288
@@ -684,7 +684,7 @@ int C_SightModule::AddObserver(I3D_frame *frame, uint32_t mask)   // 0x0046f350
         // Quirk kept: a null target gets no record (the later ones then fall out of step). (1.12-improved, B6: with the
         // simulation fixes on it gets a neutral one, so the records stay in step with the targets.)
         if (!target) {
-            if (improved::SimulationFixes())
+            if (host_options::SimulationFixes())
                 observer->SetRelation(static_cast<int>(t), SIGHT_NEUTRAL);
             continue;
         }
@@ -759,7 +759,7 @@ int C_SightModule::AddTarget(I3D_frame *frame, uint32_t mask)   // 0x0046f9d0
         }
         if (!target) {
             // (1.12-improved, B6: a neutral record for the null target with the simulation fixes on, as above.)
-            if (improved::SimulationFixes())
+            if (host_options::SimulationFixes())
                 o->SetRelation(id, SIGHT_NEUTRAL);
             continue;
         }

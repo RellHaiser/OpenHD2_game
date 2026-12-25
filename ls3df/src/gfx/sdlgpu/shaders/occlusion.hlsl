@@ -4,6 +4,10 @@
 //   et al., "The Alchemy Screen-Space Ambient Obscurance Algorithm", from a spiral of depth samples);
 // - PSBlur: that smoothed across the picture, once each way, not across depth edges;
 // - PSApply: multiplied into the picture (the pipeline's blend does it).
+// AmbientOcclusionFast: the first two at half the size each way, with passes of its own around them:
+// - PSSmallDepth: a copy of the depth of that size, each texel that of one pixel (the first of its four);
+// - PSOcclusionFast: the occlusion of those pixels, its samples read from that copy (PSBlur reads it too);
+// - PSApplyFast: enlarged as it is multiplied in, not across depth edges.
 //
 // One source like fixed_function.hlsl, for the same compilers, with SDL_GPU's bindings: fragment samplers
 // t/s0-1 space2 (Vulkan set 2), fragment uniforms b0 space3 (set 3). OpenGL compiles it as GLSL 3.30 with
@@ -67,12 +71,13 @@ cbuffer OcclusionUniforms : register(b0, space3)
     float4 projection;          // the projection's _11, _22, _33, _43
     float4 shape;               // radius (scene units), strength, fog start, 1 / (fog end - fog start) (0: no fog)
     float4 pixel;               // 1 / width, 1 / height, width, height
-    float4 direction;           // PSBlur: a step (x, y) in texture coordinates
+    float4 direction;           // PSBlur: a step (x, y) in texture coordinates; AmbientOcclusionFast: the small width, height
 };
 
 #ifdef GLSL
 uniform sampler2D depthTexture;
 uniform sampler2D occlusionTexture;
+uniform sampler2D smallDepthTexture;
 in vec2 vUv;
 layout(location = 0) out vec4 outColour;
 #else
@@ -80,6 +85,8 @@ VK_SAMPLER(0) Texture2D depthTexture : register(t0, space2);
 VK_SAMPLER(0) SamplerState depthTextureSampler : register(s0, space2);
 VK_SAMPLER(1) Texture2D occlusionTexture : register(t1, space2);
 VK_SAMPLER(1) SamplerState occlusionTextureSampler : register(s1, space2);
+VK_SAMPLER(2) Texture2D smallDepthTexture : register(t2, space2);
+VK_SAMPLER(2) SamplerState smallDepthTextureSampler : register(s2, space2);
 #endif
 
 #define SPIRAL_SAMPLES 16
@@ -89,6 +96,10 @@ VK_SAMPLER(1) SamplerState occlusionTextureSampler : register(s1, space2);
 // Camera-space distance from window z.
 float ViewZ(float z) { return projection.w / (z - projection.z); }
 float DepthAt(float2 uv) { return READ(depthTexture, uv).r; }
+// AmbientOcclusionFast: the small texel at a place of the picture, its depth, and the centre of the pixel that depth is of.
+float2 SmallTexel(float2 uv) { return min(floor(uv * pixel.zw * 0.5), direction.zw - 1.0); }
+float SmallDepthAt(float2 texel) { return READ(smallDepthTexture, (texel + 0.5) / direction.zw).r; }
+float2 SmallPixel(float2 texel) { return (texel * 2.0 + 0.5) * pixel.xy; }
 float3 ViewPosition(float2 uv, float z)
 {
     const float d = ViewZ(z);
@@ -110,7 +121,7 @@ float3 NearerStep(float3 p, float2 uv, float2 step)
     return abs(a.z) < abs(b.z) ? a : b;
 }
 
-float Occlusion(float2 uv)
+float Occlusion(float2 uv, bool fast)
 {
     const float z = DepthAt(uv);
     if (z >= FAR_DEPTH)
@@ -128,7 +139,7 @@ float Occlusion(float2 uv)
     if (normal.z > 0.0)
         normal = -normal;
     // Each pixel's own start on the spiral (interleaved gradient noise); the blur evens it out.
-    const float2 screen = floor(uv * pixel.zw);
+    const float2 screen = fast ? SmallTexel(uv) : floor(uv * pixel.zw);
     const float start = 6.2831853 * frac(52.9829189 * frac(screen.x * 0.06711056 + screen.y * 0.00583715));
     const float radius2 = radius * radius;
     const float bias = 0.002 * p.z;
@@ -137,14 +148,24 @@ float Occlusion(float2 uv)
     for (int i = 0; i < SPIRAL_SAMPLES; ++i) {
         const float t = (float(i) + 0.5) / float(SPIRAL_SAMPLES);
         const float angle = start + t * SPIRAL_TURNS * 6.2831853;
-        const float2 at = uv + float2(cos(angle), sin(angle)) * reach * t;
+        float2 at = uv + float2(cos(angle), sin(angle)) * reach * t;
         // Off the picture there is nothing to read: the edge's depth there would be a wall that is not. The
         // samples on it stand for those off it (not open space either: near the picture's edge, the
         // occlusion would come and go with how much of the surroundings is on it).
         if (!OnScreen(at))
             continue;
         count += 1.0;
-        const float sampleZ = DepthAt(at);
+        float sampleZ;
+        if (fast) {
+            const float2 texel = SmallTexel(at);
+            sampleZ = SmallDepthAt(texel);
+            at = SmallPixel(texel);
+        } else {
+            // (The depth read is the nearest pixel's, so the place is that pixel's too: at the sample's own, slanted ground
+            // stood out of itself and darkened, the more the bigger the pixels, as with a low RenderScale.)
+            at = (min(floor(at * pixel.zw), pixel.zw - 1.0) + 0.5) * pixel.xy;
+            sampleZ = DepthAt(at);
+        }
         if (sampleZ < FAR_DEPTH) {
             const float3 v = ViewPosition(at, sampleZ) - p;
             const float vv = dot(v, v);
@@ -181,12 +202,50 @@ float4 Blur(float2 uv)
     return float4(value, value, value, 1.0);
 }
 
+// The small occlusion at a pixel: of the up to four texels around it, those of its own surface; where none is (a wire, an
+// edge), the nearest in depth.
+float4 Enlarged(float2 uv)
+{
+    const float z = ViewZ(DepthAt(uv));
+    const float2 place = floor(uv * pixel.zw) * 0.5;
+    const float2 base = floor(place);
+    const float2 between = place - base;
+    const float tolerance = 0.02 * z + 0.05;
+    float sum = 0.0;
+    float weight = 0.0;
+    float nearest = 1.0;
+    float nearestAway = 1.0e30;
+    for (int i = 0; i < 4; ++i) {
+        const float2 corner = float2(i == 1 || i == 3 ? 1.0 : 0.0, i >= 2 ? 1.0 : 0.0);
+        const float2 texel = min(base + corner, direction.zw - 1.0);
+        const float value = READ(occlusionTexture, (texel + 0.5) / direction.zw).r;
+        const float away = abs(ViewZ(SmallDepthAt(texel)) - z);
+        const float2 share = lerp(1.0 - between, between, corner);
+        const float w = share.x * share.y * saturate(1.0 - away / tolerance);
+        sum += value * w;
+        weight += w;
+        if (away < nearestAway) {
+            nearestAway = away;
+            nearest = value;
+        }
+    }
+    const float value = weight > 0.01 ? sum / weight : nearest;
+    return float4(value, value, value, 1.0);
+}
+
 #ifdef GLSL
 void main()
 {
 #if OCCLUSION_PASS == 0
-    const float value = Occlusion(vUv);
+    const float value = Occlusion(vUv, false);
     outColour = vec4(value, value, value, 1.0);
+#elif OCCLUSION_PASS == 3
+    outColour = vec4(DepthAt(SmallPixel(floor(vUv * direction.zw))), 0.0, 0.0, 1.0);
+#elif OCCLUSION_PASS == 4
+    const float value = Occlusion(SmallPixel(floor(vUv * direction.zw)), true);
+    outColour = vec4(value, value, value, 1.0);
+#elif OCCLUSION_PASS == 5
+    outColour = Enlarged(vUv);
 #elif OCCLUSION_PASS == 1
     outColour = Blur(vUv);
 #else
@@ -197,9 +256,19 @@ void main()
 #else
 float4 PSOcclusion(VSOut i) : SV_Target
 {
-    const float value = Occlusion(i.uv);
+    const float value = Occlusion(i.uv, false);
     return float4(value, value, value, 1.0);
 }
+float4 PSSmallDepth(VSOut i) : SV_Target
+{
+    return float4(DepthAt(SmallPixel(floor(i.uv * direction.zw))), 0.0, 0.0, 1.0);
+}
+float4 PSOcclusionFast(VSOut i) : SV_Target
+{
+    const float value = Occlusion(SmallPixel(floor(i.uv * direction.zw)), true);
+    return float4(value, value, value, 1.0);
+}
+float4 PSApplyFast(VSOut i) : SV_Target { return Enlarged(i.uv); }
 float4 PSBlur(VSOut i) : SV_Target { return Blur(i.uv); }
 float4 PSApply(VSOut i) : SV_Target
 {

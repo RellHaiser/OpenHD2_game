@@ -282,14 +282,17 @@ public:
         gl.glSamplerParameteri(presentSampler, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         rampLoaded = false;
         if (Enhancements().occlusion) {
-            const char *const passes[3] = {"#define OCCLUSION_PASS 0\n", "#define OCCLUSION_PASS 1\n", "#define OCCLUSION_PASS 2\n"};
-            for (int i = 0; i < 3; ++i) {
+            const bool fast = Enhancements().occlusionFast;
+            const char *const passes[4] = {fast ? "#define OCCLUSION_PASS 4\n" : "#define OCCLUSION_PASS 0\n", "#define OCCLUSION_PASS 1\n",
+                                           fast ? "#define OCCLUSION_PASS 5\n" : "#define OCCLUSION_PASS 2\n", "#define OCCLUSION_PASS 3\n"};
+            for (int i = 0; i < (fast ? 4 : 3); ++i) {
                 occlusionPrograms[i] = LinkProgram(kOcclusionSource, passes[i]);
                 if (!occlusionPrograms[i])
                     continue;
                 gl.glUniformBlockBinding(occlusionPrograms[i], gl.glGetUniformBlockIndex(occlusionPrograms[i], "OcclusionUniforms"), 2);
                 gl.glUniform1i(gl.glGetUniformLocation(occlusionPrograms[i], "depthTexture"), 0);
                 gl.glUniform1i(gl.glGetUniformLocation(occlusionPrograms[i], "occlusionTexture"), 1);
+                gl.glUniform1i(gl.glGetUniformLocation(occlusionPrograms[i], "smallDepthTexture"), 2);
             }
             gl.glGenBuffers(1, &occlusionBuffer);
         }
@@ -438,12 +441,22 @@ public:
             for (GLuint *b : {&vertexBuffer, &indexBuffer, &uniformBuffer})
                 if (*b)
                     gl.glDeleteBuffers(1, b), *b = 0;
+            for (GLsync &fence : presentFences) {
+                if (fence)
+                    gl.glDeleteSync(fence);
+                fence = nullptr;
+            }
             if (vao)
                 gl.glDeleteVertexArrays(1, &vao), vao = 0;
             if (whiteTexture)
                 gl.glDeleteTextures(1, &whiteTexture), whiteTexture = 0;
             if (program)
                 gl.glDeleteProgram(program), program = 0;
+            if (depthProgram)
+                gl.glDeleteProgram(depthProgram), depthProgram = 0;
+            for (GLuint &p : plainPrograms)
+                if (p)
+                    gl.glDeleteProgram(p), p = 0;
             api.SDL_GL_DestroyContext(context);
             context = nullptr;
         }
@@ -697,18 +710,27 @@ public:
         const auto align = [&](size_t n) { return (n + uniformAlignment - 1) / uniformAlignment * uniformAlignment; };
         const size_t vertexStride = align(sizeof(S_vertexUniforms)), pixelStride = align(sizeof(S_pixelUniforms));
         const size_t pixelStart = vertexStride * frame.vertexBlocks.size();
-        uniformBytes.resize(pixelStart + pixelStride * frame.pixelBlocks.size());
-        for (size_t i = 0; i < frame.vertexBlocks.size(); ++i)
-            std::memcpy(uniformBytes.data() + i * vertexStride, &frame.vertexBlocks[i], sizeof(S_vertexUniforms));
-        for (size_t i = 0; i < frame.pixelBlocks.size(); ++i)
-            std::memcpy(uniformBytes.data() + pixelStart + i * pixelStride, &frame.pixelBlocks[i], sizeof(S_pixelUniforms));
-        if (streaming) {
-            uniformBase = StreamWrite(2, GL_UNIFORM_BUFFER, uniformBuffer, uniformBytes.data(), uniformBytes.size());
-        } else {
-            gl.glBufferData(GL_UNIFORM_BUFFER, static_cast<GLsizeiptr>(uniformBytes.size()), uniformBytes.data(), GL_STREAM_DRAW);
+        const size_t uniformSize = pixelStart + pixelStride * frame.pixelBlocks.size();
+        if (!streaming && gl.glBufferSubData && vertexStride == sizeof(S_vertexUniforms) && pixelStride == sizeof(S_pixelUniforms)) {
+            gl.glBufferData(GL_UNIFORM_BUFFER, static_cast<GLsizeiptr>(uniformSize), nullptr, GL_STREAM_DRAW);
+            gl.glBufferSubData(GL_UNIFORM_BUFFER, 0, static_cast<GLsizeiptr>(pixelStart), frame.vertexBlocks.data());
+            gl.glBufferSubData(GL_UNIFORM_BUFFER, static_cast<GLintptr>(pixelStart), static_cast<GLsizeiptr>(uniformSize - pixelStart),
+                               frame.pixelBlocks.data());
             uniformBase = 0;
+        } else {
+            uniformBytes.resize(uniformSize);
+            for (size_t i = 0; i < frame.vertexBlocks.size(); ++i)
+                std::memcpy(uniformBytes.data() + i * vertexStride, &frame.vertexBlocks[i], sizeof(S_vertexUniforms));
+            for (size_t i = 0; i < frame.pixelBlocks.size(); ++i)
+                std::memcpy(uniformBytes.data() + pixelStart + i * pixelStride, &frame.pixelBlocks[i], sizeof(S_pixelUniforms));
+            if (streaming) {
+                uniformBase = StreamWrite(2, GL_UNIFORM_BUFFER, uniformBuffer, uniformBytes.data(), uniformBytes.size());
+            } else {
+                gl.glBufferData(GL_UNIFORM_BUFFER, static_cast<GLsizeiptr>(uniformBytes.size()), uniformBytes.data(), GL_STREAM_DRAW);
+                uniformBase = 0;
+            }
         }
-        diag::Mark(diag::EV_GL_UNIFORMS_END, job, uniformBytes.size());
+        diag::Mark(diag::EV_GL_UNIFORMS_END, job, uniformSize);
 
         // What the draws that take sun shadows read of the casters (LS3DF.ini SunShadows; bound whatever the frame:
         // the program has the block); the casters, each into its tile of the map.
@@ -752,7 +774,7 @@ public:
         const float sx = scaledRun ? static_cast<float>(sceneWidth) / present.BackBufferWidth : 1.0f;
         const float sy = scaledRun ? static_cast<float>(sceneHeight) / present.BackBufferHeight : 1.0f;
         // The scene's depth alone, for the ambient occlusion and the soft particles.
-        frameSceneDepth = frame.occlusion.active && sceneDepth && sceneSized;
+        frameSceneDepth = frame.occlusion.active && sceneDepth && sceneSized && (occlusionReady || frame.occlusion.depthRead);
         if (frameSceneDepth) {
             gl.glBindFramebuffer(GL_FRAMEBUFFER, occlusionFramebuffers[0]);
             gl.glDisable(GL_SCISSOR_TEST);
@@ -928,6 +950,7 @@ public:
             ~S_marks() { diag::Mark(diag::EV_GL_DRAWS_END, job, commands); }
         } marks(diag::g_renderJob, last - first);
         gl.glUseProgram(program);
+        GLuint boundProgram = program;
         gl.glEnable(GL_SCISSOR_TEST);
         // Unit 3, the scene's depth that a soft particle reads (white, as far as can be, without it; and while it is
         // the target), or for a draw that takes sun shadows the shadow map (LS3DF.ini SunShadows).
@@ -950,6 +973,13 @@ public:
             const S_command &c = commands[index];
             if (depthOnly && !(c.key.depthTest && c.key.depthWrite))
                 continue;
+            const int plain = PlainPixels(frame.pixelBlocks[c.pixelUniforms], depthOnly);
+            const GLuint special = depthOnly && c.solid ? depthProgram : plain < kPlainPixels ? plainPrograms[plain] : 0;
+            const GLuint wanted = special ? special : program;
+            if (wanted != boundProgram) {
+                gl.glUseProgram(wanted);
+                boundProgram = wanted;
+            }
             if (c.nextFrame && c.nextFrame->gpu && !depthOnly) {
                 const GLuint texture = Id(c.nextFrame->gpu), sampler = Sampler(c.nextSampler);
                 if (texture != boundUnit4) {
@@ -1066,6 +1096,24 @@ public:
             diag::Mark(diag::EV_PRESENT_WAIT_BEGIN);
             gl.glFinish();
             diag::Mark(diag::EV_PRESENT_WAIT_END);
+        } else if (gl.glFenceSync && gl.glClientWaitSync && gl.glDeleteSync) {
+            // At most kQueuedFrames frames handed over and not yet drawn, as SDL_GPU keeps them. Intel's driver on Windows
+            // takes far more, and then holds one swap until the GPU has caught up: a frame of 100 ms after several of 10.
+            GLsync &fence = presentFences[presentIndex];
+            presentIndex = (presentIndex + 1) % kQueuedFrames;
+            if (fence) {
+                diag::Mark(diag::EV_PRESENT_WAIT_BEGIN);
+                // (A second at most: a GPU that is gone would never signal.)
+                const GLenum waited = gl.glClientWaitSync(fence, GL_SYNC_FLUSH_COMMANDS_BIT, 1000000000ull);
+                diag::Mark(diag::EV_PRESENT_WAIT_END);
+                if ((waited == GL_TIMEOUT_EXPIRED || waited == GL_WAIT_FAILED) && !presentWaitLogged) {
+                    presentWaitLogged = true;
+                    EnhancementLog("OpenGL: the wait for an earlier frame %s (logged once)",
+                                   waited == GL_WAIT_FAILED ? "failed" : "took over a second");
+                }
+                gl.glDeleteSync(fence);
+            }
+            fence = gl.glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
         }
         stats->acquire += std::chrono::steady_clock::now() - start;
         gl.glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
@@ -1088,13 +1136,15 @@ private:
     void MakeOcclusionTargets(GLsizei w, GLsizei h, bool withDepth)
     {
         occlusionReady = sceneDepth = false;
-        const bool ao = occlusionPrograms[0] && occlusionPrograms[1] && occlusionPrograms[2];
+        const bool fast = Enhancements().occlusionFast;
+        const bool ao = occlusionPrograms[0] && occlusionPrograms[1] && occlusionPrograms[2] && (occlusionPrograms[3] || !fast);
+        const GLsizei occlusionW = fast ? (w + 1) / 2 : w, occlusionH = fast ? (h + 1) / 2 : h;
         if (!(ao || Enhancements().softParticles || Enhancements().waterShoreline) || !withDepth)
             return;
         gl.glActiveTexture(GL_TEXTURE0);
-        gl.glGenTextures(4, occlusionTextures);
-        gl.glGenFramebuffers(4, occlusionFramebuffers);
-        for (int i = 0; i < (ao ? 4 : 1); ++i) {
+        gl.glGenTextures(5, occlusionTextures);
+        gl.glGenFramebuffers(5, occlusionFramebuffers);
+        for (int i = 0; i < (!ao ? 1 : fast ? 5 : 4); ++i) {
             gl.glBindTexture(GL_TEXTURE_2D, occlusionTextures[i]);
             gl.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
             gl.glBindFramebuffer(GL_FRAMEBUFFER, occlusionFramebuffers[i]);
@@ -1104,7 +1154,8 @@ private:
                 gl.glDrawBuffer(GL_NONE);
                 gl.glReadBuffer(GL_NONE);
             } else {
-                gl.glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, w, h, 0, GL_RED, GL_UNSIGNED_BYTE, nullptr);
+                gl.glTexImage2D(GL_TEXTURE_2D, 0, i == 4 ? GL_R32F : GL_R8, occlusionW, occlusionH, 0, GL_RED, i == 4 ? GL_FLOAT : GL_UNSIGNED_BYTE,
+                                nullptr);
                 gl.glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, occlusionTextures[i], 0);
             }
             if (gl.glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
@@ -1165,10 +1216,10 @@ private:
     {
         occlusionReady = sceneDepth = frameSceneDepth = false;
         if (occlusionFramebuffers[0]) {
-            gl.glDeleteFramebuffers(4, occlusionFramebuffers);
-            gl.glDeleteTextures(4, occlusionTextures);
+            gl.glDeleteFramebuffers(5, occlusionFramebuffers);
+            gl.glDeleteTextures(5, occlusionTextures);
         }
-        for (int i = 0; i < 4; ++i)
+        for (int i = 0; i < 5; ++i)
             occlusionFramebuffers[i] = occlusionTextures[i] = 0;
     }
     // The scene's occlusion made and multiplied into the framebuffer that draws the frame. (DrawCommands
@@ -1200,9 +1251,27 @@ private:
             gl.glBindBufferRange(GL_UNIFORM_BUFFER, 2, occlusionBuffer, 0, sizeof u);
             gl.glDrawArrays(GL_TRIANGLES, 0, 3);
         };
+        const bool fast = Enhancements().occlusionFast;
+        if (fast) {
+            gl.glViewport(0, 0, (w + 1) / 2, (h + 1) / 2);
+            pass(occlusionFramebuffers[4], occlusionPrograms[3], occlusionTextures[2], 0, 0);
+            gl.glBindSampler(2, nearestSampler);
+            gl.glActiveTexture(GL_TEXTURE2);
+            gl.glBindTexture(GL_TEXTURE_2D, occlusionTextures[4]);
+        }
         pass(occlusionFramebuffers[1], occlusionPrograms[0], occlusionTextures[2], 0, 0);
+        const auto blurFrom = [&](GLuint depth) {      // (which depth the blur reads)
+            gl.glActiveTexture(GL_TEXTURE0);
+            gl.glBindTexture(GL_TEXTURE_2D, depth);
+        };
+        if (fast)
+            blurFrom(occlusionTextures[4]);
         pass(occlusionFramebuffers[2], occlusionPrograms[1], occlusionTextures[1], 1, 0);
         pass(occlusionFramebuffers[3], occlusionPrograms[1], occlusionTextures[2], 0, 1);
+        if (fast) {
+            blurFrom(occlusionTextures[0]);
+            gl.glViewport(0, 0, w, h);
+        }
         gl.glEnable(GL_BLEND);
         gl.glBlendFunc(GL_DST_COLOR, GL_ZERO);
         pass(target, occlusionPrograms[2], occlusionTextures[3], 0, 0);
@@ -1392,9 +1461,31 @@ private:
 
     bool MakeProgram()
     {
+        depthProgram = LinkProgram(kFixedFunctionSource, "#define DEPTH_ONLY\n");
+        if (!depthProgram)
+            return false;
+        gl.glUniformBlockBinding(depthProgram, gl.glGetUniformBlockIndex(depthProgram, "VertexUniforms"), 0);
         program = LinkProgram(kFixedFunctionSource);
         if (!program)
             return false;
+        BindProgram(program);
+        for (int v = 0; v < kPlainPixels; ++v) {
+            if (!PlainPixelsWanted(v))              // (compiling one takes the driver a while)
+                continue;
+            char defines[40];
+            std::snprintf(defines, sizeof defines, "#define PLAIN_PIXELS %d\n", v);
+            plainPrograms[v] = LinkProgram(kFixedFunctionSource, defines);
+            // (One that a driver does not take, which is in the log: `program` draws its draws, only slower.)
+            if (plainPrograms[v])
+                BindProgram(plainPrograms[v]);
+        }
+        gl.glUseProgram(program);
+        return true;
+    }
+
+    // The blocks and textures of a program of the fixed-function source (in use) where the draws bind them.
+    void BindProgram(GLuint program)
+    {
         gl.glUniformBlockBinding(program, gl.glGetUniformBlockIndex(program, "VertexUniforms"), 0);
         gl.glUniformBlockBinding(program, gl.glGetUniformBlockIndex(program, "PixelUniforms"), 1);
         gl.glUniform1i(gl.glGetUniformLocation(program, "texture0"), 0);
@@ -1403,7 +1494,6 @@ private:
         gl.glUniform1i(gl.glGetUniformLocation(program, "texture3"), 3);
         gl.glUniform1i(gl.glGetUniformLocation(program, "texture4"), kNextFrameUnit);
         gl.glUniformBlockBinding(program, gl.glGetUniformBlockIndex(program, "ShadowUniforms"), 3);
-        return true;
     }
 
     // A source's two stages as a program, in use (0: the reason is logged).
@@ -1546,10 +1636,15 @@ private:
     SDL_GLContext context = nullptr;
     D3DPRESENT_PARAMETERS present = {};
     bool s3tc = false, anisotropic = false;
-    GLuint program = 0, vao = 0, vertexBuffer = 0, indexBuffer = 0, uniformBuffer = 0, whiteTexture = 0;
+    GLuint plainPrograms[kPlainPixels] = {};    // PlainPixels'
+    GLuint program = 0, depthProgram = 0, vao = 0, vertexBuffer = 0, indexBuffer = 0, uniformBuffer = 0, whiteTexture = 0;
     bool streaming = false;                 // LS3DF.ini OpenGLStreaming, and the driver has what it needs
     size_t streamCapacity[3] = {};          // a region's bytes: vertices, indices, uniform blocks
     GLsync streamFences[kStreamRegions] = {};
+    static constexpr int kQueuedFrames = 2;
+    GLsync presentFences[kQueuedFrames] = {};
+    bool presentWaitLogged = false;
+    int presentIndex = 0;
     int streamRegion = 0;
     size_t vertexBase = 0, indexBase = 0, uniformBase = 0;  // this job's region in each buffer
     GLuint framebuffer = 0, colorTarget = 0, depthTarget = 0;
@@ -1564,8 +1659,8 @@ private:
     S_bloomSizes bloomSizes = {};
     bool sceneCleared = false;
     GLuint presentProgram = 0, rampTexture = 0, presentSampler = 0;
-    GLuint occlusionPrograms[3] = {}, occlusionBuffer = 0, nearestSampler = 0;
-    GLuint occlusionTextures[4] = {}, occlusionFramebuffers[4] = {};    // the depth alone, the raw occlusion, two blurred
+    GLuint occlusionPrograms[4] = {}, occlusionBuffer = 0, nearestSampler = 0;
+    GLuint occlusionTextures[5] = {}, occlusionFramebuffers[5] = {};    // the depth alone, the raw occlusion, two blurred, the small depth
     bool occlusionReady = false;
     bool frameSceneDepth = false;       // this frame's scene depth was drawn (occlusionTextures[0])
     GLuint sunMapTexture = 0, sunMapFramebuffer = 0, shadowBuffer = 0;  // LS3DF.ini SunShadows

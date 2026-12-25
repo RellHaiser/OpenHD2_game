@@ -152,7 +152,10 @@ its bytes, as Direct3D's managed resources do: the engine locks and writes them 
   GPU equal (16-bit, luminance, 24-bit) go as 32-bit BGRA, DXT as BC, V8U8 as RG8 signed.
 - A frame is recorded and run when its picture is needed (Present, a read-back). Each draw keeps a
   copy of the vertices and indices it uses, taken at the draw, so a buffer may be rewritten mid-frame
-  as Direct3D allows.
+  as Direct3D allows. Draws from the same part of a vertex buffer share one copy until the buffer is
+  locked to be written: a mesh draws its face groups one by one, each with all of its vertices. (A copy
+  for each draw was 15 MB a frame with 30 dead soldiers in view, one for them all is 1.4 MB: 85 frames a
+  second became 126, December 2026, OpenGL on an Intel UHD 750 and an i5-11500T at 640x480.)
 - At run time, one copy pass uploads the frame's vertices and indices, and one render pass draws it.
   Fans become lists, and clears are quads over the viewport.
 - The back buffer is a texture of the device's size; Present scales it into the window.
@@ -219,13 +222,23 @@ trees are flat cards crossing each other, and occlusion draws dark bands where t
 and with no scene (menus, movies) nothing of this runs. Samples that fall off the picture are left out and the
 others stand for them (reading the edge's depth there made a wall that is not, flickering at the picture's sides in
 a hallway); the radius on the picture is not narrowed near the camera (it made the occlusion grow and shrink as the
-camera moved); the blur follows a slanted surface's slope (stairs seen at a slant kept their noise).
+camera moved); the blur follows a slanted surface's slope (stairs seen at a slant kept their noise); a sample is taken at the centre of the pixel
+whose depth it reads (with that depth at the sample's own place slanted ground stood out of itself and darkened, the more the
+bigger the pixels: five times too much at `RenderScale=50`).
 
 In the game (November 2026, Africa1, Direct3D 12, Vulkan and OpenGL; 4x MSAA): smooth, no crashes, no halos; the
 hallways no longer flicker; a strength of 75 looks right (the default since). Still left: on the main building's
 stairs and their ramp, and on a jeep's bonnet near the first-person camera, the occlusion changes with small moves of
 the camera, the way screen-space occlusion knows only what the picture shows. Trees need none: their textures
 darken at the foot and the lightmaps shade under them. Replays cost 0.2 - 1.1 ms a frame at 1600x1200 (RX 5700 XT).
+
+The nearer the surface, the wider the samples are spread over the depth texture, and the more they cost: a soldier lying in a
+meadow is the worst case, and shows hardly any occlusion. `AmbientOcclusionFast` is for GPUs where that matters (5.5 - 8.4 ms
+a frame at 1280x720 on an Intel UHD 750). It makes a depth copy of half the size each way first, a texel of which is one pixel's own
+depth, never a mean, so that a sample's place and depth belong together. The occlusion and its blurs are made at that size from
+that copy, and the multiply enlarges them: each pixel takes the texels around it that are of its own surface, or, where none is,
+the nearest in depth. 1.2 - 3.6 ms instead; on the captures up to 20 of 255 from the full one along the line where a wall meets the
+ground (strength 100), 0.2 or less on average. Off, the pictures are the same as before it, byte for byte.
 
 **Bicubic lightmaps** (`[Render] BicubicLightmaps`: both backends). A lit object's draw tells the device which
 texture is its lightmap (`MarkLightmap`; a capture records it as `OP_LIGHTMAP`), and the device marks that texture.
@@ -293,6 +306,9 @@ frame's range along the light), before the frame's draws, with the depth pre-pas
 scene (not pre-transformed, before a later depth clear) has `shadow` and the camera-to-light rows in its pixel block
 and the map at stage slot 3 (its scene depth is not needed: it is not a particle); the casters' tiles and volumes are
 one block for the frame (`S_shadowUniforms`: SDL_GPU's third fragment uniform buffer, b2 space3; OpenGL's binding 3).
+A pixel does not test every caster: the block has light space cut into 24 slices along each axis (`SliceSunVolumes`), each
+with a bit for the casters whose volume reaches into it, and only those with a bit in all three of the point's slices are
+looked at, and of those only the ones that could make it darker than it is.
 The vertex stage now passes the camera-space position (`litPosition.xyz`) for every transformed draw. For each
 caster it takes, inside its tile and its volume, the pixel stage reads 4 x 4 texels around the point as a 3 x 3 box of
 bilinear samples (texels nearer the light by more than 5 cm count), and multiplies the colour by
@@ -304,6 +320,22 @@ overlays, drawn one over another, darkened twice there (a seated soldier's shado
 down: the floor under it darkens by 0.45 (128 to 70), elsewhere and marked for another caster it does not, and its
 captured frame replays to the same picture. The game's captures have no sun shadows in them: one made in the game
 with the option does.
+
+**Depth alone.** The casters' map and the scene's depth (for the ambient occlusion and the soft particles) are drawn with
+`PSDepth`, which does nothing, where no pixel of the draw can be discarded (`S_command::solid`: no alpha test, no
+cross-fade); with `PSMain`, as they were, the GPU ran all of it for each pixel. Each caster fills a 256 x 256 tile, so 30
+soldiers were more pixels than the picture. With all the enhancements on (Libya 1 in co-op, December 2026, OpenGL on an Intel
+UHD 750 at 640x480) the slices and this took a frame with 30 dead soldiers in view from 26.1 to 15.3 ms, and one with none
+from 11.9 to 9.8. The pictures are the same.
+
+**Plain draws.** `PSMain` holds everything a draw can ask for, and what a draw does not ask for costs it time all the same.
+So it is compiled nine times more for less (`PLAIN_PIXELS`): for the two texture stage setups that nearly all of the game's
+draws have (a texture times the diffuse colour, doubled; a lightmap plus the diffuse colour, times a texture, doubled), each
+also with what the options add to it (per-pixel lighting to the first, the cubic filter to the second, sun shadows to both), and
+for any other setup without. `PlainPixels` says from a draw's pixel block which of them draws it as `PSMain` would: none for
+water, a soft fade or a cross-fade. The pictures are the same, byte for byte. Burgundy 1 in co-op, 20 views at 1280x720 on an Intel
+UHD 750 with the enhancements off, December 2026: 18.6 to 6.3 ms a frame on OpenGL, 10.5 to 5.9 on Direct3D 12. A new optional
+part of `PSMain` needs its `HAS_` macro and its place in `PlainPixels`.
 
 **Detailed shadows** (`[Render] DetailedShadows`, with `SunShadows`: both backends). The `.6ds` shapes are coarse (the
 SAS jeep's body is 106 triangles; every soldier shares `shdpuppet`'s 26 rigid pieces), so a seated soldier's hands do
@@ -549,8 +581,7 @@ leaves shimmering, as those have no mip levels: `ColorKeyMipmaps=1` does ([ls3df
 `AnisotropicFiltering=16` sharpens ground and walls at shallow angles.
 
 **Not yet:**
-- buffers kept on the GPU (each draw's vertices are copied every frame; at about 2 ms a frame it
-  has not mattered);
+- buffers kept on the GPU (the vertices drawn are copied every frame);
 - display mode changes;
 - the stencil buffer (the engine does not use it);
 - the w-buffer (drawn as the z-buffer).
@@ -598,10 +629,16 @@ bursts of frames over 20 ms that Direct3D 12 through SDL_GPU mostly did not have
 game asks for (no vsync, its own limit of about 96 frames a second), Direct3D 12 held about 10.5 ms
 and felt no different from its vsync, so the default stays what the game asks for.
 
+At most two frames are handed over and not yet drawn, as with SDL_GPU: after a swap the game waits for the fence of the
+swap two before it (`LowLatency` waits for the last one). Intel's driver on Windows takes many more, and then holds one
+swap until the GPU has caught up. Burgundy 1 in co-op at 1280x720 on a UHD 750, December 2026: the slowest hundredth of
+the frames took 107 ms, now 38, at the same frame rate.
+
 **Only the render thread touches OpenGL.** The engine's texture thread works on memory alone; a
 texture it releases has its GPU copy deleted at the next frame.
 
-Uniforms go up as one buffer a frame, each block a range of it; vertices and indices likewise. The
+Uniforms go up as one buffer a frame, each block a range of it (the draws' blocks are whole multiples of 256 bytes,
+where every driver lets a range start, so they go up as the frame holds them); vertices and indices likewise. The
 pipeline key becomes state changes, made only when it differs. `SDLGPUDebug=1` also asks for a debug
 context, and OpenGL's errors go to the log.
 

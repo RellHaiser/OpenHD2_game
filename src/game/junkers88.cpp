@@ -1,5 +1,6 @@
 // C_Junkers88: see junkers88.h.
 #include "common/crt.h"
+#include "game/host_options.h"
 #include "game/junkers88.h"
 
 #include <cmath>
@@ -562,14 +563,14 @@ void C_Junkers88::EngineDown(S_Part *part)              // 0x005f6e20
         EngineFire(false, true);
         // Quirk kept: the left blades fell, the right engine's part is taken (and back). (1.12-improved, B13: the
         // engine's own part with the simulation fixes on.)
-        engine = m_engineParts[improved::SimulationFixes() ? 0 : 1];
+        engine = m_engineParts[host_options::SimulationFixes() ? 0 : 1];
         m_engineDown[0] = true;
     } else {
         m_blur[1]->SetOn(false);
         if (m_sounds[0])
             m_sounds[0]->SetOn(false);
         EngineFire(m_propeller[1] != nullptr, true);
-        engine = m_engineParts[improved::SimulationFixes() ? 1 : 0];
+        engine = m_engineParts[host_options::SimulationFixes() ? 1 : 0];
         m_engineDown[1] = true;
     }
     if (engine->stage == 0)

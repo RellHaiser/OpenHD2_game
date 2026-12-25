@@ -1,10 +1,10 @@
 // C_Vehicle: the parameter block (original 0x004ed270 ApplyParams, 0x004f2000 GetParams).
+#include "game/host_options.h"
 #include "game/vehicle.h"
 
 #include <cstring>
 
 #include "game/pending.h"                               // g_tyreTypes
-#include "game/improved_options.h"
 
 namespace {
 
@@ -445,7 +445,7 @@ bool C_Vehicle::ApplyParams(S_VehicleParams &p, uint8_t flags)                //
             return false;
         // Quirk kept: the stored block holds km/h already; the fix multiplies by 3.6 again. (1.12-improved: not with
         // the simulation fixes on.)
-        const float scale = improved::SimulationFixes() ? 1.0f : MS_TO_KMH;
+        const float scale = host_options::SimulationFixes() ? 1.0f : MS_TO_KMH;
         u7A0[0x36] = m_params.unknown7A0[0x36] * scale;
         u7A0[0x37] = m_params.unknown7A0[0x37] * scale;
     }

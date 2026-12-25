@@ -146,6 +146,8 @@ constexpr S_SettingKey kKeys[] = {
      "Render/AmbientOcclusion", NO_FIELD},
     {"Render", "AmbientOcclusionRadius", KIND_NUMBER, 10, 200, 5, 60, nullptr, APPLY_RESTART, BACKEND_NEW, PAGE_ADVANCED,
      "Render/AmbientOcclusion", NO_FIELD},
+    {"Render", "AmbientOcclusionFast", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_RESTART, BACKEND_NEW, PAGE_GRAPHICS,
+     "Render/AmbientOcclusion", NO_FIELD},
     {"Render", "BicubicLightmaps", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_RESTART, BACKEND_NEW, PAGE_GRAPHICS, nullptr, NO_FIELD},
     {"Render", "SoftParticles", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_RESTART, BACKEND_NEW, PAGE_GRAPHICS, nullptr, NO_FIELD},
     {"Render", "SoftParticlesDistance", KIND_NUMBER, 10, 300, 5, 100, nullptr, APPLY_RESTART, BACKEND_NEW, PAGE_ADVANCED,

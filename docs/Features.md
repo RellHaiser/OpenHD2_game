@@ -77,7 +77,7 @@ Most settings are off by default, and off is how the original does it; the table
 | Sun shadows | `[Render] SunShadows` | The shadows of soldiers and vehicles come from a shadow map on the graphics card |
 | Detailed shadows | `[Render] DetailedShadows` | Those shadows have the shape of the real models, not of simplified ones |
 | Seated soldiers' shadows | `[Graphics] SeatedShadows` | Soldiers in open vehicles keep their shadow |
-| Ambient occlusion | `[Render] AmbientOcclusion`, `AmbientOcclusionStrength`, `AmbientOcclusionRadius` | Soft darkening where surfaces meet |
+| Ambient occlusion | `[Render] AmbientOcclusion`, `AmbientOcclusionStrength`, `AmbientOcclusionRadius`, `AmbientOcclusionFast` | Soft darkening where surfaces meet; `AmbientOcclusionFast` makes it at half the size, for a slower GPU |
 | Smooth lightmaps | `[Render] BicubicLightmaps` | The levels' baked shadows have soft edges instead of steps |
 
 ### Water

@@ -2,13 +2,13 @@
 // product) and 0x004ccca0 (a vector copy)). The wheel contacts it updates for the next step
 // (0x00512390) are in game/vehicle_wheels.cpp, the body's collision (0x00514d70) in
 // game/vehicle_collide.cpp.
+#include "game/host_options.h"
 #include "game/vehicle.h"
 
 #include <cmath>
 #include <vector>
 
 #include "game/pending.h"                               // g_tyreTypes
-#include "game/improved_options.h"
 #include "ls3d/i3d.h"
 
 namespace {
@@ -647,7 +647,7 @@ bool C_Vehicle::Solve(float timeDelta, float drag, float frontDownforce, float r
         SetSteering(steering);
         // Quirk kept: the step in milliseconds (Step passes seconds), the steering eased 1000
         // times as fast. (1.12-improved, B4: in seconds with the simulation fixes on.)
-        UpdateSteering(improved::SimulationFixes() ? timeDelta : timeDelta * 1000.0f);
+        UpdateSteering(host_options::SimulationFixes() ? timeDelta : timeDelta * 1000.0f);
     }
 
     m_unknown8D0 = 0.0f;
