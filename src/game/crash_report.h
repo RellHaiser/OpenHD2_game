@@ -9,6 +9,7 @@
 // - The report also went to a share of the developer's network (\\Intra\HD2_graf\CRASH_REPORTS): not done.
 // - OnFatalError's buffer fits the report (the original's 10,000 bytes overflow on a long call stack, inside the crash handler).
 // - The report's file is named from the last '.' of the file name, not the first '.' of the whole path.
+// - ReportLine formats with vsnprintf: wvsprintfA has no 64-bit values (%llX), and cuts a line at 1024 characters.
 // - SymGetLineFromAddr is checked with the other dbghelp functions, and a local variable that cannot be read no longer faults the filter.
 //
 // Off Windows there is no dbghelp and no exception filter: a handler of the crash signals (SIGSEGV, SIGBUS, SIGFPE, SIGILL,

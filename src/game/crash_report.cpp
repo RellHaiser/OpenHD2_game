@@ -323,10 +323,13 @@ void ReportException(EXCEPTION_POINTERS *exception)
     char module[0x1000];
     std::strcpy(module, UNKNOWN_NAME);
     int section = 0, offset = 0;
+    char address[17];                                   // (the original's 8 digits, 16 in a 64-bit build)
+    std::snprintf(address, sizeof(address), "%0*llX", static_cast<int>(2 * sizeof(void *)),
+                  static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(record->ExceptionAddress)));
     if (GetLogicalAddress(record->ExceptionAddress, module, sizeof(module), &section, &offset))
-        ReportLine("Fault address:  %08X %02X:%08X %s\n", record->ExceptionAddress, section, offset, module);
+        ReportLine("Fault address:  %s %02X:%08X %s\n", address, section, offset, module);
     else
-        ReportLine("Fault address:  %08X ??:???????? %s\n", record->ExceptionAddress, module);
+        ReportLine("Fault address:  %s ??:???????? %s\n", address, module);
 
     CONTEXT *context = exception->ContextRecord;
 #if defined(_M_IX86)
@@ -661,11 +664,9 @@ void ReportLine(const char *format, ...)
     char line[0x4000];
     va_list args;
     va_start(args, format);
-#if !LS3D_POSIX
-    wvsprintfA(line, format, args);
-#else
+    // Fix: the original's wvsprintfA does not know the 64-bit builds' %llX: it leaves the value where it is, and the next %s
+    // reads it as its string. (It also cuts a line at 1024 characters.)
     std::vsnprintf(line, sizeof(line), format, args);
-#endif
     va_end(args);
     const size_t used = std::strlen(s_report);
     const size_t added = std::strlen(line);
