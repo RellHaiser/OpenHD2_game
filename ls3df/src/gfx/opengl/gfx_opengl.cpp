@@ -446,6 +446,9 @@ public:
                 gl.glDeleteProgram(program), program = 0;
             if (depthProgram)
                 gl.glDeleteProgram(depthProgram), depthProgram = 0;
+            for (GLuint &p : plainPrograms)
+                if (p)
+                    gl.glDeleteProgram(p), p = 0;
             api.SDL_GL_DestroyContext(context);
             context = nullptr;
         }
@@ -953,7 +956,9 @@ public:
             const S_command &c = commands[index];
             if (depthOnly && !(c.key.depthTest && c.key.depthWrite))
                 continue;
-            const GLuint wanted = depthOnly && c.solid ? depthProgram : program;
+            const int plain = PlainPixels(frame.pixelBlocks[c.pixelUniforms], depthOnly);
+            const GLuint special = depthOnly && c.solid ? depthProgram : plain < kPlainPixels ? plainPrograms[plain] : 0;
+            const GLuint wanted = special ? special : program;
             if (wanted != boundProgram) {
                 gl.glUseProgram(wanted);
                 boundProgram = wanted;
@@ -1407,6 +1412,22 @@ private:
         program = LinkProgram(kFixedFunctionSource);
         if (!program)
             return false;
+        BindProgram(program);
+        for (int v = 0; v < kPlainPixels; ++v) {
+            char defines[40];
+            std::snprintf(defines, sizeof defines, "#define PLAIN_PIXELS %d\n", v);
+            plainPrograms[v] = LinkProgram(kFixedFunctionSource, defines);
+            if (!plainPrograms[v])
+                return false;
+            BindProgram(plainPrograms[v]);
+        }
+        gl.glUseProgram(program);
+        return true;
+    }
+
+    // The blocks and textures of a program of the fixed-function source (in use) where the draws bind them.
+    void BindProgram(GLuint program)
+    {
         gl.glUniformBlockBinding(program, gl.glGetUniformBlockIndex(program, "VertexUniforms"), 0);
         gl.glUniformBlockBinding(program, gl.glGetUniformBlockIndex(program, "PixelUniforms"), 1);
         gl.glUniform1i(gl.glGetUniformLocation(program, "texture0"), 0);
@@ -1415,7 +1436,6 @@ private:
         gl.glUniform1i(gl.glGetUniformLocation(program, "texture3"), 3);
         gl.glUniform1i(gl.glGetUniformLocation(program, "texture4"), kNextFrameUnit);
         gl.glUniformBlockBinding(program, gl.glGetUniformBlockIndex(program, "ShadowUniforms"), 3);
-        return true;
     }
 
     // A source's two stages as a program, in use (0: the reason is logged).
@@ -1558,6 +1578,7 @@ private:
     SDL_GLContext context = nullptr;
     D3DPRESENT_PARAMETERS present = {};
     bool s3tc = false, anisotropic = false;
+    GLuint plainPrograms[kPlainPixels] = {};    // PlainPixels'
     GLuint program = 0, depthProgram = 0, vao = 0, vertexBuffer = 0, indexBuffer = 0, uniformBuffer = 0, whiteTexture = 0;
     bool streaming = false;                 // LS3DF.ini OpenGLStreaming, and the driver has what it needs
     size_t streamCapacity[3] = {};          // a region's bytes: vertices, indices, uniform blocks

@@ -193,6 +193,9 @@ public:
         };
         vertexShader = shader(SHADER_CODE(kFixedFunctionVS), "VSMain", SDL_GPU_SHADERSTAGE_VERTEX, 0);
         pixelShader = shader(SHADER_CODE(kFixedFunctionPS), "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 3);
+        plainShaders[0] = shader(SHADER_CODE(kFixedFunctionPlainPS0), "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 3);
+        plainShaders[1] = shader(SHADER_CODE(kFixedFunctionPlainPS1), "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 3);
+        plainShaders[2] = shader(SHADER_CODE(kFixedFunctionPlainPS2), "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 3);
         depthShader = shader(SHADER_CODE(kFixedFunctionDepthPS), "PSDepth", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0);
         presentVS = shader(SHADER_CODE(kPresentVS), "VSMain", SDL_GPU_SHADERSTAGE_VERTEX, 0, 0);
         presentPS = shader(SHADER_CODE(kPresentPS), "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 0);
@@ -313,6 +316,13 @@ public:
         for (auto &s : samplers)
             api.SDL_ReleaseGPUSampler(gpu, s.second);
         samplers.clear();
+        for (auto &kind : plainPipelines)
+            for (auto &cache : kind) {
+                for (auto &p : cache)
+                    if (p.second)
+                        api.SDL_ReleaseGPUGraphicsPipeline(gpu, p.second);
+                cache.clear();
+            }
         for (auto *cache : {&depthPipelines, &solidDepthPipelines, &reflectionPipelines}) {
             for (auto &p : *cache)
                 if (p.second)
@@ -360,6 +370,11 @@ public:
                                  resampleVS, resamplePS, bloomVS, bloomPS[0], bloomPS[1]})
             if (s)
                 api.SDL_ReleaseGPUShader(gpu, s);
+        for (SDL_GPUShader *&s : plainShaders) {
+            if (s)
+                api.SDL_ReleaseGPUShader(gpu, s);
+            s = nullptr;
+        }
         vertexShader = pixelShader = depthShader = presentVS = presentPS = occlusionVS = occlusionPS[0] = occlusionPS[1] = occlusionPS[2] = nullptr;
         resampleVS = resamplePS = bloomVS = bloomPS[0] = bloomPS[1] = nullptr;
         if (window)
@@ -428,6 +443,12 @@ public:
                 if (m.second)
                     api.SDL_ReleaseGPUGraphicsPipeline(gpu, m.second);
             pipelines.clear();
+            for (auto &cache : plainPipelines[PASS_FRAME]) {
+                for (auto &m : cache)
+                    if (m.second)
+                        api.SDL_ReleaseGPUGraphicsPipeline(gpu, m.second);
+                cache.clear();
+            }
         }
         samples = settled;
         sceneWidth = present.BackBufferWidth;
@@ -765,6 +786,7 @@ public:
         SDL_GPUGraphicsPipeline *boundPipeline = nullptr;
         S_pipelineKey boundKey = {};
         E_pass boundKind = target;
+        int boundPlain = -1;
         uint32_t boundVertexUniforms = ~0u, boundPixelUniforms = ~0u;
         SDL_GPUTextureSamplerBinding boundSamplers[kSamplerSlots] = {};
         for (uint32_t index = first; index < last; ++index) {
@@ -772,14 +794,16 @@ public:
             if (depthOnly && !(c.key.depthTest && c.key.depthWrite))
                 continue;
             const E_pass kind = depthOnly && c.solid ? PASS_DEPTH_SOLID : target;
-            if (!boundPipeline || kind != boundKind || !(c.key == boundKey)) {
-                SDL_GPUGraphicsPipeline *pipeline = Pipeline(c.key, *c.layout, kind);
+            const int plain = PlainPixels(frame.pixelBlocks[c.pixelUniforms], depthOnly);
+            if (!boundPipeline || kind != boundKind || plain != boundPlain || !(c.key == boundKey)) {
+                SDL_GPUGraphicsPipeline *pipeline = Pipeline(c.key, *c.layout, kind, plain);
                 if (!pipeline)
                     continue;
                 api.SDL_BindGPUGraphicsPipeline(pass, pipeline);
                 boundPipeline = pipeline;
                 boundKey = c.key;
                 boundKind = kind;
+                boundPlain = plain;
             }
             const S_viewport v = scaled ? ScaledViewport(c.viewport, sx, sy) : c.viewport;
             const S_scissor r = scaled ? ScaledScissor(c.scissor, sx, sy) : c.scissor;
@@ -1358,10 +1382,15 @@ private:
         return made;
     }
 
-    SDL_GPUGraphicsPipeline *Pipeline(const S_pipelineKey &key, const S_layout &layout, E_pass kind)
+    SDL_GPUGraphicsPipeline *Pipeline(const S_pipelineKey &key, const S_layout &layout, E_pass kind, int plain)
     {
-        std::map<S_pipelineKey, SDL_GPUGraphicsPipeline *> &cache =
-            kind == PASS_DEPTH ? depthPipelines : kind == PASS_DEPTH_SOLID ? solidDepthPipelines : kind == PASS_REFLECTION ? reflectionPipelines : pipelines;
+        // (`plain`: PlainPixels' for the draw; one that did not load is the whole shader's.)
+        const bool isPlain = plain < kPlainPixels && plainShaders[plain] && kind != PASS_DEPTH_SOLID;
+        std::map<S_pipelineKey, SDL_GPUGraphicsPipeline *> &cache = isPlain                    ? plainPipelines[kind][plain]
+                                                                    : kind == PASS_DEPTH       ? depthPipelines
+                                                                    : kind == PASS_DEPTH_SOLID ? solidDepthPipelines
+                                                                    : kind == PASS_REFLECTION  ? reflectionPipelines
+                                                                                               : pipelines;
         auto p = cache.find(key);
         if (p != cache.end())
             return p->second;
@@ -1395,7 +1424,7 @@ private:
         target.blend_state.color_write_mask = key.writeMask;
         SDL_GPUGraphicsPipelineCreateInfo info = {};
         info.vertex_shader = vertexShader;
-        info.fragment_shader = kind == PASS_DEPTH_SOLID ? depthShader : pixelShader;
+        info.fragment_shader = kind == PASS_DEPTH_SOLID ? depthShader : isPlain ? plainShaders[plain] : pixelShader;
         info.vertex_input_state.vertex_buffer_descriptions = buffers;
         info.vertex_input_state.num_vertex_buffers = 2;
         info.vertex_input_state.vertex_attributes = attributes;
@@ -1637,6 +1666,8 @@ private:
     SDL_GPUTextureFormat depthFormat = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
     bool cleared = false;
     SDL_GPUShader *vertexShader = nullptr, *pixelShader = nullptr, *depthShader = nullptr;
+    SDL_GPUShader *plainShaders[kPlainPixels] = {};             // PlainPixels'
+    std::map<S_pipelineKey, SDL_GPUGraphicsPipeline *> plainPipelines[4][kPlainPixels];     // their pipelines, by E_pass
     SDL_GPUBuffer *vertexBuffer = nullptr, *indexBuffer = nullptr, *defaultsBuffer = nullptr;
     Uint32 vertexCapacity = 0, indexCapacity = 0;
     SDL_GPUTransferBuffer *frameTransfer = nullptr, *staging = nullptr;
