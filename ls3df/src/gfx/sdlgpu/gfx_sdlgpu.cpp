@@ -436,13 +436,22 @@ public:
         MakeOcclusionTargets();
         MakeReflectionTargets();
         cleared = false;
-        // (What this GPU cannot do falls back to vsync, always there.)
+        // (Where this GPU has no such mode, the other one that does not wait: Intel's Vulkan on Windows has no mailbox, and
+        // vsync there held the game at the display's rate. Vsync, always there, only without either.)
         const E_presentMode asked = ChoosePresentMode(p);
         SDL_GPUPresentMode mode = SDL_GPU_PRESENTMODE_VSYNC;
-        if (asked == PRESENT_IMMEDIATE && api.SDL_WindowSupportsGPUPresentMode(gpu, window, SDL_GPU_PRESENTMODE_IMMEDIATE))
-            mode = SDL_GPU_PRESENTMODE_IMMEDIATE;
-        else if (asked == PRESENT_MAILBOX && api.SDL_WindowSupportsGPUPresentMode(gpu, window, SDL_GPU_PRESENTMODE_MAILBOX))
-            mode = SDL_GPU_PRESENTMODE_MAILBOX;
+        if (asked != PRESENT_VSYNC) {
+            const bool mailbox = asked == PRESENT_MAILBOX;
+            const SDL_GPUPresentMode first = mailbox ? SDL_GPU_PRESENTMODE_MAILBOX : SDL_GPU_PRESENTMODE_IMMEDIATE,
+                                     second = mailbox ? SDL_GPU_PRESENTMODE_IMMEDIATE : SDL_GPU_PRESENTMODE_MAILBOX;
+            if (api.SDL_WindowSupportsGPUPresentMode(gpu, window, first))
+                mode = first;
+            else if (api.SDL_WindowSupportsGPUPresentMode(gpu, window, second))
+                mode = second;
+            if (mode != first)
+                EnhancementLog("LS3DF.ini PresentMode: no %s with this GPU and API, %s instead", mailbox ? "mailbox" : "immediate",
+                               mode == SDL_GPU_PRESENTMODE_VSYNC ? "vsync" : mailbox ? "immediate" : "mailbox");
+        }
         api.SDL_SetGPUSwapchainParameters(gpu, window, SDL_GPU_SWAPCHAINCOMPOSITION_SDR, mode);
         Trace("present mode: %s", mode == SDL_GPU_PRESENTMODE_VSYNC ? "vsync" : mode == SDL_GPU_PRESENTMODE_MAILBOX ? "mailbox" : "immediate");
         // (Port enhancement, LS3DF.ini LowLatency) One frame in flight instead of SDL's two: a frame is not started
