@@ -11,6 +11,7 @@
 #include "game/actors_module.h"
 #include "game/car_effects.h"
 #include "game/collision.h"
+#include "game/compat_112.h"
 #include "game/console.h"
 #include "game/first_person_view.h"
 #include "game/game_internal.h"
@@ -132,7 +133,7 @@ bool IsSpawnBlocked(const S_vector4 &pos)           // 0x0069d970
             const S_FrameData *data = hit->frame->GetData();
             if (data && data->actor) {
                 const int type = data->actor->GetType();
-                if (type == ACTOR_HUMAN || type == ACTOR_CAR)
+                if (type == ACTOR_HUMAN || type == ACTOR_CAR || (ACTOR_SYNC_114 && type == ACTOR_SUBMARINE))   // (Port: the last)
                     return true;
             }
         }

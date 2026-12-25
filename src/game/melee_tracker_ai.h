@@ -257,6 +257,8 @@ public:
     void ClearPath();                                                        // 0x005cbe60
     // Frees the path's waypoints and empties it (keeps the capacity).
     bool ResetPath();                                                        // 0x005cb410
+    // (Port) `human` is about to be deleted: no longer the target, the one ordered or the owner.
+    void ForgetHuman(const C_Actor *human);
     // Clears the current attack target and path. (0x005cd120)
     void ClearAttack();
     // Starts attacking the current target. (0x005cd0a0)

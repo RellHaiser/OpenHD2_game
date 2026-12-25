@@ -597,7 +597,9 @@ void C_MenuState::Update(int timeDelta)
     if (m_mode != MENU_MODE_GAME || (g_gameRole & GAME_ROLE_LOCAL) == GAME_ROLE_LOCAL)
         GetSoundModule()->Update(timeDelta);
     // (Quirk kept: the menu's and the sound module's updates again.)
+    m_updatedOnce = true;
     OnUpdate(timeDelta);
+    m_updatedOnce = false;
     GetSoundModule()->Update(timeDelta);
     if (m_timing)
         m_time += timeDelta;

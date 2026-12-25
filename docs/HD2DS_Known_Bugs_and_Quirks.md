@@ -124,6 +124,7 @@ Of the 625 `Fix:` comments, 409 are original bugs in code the server runs; 56 mo
 By trigger: 190 by map or script data, 140 by internal state, 47 by save, config or local files, and 32 by a remote client or packet. The remote ones the original server is exposed to include:
 
 - `actors_module.cpp` (`C_TemporaryActorsList::WriteState`): on a map with armed mines placed in its `items.dat`, the map starting with players connected, a player joining or a round restarting crashed the server: such a mine has no owner, and its id was read through null (0x0049533e).
+- `human_combat.cpp` (`IsFriendOf`): a co-op mission with a dog and an enemy crashed the server as it loaded: in a network game the dog was read as a human.
 - `net_commands.cpp:168`: a chat line plus the player's name `sprintf`ed unbounded into a 0x144-byte console buffer.
 - `car_net.cpp:543`: a driving client's wheel number indexes the wheels unchecked (an out-of-range write).
 - `player_net.cpp:859`: every client control-state message leaks; memory grows without limit.
@@ -214,6 +215,7 @@ These `Fix:` changes go beyond avoiding a crash. They matter when comparing the 
 | `melee_tracker_ai.cpp:1776`, `melee_tracker_movement.cpp:1599` | No uninitialised velocity is sent; the slope-slide path is always off. |
 | `mp_settings.cpp:310` | The server description writes the keyword's name instead of garbage. |
 | `net_commands.cpp:168` | Any negative chat sender shows as ADMIN, not only -1. |
+| `submarine.cpp`, `melee_tracker*.cpp`, `train.cpp`, `track.cpp`, `air_attack.cpp` | The server runs its dogs, trains and attacking planes, which stood still (it loads the tracks for the trains), and tells the clients about them and the submersibles ([more](HD2_1.12_Improved_Fixes.md#actors-the-original-left-out-of-network-games)). |
 | `common/os_files.cpp:114` | If a directory cannot be entered, nothing is deleted; the original deleted in the current directory instead. |
 
 ## Recommended fix order

@@ -754,10 +754,10 @@ bool C_Human::IsFriendOfInNetGame(const C_Human *other) const
 
 bool C_Human::IsFriendOf(const C_Actor *otherActor) const
 {
-    if (!IsLocalGame()) {
-        // (Network games only meet humans here.)
+    // Fix: in a network game another actor is judged as in a local one. The original takes it for a human there, and a
+    // co-op server crashes as it loads a mission with a dog, which every enemy is asked about.
+    if (!IsLocalGame() && (!otherActor || otherActor->GetType() == ACTOR_HUMAN))
         return IsFriendOfInNetGame(static_cast<const C_Human *>(otherActor));
-    }
     if (otherActor->GetType() != ACTOR_HUMAN) {
         // MeleeTrackers are friends of everybody but the player's soldiers.
         return otherActor->GetType() == ACTOR_MELEE_TRACKER && m_role != HUMAN_ROLE_PLAYER;

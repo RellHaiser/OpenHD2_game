@@ -13,7 +13,7 @@
 int main()
 {
     // (Written out, not worked out from the switch.)
-    const std::string expected = BUILD_112 ? "1.12.1" : "1.13.0";
+    const std::string expected = BUILD_112 ? "1.12.1" : "1.14.0";
     const std::string version = std::to_string(GAME_VERSION_MAJOR) + "." + std::to_string(GAME_VERSION_MINOR) + "." +
                                 std::to_string(GAME_VERSION_PATCH);
     // As the original reads a server's version from the Internet list.

@@ -10,6 +10,7 @@
 #include <cstring>
 
 #include "game/actor.h"
+#include "game/actor_net.h"
 #include "game/game.h"
 #include "game/interface.h"
 #include "game/lightmap_groups.h"
@@ -574,6 +575,13 @@ bool C_Script::ExecuteCommand(const S_ScriptCommand &cmd)
         if (frame->GetType() == FRAME_SOUND)
             g_scriptModule.RegisterSoundFrame(frame);
         frame->Update();
+#ifdef HD2_DEDICATED
+        // (Port) An attacking plane flies while it is shown: the server, which flies it, has to know.
+        if (SyncsActors() && GetFrameActorAs<C_AirAttack>(frame, ACTOR_AIR_ATTACK)) {
+            g_scriptModule.RememberFrame(frame, SCRIPT_FRAME_ON);
+            frame->SetOn(on);
+        }
+#endif
         // The clients (including the local one) switch the frame.
         if (C_BitStream *out = BeginScriptNetMessage(SCRIPT_MSG_FRAME_SET_ON, true)) {
             out->WriteString(frame->GetName());

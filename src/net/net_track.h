@@ -79,6 +79,8 @@ public:
 
     uint32_t GetFlags() const { return m_flags; }
     float GetSpeed() const { return m_speed; }
+    // (Port) At least `speed` to the target: see C_ActorPlace::Receive.
+    void KeepSpeed(float speed) { if (m_speed < speed) m_speed = speed; }
     float GetLag() const { return m_lag; }
 
 protected:

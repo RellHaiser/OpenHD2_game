@@ -5,6 +5,8 @@
 // bodies swaying, the wheels turning, the steam engine's rods following the wheels. It marks the
 // checkpoints it is about to cross (CHECKPOINT_FLAG_UNDER_CAR) and runs humans over. Sounds: the
 // steam, two whistles, the brakes, the wheels and the chuffing (in four sets by speed).
+// (Port) In a network game the server's scripts start it, and each machine runs it itself; the clients' keep to the server's
+// place, sent once a second. In the original only the server's ran.
 #pragma once
 
 #include "common/crt.h"
@@ -29,16 +31,16 @@ public:
     // The whistle (the near one when the camera is within 48 m).
     void Start();                                       // 0x005bc970
     // Follows the named track (or stops following when `on` is false).
-    void SetTrack(bool on, const char *track)           // 0x0041d590 (an inline)
-    {
-        if (on)
-            FollowTrack(track);
-        m_running = on;
-    }
+    void SetTrack(bool on, const char *track);          // 0x0041d590 (an inline)
 
     // Running: the time on, Move.
     void Update(int frameTime) override;                // 0x14 0x005bcf80
-    void Tick(int) override {}                          // 0x18 0x005bcf70
+    void Tick(int timeDelta) override;                  // 0x18 0x005bcf70 (empty in the original)
+    // (Port) The track, the whistle and the place; a late joiner's: whether it was on a track, running or not, and where.
+    // (0x005b8860 and the base's in the original: empty.)
+    void OnMessage(C_BitStream *msg) override;          // 0x1C
+    void WriteState(C_BitStream *msg) override;         // 0x50
+    void ReadState(C_BitStream *msg) override;          // 0x54
     // A model only: it becomes the first wagon (the frame's name), then the base's.
     bool SetFrame(I3D_frame *frame) override;           // 0x2C 0x005bd1a0
     // (WriteProperties 0x005b61e0 is the base's.) The wagons dropped, then chunk 1 the version (2 or
@@ -107,6 +109,19 @@ private:
     // length behind unmarked.
     void UpdateCrossings();                             // 0x005bc5a0
     void ClearWagons();                                 // 0x005be780
+    // (Port) Where the front wagon is on the track: the last key it passed, its body's place.
+    struct S_Place {
+        int key = 0;
+        S_vector pos = S_vector(0.0f, 0.0f, 0.0f);
+    };
+    S_Place GetPlace() const;
+    void SetPlace(const S_Place &place);                // (the wagons behind it too)
+    void WritePlace(C_BitStream *msg) const;
+    static S_Place ReadPlace(C_BitStream *msg);
+    float GetProgress(const S_Place &place) const;      // m along the track's keys
+    // A client's: the server's train is at `place`.
+    void KeepTo(const S_Place &place);
+    void SendTrack(bool on);
     // The current set's next chuff.
     void PlayChuff();                                   // 0x005bf4e0
     // The wheels turned by `distance` m, the rods after them (a crosshead's turn: a chuff).
@@ -141,6 +156,10 @@ private:
     float m_crossheadHeight = -0.3f;                    // +0x8240 the crossheads' slide (connecting rods' grandparents' y)
     uint32_t m_time = 0;                                // +0x8244 ms running (the bodies' sway)
     float m_speed = 0.0f;                               // +0x8248 km/h
+    bool m_onTrack = false;                             // (Port) set on a track since the mission's start
+    int m_placeTimer = 0;                               // (Port) the server's: ms to the next place sent
+    float m_pace = 1.0f;                                // (Port) a client's: of the time, to keep to the server's train
+    float m_paceRest = 0.0f;                            // (Port) the part of a ms left over by it
 };
 
 // The trains' creator (g_actorCreators[ACTOR_TRAIN], vtable 0x00811e60).

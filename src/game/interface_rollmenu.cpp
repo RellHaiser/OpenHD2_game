@@ -7,6 +7,7 @@
 
 #include "common/c_str.h"
 #include "game/actor.h"
+#include "game/actor_net.h"
 #include "game/actors_module.h"
 #include "game/carry_bodies.h"
 #include "game/controller_messages.h"
@@ -19,6 +20,7 @@
 #include "game/items_module.h"
 #include "game/pending.h"
 #include "game/profile.h"
+#include "game/submarine.h"
 #include "game/team.h"
 #include "game/text_box.h"
 #include "game/world.h"
@@ -761,8 +763,13 @@ void C_RollMenu::BuildCommandMapActions()
             SetEntry(0, 0x1B70, HUMAN_COMMAND_LEAVE_VEHICLE);
             break;
         }
-        for (int seat = 0; seat < target->GetSeatCount(); ++seat)
-            SetEntry(seat, TEXT_SEATS + seat, target->GetSeatOccupant(seat) ? ROLL_DISABLED : ROLL_SEAT + seat);
+        for (int seat = 0; seat < target->GetSeatCount(); ++seat) {
+            // (Port: nobody gets in with enemies aboard, or where vehicles are not allowed.)
+            const bool open = !target->GetSeatOccupant(seat) &&
+                              !(SyncsActors() && (static_cast<C_Submarine *>(target)->HasEnemyAboard(commanded) ||
+                                                  target->IsSeatBlocked(seat)));
+            SetEntry(seat, TEXT_SEATS + seat, open ? ROLL_SEAT + seat : ROLL_DISABLED);
+        }
         break;
     case ACTOR_STATIC_WEAPON: {
         C_Human *member = PlayerTeam()->GetCommandedMember();

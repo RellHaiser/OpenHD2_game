@@ -59,7 +59,7 @@ repository builds on it with improvements and new features, most of them optiona
 - **Custom campaigns and missions:** a folder or a single file each, with a place of their own in the menu.
 - **Mods without overwriting files:** put an archive in the `Mods` folder, take it out again.
 - **Multiplayer stays open:** a dedicated server of its own, and a list of Internet servers from a community master server, in
-  place of GameSpy's, which is gone. This is version 1.13: the original, 1.12, and this
+  place of GameSpy's, which is gone. This is version 1.14: the original, 1.12, and this
   game refuse each other. To play with the original's servers and players, take the 1.12-compatible build.
 
 **[All features and settings →](docs/Features.md)**

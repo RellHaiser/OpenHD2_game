@@ -172,7 +172,10 @@ are the same for every profile.
 - **Videos** play through FFmpeg, without Bink's DLL.
 - **Cutscenes** show on screens wider than 16:9. In the original only the subtitles do.
 - **Bug fixes:** crashes, hangs and network faults of the original ([list](HD2_1.12_Improved_Fixes.md#fixes-that-are-always-on)).
-- **Version 1.13:** a server takes only players of its own version, so OpenHD2 and the original, 1.12, do not play together. The
+- **Submersibles, dogs, trains and attacking planes in multiplayer:** they work for every player, also one who joins later. In the
+  original they stand still or miss their collision and menus on the other players' machines, and a dog on a map crashes their game.
+- **Version 1.14:** a server takes only players of its own version, so OpenHD2 does not play with the original, 1.12, or with its
+  own 1.13. The
   [1.12-compatible build](https://github.com/RellHaiser/OpenHD2_game/blob/1.12-compatible/docs/1.12_Compatible_Build.md) plays with
   the original, and not with this one.
 - **Internet games:** the list of servers comes from a community master server at `openhd2.org`, and a server lists itself there. GameSpy's

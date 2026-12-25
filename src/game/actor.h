@@ -198,6 +198,8 @@ public:
     virtual int GetMaterialId(I3D_frame * /*part*/) { return 11; }              // 0xD8 0x005b88b0 (DS 0x005cb860)
     // World-space corners of the box around the frame hierarchy's geometry.
     virtual void GetBoxCorners(S_vector4 corners[8]);                           // 0xDC 0x006115b0
+    // (Port) `human` left the game and will be deleted (network games): no pointer to it may stay.
+    virtual void ForgetHuman(const C_Actor * /*human*/) {}
 
     // --- non-virtual ----------------------------------------------------------------
     E_ActorType GetType() const { return m_type; }
