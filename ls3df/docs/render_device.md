@@ -152,7 +152,10 @@ its bytes, as Direct3D's managed resources do: the engine locks and writes them 
   GPU equal (16-bit, luminance, 24-bit) go as 32-bit BGRA, DXT as BC, V8U8 as RG8 signed.
 - A frame is recorded and run when its picture is needed (Present, a read-back). Each draw keeps a
   copy of the vertices and indices it uses, taken at the draw, so a buffer may be rewritten mid-frame
-  as Direct3D allows.
+  as Direct3D allows. Draws from the same part of a vertex buffer share one copy until the buffer is
+  locked to be written: a mesh draws its face groups one by one, each with all of its vertices. (A copy
+  for each draw was 15 MB a frame with 30 dead soldiers in view, one for them all is 1.4 MB: 85 frames a
+  second became 126, December 2026, OpenGL on an Intel UHD 750 and an i5-11500T at 640x480.)
 - At run time, one copy pass uploads the frame's vertices and indices, and one render pass draws it.
   Fans become lists, and clears are quads over the viewport.
 - The back buffer is a texture of the device's size; Present scales it into the window.
@@ -549,8 +552,7 @@ leaves shimmering, as those have no mip levels: `ColorKeyMipmaps=1` does ([ls3df
 `AnisotropicFiltering=16` sharpens ground and walls at shallow angles.
 
 **Not yet:**
-- buffers kept on the GPU (each draw's vertices are copied every frame; at about 2 ms a frame it
-  has not mattered);
+- buffers kept on the GPU (the vertices drawn are copied every frame);
 - display mode changes;
 - the stencil buffer (the engine does not use it);
 - the w-buffer (drawn as the z-buffer).

@@ -17,6 +17,7 @@
 #include "gfx/fixed/fixed_device.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cfloat>
 #include <chrono>
 #include <cmath>
@@ -26,6 +27,7 @@
 #include <iterator>
 #include <map>
 #include <mutex>
+#include <unordered_map>
 #include <vector>
 
 #include "core/enhance.h"
@@ -301,6 +303,15 @@ struct S_buffer {
     DWORD usage = 0, fvf = 0;
     D3DFORMAT format = D3DFMT_UNKNOWN;
     ULONG refs = 1;
+    // A vertex buffer's: a new number each time it is locked to be written (never one that any buffer had before), and the
+    // locks not yet undone.
+    std::atomic<uint64_t> version{0};
+    std::atomic<int> locks{0};
+    void Touch()
+    {
+        static std::atomic<uint64_t> last{0};
+        version = ++last;
+    }
 };
 
 // mode.w flags
@@ -1610,7 +1621,15 @@ public:
                 v = reinterpret_cast<const uint16_t *>(indices->data.data())[startIndex + i];
             list.push_back(static_cast<uint16_t>(v - minIndex));
         }
-        return Draw(type, stream0->data.data() + first, bytes, streamStride, &list);
+        // A mesh's face groups are drawn one by one, each with all of the mesh's vertices (a soldier has some 25): they are
+        // copied for the first one, and again only when the buffer was written since.
+        if (stream0->locks > 0)
+            return Draw(type, stream0->data.data() + first, bytes, streamStride, &list);
+        S_drawnVertices &drawn = drawnVertices[{stream0, first, bytes}];
+        const uint64_t version = stream0->version;
+        if (drawn.version != version)
+            drawn = {version, AddVertices(stream0->data.data() + first, bytes, streamStride)};
+        return Draw(type, stream0->data.data() + first, bytes, streamStride, &list, &drawn.offset);
     }
     HRESULT DrawPrimitiveUP(D3DPRIMITIVETYPE type, UINT primitiveCount, const void *vertices, UINT stride) override
     {
@@ -1871,6 +1890,7 @@ public:
         b->data.assign(length, 0);
         b->usage = usage;
         b->fvf = fvf;
+        b->Touch();
         *buffer = reinterpret_cast<VertexBuffer *>(b);
         return D3D_OK;
     }
@@ -1884,11 +1904,22 @@ public:
         return D3D_OK;
     }
     ULONG Release(VertexBuffer *buffer) override { return ReleaseBuffer(reinterpret_cast<S_buffer *>(buffer)); }
-    HRESULT Lock(VertexBuffer *buffer, UINT offset, UINT, BYTE **data, DWORD) override
+    HRESULT Lock(VertexBuffer *buffer, UINT offset, UINT, BYTE **data, DWORD flags) override
     {
-        return LockBuffer(reinterpret_cast<S_buffer *>(buffer), offset, data);
+        auto *b = reinterpret_cast<S_buffer *>(buffer);
+        const HRESULT hr = LockBuffer(b, offset, data);
+        if (hr == D3D_OK) {
+            ++b->locks;
+            if (!(flags & D3DLOCK_READONLY))
+                b->Touch();
+        }
+        return hr;
     }
-    HRESULT Unlock(VertexBuffer *) override { return D3D_OK; }
+    HRESULT Unlock(VertexBuffer *buffer) override
+    {
+        --reinterpret_cast<S_buffer *>(buffer)->locks;
+        return D3D_OK;
+    }
     ULONG Release(IndexBuffer *buffer) override { return ReleaseBuffer(reinterpret_cast<S_buffer *>(buffer)); }
     HRESULT Lock(IndexBuffer *buffer, UINT offset, UINT, BYTE **data, DWORD) override
     {
@@ -2085,12 +2116,31 @@ private:
     }
 
     // ---- the frame's recording
+    // The vertices of buffers that the frame has a copy of: where it is, and of which S_buffer::version.
+    struct S_vertexRange {
+        const S_buffer *buffer;
+        size_t first, bytes;
+        bool operator==(const S_vertexRange &o) const { return buffer == o.buffer && first == o.first && bytes == o.bytes; }
+    };
+    struct S_vertexRangeHash {
+        size_t operator()(const S_vertexRange &r) const
+        {
+            return (reinterpret_cast<uintptr_t>(r.buffer) >> 4) * 31 + r.first * 2654435761u + r.bytes;
+        }
+    };
+    struct S_drawnVertices {
+        uint64_t version = 0;
+        uint32_t offset = 0;
+    };
+    std::unordered_map<S_vertexRange, S_drawnVertices, S_vertexRangeHash> drawnVertices;
+
     uint32_t AddVertices(const void *data, size_t bytes, uint32_t stride)
     {
         (void)stride;
         const size_t at = (frame.vertices.size() + 15) & ~static_cast<size_t>(15);   // (each draw binds its own start)
-        frame.vertices.resize(at + bytes);
-        std::memcpy(frame.vertices.data() + at, data, bytes);
+        const auto *const from = static_cast<const uint8_t *>(data);
+        frame.vertices.resize(at);
+        frame.vertices.insert(frame.vertices.end(), from, from + bytes);
         return static_cast<uint32_t>(at);
     }
     template <class U>
@@ -2115,7 +2165,7 @@ private:
     }
 
     HRESULT Draw(D3DPRIMITIVETYPE type, const void *vertexData, size_t bytes, UINT stride,
-                 const std::vector<uint16_t> *indexList)
+                 const std::vector<uint16_t> *indexList, const uint32_t *vertexOffset = nullptr)
     {
         const S_layout *layout = CurrentLayout();
         if (!layout || !stride || !bytes)
@@ -2138,7 +2188,7 @@ private:
         default: break;
         }
         S_command c;
-        c.vertexOffset = AddVertices(vertexData, bytes, stride);
+        c.vertexOffset = vertexOffset ? *vertexOffset : AddVertices(vertexData, bytes, stride);
         if (indexList) {
             c.indexed = true;
             c.indexOffset = static_cast<uint32_t>(frame.indices.size());
@@ -3011,6 +3061,7 @@ private:
                     Release(reinterpret_cast<Texture *>(t));
         frame.commands.clear();
         frame.vertices.clear();
+        drawnVertices.clear();
         frame.indices.clear();
         frame.vertexBlocks.clear();
         frame.pixelBlocks.clear();
