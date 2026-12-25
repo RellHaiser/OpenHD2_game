@@ -315,13 +315,15 @@ VSOut VSMain(VSIn v)
 // ---- pixel uniforms
 
 #ifdef PIXEL_STAGE
-// PSMain does everything a draw can ask for. Most draws ask for nothing optional, but its code costs them all the same: so
-// it is also compiled without (PLAIN_PIXELS; PlainPixels, gfx/fixed/fixed_device.h, says for which draws). 0: any texture
-// stages; 1: one texture times the diffuse colour, doubled; 2: a texture plus the diffuse colour, times a lightmap, doubled.
+// PSMain does everything a draw can ask for. Most draws ask for little of it, but the code for the rest costs them all the
+// same: so it is also compiled for what they have (PLAIN_PIXELS; PlainPixels, gfx/fixed/fixed_device.h, says which draws).
+// 0: any texture stages, and nothing optional. 1: one texture times the diffuse colour, doubled; 2: a lightmap plus the
+// diffuse colour, times a texture, doubled. 3 - 5: 1 with per-pixel lighting, with sun shadows, with both. 6 - 8: 2 with the
+// lightmap through the cubic filter, with sun shadows, with both.
 #ifdef PLAIN_PIXELS
-#define HAS_SUN_SHADOWS false
-#define HAS_PIXEL_LIGHT false
-#define HAS_CUBIC(stage) false
+#define HAS_SUN_SHADOWS (PLAIN_PIXELS == 4 || PLAIN_PIXELS == 5 || PLAIN_PIXELS == 7 || PLAIN_PIXELS == 8)
+#define HAS_PIXEL_LIGHT (PLAIN_PIXELS == 3 || PLAIN_PIXELS == 5)
+#define HAS_CUBIC(stage) ((PLAIN_PIXELS == 6 || PLAIN_PIXELS == 8) && (stage) == 0)
 #define HAS_WATER_MOTION false
 #define HAS_WATER_FRAME false
 #define HAS_WATER_GLINT false
@@ -747,11 +749,11 @@ float4 PSMain(VSOut i) SEM(SV_Target)
     // reliable derivatives, and Vulkan's drivers then pick the smallest mip level. (An unbound stage
     // samples white.)
     bool on = true;
-#if defined(PLAIN_PIXELS) && PLAIN_PIXELS == 1
+#if defined(PLAIN_PIXELS) && (PLAIN_PIXELS == 1 || (PLAIN_PIXELS >= 3 && PLAIN_PIXELS <= 5))
 #define USED_STAGES 1
 #define COLOR_STAGE(s) int4(5, 2, 0, 1)
 #define ALPHA_STAGE(s) int4(4, 2, 0, 0)
-#elif defined(PLAIN_PIXELS) && PLAIN_PIXELS == 2
+#elif defined(PLAIN_PIXELS) && PLAIN_PIXELS != 0
 #define USED_STAGES 2
 #define COLOR_STAGE(s) ((s) == 0 ? int4(7, 2, 0, 1) : int4(5, 2, 1, 1))
 #define ALPHA_STAGE(s) ((s) == 0 ? int4(4, 2, 0, 0) : int4(4, 2, 1, 0))

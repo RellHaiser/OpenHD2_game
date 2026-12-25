@@ -282,14 +282,17 @@ public:
         gl.glSamplerParameteri(presentSampler, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         rampLoaded = false;
         if (Enhancements().occlusion) {
-            const char *const passes[3] = {"#define OCCLUSION_PASS 0\n", "#define OCCLUSION_PASS 1\n", "#define OCCLUSION_PASS 2\n"};
-            for (int i = 0; i < 3; ++i) {
+            const bool fast = Enhancements().occlusionFast;
+            const char *const passes[4] = {fast ? "#define OCCLUSION_PASS 4\n" : "#define OCCLUSION_PASS 0\n", "#define OCCLUSION_PASS 1\n",
+                                           fast ? "#define OCCLUSION_PASS 5\n" : "#define OCCLUSION_PASS 2\n", "#define OCCLUSION_PASS 3\n"};
+            for (int i = 0; i < (fast ? 4 : 3); ++i) {
                 occlusionPrograms[i] = LinkProgram(kOcclusionSource, passes[i]);
                 if (!occlusionPrograms[i])
                     continue;
                 gl.glUniformBlockBinding(occlusionPrograms[i], gl.glGetUniformBlockIndex(occlusionPrograms[i], "OcclusionUniforms"), 2);
                 gl.glUniform1i(gl.glGetUniformLocation(occlusionPrograms[i], "depthTexture"), 0);
                 gl.glUniform1i(gl.glGetUniformLocation(occlusionPrograms[i], "occlusionTexture"), 1);
+                gl.glUniform1i(gl.glGetUniformLocation(occlusionPrograms[i], "smallDepthTexture"), 2);
             }
             gl.glGenBuffers(1, &occlusionBuffer);
         }
@@ -766,7 +769,7 @@ public:
         const float sx = scaledRun ? static_cast<float>(sceneWidth) / present.BackBufferWidth : 1.0f;
         const float sy = scaledRun ? static_cast<float>(sceneHeight) / present.BackBufferHeight : 1.0f;
         // The scene's depth alone, for the ambient occlusion and the soft particles.
-        frameSceneDepth = frame.occlusion.active && sceneDepth && sceneSized;
+        frameSceneDepth = frame.occlusion.active && sceneDepth && sceneSized && (occlusionReady || frame.occlusion.depthRead);
         if (frameSceneDepth) {
             gl.glBindFramebuffer(GL_FRAMEBUFFER, occlusionFramebuffers[0]);
             gl.glDisable(GL_SCISSOR_TEST);
@@ -1110,13 +1113,15 @@ private:
     void MakeOcclusionTargets(GLsizei w, GLsizei h, bool withDepth)
     {
         occlusionReady = sceneDepth = false;
-        const bool ao = occlusionPrograms[0] && occlusionPrograms[1] && occlusionPrograms[2];
+        const bool fast = Enhancements().occlusionFast;
+        const bool ao = occlusionPrograms[0] && occlusionPrograms[1] && occlusionPrograms[2] && (occlusionPrograms[3] || !fast);
+        const GLsizei occlusionW = fast ? (w + 1) / 2 : w, occlusionH = fast ? (h + 1) / 2 : h;
         if (!(ao || Enhancements().softParticles || Enhancements().waterShoreline) || !withDepth)
             return;
         gl.glActiveTexture(GL_TEXTURE0);
-        gl.glGenTextures(4, occlusionTextures);
-        gl.glGenFramebuffers(4, occlusionFramebuffers);
-        for (int i = 0; i < (ao ? 4 : 1); ++i) {
+        gl.glGenTextures(5, occlusionTextures);
+        gl.glGenFramebuffers(5, occlusionFramebuffers);
+        for (int i = 0; i < (!ao ? 1 : fast ? 5 : 4); ++i) {
             gl.glBindTexture(GL_TEXTURE_2D, occlusionTextures[i]);
             gl.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
             gl.glBindFramebuffer(GL_FRAMEBUFFER, occlusionFramebuffers[i]);
@@ -1126,7 +1131,8 @@ private:
                 gl.glDrawBuffer(GL_NONE);
                 gl.glReadBuffer(GL_NONE);
             } else {
-                gl.glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, w, h, 0, GL_RED, GL_UNSIGNED_BYTE, nullptr);
+                gl.glTexImage2D(GL_TEXTURE_2D, 0, i == 4 ? GL_R32F : GL_R8, occlusionW, occlusionH, 0, GL_RED, i == 4 ? GL_FLOAT : GL_UNSIGNED_BYTE,
+                                nullptr);
                 gl.glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, occlusionTextures[i], 0);
             }
             if (gl.glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
@@ -1187,10 +1193,10 @@ private:
     {
         occlusionReady = sceneDepth = frameSceneDepth = false;
         if (occlusionFramebuffers[0]) {
-            gl.glDeleteFramebuffers(4, occlusionFramebuffers);
-            gl.glDeleteTextures(4, occlusionTextures);
+            gl.glDeleteFramebuffers(5, occlusionFramebuffers);
+            gl.glDeleteTextures(5, occlusionTextures);
         }
-        for (int i = 0; i < 4; ++i)
+        for (int i = 0; i < 5; ++i)
             occlusionFramebuffers[i] = occlusionTextures[i] = 0;
     }
     // The scene's occlusion made and multiplied into the framebuffer that draws the frame. (DrawCommands
@@ -1222,9 +1228,27 @@ private:
             gl.glBindBufferRange(GL_UNIFORM_BUFFER, 2, occlusionBuffer, 0, sizeof u);
             gl.glDrawArrays(GL_TRIANGLES, 0, 3);
         };
+        const bool fast = Enhancements().occlusionFast;
+        if (fast) {
+            gl.glViewport(0, 0, (w + 1) / 2, (h + 1) / 2);
+            pass(occlusionFramebuffers[4], occlusionPrograms[3], occlusionTextures[2], 0, 0);
+            gl.glBindSampler(2, nearestSampler);
+            gl.glActiveTexture(GL_TEXTURE2);
+            gl.glBindTexture(GL_TEXTURE_2D, occlusionTextures[4]);
+        }
         pass(occlusionFramebuffers[1], occlusionPrograms[0], occlusionTextures[2], 0, 0);
+        const auto blurFrom = [&](GLuint depth) {      // (which depth the blur reads)
+            gl.glActiveTexture(GL_TEXTURE0);
+            gl.glBindTexture(GL_TEXTURE_2D, depth);
+        };
+        if (fast)
+            blurFrom(occlusionTextures[4]);
         pass(occlusionFramebuffers[2], occlusionPrograms[1], occlusionTextures[1], 1, 0);
         pass(occlusionFramebuffers[3], occlusionPrograms[1], occlusionTextures[2], 0, 1);
+        if (fast) {
+            blurFrom(occlusionTextures[0]);
+            gl.glViewport(0, 0, w, h);
+        }
         gl.glEnable(GL_BLEND);
         gl.glBlendFunc(GL_DST_COLOR, GL_ZERO);
         pass(target, occlusionPrograms[2], occlusionTextures[3], 0, 0);
@@ -1423,6 +1447,8 @@ private:
             return false;
         BindProgram(program);
         for (int v = 0; v < kPlainPixels; ++v) {
+            if (!PlainPixelsWanted(v))              // (compiling one takes the driver a while)
+                continue;
             char defines[40];
             std::snprintf(defines, sizeof defines, "#define PLAIN_PIXELS %d\n", v);
             plainPrograms[v] = LinkProgram(kFixedFunctionSource, defines);
@@ -1606,8 +1632,8 @@ private:
     S_bloomSizes bloomSizes = {};
     bool sceneCleared = false;
     GLuint presentProgram = 0, rampTexture = 0, presentSampler = 0;
-    GLuint occlusionPrograms[3] = {}, occlusionBuffer = 0, nearestSampler = 0;
-    GLuint occlusionTextures[4] = {}, occlusionFramebuffers[4] = {};    // the depth alone, the raw occlusion, two blurred
+    GLuint occlusionPrograms[4] = {}, occlusionBuffer = 0, nearestSampler = 0;
+    GLuint occlusionTextures[5] = {}, occlusionFramebuffers[5] = {};    // the depth alone, the raw occlusion, two blurred, the small depth
     bool occlusionReady = false;
     bool frameSceneDepth = false;       // this frame's scene depth was drawn (occlusionTextures[0])
     GLuint sunMapTexture = 0, sunMapFramebuffer = 0, shadowBuffer = 0;  // LS3DF.ini SunShadows

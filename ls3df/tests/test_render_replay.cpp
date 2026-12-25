@@ -27,7 +27,7 @@
 //   --msaa N, --alpha-coverage: LS3DF.ini's MSAA and AlphaToCoverage, for SDL_GPU and OpenGL; the pictures
 //   written are then named <capture>.msaa<N>[.a2c].<backend>.png. (A self-test's capture has no samples
 //   in it and is replayed on Direct3D 8 without any, so its edges differ: a low figure there is expected.)
-//   --ao, --ao-strength PERCENT, --ao-radius CM: LS3DF.ini's AmbientOcclusion, for SDL_GPU and OpenGL; the
+//   --ao, --ao-strength PERCENT, --ao-radius CM, --ao-fast: LS3DF.ini's AmbientOcclusion, for SDL_GPU and OpenGL; the
 //   pictures written are then named <capture>...ao.<backend>.png.
 //   --bicubic: LS3DF.ini's BicubicLightmaps, for SDL_GPU and OpenGL; a capture made without the option
 //   (no lightmap marks, no patch borders) has its lit meshes' lightmaps marked by their stages, so the
@@ -1374,7 +1374,7 @@ int main(int argc, char **argv)
     const char *sdlWindow = nullptr;
     bool noVsync = false, fullscreen = false;             // (the SDL_GPU backend: the least it must reach; 0: report only)
     int msaa = 0;
-    bool alphaCoverage = false, gamma = false, occlusion = false, bicubic = false, soft = false, perPixel = false, sun = false;
+    bool alphaCoverage = false, gamma = false, occlusion = false, occlusionFast = false, bicubic = false, soft = false, perPixel = false, sun = false;
     bool water = false, waterMotion = false, waterGlint = false, waterFrameBlend = false, lodFades = false;
     int renderScale = 0, sharpening = 0;
     bool bloom = false, tone = false;
@@ -1421,6 +1421,8 @@ int main(int argc, char **argv)
             gamma = true;
         else if (!std::strcmp(argv[i], "--ao"))
             occlusion = true;
+        else if (!std::strcmp(argv[i], "--ao-fast"))
+            occlusion = occlusionFast = true;
         else if (!std::strcmp(argv[i], "--bicubic"))
             bicubic = true;
         else if (!std::strcmp(argv[i], "--soft"))
@@ -1512,6 +1514,7 @@ int main(int argc, char **argv)
         e.occlusion = occlusion;
         e.occlusionStrength = occlusionStrength;
         e.occlusionRadius = occlusionRadius;
+        e.occlusionFast = occlusionFast;
         SetEnhancements(e);
     }
     const std::string tag = (msaa ? ".msaa" + std::to_string(msaa) + (alphaCoverage ? ".a2c" : "") : "") + (g_anisotropy ? ".aniso" : "") + (occlusion ? ".ao" : "") + (bicubic ? ".cubic" : "") + (soft ? ".soft" : "") + (perPixel ? ".ppl" : "") + (sun ? ".sun" : "") + (water ? ".water" : "") +
