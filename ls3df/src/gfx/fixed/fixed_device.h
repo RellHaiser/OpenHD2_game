@@ -120,6 +120,9 @@ static_assert(sizeof(S_shadowUniforms) <= 4096, "SDL_GPU binds 4 KB of a uniform
 // 1, 2 for the two texture stage setups that nearly all of the game's draws have, 0 for any other; kPlainPixels: none, the
 // draw has something optional. For its depth alone (`depthOnly`) what only its colour takes does not count.
 constexpr int kPlainPixels = 3;
+// (fixed_function.hlsl's COLOR_STAGE and ALPHA_STAGE have these as numbers. Of an alpha stage's four, the last is not used.)
+static_assert(D3DTOP_MODULATE == 4 && D3DTOP_MODULATE2X == 5 && D3DTOP_ADD == 7 && D3DTA_DIFFUSE == 0 && D3DTA_CURRENT == 1 &&
+              D3DTA_TEXTURE == 2);
 inline int PlainPixels(const S_pixelUniforms &u, bool depthOnly)
 {
     if (u.coverage.y || u.coverage.z || u.dither.z != 0.0f || u.water.x > 0.0f || u.waterFlags.z || u.waterFlags.w || u.waterFrame.z != 0.0f ||
