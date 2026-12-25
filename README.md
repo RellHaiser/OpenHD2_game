@@ -90,7 +90,7 @@ repository builds on it with improvements and new features, most of them optiona
 <tr>
 <td><img alt="macOS" src="https://img.shields.io/badge/macOS-333333?style=flat-square&logo=apple&logoColor=white"> <sub>11 or later</sub></td>
 <td align="center"><a href="https://github.com/RellHaiser/OpenHD2_game/releases/download/v1.13.1/OpenHD2-v1.13.1-macos-x64.tar.gz"><b>⬇&nbsp;8.5&nbsp;MB</b></a></td>
-<td align="center">not built</td>
+<td align="center"><a href="https://github.com/RellHaiser/OpenHD2_game/releases/download/v1.13.1/OpenHD2-v1.13.1-macos-arm64.tar.gz"><b>⬇&nbsp;7.7&nbsp;MB</b></a></td>
 <td align="center"><a href="https://github.com/RellHaiser/OpenHD2_game/releases/download/v1.12.2/OpenHD2-v1.12.2-macos-x64.tar.gz"><b>⬇&nbsp;8.5&nbsp;MB</b></a></td>
 <td align="center"><a href="https://github.com/RellHaiser/OpenHD2_game/releases/download/v1.12.2/OpenHD2-v1.12.2-macos-arm64.tar.gz"><b>⬇&nbsp;7.7&nbsp;MB</b></a></td>
 </tr>
