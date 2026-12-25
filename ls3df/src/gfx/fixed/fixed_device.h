@@ -141,7 +141,8 @@ inline int PlainPixels(const S_pixelUniforms &u, bool depthOnly)
         return sun ? (u.coverage.y ? 8 : 7) : u.coverage.y ? 6 : 2;
     return sun || lit || u.coverage.y ? kPlainPixels : 0;
 }
-// Whether the options of LS3DF.ini can ask for a draw that takes it.
+// Whether the options of LS3DF.ini can ask for a draw that takes it. (A new option that gives PlainPixels a case belongs here too;
+// forgotten, OpenGL draws those draws with the whole shader, only slower.)
 inline bool PlainPixelsWanted(int plain)
 {
     const S_enhancements &o = Enhancements();
@@ -287,7 +288,8 @@ struct S_command {
 struct S_occlusion {
     bool seen = false;              // a perspective opaque draw has come (the fields below are set)
     bool active = false;            // `split` is set: the renderer does it
-    bool depthRead = false;         // a draw after it reads the scene's depth (soft particles, the water's shore)
+    bool depthRead = false;         // a draw after it reads the scene's depth (soft particles, the water's shore); it stays set if
+                                    // that draw is then changed not to, and the depth is drawn for nothing
     uint32_t split = 0;             // the first command after it
     float p11 = 0, p22 = 0, p33 = 0, p43 = 0;   // the scene's projection
     float fogStart = 0, fogEnd = 0;             // (equal: no fog)
