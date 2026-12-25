@@ -632,8 +632,8 @@ public:
         const float sx = scaledRun ? static_cast<float>(sceneWidth) / present.BackBufferWidth : 1.0f;
         const float sy = scaledRun ? static_cast<float>(sceneHeight) / present.BackBufferHeight : 1.0f;
         // The scene's depth alone, for the ambient occlusion and the soft particles.
-        const bool sceneDepthPass = frame.occlusion.active && occlusionDepth && sceneSized;
         const bool occlusion = frame.occlusion.active && OcclusionReady() && sceneSized;
+        const bool sceneDepthPass = frame.occlusion.active && occlusionDepth && sceneSized && (occlusion || frame.occlusion.depthRead);
         const uint32_t split = occlusion ? frame.occlusion.split : static_cast<uint32_t>(frame.commands.size());
         SDL_GPUTexture *const depthTexture = sceneDepthPass ? occlusionDepth : nullptr;
         if (sceneDepthPass) {

@@ -2256,6 +2256,8 @@ private:
             if (waterMark)
                 Water(c, primitive, vertexData, bytes, stride, indexList, &pixel);
         }
+        if (pixel.coverage.z)
+            frame.occlusion.depthRead = true;
         c.pixelUniforms = AddUniforms(frame.pixelBlocks, pixel);
         c.solid = pixel.pixelFlags.z == 0 && pixel.coverage.x == 0 && pixel.dither.z == 0.0f;
         frame.commands.push_back(c);

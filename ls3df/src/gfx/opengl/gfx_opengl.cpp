@@ -757,7 +757,7 @@ public:
         const float sx = scaledRun ? static_cast<float>(sceneWidth) / present.BackBufferWidth : 1.0f;
         const float sy = scaledRun ? static_cast<float>(sceneHeight) / present.BackBufferHeight : 1.0f;
         // The scene's depth alone, for the ambient occlusion and the soft particles.
-        frameSceneDepth = frame.occlusion.active && sceneDepth && sceneSized;
+        frameSceneDepth = frame.occlusion.active && sceneDepth && sceneSized && (occlusionReady || frame.occlusion.depthRead);
         if (frameSceneDepth) {
             gl.glBindFramebuffer(GL_FRAMEBUFFER, occlusionFramebuffers[0]);
             gl.glDisable(GL_SCISSOR_TEST);

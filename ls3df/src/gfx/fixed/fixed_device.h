@@ -273,6 +273,7 @@ struct S_command {
 struct S_occlusion {
     bool seen = false;              // a perspective opaque draw has come (the fields below are set)
     bool active = false;            // `split` is set: the renderer does it
+    bool depthRead = false;         // a draw after it reads the scene's depth (soft particles, the water's shore)
     uint32_t split = 0;             // the first command after it
     float p11 = 0, p22 = 0, p33 = 0, p43 = 0;   // the scene's projection
     float fogStart = 0, fogEnd = 0;             // (equal: no fog)
