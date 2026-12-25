@@ -168,7 +168,7 @@ are the same for every profile.
 - **Videos** play through FFmpeg, without Bink's DLL.
 - **Cutscenes** show on screens wider than 16:9. In the original only the subtitles do.
 - **Bug fixes:** crashes, hangs and network faults of the original ([list](HD2_1.12_Improved_Fixes.md#fixes-that-are-always-on)).
-- **Version 1.12.1:** a server takes only players of its own version. To the original this build is 1.12, so the two play together. The
+- **Version 1.12.2:** a server takes only players of its own version. To the original this build is 1.12, so the two play together. The
   full game, `main`'s build, is 1.13 and plays with neither ([more](1.12_Compatible_Build.md#its-version)).
 - **Internet games:** the list of servers comes from a community master server at `openhd2.org`, and a server lists itself there. GameSpy's
   is gone. Nothing has to be added to the hosts file.

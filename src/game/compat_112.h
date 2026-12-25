@@ -5,7 +5,7 @@
 // (improved::FrameLimit), which was not tried with other players yet, and the exact clock (LimitFrameTime, game/app.cpp).
 // Climbing onto vehicles stays in network games, by each player's own setting (host_options::IsOn): the game had it before a
 // patch, and an original machine plays such a climb as any other.
-// Its version is the original's with a third number, 1.12.1 (game/game_version.h).
+// Its version is the original's with a third number, 1.12.2 (game/game_version.h).
 //
 // 1 unless the build says otherwise; the harness suites of the features left out are built with 0.
 #pragma once

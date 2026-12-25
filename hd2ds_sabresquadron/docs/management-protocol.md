@@ -58,7 +58,7 @@ Layers: [src/common/json.h](../../src/common/json.h) (the JSON reader and writer
 
 ## What is implemented
 
-`hello` answers `{"protocol":1,"server":"HD2DS_Port 1.12.1","game":"sabresquadron","capabilities":["events","chat","slots","addresses"],"game_port":<port>}`.
+`hello` answers `{"protocol":1,"server":"HD2DS_Port 1.12.2","game":"sabresquadron","capabilities":["events","chat","slots","addresses"],"game_port":<port>}`.
 The `bans` capability is not offered.
 
 | Method | What the server does |
