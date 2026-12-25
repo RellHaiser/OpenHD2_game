@@ -1414,6 +1414,8 @@ private:
             return false;
         BindProgram(program);
         for (int v = 0; v < kPlainPixels; ++v) {
+            if (!PlainPixelsWanted(v))              // (compiling one takes the driver a while)
+                continue;
             char defines[40];
             std::snprintf(defines, sizeof defines, "#define PLAIN_PIXELS %d\n", v);
             plainPrograms[v] = LinkProgram(kFixedFunctionSource, defines);

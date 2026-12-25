@@ -196,6 +196,12 @@ public:
         plainShaders[0] = shader(SHADER_CODE(kFixedFunctionPlainPS0), "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 3);
         plainShaders[1] = shader(SHADER_CODE(kFixedFunctionPlainPS1), "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 3);
         plainShaders[2] = shader(SHADER_CODE(kFixedFunctionPlainPS2), "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 3);
+        plainShaders[3] = shader(SHADER_CODE(kFixedFunctionPlainPS3), "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 3);
+        plainShaders[4] = shader(SHADER_CODE(kFixedFunctionPlainPS4), "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 3);
+        plainShaders[5] = shader(SHADER_CODE(kFixedFunctionPlainPS5), "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 3);
+        plainShaders[6] = shader(SHADER_CODE(kFixedFunctionPlainPS6), "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 3);
+        plainShaders[7] = shader(SHADER_CODE(kFixedFunctionPlainPS7), "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 3);
+        plainShaders[8] = shader(SHADER_CODE(kFixedFunctionPlainPS8), "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 3);
         depthShader = shader(SHADER_CODE(kFixedFunctionDepthPS), "PSDepth", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0);
         presentVS = shader(SHADER_CODE(kPresentVS), "VSMain", SDL_GPU_SHADERSTAGE_VERTEX, 0, 0);
         presentPS = shader(SHADER_CODE(kPresentPS), "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 0);

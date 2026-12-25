@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "core/enhance.h"
 #include "gfx/gfx.h"
 
 namespace ls3d::gfx::fixed {
@@ -116,23 +117,33 @@ struct S_shadowUniforms {
     I4 slicesZ[kSunSlices];         // x, y: into the z slice
 };
 static_assert(sizeof(S_shadowUniforms) <= 4096, "SDL_GPU binds 4 KB of a uniform block");
-// The pixel shader without what is optional (fixed_function.hlsl's PLAIN_PIXELS) that draws `u` as the whole one does:
-// 1, 2 for the two texture stage setups that nearly all of the game's draws have, 0 for any other; kPlainPixels: none, the
-// draw has something optional. For its depth alone (`depthOnly`) what only its colour takes does not count.
-constexpr int kPlainPixels = 3;
+// The pixel shader compiled for what a draw has (fixed_function.hlsl's PLAIN_PIXELS), which draws `u` as the whole one does:
+// 1, 2 for the two texture stage setups that nearly all of the game's draws have, 3 - 8 for these with per-pixel lighting,
+// sun shadows and the lightmaps' cubic filter, 0 for any other setup without; kPlainPixels: none, it needs the whole one.
+// For its depth alone (`depthOnly`) what only its colour takes does not count.
+constexpr int kPlainPixels = 9;
 inline int PlainPixels(const S_pixelUniforms &u, bool depthOnly)
 {
-    if (u.coverage.y || u.coverage.z || u.dither.z != 0.0f || u.water.x > 0.0f || u.waterFlags.z || u.waterFlags.w || u.waterFrame.z != 0.0f ||
-        (!depthOnly && (u.shadow.x || u.coverage.w)))
+    if (u.coverage.z || u.dither.z != 0.0f || u.water.x > 0.0f || u.waterFlags.z || u.waterFlags.w || u.waterFrame.z != 0.0f)
         return kPlainPixels;
+    const bool sun = !depthOnly && u.shadow.x, lit = !depthOnly && u.coverage.w;
     const auto stage = [&u](int s, int colour, int alpha, int second) {
         const I4 &c = u.colorStage[s], &a = u.alphaStage[s];
         return c.x == colour && c.y == D3DTA_TEXTURE && c.z == second && c.w && a.x == alpha && a.y == D3DTA_TEXTURE && a.z == second;
     };
-    if (u.colorStage[1].x == D3DTOP_DISABLE)
-        return stage(0, D3DTOP_MODULATE2X, D3DTOP_MODULATE, D3DTA_DIFFUSE) ? 1 : 0;
-    return u.colorStage[2].x == D3DTOP_DISABLE && stage(0, D3DTOP_ADD, D3DTOP_MODULATE, D3DTA_DIFFUSE) &&
-                   stage(1, D3DTOP_MODULATE2X, D3DTOP_MODULATE, D3DTA_CURRENT) ? 2 : 0;
+    if (u.colorStage[1].x == D3DTOP_DISABLE && !u.coverage.y && stage(0, D3DTOP_MODULATE2X, D3DTOP_MODULATE, D3DTA_DIFFUSE))
+        return sun ? (lit ? 5 : 4) : lit ? 3 : 1;
+    if (u.colorStage[1].x != D3DTOP_DISABLE && u.colorStage[2].x == D3DTOP_DISABLE && !lit && (u.coverage.y & ~1) == 0 &&
+        stage(0, D3DTOP_ADD, D3DTOP_MODULATE, D3DTA_DIFFUSE) && stage(1, D3DTOP_MODULATE2X, D3DTOP_MODULATE, D3DTA_CURRENT))
+        return sun ? (u.coverage.y ? 8 : 7) : u.coverage.y ? 6 : 2;
+    return sun || lit || u.coverage.y ? kPlainPixels : 0;
+}
+// Whether the options of LS3DF.ini can ask for a draw that takes it.
+inline bool PlainPixelsWanted(int plain)
+{
+    const S_enhancements &o = Enhancements();
+    return (o.perPixelLighting || (plain != 3 && plain != 5)) && (o.sunShadows || plain < 4 || plain == 6) &&
+           (o.bicubicLightmaps || (plain != 6 && plain != 8));
 }
 
 // ---------------------------------------------------------------- resources
