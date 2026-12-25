@@ -120,7 +120,8 @@ enum E_event : uint16_t {
     EV_GL_STREAM_WAIT_BEGIN = 100,  // OpenGLStreaming: waiting for the GPU to finish with the ring region this
     EV_GL_STREAM_WAIT_END = 101,    // job writes (its fence not yet signalled: the GPU three jobs behind)
     EV_PRESENT_WAIT_BEGIN = 102,    // [Render] LowLatency: after the present, waiting until the next frame can be shown without
-    EV_PRESENT_WAIT_END = 103,      // queueing (SDL_GPU: the next swapchain image acquired; OpenGL: glFinish), before the next input
+    EV_PRESENT_WAIT_END = 103,      // queueing (SDL_GPU: the next swapchain image acquired; OpenGL: glFinish), before the next input;
+                                    // OpenGL without LowLatency: waiting for the frame before the last one to be drawn
 };
 
 inline const char *EventName(uint16_t type)
@@ -308,8 +309,8 @@ inline bool ModuleFilePath(const char *name, char *path, size_t size)
 // The paths this header makes (the settings file, the hitch file next to the module).
 constexpr size_t kPathSize = 1024;
 
-// The settings file the [Diagnostics] keys are read from: the port's (platform::SettingsPath: settings.ini, or the
-// LS3DF.ini next to the module before it). The dedicated server keeps to the LS3DF.ini next to it: its folder may be a
+// The settings file the [Diagnostics] keys are read from: the port's (platform::SettingsPath: settings.ini, or in the
+// 32-bit build the LS3DF.ini next to the module). The dedicated server keeps to the LS3DF.ini next to it: its folder may be a
 // client's, whose settings are not the server's.
 inline bool SettingsFile(char *path, size_t size)
 {

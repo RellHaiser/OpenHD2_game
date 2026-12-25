@@ -315,6 +315,33 @@ VSOut VSMain(VSIn v)
 // ---- pixel uniforms
 
 #ifdef PIXEL_STAGE
+// PSMain does everything a draw can ask for. Most draws ask for little of it, but the code for the rest costs them all the
+// same: so it is also compiled for what they have (PLAIN_PIXELS; PlainPixels, gfx/fixed/fixed_device.h, says which draws).
+// 0: any texture stages, and nothing optional. 1: one texture times the diffuse colour, doubled; 2: a lightmap plus the
+// diffuse colour, times a texture, doubled. 3 - 5: 1 with per-pixel lighting, with sun shadows, with both. 6 - 8: 2 with the
+// lightmap through the cubic filter, with sun shadows, with both.
+#ifdef PLAIN_PIXELS
+#define HAS_SUN_SHADOWS (PLAIN_PIXELS == 4 || PLAIN_PIXELS == 5 || PLAIN_PIXELS == 7 || PLAIN_PIXELS == 8)
+#define HAS_PIXEL_LIGHT (PLAIN_PIXELS == 3 || PLAIN_PIXELS == 5)
+#define HAS_CUBIC(stage) ((PLAIN_PIXELS == 6 || PLAIN_PIXELS == 8) && (stage) == 0)
+#define HAS_WATER_MOTION false
+#define HAS_WATER_FRAME false
+#define HAS_WATER_GLINT false
+#define HAS_WATER_REFLECTION false
+#define HAS_DITHER false
+#define HAS_SOFT_FADE false
+#else
+#define HAS_SUN_SHADOWS (shadow.x != 0)
+#define HAS_PIXEL_LIGHT (coverage.w != 0)
+#define HAS_CUBIC(stage) ((coverage.y & (1 << (stage))) != 0)
+#define HAS_WATER_MOTION (waterFlags.z != 0)
+#define HAS_WATER_FRAME (waterFrame.z != 0.0)
+#define HAS_WATER_GLINT (waterFlags.w != 0)
+#define HAS_WATER_REFLECTION (water.x > 0.0)
+#define HAS_DITHER (dither.z != 0.0)
+#define HAS_SOFT_FADE (coverage.z != 0)
+#endif
+
 BLOCK(PixelUniforms, b0, space3)
 {
     int4 colorStage[STAGES];    // op, arg1, arg2, (bound: has a texture)
@@ -352,6 +379,7 @@ BLOCK(PixelUniforms, b0, space3)
 // depth along the light; a point takes a caster's shadow where its tile covers it and it is in the caster's
 // volume (the engine's projected shadow's: from its start along the light, fading to nothing over its length).
 #define MAX_SUN_CASTERS 64
+#define SUN_SLICES 24
 BLOCK(ShadowUniforms, b2, space3)
 {
     float4 sun;                 // x: casters, y: light-space z at the map's depth 0, z: the map's depth for a unit
@@ -360,6 +388,10 @@ BLOCK(ShadowUniforms, b2, space3)
     float4 casterTile[MAX_SUN_CASTERS]; // where a point takes the caster's shadow: x0, y0, x1, y1 (texels)
     float4 casterFade[MAX_SUN_CASTERS]; // the volume's start (light-space z), 1 / its length, the intensity, the
                                         // facing limit (a surface facing away from the light more takes none)
+    float4 sliceScale;          // the casters' volumes cut into slices along x, y and z of light space: a point's
+    float4 sliceOffset;         // slices are floor(z * scale + offset)
+    int4 slicesXY[SUN_SLICES];  // bits of the casters reaching into an x slice (x: 0 - 31, y: 32 - 63), a y slice (z, w)
+    int4 slicesZ[SUN_SLICES];   // x, y: into a z slice
 };
 
 #ifdef GLSL
@@ -513,7 +545,7 @@ float4 Sample(int stage, float4 t, float2 offset)
 {
     const float2 uv = Projected(t) + offset;
     // (A uniform's choice: the samples stay in uniform control flow.)
-    if ((coverage.y & (1 << stage)) != 0)
+    if (HAS_CUBIC(stage))
         return Cubic(stage, uv);
     return Bilinear(stage, uv);
 }
@@ -533,7 +565,7 @@ float4 NextFrame(float2 uv)
 // behind as is left to go.
 float2 FrameShift(int stage)
 {
-    return waterFrame.z != 0.0 && int(waterFrame.y) == stage ? -waterFrame.x * waterDrift.xy : float2(0.0, 0.0);
+    return HAS_WATER_FRAME && int(waterFrame.y) == stage ? -waterFrame.x * waterDrift.xy : float2(0.0, 0.0);
 }
 
 float2 NextFrameShift()
@@ -546,7 +578,7 @@ float2 NextFrameShift()
 float4 WaterSample(int stage, float4 t, float2 offset)
 {
     const float4 frame = Sample(stage, t, offset + FrameShift(stage));
-    if (waterFrame.z != 0.0 && int(waterFrame.y) == stage)
+    if (HAS_WATER_FRAME && int(waterFrame.y) == stage)
         return lerp(frame, NextFrame(Projected(t) + offset + NextFrameShift()), waterFrame.x);
     return frame;
 }
@@ -590,6 +622,17 @@ float ShadowWeight(int i, float f)
     return i == 0 ? 1.0 - f : (i == 3 ? f : 1.0);
 }
 
+// The lowest bit set in `bits` (not 0).
+int LowestBit(int bits)
+{
+#ifdef GLSL
+    // (GLSL 3.30 has no findLSB: the exponent of the bit alone, which a float holds exactly.)
+    return ((floatBitsToInt(float(uint(bits & -bits))) >> 23) & 255) - 127;
+#else
+    return int(firstbitlow(uint(bits)));
+#endif
+}
+
 // How much of the light reaches a point (camera space; `dx`, `dy` its change to the next pixels): each caster
 // whose shadow the draw takes and whose volume holds the point darkens it by the share of its tile's texels
 // around the point that are nearer the light, as much as the engine's projected shadow did there (its
@@ -601,6 +644,17 @@ float SunLight(float3 position, float3 dx, float3 dy)
 {
     const float4 p = float4(position, 1.0);
     const float3 lp = float3(dot(p, shadowRows[0]), dot(p, shadowRows[1]), dot(p, shadowRows[2]));
+    // The casters whose volumes come near the point: those of the draw that reach into its three slices. (Testing each
+    // of the frame's casters at each pixel made a pile of bodies cost several times its drawing.)
+    const float3 slice = floor(lp * sliceScale.xyz + sliceOffset.xyz);
+    const float last = float(SUN_SLICES - 1);
+    if (slice.x < 0.0 || slice.y < 0.0 || slice.z < 0.0 || slice.x > last || slice.y > last || slice.z > last)
+        return 1.0;
+    const int4 inX = slicesXY[int(slice.x)];
+    const int4 inY = slicesXY[int(slice.y)];
+    const int4 inZ = slicesZ[int(slice.z)];
+    int near0 = shadow.y & inX.x & inY.z & inZ.x;
+    int near1 = shadow.z & inX.y & inY.w & inZ.y;
     // The face's normal, turned to the camera (at the origin), against the light's direction (+z in its space).
     float3 n = cross(dx, dy);
     const float nn = dot(n, n);
@@ -610,11 +664,15 @@ float SunLight(float3 position, float3 dx, float3 dy)
     const float away = dot(n, shadowRows[2].xyz);
     const float depth = (lp.z - sun.y) * sun.z - sun.w;
     float light = 1.0;
-    const int count = int(sun.x);
-    for (int k = 0; k < count; ++k) {
-        const int word = k < 32 ? shadow.y : shadow.z;
-        if (((word >> (k & 31)) & 1) == 0)
-            continue;
+    while (near0 != 0 || near1 != 0) {
+        int k;
+        if (near0 != 0) {
+            k = LowestBit(near0);
+            near0 = near0 & (near0 - 1);
+        } else {
+            k = 32 + LowestBit(near1);
+            near1 = near1 & (near1 - 1);
+        }
         const float4 map = casterMap[k];
         const float4 tile = casterTile[k];
         const float2 uv = lp.xy * map.xy + map.zw;
@@ -625,6 +683,10 @@ float SunLight(float3 position, float3 dx, float3 dy)
         if (along < 0.0 || along > 1.0)
             continue;
         const float facing = saturate((fade.w - away) * 10.0 + 0.5);
+        // (No darker than the darkest so far, were all of it covered: its texels need no reading.)
+        const float most = fade.z * (1.0 - along) * facing;
+        if (1.0 - most >= light)
+            continue;
         // (Texel centres are at whole coordinates: the casters were drawn pre-transformed, as Direct3D 9's.)
         const float2 base = floor(uv);
         const float2 f = uv - base;
@@ -635,7 +697,7 @@ float SunLight(float3 position, float3 dx, float3 dy)
                 covered += d < depth ? ShadowWeight(x, f.x) * ShadowWeight(y, f.y) : 0.0;
             }
         }
-        light = min(light, 1.0 - fade.z * (1.0 - along) * facing * (covered / 9.0));
+        light = min(light, 1.0 - most * (covered / 9.0));
     }
     return light;
 }
@@ -647,7 +709,7 @@ float4 PSMain(VSOut i) SEM(SV_Target)
     const float3 positionDy = ddy(i.litPosition.xyz);
     float4 diffuse = i.diffuse;
     float3 litSpecular = i.specular.rgb;
-    if (coverage.w != 0) {
+    if (HAS_PIXEL_LIGHT) {
         // Per-pixel lighting (LS3DF.ini): the normal as the vertices had it, its length kept (Direct3D lights a
         // normal that is not unit length as it is), its direction between theirs.
         const float3 between = i.litNormal.xyz;
@@ -669,7 +731,7 @@ float4 PSMain(VSOut i) SEM(SV_Target)
     const int ws = waterFlags.x;
     const float3 luma = float3(0.299, 0.587, 0.114);
     float2 waterShift = float2(0.0, 0.0);
-    if (waterFlags.z != 0) {
+    if (HAS_WATER_MOTION) {
         const float2 texel = 1.0 / max(TextureSize(ws), float2(1.0, 1.0));
         const float2 b = Projected(tc[ws]) * waterWave.x + waterMotion.zw;
         const float b0 = dot(Bilinear(ws, b).rgb, luma);
@@ -681,17 +743,30 @@ float4 PSMain(VSOut i) SEM(SV_Target)
     // its stage reads, as far in as the animation has gone. (A uniform branch: the samples keep their derivatives.)
     const int fs = int(waterFrame.y);
     float4 nextFrame = float4(0.0, 0.0, 0.0, 0.0);
-    if (waterFrame.z != 0.0)
+    if (HAS_WATER_FRAME)
         nextFrame = NextFrame(Projected(tc[fs]) + (fs == ws ? waterShift : float2(0.0, 0.0)) + NextFrameShift());
     // Every stage's texture is sampled outside any branch: a sample in divergent control flow has no
     // reliable derivatives, and Vulkan's drivers then pick the smallest mip level. (An unbound stage
     // samples white.)
     bool on = true;
-    UNROLL for (int s = 0; s < STAGES; ++s) {
-        const int4 c = colorStage[s];
-        const int4 a = alphaStage[s];
+#if defined(PLAIN_PIXELS) && (PLAIN_PIXELS == 1 || (PLAIN_PIXELS >= 3 && PLAIN_PIXELS <= 5))
+#define USED_STAGES 1
+#define COLOR_STAGE(s) int4(5, 2, 0, 1)
+#define ALPHA_STAGE(s) int4(4, 2, 0, 0)
+#elif defined(PLAIN_PIXELS) && PLAIN_PIXELS != 0
+#define USED_STAGES 2
+#define COLOR_STAGE(s) ((s) == 0 ? int4(7, 2, 0, 1) : int4(5, 2, 1, 1))
+#define ALPHA_STAGE(s) ((s) == 0 ? int4(4, 2, 0, 0) : int4(4, 2, 1, 0))
+#else
+#define USED_STAGES STAGES
+#define COLOR_STAGE(s) colorStage[s]
+#define ALPHA_STAGE(s) alphaStage[s]
+#endif
+    UNROLL for (int s = 0; s < USED_STAGES; ++s) {
+        const int4 c = COLOR_STAGE(s);
+        const int4 a = ALPHA_STAGE(s);
         float4 tex = Sample(s, tc[s], bump + (s == ws ? waterShift : float2(0.0, 0.0)) + FrameShift(s));
-        if (waterFrame.z != 0.0 && s == fs)
+        if (HAS_WATER_FRAME && s == fs)
             tex = lerp(tex, nextFrame, waterFrame.x);
         // DISABLE ends the stages; so does a stage that reads a texture it does not have (Direct3D's
         // drivers treat it as disabled).
@@ -728,7 +803,7 @@ float4 PSMain(VSOut i) SEM(SV_Target)
     }
     // A level of detail cross-fading with the next (LS3DF.ini LodFades): only its share of the pattern; the other
     // level keeps the rest.
-    if (dither.z != 0.0) {
+    if (HAS_DITHER) {
         const float place = DitherPlace(i.position.xy);
         if (place < dither.x || place >= dither.y)
             discard;
@@ -736,13 +811,13 @@ float4 PSMain(VSOut i) SEM(SV_Target)
     // Sun shadows (LS3DF.ini): darkened before the fog, as the engine's shadow, drawn over the fogged picture with
     // its colour fogged, darkened it.
     float sunLit = 1.0;
-    if (shadow.x != 0) {
+    if (HAS_SUN_SHADOWS) {
         sunLit = SunLight(i.litPosition.xyz, positionDx, positionDy);
         current.rgb *= sunLit;
     }
     // The water texture's brightness changes over 2 texels, where it is read: its ripples, its waves.
     float2 waterChange = float2(0.0, 0.0);
-    if (water.x > 0.0 || waterFlags.w != 0) {
+    if (HAS_WATER_REFLECTION || HAS_WATER_GLINT) {
         const float2 texel = 1.0 / max(TextureSize(ws), float2(1.0, 1.0));
         const float l0 = dot(WaterSample(ws, tc[ws], waterShift).rgb, luma);
         const float lu = dot(WaterSample(ws, tc[ws], waterShift + float2(2.0 * texel.x, 0.0)).rgb, luma);
@@ -753,7 +828,7 @@ float4 PSMain(VSOut i) SEM(SV_Target)
     // directions in camera space from how the texture coordinates change across the pixel), a sharp highlight of
     // the sun where they face halfway between it and the eye, as much as Fresnel's law has water reflect there;
     // none in the sun's shadows. Before the fog.
-    if (waterFlags.w != 0) {
+    if (HAS_WATER_GLINT) {
         const float2 uv = Projected(tc[ws]);
         const float2 uvDx = ddx(uv);
         const float2 uvDy = ddy(uv);
@@ -783,7 +858,7 @@ float4 PSMain(VSOut i) SEM(SV_Target)
     // index of 1.33: 2 % seen from straight above) reflect at this angle, the most the option's. Its ripples: where
     // its texture brightens and darkens, the reflection is read that much aside (less the farther it is). On
     // see-through water what it reflects covers what is behind it too, as alpha.
-    if (water.x > 0.0) {
+    if (HAS_WATER_REFLECTION) {
         const float2 ripple = waterChange * (water.w / max(i.litPosition.z, 1.0));
         const float3 reflected = Bilinear(2, i.position.xy * water.yz + ripple).rgb;
         const float facing = saturate(abs(dot(waterPlane.xyz, normalize(-i.litPosition.xyz))));
@@ -797,7 +872,7 @@ float4 PSMain(VSOut i) SEM(SV_Target)
         }
     }
     // Soft particles (LS3DF.ini): faded as their blend takes it, so what is behind shows as it would with less.
-    if (coverage.z != 0) {
+    if (HAS_SOFT_FADE) {
         const float f = SoftFade(i.position);
         if (coverage.z == 1)
             current.a *= f;
@@ -846,7 +921,19 @@ void main()
 }
 #endif
 
-#if defined(GLSL) && defined(PIXEL_STAGE)
+// The pixel stage of a pass that keeps the depth alone (the sun's shadow map, the scene's depth), for a draw none of whose
+// pixels can be discarded: nothing to do, so the GPU need not run PSMain for each pixel to find that out.
+#if defined(GLSL) && defined(PIXEL_STAGE) && defined(DEPTH_ONLY)
+void main()
+{
+}
+#elif defined(PIXEL_STAGE) && !defined(GLSL)
+void PSDepth()
+{
+}
+#endif
+
+#if defined(GLSL) && defined(PIXEL_STAGE) && !defined(DEPTH_ONLY)
 in vec4 vDiffuse, vSpecular, vTex0, vTex1, vTex2, vLitPosition, vLitNormal;
 layout(location = 0) out vec4 outColour;
 void main()

@@ -15,10 +15,14 @@ namespace ls3d {
 namespace {
 
 // The file read (its name, for the log).
+#if LS3D_PORTABLE
+char g_file[32] = "settings.ini";
+#else
 char g_file[32] = "LS3DF.ini";
+#endif
 
-// The port's settings file (platform::SettingsPath: settings.ini, or LS3DF.ini next to the module this code is linked
-// into, the DLL or a test's executable, until the game has taken it in).
+// The port's settings file (platform::SettingsPath: settings.ini, or in the 32-bit build LS3DF.ini next to the module this
+// code is linked into, the DLL or a test's executable).
 S_enhancements ReadIni()
 {
     S_enhancements o = {};
@@ -62,6 +66,7 @@ S_enhancements ReadIni()
     o.occlusion = platform::IniInt("Render", "AmbientOcclusion", 0, path) != 0;
     o.occlusionStrength = platform::IniInt("Render", "AmbientOcclusionStrength", 75, path);
     o.occlusionRadius = platform::IniInt("Render", "AmbientOcclusionRadius", 60, path);
+    o.occlusionFast = platform::IniInt("Render", "AmbientOcclusionFast", 0, path) != 0;
     o.bicubicLightmaps = platform::IniInt("Render", "BicubicLightmaps", 0, path) != 0;
     o.softParticles = platform::IniInt("Render", "SoftParticles", 0, path) != 0;
     o.softParticlesDistance = platform::IniInt("Render", "SoftParticlesDistance", 100, path);

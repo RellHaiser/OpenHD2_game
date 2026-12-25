@@ -24,269 +24,270 @@ struct PSOcclusion_in
 fragment PSOcclusion_out PSOcclusion(PSOcclusion_in in [[stage_in]], constant type_OcclusionUniforms& OcclusionUniforms [[buffer(0)]], texture2d<float> depthTexture [[texture(0)]], sampler depthTextureSmplr [[sampler(0)]])
 {
     PSOcclusion_out out = {};
-    float _378;
+    float _388;
     do
     {
-        float4 _53 = depthTexture.sample(depthTextureSmplr, in.in_var_TEXCOORD0, level(0.0));
-        float _54 = _53.x;
-        if (_54 >= 0.999989986419677734375)
+        float4 _55 = depthTexture.sample(depthTextureSmplr, in.in_var_TEXCOORD0, level(0.0));
+        float _56 = _55.x;
+        if (_56 >= 0.999989986419677734375)
         {
-            _378 = 1.0;
+            _388 = 1.0;
             break;
         }
-        float _63 = OcclusionUniforms.projection.w / (_54 - OcclusionUniforms.projection.z);
-        float3 _80 = float3((((2.0 * in.in_var_TEXCOORD0.x) - 1.0) * _63) / OcclusionUniforms.projection.x, ((1.0 - (2.0 * in.in_var_TEXCOORD0.y)) * _63) / OcclusionUniforms.projection.y, _63);
-        float2 _88 = float2((OcclusionUniforms.shape.x * OcclusionUniforms.projection.x) / _63, (OcclusionUniforms.shape.x * OcclusionUniforms.projection.y) / _63) * 0.5;
-        float _89 = _88.y;
-        if ((_89 * OcclusionUniforms.pixel.w) < 2.0)
+        float _65 = OcclusionUniforms.projection.w / (_56 - OcclusionUniforms.projection.z);
+        float3 _82 = float3((((2.0 * in.in_var_TEXCOORD0.x) - 1.0) * _65) / OcclusionUniforms.projection.x, ((1.0 - (2.0 * in.in_var_TEXCOORD0.y)) * _65) / OcclusionUniforms.projection.y, _65);
+        float2 _90 = float2((OcclusionUniforms.shape.x * OcclusionUniforms.projection.x) / _65, (OcclusionUniforms.shape.x * OcclusionUniforms.projection.y) / _65) * 0.5;
+        float _91 = _90.y;
+        if ((_91 * OcclusionUniforms.pixel.w) < 2.0)
         {
-            _378 = 1.0;
+            _388 = 1.0;
             break;
         }
-        float2 _98 = _88 * precise::min(1.0, 1.0 / _89);
-        float2 _101 = float2(OcclusionUniforms.pixel.x, 0.0);
-        float3 _179;
+        float2 _100 = _90 * precise::min(1.0, 1.0 / _91);
+        float2 _103 = float2(OcclusionUniforms.pixel.x, 0.0);
+        float3 _181;
         do
         {
-            float2 _104 = in.in_var_TEXCOORD0 + _101;
-            float _109 = OcclusionUniforms.projection.w / (depthTexture.sample(depthTextureSmplr, _104, level(0.0)).x - OcclusionUniforms.projection.z);
-            float _110 = _104.x;
-            float _115 = _104.y;
-            float3 _121 = float3((((2.0 * _110) - 1.0) * _109) / OcclusionUniforms.projection.x, ((1.0 - (2.0 * _115)) * _109) / OcclusionUniforms.projection.y, _109) - _80;
-            float2 _122 = in.in_var_TEXCOORD0 - _101;
-            float _127 = OcclusionUniforms.projection.w / (depthTexture.sample(depthTextureSmplr, _122, level(0.0)).x - OcclusionUniforms.projection.z);
-            float _128 = _122.x;
-            float _133 = _122.y;
-            float3 _139 = _80 - float3((((2.0 * _128) - 1.0) * _127) / OcclusionUniforms.projection.x, ((1.0 - (2.0 * _133)) * _127) / OcclusionUniforms.projection.y, _127);
-            bool _144;
-            if (_110 >= 0.0)
+            float2 _106 = in.in_var_TEXCOORD0 + _103;
+            float _111 = OcclusionUniforms.projection.w / (depthTexture.sample(depthTextureSmplr, _106, level(0.0)).x - OcclusionUniforms.projection.z);
+            float _112 = _106.x;
+            float _117 = _106.y;
+            float3 _123 = float3((((2.0 * _112) - 1.0) * _111) / OcclusionUniforms.projection.x, ((1.0 - (2.0 * _117)) * _111) / OcclusionUniforms.projection.y, _111) - _82;
+            float2 _124 = in.in_var_TEXCOORD0 - _103;
+            float _129 = OcclusionUniforms.projection.w / (depthTexture.sample(depthTextureSmplr, _124, level(0.0)).x - OcclusionUniforms.projection.z);
+            float _130 = _124.x;
+            float _135 = _124.y;
+            float3 _141 = _82 - float3((((2.0 * _130) - 1.0) * _129) / OcclusionUniforms.projection.x, ((1.0 - (2.0 * _135)) * _129) / OcclusionUniforms.projection.y, _129);
+            bool _146;
+            if (_112 >= 0.0)
             {
-                _144 = _110 <= 1.0;
+                _146 = _112 <= 1.0;
             }
             else
             {
-                _144 = false;
+                _146 = false;
             }
-            bool _148;
-            if (_144)
+            bool _150;
+            if (_146)
             {
-                _148 = _115 >= 0.0;
-            }
-            else
-            {
-                _148 = false;
-            }
-            bool _152;
-            if (_148)
-            {
-                _152 = _115 <= 1.0;
+                _150 = _117 >= 0.0;
             }
             else
             {
-                _152 = false;
+                _150 = false;
             }
-            if (!_152)
+            bool _154;
+            if (_150)
             {
-                _179 = _139;
+                _154 = _117 <= 1.0;
+            }
+            else
+            {
+                _154 = false;
+            }
+            if (!_154)
+            {
+                _181 = _141;
                 break;
             }
-            bool _160;
-            if (_128 >= 0.0)
+            bool _162;
+            if (_130 >= 0.0)
             {
-                _160 = _128 <= 1.0;
+                _162 = _130 <= 1.0;
             }
             else
             {
-                _160 = false;
+                _162 = false;
             }
-            bool _164;
-            if (_160)
+            bool _166;
+            if (_162)
             {
-                _164 = _133 >= 0.0;
-            }
-            else
-            {
-                _164 = false;
-            }
-            bool _168;
-            if (_164)
-            {
-                _168 = _133 <= 1.0;
+                _166 = _135 >= 0.0;
             }
             else
             {
-                _168 = false;
+                _166 = false;
             }
-            if (!_168)
+            bool _170;
+            if (_166)
             {
-                _179 = _121;
+                _170 = _135 <= 1.0;
+            }
+            else
+            {
+                _170 = false;
+            }
+            if (!_170)
+            {
+                _181 = _123;
                 break;
             }
-            _179 = select(_139, _121, bool3(abs(_121.z) < abs(_139.z)));
+            _181 = select(_141, _123, bool3(abs(_123.z) < abs(_141.z)));
             break;
         } while(false);
-        float2 _182 = float2(0.0, OcclusionUniforms.pixel.y);
-        float3 _260;
+        float2 _184 = float2(0.0, OcclusionUniforms.pixel.y);
+        float3 _262;
         do
         {
-            float2 _185 = in.in_var_TEXCOORD0 + _182;
-            float _190 = OcclusionUniforms.projection.w / (depthTexture.sample(depthTextureSmplr, _185, level(0.0)).x - OcclusionUniforms.projection.z);
-            float _191 = _185.x;
-            float _196 = _185.y;
-            float3 _202 = float3((((2.0 * _191) - 1.0) * _190) / OcclusionUniforms.projection.x, ((1.0 - (2.0 * _196)) * _190) / OcclusionUniforms.projection.y, _190) - _80;
-            float2 _203 = in.in_var_TEXCOORD0 - _182;
-            float _208 = OcclusionUniforms.projection.w / (depthTexture.sample(depthTextureSmplr, _203, level(0.0)).x - OcclusionUniforms.projection.z);
-            float _209 = _203.x;
-            float _214 = _203.y;
-            float3 _220 = _80 - float3((((2.0 * _209) - 1.0) * _208) / OcclusionUniforms.projection.x, ((1.0 - (2.0 * _214)) * _208) / OcclusionUniforms.projection.y, _208);
-            bool _225;
-            if (_191 >= 0.0)
+            float2 _187 = in.in_var_TEXCOORD0 + _184;
+            float _192 = OcclusionUniforms.projection.w / (depthTexture.sample(depthTextureSmplr, _187, level(0.0)).x - OcclusionUniforms.projection.z);
+            float _193 = _187.x;
+            float _198 = _187.y;
+            float3 _204 = float3((((2.0 * _193) - 1.0) * _192) / OcclusionUniforms.projection.x, ((1.0 - (2.0 * _198)) * _192) / OcclusionUniforms.projection.y, _192) - _82;
+            float2 _205 = in.in_var_TEXCOORD0 - _184;
+            float _210 = OcclusionUniforms.projection.w / (depthTexture.sample(depthTextureSmplr, _205, level(0.0)).x - OcclusionUniforms.projection.z);
+            float _211 = _205.x;
+            float _216 = _205.y;
+            float3 _222 = _82 - float3((((2.0 * _211) - 1.0) * _210) / OcclusionUniforms.projection.x, ((1.0 - (2.0 * _216)) * _210) / OcclusionUniforms.projection.y, _210);
+            bool _227;
+            if (_193 >= 0.0)
             {
-                _225 = _191 <= 1.0;
+                _227 = _193 <= 1.0;
             }
             else
             {
-                _225 = false;
+                _227 = false;
             }
-            bool _229;
-            if (_225)
+            bool _231;
+            if (_227)
             {
-                _229 = _196 >= 0.0;
-            }
-            else
-            {
-                _229 = false;
-            }
-            bool _233;
-            if (_229)
-            {
-                _233 = _196 <= 1.0;
+                _231 = _198 >= 0.0;
             }
             else
             {
-                _233 = false;
+                _231 = false;
             }
-            if (!_233)
+            bool _235;
+            if (_231)
             {
-                _260 = _220;
+                _235 = _198 <= 1.0;
+            }
+            else
+            {
+                _235 = false;
+            }
+            if (!_235)
+            {
+                _262 = _222;
                 break;
             }
-            bool _241;
-            if (_209 >= 0.0)
+            bool _243;
+            if (_211 >= 0.0)
             {
-                _241 = _209 <= 1.0;
+                _243 = _211 <= 1.0;
             }
             else
             {
-                _241 = false;
+                _243 = false;
             }
-            bool _245;
-            if (_241)
+            bool _247;
+            if (_243)
             {
-                _245 = _214 >= 0.0;
-            }
-            else
-            {
-                _245 = false;
-            }
-            bool _249;
-            if (_245)
-            {
-                _249 = _214 <= 1.0;
+                _247 = _216 >= 0.0;
             }
             else
             {
-                _249 = false;
+                _247 = false;
             }
-            if (!_249)
+            bool _251;
+            if (_247)
             {
-                _260 = _202;
+                _251 = _216 <= 1.0;
+            }
+            else
+            {
+                _251 = false;
+            }
+            if (!_251)
+            {
+                _262 = _204;
                 break;
             }
-            _260 = select(_220, _202, bool3(abs(_202.z) < abs(_220.z)));
+            _262 = select(_222, _204, bool3(abs(_204.z) < abs(_222.z)));
             break;
         } while(false);
-        float3 _262 = fast::normalize(cross(_179, _260));
-        float3 _268;
-        if (_262.z > 0.0)
+        float3 _264 = fast::normalize(cross(_181, _262));
+        float3 _270;
+        if (_264.z > 0.0)
         {
-            _268 = -_262;
+            _270 = -_264;
         }
         else
         {
-            _268 = _262;
+            _270 = _264;
         }
-        float2 _273 = floor(in.in_var_TEXCOORD0 * OcclusionUniforms.pixel.zw);
-        float _282 = 6.283185482025146484375 * fract(52.98291778564453125 * fract((_273.x * 0.067110560834407806396484375) + (_273.y * 0.005837149918079376220703125)));
-        float _283 = OcclusionUniforms.shape.x * OcclusionUniforms.shape.x;
-        float _284 = 0.00200000009499490261077880859375 * _63;
-        float _286;
+        float2 _275 = floor(in.in_var_TEXCOORD0 * OcclusionUniforms.pixel.zw);
+        float _284 = 6.283185482025146484375 * fract(52.98291778564453125 * fract((_275.x * 0.067110560834407806396484375) + (_275.y * 0.005837149918079376220703125)));
+        float _285 = OcclusionUniforms.shape.x * OcclusionUniforms.shape.x;
+        float _286 = 0.00200000009499490261077880859375 * _65;
+        float _288;
+        float _291;
+        _288 = 0.0;
+        _291 = 0.0;
         float _289;
-        _286 = 0.0;
-        _289 = 0.0;
-        float _287;
-        float _290;
-        for (int _291 = 0; _291 < 16; _286 = _287, _289 = _290, _291++)
+        float _292;
+        for (int _293 = 0; _293 < 16; _288 = _289, _291 = _292, _293++)
         {
-            float _297 = float(_291) + 0.5;
-            float _300 = _282 + (_297 * 2.74889373779296875);
-            float2 _306 = in.in_var_TEXCOORD0 + ((float2(cos(_300), sin(_300)) * _98) * (_297 * 0.0625));
-            float _307 = _306.x;
-            bool _312;
-            if (_307 >= 0.0)
+            float _299 = float(_293) + 0.5;
+            float _302 = _284 + (_299 * 2.74889373779296875);
+            float2 _308 = in.in_var_TEXCOORD0 + ((float2(cos(_302), sin(_302)) * _100) * (_299 * 0.0625));
+            float _309 = _308.x;
+            bool _314;
+            if (_309 >= 0.0)
             {
-                _312 = _307 <= 1.0;
+                _314 = _309 <= 1.0;
             }
             else
             {
-                _312 = false;
+                _314 = false;
             }
-            bool _317;
-            if (_312)
+            bool _319;
+            if (_314)
             {
-                _317 = _306.y >= 0.0;
-            }
-            else
-            {
-                _317 = false;
-            }
-            bool _322;
-            if (_317)
-            {
-                _322 = _306.y <= 1.0;
+                _319 = _308.y >= 0.0;
             }
             else
             {
-                _322 = false;
+                _319 = false;
             }
-            if (!_322)
+            bool _324;
+            if (_319)
             {
-                _287 = _286;
-                _290 = _289;
+                _324 = _308.y <= 1.0;
+            }
+            else
+            {
+                _324 = false;
+            }
+            if (!_324)
+            {
+                _289 = _288;
+                _292 = _291;
                 continue;
             }
-            float4 _328 = depthTexture.sample(depthTextureSmplr, _306, level(0.0));
-            float _329 = _328.x;
-            float _358;
-            if (_329 < 0.999989986419677734375)
+            float2 _335 = (precise::min(floor(_308 * OcclusionUniforms.pixel.zw), OcclusionUniforms.pixel.zw - float2(1.0)) + float2(0.5)) * OcclusionUniforms.pixel.xy;
+            float4 _337 = depthTexture.sample(depthTextureSmplr, _335, level(0.0));
+            float _338 = _337.x;
+            float _368;
+            if (_338 < 0.999989986419677734375)
             {
-                float _334 = OcclusionUniforms.projection.w / (_329 - OcclusionUniforms.projection.z);
-                float3 _345 = float3((((2.0 * _307) - 1.0) * _334) / OcclusionUniforms.projection.x, ((1.0 - (2.0 * _306.y)) * _334) / OcclusionUniforms.projection.y, _334) - _80;
-                float _346 = dot(_345, _345);
-                float _348 = precise::max(_283 - _346, 0.0);
-                _358 = _286 + (((_348 * _348) * _348) * precise::max((dot(_345, _268) - _284) / (_346 + 9.9999997473787516355514526367188e-05), 0.0));
+                float _343 = OcclusionUniforms.projection.w / (_338 - OcclusionUniforms.projection.z);
+                float3 _355 = float3((((2.0 * _335.x) - 1.0) * _343) / OcclusionUniforms.projection.x, ((1.0 - (2.0 * _335.y)) * _343) / OcclusionUniforms.projection.y, _343) - _82;
+                float _356 = dot(_355, _355);
+                float _358 = precise::max(_285 - _356, 0.0);
+                _368 = _288 + (((_358 * _358) * _358) * precise::max((dot(_355, _270) - _286) / (_356 + 9.9999997473787516355514526367188e-05), 0.0));
             }
             else
             {
-                _358 = _286;
+                _368 = _288;
             }
-            _287 = _358;
-            _290 = _289 + 1.0;
+            _289 = _368;
+            _292 = _291 + 1.0;
         }
-        _378 = mix(precise::max(0.0, 1.0 - ((OcclusionUniforms.shape.y * (OcclusionUniforms.shape.x / (((_283 * _283) * _283) * precise::max(_289, 4.0)))) * _286)), 1.0, fast::clamp((_63 - OcclusionUniforms.shape.z) * OcclusionUniforms.shape.w, 0.0, 1.0));
+        _388 = mix(precise::max(0.0, 1.0 - ((OcclusionUniforms.shape.y * (OcclusionUniforms.shape.x / (((_285 * _285) * _285) * precise::max(_291, 4.0)))) * _288)), 1.0, fast::clamp((_65 - OcclusionUniforms.shape.z) * OcclusionUniforms.shape.w, 0.0, 1.0));
         break;
     } while(false);
-    out.out_var_SV_Target = float4(_378, _378, _378, 1.0);
+    out.out_var_SV_Target = float4(_388, _388, _388, 1.0);
     return out;
 }
 

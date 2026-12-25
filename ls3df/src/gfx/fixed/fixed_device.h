@@ -13,17 +13,22 @@
 #include <cstdint>
 #include <vector>
 
+#include "core/enhance.h"
 #include "gfx/gfx.h"
 
 namespace ls3d::gfx::fixed {
 
 constexpr int kStages = 3;          // texture stages the shaders draw (the engine uses up to 3)
 constexpr int kMaxLights = 8;
+// The blocks of uniforms that change with the draws are this many bytes, or a multiple: what every API lets a block start
+// at, so a frame's go to the GPU as they lie, without a copy for their places.
+constexpr size_t kUniformStep = 256;
 // LS3DF.ini SunShadows: the casters' map, a depth texture of kSunTiles x kSunTiles tiles, one a caster.
 constexpr int kSunTile = 256;
 constexpr int kSunTiles = 8;
 constexpr int kSunMapSize = kSunTile * kSunTiles;
 static_assert(kSunTiles * kSunTiles >= kMaxSunCasters, "a tile for each caster");
+constexpr int kSunSlices = 24;     // (S_shadowUniforms; the shader's SUN_SLICES)
 // LS3DF.ini WaterReflections: the reflection's target, half the back buffer's size (rounded up).
 inline UINT ReflectionSize(UINT backBufferSize) { return (backBufferSize + 1) / 2; }
 
@@ -59,7 +64,9 @@ struct S_vertexUniforms {
     I4 mode;
     I4 texGen[kStages];
     F4 fog;
+    F4 unused[1];                   // (to a whole number of kUniformStep)
 };
+static_assert(sizeof(S_vertexUniforms) % kUniformStep == 0);
 struct S_pixelUniforms {
     I4 colorStage[kStages];
     I4 alphaStage[kStages];
@@ -98,7 +105,9 @@ struct S_pixelUniforms {
     F4 waterFrame;                  // LS3DF.ini WaterFrameBlend: x how far its animation is to the next frame (slot 4),
                                     // y the stage it is drawn on, z: 1, it fades between them
     F4 waterDrift;                  // x, y: how far the frame's picture moves into the next's (texture coordinates)
+    F4 unused[3];
 };
+static_assert(sizeof(S_pixelUniforms) % kUniformStep == 0);
 // The frame's sun shadows (LS3DF.ini SunShadows; fixed_function.hlsl's ShadowUniforms): the casters' map
 // and their volumes, for every draw that takes them.
 struct S_shadowUniforms {
@@ -108,7 +117,45 @@ struct S_shadowUniforms {
     F4 casterTile[kMaxSunCasters];  // where in the map a point takes the caster's shadow: x0, y0, x1, y1 (texels)
     F4 casterFade[kMaxSunCasters];  // the volume's start (light-space z), 1 / its length, the intensity, the
                                     // facing limit (a surface facing away from the light more takes none)
+    // What holds all the casters' volumes, cut into slices along each axis of light space: a point is in slice
+    // floor(z * scale + offset), and takes at most the casters that all its three slices have a bit for.
+    F4 sliceScale, sliceOffset;
+    I4 slicesXY[kSunSlices];        // the casters reaching into the x slice: 0 - 31, 32 - 63; into the y slice likewise
+    I4 slicesZ[kSunSlices];         // x, y: into the z slice
 };
+static_assert(sizeof(S_shadowUniforms) <= 4096, "SDL_GPU binds 4 KB of a uniform block");
+// The pixel shader compiled for what a draw has (fixed_function.hlsl's PLAIN_PIXELS), which draws `u` as the whole one does:
+// 1, 2 for the two texture stage setups that nearly all of the game's draws have, 3 - 8 for these with per-pixel lighting,
+// sun shadows and the lightmaps' cubic filter, 0 for any other setup without; kPlainPixels: none, it needs the whole one.
+// For its depth alone (`depthOnly`) what only its colour takes does not count.
+constexpr int kPlainPixels = 9;
+// (fixed_function.hlsl's COLOR_STAGE and ALPHA_STAGE have these as numbers. Of an alpha stage's four, the last is not used.)
+static_assert(D3DTOP_MODULATE == 4 && D3DTOP_MODULATE2X == 5 && D3DTOP_ADD == 7 && D3DTA_DIFFUSE == 0 && D3DTA_CURRENT == 1 &&
+              D3DTA_TEXTURE == 2);
+inline int PlainPixels(const S_pixelUniforms &u, bool depthOnly)
+{
+    if (u.coverage.z || u.dither.z != 0.0f || u.water.x > 0.0f || u.waterFlags.z || u.waterFlags.w || u.waterFrame.z != 0.0f)
+        return kPlainPixels;
+    const bool sun = !depthOnly && u.shadow.x, lit = !depthOnly && u.coverage.w;
+    const auto stage = [&u](int s, int colour, int alpha, int second) {
+        const I4 &c = u.colorStage[s], &a = u.alphaStage[s];
+        return c.x == colour && c.y == D3DTA_TEXTURE && c.z == second && c.w && a.x == alpha && a.y == D3DTA_TEXTURE && a.z == second;
+    };
+    if (u.colorStage[1].x == D3DTOP_DISABLE && !u.coverage.y && stage(0, D3DTOP_MODULATE2X, D3DTOP_MODULATE, D3DTA_DIFFUSE))
+        return sun ? (lit ? 5 : 4) : lit ? 3 : 1;
+    if (u.colorStage[1].x != D3DTOP_DISABLE && u.colorStage[2].x == D3DTOP_DISABLE && !lit && (u.coverage.y & ~1) == 0 &&
+        stage(0, D3DTOP_ADD, D3DTOP_MODULATE, D3DTA_DIFFUSE) && stage(1, D3DTOP_MODULATE2X, D3DTOP_MODULATE, D3DTA_CURRENT))
+        return sun ? (u.coverage.y ? 8 : 7) : u.coverage.y ? 6 : 2;
+    return sun || lit || u.coverage.y ? kPlainPixels : 0;
+}
+// Whether the options of LS3DF.ini can ask for a draw that takes it. (A new option that gives PlainPixels a case belongs here too;
+// forgotten, OpenGL draws those draws with the whole shader, only slower.)
+inline bool PlainPixelsWanted(int plain)
+{
+    const S_enhancements &o = Enhancements();
+    return (o.perPixelLighting || (plain != 3 && plain != 5)) && (o.sunShadows || plain < 4 || plain == 6) &&
+           (o.bicubicLightmaps || (plain != 6 && plain != 8));
+}
 
 // ---------------------------------------------------------------- resources
 
@@ -231,6 +278,7 @@ struct S_command {
     uint32_t count = 0;             // indices (indexed) or vertices
     bool indexed = false;
     uint32_t vertexUniforms = 0, pixelUniforms = 0;     // in the frame's blocks
+    bool solid = false;             // its pixel stage discards none (no alpha test, no cross-fade): PSDepth does for its depth
     S_texture *textures[kStages] = {};
     S_samplerKey samplers[kStages] = {};
     bool shadowed = false;          // the draw takes sun shadows: slot 3 is the casters' map (LS3DF.ini SunShadows)
@@ -247,6 +295,8 @@ struct S_command {
 struct S_occlusion {
     bool seen = false;              // a perspective opaque draw has come (the fields below are set)
     bool active = false;            // `split` is set: the renderer does it
+    bool depthRead = false;         // a draw after it reads the scene's depth (soft particles, the water's shore); it stays set if
+                                    // that draw is then changed not to, and the depth is drawn for nothing
     uint32_t split = 0;             // the first command after it
     float p11 = 0, p22 = 0, p33 = 0, p43 = 0;   // the scene's projection
     float fogStart = 0, fogEnd = 0;             // (equal: no fog)
@@ -289,7 +339,7 @@ struct S_frame {
 struct S_occlusionUniforms {
     F4 projection, shape, pixel, direction;
 };
-// Its values for a frame on a back buffer of that size, and a blur's step in pixels.
+// Its values for a frame on a back buffer of that size, and a blur's step in pixels (AmbientOcclusionFast: of the small size).
 S_occlusionUniforms OcclusionUniforms(const S_occlusion &o, UINT width, UINT height, float stepX, float stepY);
 
 // LS3DF.ini RenderScale, Sharpening, Bloom, ToneCurve: whether the scene has targets of its own, and their size for a back buffer of

@@ -11,4 +11,4 @@
 
 constexpr int GAME_VERSION_MAJOR = 1;
 constexpr int GAME_VERSION_MINOR = HD2_COMPAT_112 ? 12 : 14;
-constexpr int GAME_VERSION_PATCH = HD2_COMPAT_112 ? 1 : 0;
+constexpr int GAME_VERSION_PATCH = HD2_COMPAT_112 ? 2 : 0;

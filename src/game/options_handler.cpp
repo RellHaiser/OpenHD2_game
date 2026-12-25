@@ -779,6 +779,7 @@ const S_PortLabel PORT_LABELS[] = {
     {"Render", "AlphaToCoverage", 24027, "ALPHA TO COVERAGE"},
     {"Render", "AmbientOcclusion", 24028, "AMBIENT OCCLUSION"},
     {"Render", "AmbientOcclusionStrength", 24029, "OCCLUSION STRENGTH %"},
+    {"Render", "AmbientOcclusionFast", 24114, "FAST OCCLUSION"},
     {"Render", "BicubicLightmaps", 24030, "SMOOTH LIGHTMAPS"},
     {"Render", "SoftParticles", 24031, "SOFT PARTICLES"},
     {"Render", "PerPixelLighting", 24032, "PER-PIXEL LIGHTING"},
@@ -1410,7 +1411,7 @@ void C_OptionsHandler::BuildPortPages(S_ScreenDesc *desc, I3D_frame *model, S_Co
 {
     m_rows.clear();
     if (!settings::HoldsPortSettings()) {
-        dbgPrintf("Options: no port pages (the settings stay in the old files)");
+        dbgPrintf("Options: no port pages (settings.ini cannot be written, or HD2_SETTINGS=none)");
         return;
     }
     S_PortTemplates t;

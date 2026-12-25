@@ -19,8 +19,8 @@ Everything OpenHD2 has that the original game has not, and every setting that co
 They are in the game's own Setup menu (Display Setup, Graphics Setup, and the sound, mouse and game pages), in English, German,
 French, Italian, Spanish and Czech. All of them are kept in one file, `settings.ini`, in the game's folder. If that folder cannot be
 written to, the file is in `%APPDATA%\HD2SabreSquadron` on Windows, in `~/.local/share/HD2SabreSquadron` on Linux and in
-`~/Library/Application Support/HD2SabreSquadron` on macOS. There is no registry and no `setup.exe`. Settings from an `LS3DF.ini` and
-an `HD2_Improved.ini` in the game's folder are taken over at the first start.
+`~/Library/Application Support/HD2SabreSquadron` on macOS. There is no registry and no `setup.exe`. An `LS3DF.ini` or
+`HD2_Improved.ini` in the game's folder is not read: set the options in the menu.
 
 Two programs do it differently. The 32-bit Windows build has no settings pages in its menu: it reads `LS3DF.ini` and `HD2_Improved.ini`, and
 the original's set-up from the registry. The dedicated server reads its own `HD2_Improved.ini`, or takes the options from
@@ -78,7 +78,7 @@ Most settings are off by default, and off is how the original does it; the table
 | Sun shadows | `[Render] SunShadows` | The shadows of soldiers and vehicles come from a shadow map on the graphics card |
 | Detailed shadows | `[Render] DetailedShadows` | Those shadows have the shape of the real models, not of simplified ones |
 | Seated soldiers' shadows | `[Graphics] SeatedShadows` | Soldiers in open vehicles keep their shadow |
-| Ambient occlusion | `[Render] AmbientOcclusion`, `AmbientOcclusionStrength`, `AmbientOcclusionRadius` | Soft darkening where surfaces meet |
+| Ambient occlusion | `[Render] AmbientOcclusion`, `AmbientOcclusionStrength`, `AmbientOcclusionRadius`, `AmbientOcclusionFast` | Soft darkening where surfaces meet; `AmbientOcclusionFast` makes it at half the size, for a slower GPU |
 | Smooth lightmaps | `[Render] BicubicLightmaps` | The levels' baked shadows have soft edges instead of steps |
 
 ### Water

@@ -44,7 +44,7 @@ constexpr int kNextFrameSlot = 4;
 
 // What a run of commands draws into (each its own pipelines): the frame's targets; a depth texture alone (the sun's
 // shadow map, the scene's depth); the reflection's target, one sample a pixel (LS3DF.ini WaterReflections).
-enum E_pass { PASS_FRAME, PASS_DEPTH, PASS_REFLECTION };
+enum E_pass { PASS_FRAME, PASS_DEPTH, PASS_REFLECTION, PASS_DEPTH_SOLID };   // (the last: of PASS_DEPTH's draws, the solid ones)
 
 // A shader in each format it was built in (sdlgpu_shaders.h; a format left out has no bytes): DXIL for Direct3D 12,
 // SPIR-V for Vulkan, MSL for Metal. SHADER_CODE(kPresentVS): that shader's.
@@ -193,14 +193,31 @@ public:
         };
         vertexShader = shader(SHADER_CODE(kFixedFunctionVS), "VSMain", SDL_GPU_SHADERSTAGE_VERTEX, 0);
         pixelShader = shader(SHADER_CODE(kFixedFunctionPS), "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 3);
+        plainShaders[0] = shader(SHADER_CODE(kFixedFunctionPlainPS0), "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 3);
+        plainShaders[1] = shader(SHADER_CODE(kFixedFunctionPlainPS1), "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 3);
+        plainShaders[2] = shader(SHADER_CODE(kFixedFunctionPlainPS2), "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 3);
+        plainShaders[3] = shader(SHADER_CODE(kFixedFunctionPlainPS3), "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 3);
+        plainShaders[4] = shader(SHADER_CODE(kFixedFunctionPlainPS4), "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 3);
+        plainShaders[5] = shader(SHADER_CODE(kFixedFunctionPlainPS5), "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 3);
+        plainShaders[6] = shader(SHADER_CODE(kFixedFunctionPlainPS6), "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 3);
+        plainShaders[7] = shader(SHADER_CODE(kFixedFunctionPlainPS7), "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 3);
+        plainShaders[8] = shader(SHADER_CODE(kFixedFunctionPlainPS8), "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 3);
+        depthShader = shader(SHADER_CODE(kFixedFunctionDepthPS), "PSDepth", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0);
         presentVS = shader(SHADER_CODE(kPresentVS), "VSMain", SDL_GPU_SHADERSTAGE_VERTEX, 0, 0);
         presentPS = shader(SHADER_CODE(kPresentPS), "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 0);
         if (Enhancements().occlusion) {
             occlusionVS = shader(SHADER_CODE(kOcclusionVS), "VSMain", SDL_GPU_SHADERSTAGE_VERTEX, 0, 0);
-            occlusionPS[0] = shader(SHADER_CODE(kOcclusionPS), "PSOcclusion", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 1);
+            const bool fast = Enhancements().occlusionFast;
+            if (fast) {
+                occlusionPS[0] = shader(SHADER_CODE(kOcclusionFastPS), "PSOcclusionFast", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 1);
+                occlusionPS[2] = shader(SHADER_CODE(kOcclusionApplyFastPS), "PSApplyFast", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 1);
+                occlusionPS[3] = shader(SHADER_CODE(kOcclusionSmallDepthPS), "PSSmallDepth", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 1);
+            } else {
+                occlusionPS[0] = shader(SHADER_CODE(kOcclusionPS), "PSOcclusion", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 1);
+                occlusionPS[2] = shader(SHADER_CODE(kOcclusionApplyPS), "PSApply", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 1);
+            }
             occlusionPS[1] = shader(SHADER_CODE(kOcclusionBlurPS), "PSBlur", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 1);
-            occlusionPS[2] = shader(SHADER_CODE(kOcclusionApplyPS), "PSApply", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 1);
-            if (!occlusionVS || !occlusionPS[0] || !occlusionPS[1] || !occlusionPS[2])
+            if (!occlusionVS || !occlusionPS[0] || !occlusionPS[1] || !occlusionPS[2] || (fast && !occlusionPS[3]))
                 EnhancementLog("LS3DF.ini AmbientOcclusion: the shaders do not load (%s), drawing without", api.SDL_GetError());
         }
         if (SceneScaleWanted()) {
@@ -217,7 +234,7 @@ public:
             if (!bloomVS || !bloomPS[0] || !bloomPS[1])
                 EnhancementLog("LS3DF.ini Bloom: the shaders do not load (%s), drawing without", api.SDL_GetError());
         }
-        if (!vertexShader || !pixelShader || !presentVS || !presentPS) {
+        if (!vertexShader || !pixelShader || !depthShader || !presentVS || !presentPS) {
             EnhancementLog("LS3DF.ini SDLGPU: the shaders do not load (%s)", api.SDL_GetError());
             ReleaseDevice();
             return false;
@@ -312,7 +329,14 @@ public:
         for (auto &s : samplers)
             api.SDL_ReleaseGPUSampler(gpu, s.second);
         samplers.clear();
-        for (auto *cache : {&depthPipelines, &reflectionPipelines}) {
+        for (auto &kind : plainPipelines)
+            for (auto &cache : kind) {
+                for (auto &p : cache)
+                    if (p.second)
+                        api.SDL_ReleaseGPUGraphicsPipeline(gpu, p.second);
+                cache.clear();
+            }
+        for (auto *cache : {&depthPipelines, &solidDepthPipelines, &reflectionPipelines}) {
             for (auto &p : *cache)
                 if (p.second)
                     api.SDL_ReleaseGPUGraphicsPipeline(gpu, p.second);
@@ -355,11 +379,16 @@ public:
         if (whiteTexture)
             api.SDL_ReleaseGPUTexture(gpu, whiteTexture);
         whiteTexture = nullptr;
-        for (SDL_GPUShader *s : {vertexShader, pixelShader, presentVS, presentPS, occlusionVS, occlusionPS[0], occlusionPS[1], occlusionPS[2],
+        for (SDL_GPUShader *s : {vertexShader, pixelShader, depthShader, presentVS, presentPS, occlusionVS, occlusionPS[0], occlusionPS[1], occlusionPS[2], occlusionPS[3],
                                  resampleVS, resamplePS, bloomVS, bloomPS[0], bloomPS[1]})
             if (s)
                 api.SDL_ReleaseGPUShader(gpu, s);
-        vertexShader = pixelShader = presentVS = presentPS = occlusionVS = occlusionPS[0] = occlusionPS[1] = occlusionPS[2] = nullptr;
+        for (SDL_GPUShader *&s : plainShaders) {
+            if (s)
+                api.SDL_ReleaseGPUShader(gpu, s);
+            s = nullptr;
+        }
+        vertexShader = pixelShader = depthShader = presentVS = presentPS = occlusionVS = occlusionPS[0] = occlusionPS[1] = occlusionPS[2] = occlusionPS[3] = nullptr;
         resampleVS = resamplePS = bloomVS = bloomPS[0] = bloomPS[1] = nullptr;
         if (window)
             api.SDL_ReleaseWindowFromGPUDevice(gpu, window);
@@ -427,6 +456,12 @@ public:
                 if (m.second)
                     api.SDL_ReleaseGPUGraphicsPipeline(gpu, m.second);
             pipelines.clear();
+            for (auto &cache : plainPipelines[PASS_FRAME]) {
+                for (auto &m : cache)
+                    if (m.second)
+                        api.SDL_ReleaseGPUGraphicsPipeline(gpu, m.second);
+                cache.clear();
+            }
         }
         samples = settled;
         sceneWidth = present.BackBufferWidth;
@@ -436,13 +471,22 @@ public:
         MakeOcclusionTargets();
         MakeReflectionTargets();
         cleared = false;
-        // (What this GPU cannot do falls back to vsync, always there.)
+        // (Where this GPU has no such mode, the other one that does not wait: Intel's Vulkan on Windows has no mailbox, and
+        // vsync there held the game at the display's rate. Vsync, always there, only without either.)
         const E_presentMode asked = ChoosePresentMode(p);
         SDL_GPUPresentMode mode = SDL_GPU_PRESENTMODE_VSYNC;
-        if (asked == PRESENT_IMMEDIATE && api.SDL_WindowSupportsGPUPresentMode(gpu, window, SDL_GPU_PRESENTMODE_IMMEDIATE))
-            mode = SDL_GPU_PRESENTMODE_IMMEDIATE;
-        else if (asked == PRESENT_MAILBOX && api.SDL_WindowSupportsGPUPresentMode(gpu, window, SDL_GPU_PRESENTMODE_MAILBOX))
-            mode = SDL_GPU_PRESENTMODE_MAILBOX;
+        if (asked != PRESENT_VSYNC) {
+            const bool mailbox = asked == PRESENT_MAILBOX;
+            const SDL_GPUPresentMode first = mailbox ? SDL_GPU_PRESENTMODE_MAILBOX : SDL_GPU_PRESENTMODE_IMMEDIATE,
+                                     second = mailbox ? SDL_GPU_PRESENTMODE_IMMEDIATE : SDL_GPU_PRESENTMODE_MAILBOX;
+            if (api.SDL_WindowSupportsGPUPresentMode(gpu, window, first))
+                mode = first;
+            else if (api.SDL_WindowSupportsGPUPresentMode(gpu, window, second))
+                mode = second;
+            if (mode != first)
+                EnhancementLog("LS3DF.ini PresentMode: no %s with this GPU and API, %s instead", mailbox ? "mailbox" : "immediate",
+                               mode == SDL_GPU_PRESENTMODE_VSYNC ? "vsync" : mailbox ? "immediate" : "mailbox");
+        }
         api.SDL_SetGPUSwapchainParameters(gpu, window, SDL_GPU_SWAPCHAINCOMPOSITION_SDR, mode);
         Trace("present mode: %s", mode == SDL_GPU_PRESENTMODE_VSYNC ? "vsync" : mode == SDL_GPU_PRESENTMODE_MAILBOX ? "mailbox" : "immediate");
         // (Port enhancement, LS3DF.ini LowLatency) One frame in flight instead of SDL's two: a frame is not started
@@ -610,8 +654,8 @@ public:
         const float sx = scaledRun ? static_cast<float>(sceneWidth) / present.BackBufferWidth : 1.0f;
         const float sy = scaledRun ? static_cast<float>(sceneHeight) / present.BackBufferHeight : 1.0f;
         // The scene's depth alone, for the ambient occlusion and the soft particles.
-        const bool sceneDepthPass = frame.occlusion.active && occlusionDepth && sceneSized;
         const bool occlusion = frame.occlusion.active && OcclusionReady() && sceneSized;
+        const bool sceneDepthPass = frame.occlusion.active && occlusionDepth && sceneSized && (occlusion || frame.occlusion.depthRead);
         const uint32_t split = occlusion ? frame.occlusion.split : static_cast<uint32_t>(frame.commands.size());
         SDL_GPUTexture *const depthTexture = sceneDepthPass ? occlusionDepth : nullptr;
         if (sceneDepthPass) {
@@ -763,19 +807,25 @@ public:
         const bool depthOnly = target == PASS_DEPTH;
         SDL_GPUGraphicsPipeline *boundPipeline = nullptr;
         S_pipelineKey boundKey = {};
+        E_pass boundKind = target;
+        int boundPlain = -1;
         uint32_t boundVertexUniforms = ~0u, boundPixelUniforms = ~0u;
         SDL_GPUTextureSamplerBinding boundSamplers[kSamplerSlots] = {};
         for (uint32_t index = first; index < last; ++index) {
             const S_command &c = commands[index];
             if (depthOnly && !(c.key.depthTest && c.key.depthWrite))
                 continue;
-            if (!boundPipeline || !(c.key == boundKey)) {
-                SDL_GPUGraphicsPipeline *pipeline = Pipeline(c.key, *c.layout, target);
+            const E_pass kind = depthOnly && c.solid ? PASS_DEPTH_SOLID : target;
+            const int plain = kind == PASS_DEPTH_SOLID ? kPlainPixels : PlainPixels(frame.pixelBlocks[c.pixelUniforms], depthOnly);
+            if (!boundPipeline || kind != boundKind || plain != boundPlain || !(c.key == boundKey)) {
+                SDL_GPUGraphicsPipeline *pipeline = Pipeline(c.key, *c.layout, kind, plain);
                 if (!pipeline)
                     continue;
                 api.SDL_BindGPUGraphicsPipeline(pass, pipeline);
                 boundPipeline = pipeline;
                 boundKey = c.key;
+                boundKind = kind;
+                boundPlain = plain;
             }
             const S_viewport v = scaled ? ScaledViewport(c.viewport, sx, sy) : c.viewport;
             const S_scissor r = scaled ? ScaledScissor(c.scissor, sx, sy) : c.scissor;
@@ -977,7 +1027,8 @@ private:
     // The scene's depth texture (ambient occlusion or soft particles), and the occlusion's targets and pipelines.
     void MakeOcclusionTargets()
     {
-        const bool ao = occlusionVS && occlusionPS[0] && occlusionPS[1] && occlusionPS[2];
+        const bool fast = Enhancements().occlusionFast;
+        const bool ao = occlusionVS && occlusionPS[0] && occlusionPS[1] && occlusionPS[2] && (occlusionPS[3] || !fast);
         if (!(ao || Enhancements().softParticles || Enhancements().waterShoreline) || !present.EnableAutoDepthStencil)
             return;
         const auto fail = [&](const char *what) {
@@ -1001,11 +1052,18 @@ private:
             return;
         info.format = SDL_GPU_TEXTUREFORMAT_R8_UNORM;
         info.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
+        if (fast) {
+            info.width = (sceneWidth + 1) / 2;
+            info.height = (sceneHeight + 1) / 2;
+        }
         for (SDL_GPUTexture **t : {&occlusionRaw, &occlusionBlurred[0], &occlusionBlurred[1]}) {
             *t = api.SDL_CreateGPUTexture(gpu, &info);
             if (!*t)
                 return fail("its target");
         }
+        info.format = SDL_GPU_TEXTUREFORMAT_R32_FLOAT;
+        if (fast && !(occlusionSmallDepth = api.SDL_CreateGPUTexture(gpu, &info)))
+            return fail("its small depth");
         const auto pipeline = [&](SDL_GPUShader *ps, SDL_GPUTextureFormat format, SDL_GPUSampleCount count, bool multiply) {
             SDL_GPUColorTargetDescription target = {};
             target.format = format;
@@ -1031,6 +1089,8 @@ private:
             }
             return api.SDL_CreateGPUGraphicsPipeline(gpu, &p);
         };
+        if (fast)
+            occlusionShrink = pipeline(occlusionPS[3], SDL_GPU_TEXTUREFORMAT_R32_FLOAT, SDL_GPU_SAMPLECOUNT_1, false);
         occlusionMake = pipeline(occlusionPS[0], SDL_GPU_TEXTUREFORMAT_R8_UNORM, SDL_GPU_SAMPLECOUNT_1, false);
         occlusionBlur = pipeline(occlusionPS[1], SDL_GPU_TEXTUREFORMAT_R8_UNORM, SDL_GPU_SAMPLECOUNT_1, false);
         occlusionApply = pipeline(occlusionPS[2], SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM,
@@ -1039,18 +1099,18 @@ private:
                                   : samples == 2 ? SDL_GPU_SAMPLECOUNT_2
                                                  : SDL_GPU_SAMPLECOUNT_1,
                                   true);
-        if (!occlusionMake || !occlusionBlur || !occlusionApply)
+        if (!occlusionMake || !occlusionBlur || !occlusionApply || (fast && !occlusionShrink))
             fail("a pipeline");
     }
     void ReleaseOcclusionTargets()
     {
         sceneDepth = false;
-        for (SDL_GPUGraphicsPipeline **p : {&occlusionMake, &occlusionBlur, &occlusionApply}) {
+        for (SDL_GPUGraphicsPipeline **p : {&occlusionMake, &occlusionBlur, &occlusionApply, &occlusionShrink}) {
             if (*p)
                 api.SDL_ReleaseGPUGraphicsPipeline(gpu, *p);
             *p = nullptr;
         }
-        for (SDL_GPUTexture **t : {&occlusionDepth, &occlusionRaw, &occlusionBlurred[0], &occlusionBlurred[1]}) {
+        for (SDL_GPUTexture **t : {&occlusionDepth, &occlusionRaw, &occlusionBlurred[0], &occlusionBlurred[1], &occlusionSmallDepth}) {
             if (*t)
                 api.SDL_ReleaseGPUTexture(gpu, *t);
             *t = nullptr;
@@ -1251,11 +1311,16 @@ private:
     }
 
     // Slot 0 the plain depth, slot 1 `occlusion`. (All the slots: kSamplerSlots.)
-    void BindOcclusionSamplers(SDL_GPURenderPass *pass, SDL_GPUTexture *occlusion)
+    // (AmbientOcclusionFast: `small`, the small depth is bound too, at slot 2; `blur`, in place of the scene's.)
+    void BindOcclusionSamplers(SDL_GPURenderPass *pass, SDL_GPUTexture *occlusion, bool small = Enhancements().occlusionFast, bool blur = false)
     {
         SDL_GPUTextureSamplerBinding bindings[kSamplerSlots];
         for (int s = 0; s < kSamplerSlots; ++s)
-            bindings[s] = {s == 0 ? occlusionDepth : occlusion ? occlusion : occlusionDepth, nearestSampler};
+            bindings[s] = {s == 0            ? (small && blur ? occlusionSmallDepth : occlusionDepth)
+                           : s == 2 && small ? occlusionSmallDepth
+                           : occlusion       ? occlusion
+                                             : occlusionDepth,
+                           nearestSampler};
         api.SDL_BindGPUFragmentSamplers(pass, 0, bindings, kSamplerSlots);
     }
     void RunOcclusionPasses(const S_occlusion &o)
@@ -1269,10 +1334,12 @@ private:
             api.SDL_BindGPUGraphicsPipeline(pass, pipeline);
             const S_occlusionUniforms u = OcclusionUniforms(o, sceneWidth, sceneHeight, stepX, stepY);
             api.SDL_PushGPUFragmentUniformData(cmd, 0, &u, sizeof u);
-            BindOcclusionSamplers(pass, source);
+            BindOcclusionSamplers(pass, source, Enhancements().occlusionFast && target != occlusionSmallDepth, pipeline == occlusionBlur);
             api.SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
             api.SDL_EndGPURenderPass(pass);
         };
+        if (Enhancements().occlusionFast)
+            fullPass(occlusionSmallDepth, occlusionShrink, nullptr, 0, 0);
         fullPass(occlusionRaw, occlusionMake, nullptr, 0, 0);
         fullPass(occlusionBlurred[0], occlusionBlur, occlusionRaw, 1, 0);
         fullPass(occlusionBlurred[1], occlusionBlur, occlusionBlurred[0], 0, 1);
@@ -1354,10 +1421,15 @@ private:
         return made;
     }
 
-    SDL_GPUGraphicsPipeline *Pipeline(const S_pipelineKey &key, const S_layout &layout, E_pass kind)
+    SDL_GPUGraphicsPipeline *Pipeline(const S_pipelineKey &key, const S_layout &layout, E_pass kind, int plain)
     {
-        std::map<S_pipelineKey, SDL_GPUGraphicsPipeline *> &cache =
-            kind == PASS_DEPTH ? depthPipelines : kind == PASS_REFLECTION ? reflectionPipelines : pipelines;
+        // (`plain`: PlainPixels' for the draw; one that did not load is the whole shader's.)
+        const bool isPlain = plain < kPlainPixels && plainShaders[plain] && kind != PASS_DEPTH_SOLID;
+        std::map<S_pipelineKey, SDL_GPUGraphicsPipeline *> &cache = isPlain                    ? plainPipelines[kind][plain]
+                                                                    : kind == PASS_DEPTH       ? depthPipelines
+                                                                    : kind == PASS_DEPTH_SOLID ? solidDepthPipelines
+                                                                    : kind == PASS_REFLECTION  ? reflectionPipelines
+                                                                                               : pipelines;
         auto p = cache.find(key);
         if (p != cache.end())
             return p->second;
@@ -1391,7 +1463,7 @@ private:
         target.blend_state.color_write_mask = key.writeMask;
         SDL_GPUGraphicsPipelineCreateInfo info = {};
         info.vertex_shader = vertexShader;
-        info.fragment_shader = pixelShader;
+        info.fragment_shader = kind == PASS_DEPTH_SOLID ? depthShader : isPlain ? plainShaders[plain] : pixelShader;
         info.vertex_input_state.vertex_buffer_descriptions = buffers;
         info.vertex_input_state.num_vertex_buffers = 2;
         info.vertex_input_state.vertex_attributes = attributes;
@@ -1423,7 +1495,7 @@ private:
         info.target_info.num_color_targets = 1;
         info.target_info.has_depth_stencil_target = depth != nullptr;
         info.target_info.depth_stencil_format = depthFormat;
-        if (kind == PASS_DEPTH) {
+        if (kind == PASS_DEPTH || kind == PASS_DEPTH_SOLID) {
             info.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_1;
             info.multisample_state.enable_alpha_to_coverage = false;
             info.target_info.color_target_descriptions = nullptr;
@@ -1607,12 +1679,12 @@ private:
     SDL_GPUTexture *multisampled = nullptr;     // what is drawn into with multisampling, resolved into backBuffer
     SDL_GPUTexture *rampTexture = nullptr;
     SDL_GPUSampler *presentSampler = nullptr, *nearestSampler = nullptr;
-    SDL_GPUShader *occlusionVS = nullptr, *occlusionPS[3] = {};
-    SDL_GPUTexture *occlusionDepth = nullptr, *occlusionRaw = nullptr, *occlusionBlurred[2] = {};
+    SDL_GPUShader *occlusionVS = nullptr, *occlusionPS[4] = {};
+    SDL_GPUTexture *occlusionDepth = nullptr, *occlusionRaw = nullptr, *occlusionBlurred[2] = {}, *occlusionSmallDepth = nullptr;
     SDL_GPUTexture *sunMapTexture = nullptr;        // the sun's shadow map (LS3DF.ini SunShadows)
     SDL_GPUTexture *sunMapBound = nullptr;          // it, when this frame's casters are in it
-    SDL_GPUGraphicsPipeline *occlusionMake = nullptr, *occlusionBlur = nullptr, *occlusionApply = nullptr;
-    std::map<S_pipelineKey, SDL_GPUGraphicsPipeline *> depthPipelines;
+    SDL_GPUGraphicsPipeline *occlusionMake = nullptr, *occlusionBlur = nullptr, *occlusionApply = nullptr, *occlusionShrink = nullptr;
+    std::map<S_pipelineKey, SDL_GPUGraphicsPipeline *> depthPipelines, solidDepthPipelines;
     // LS3DF.ini WaterReflections: the reflection's target, its pipelines, and it when this frame's is drawn.
     SDL_GPUTexture *reflectionColor = nullptr, *reflectionDepth = nullptr, *reflectionBound = nullptr;
     std::map<S_pipelineKey, SDL_GPUGraphicsPipeline *> reflectionPipelines;
@@ -1632,7 +1704,9 @@ private:
     bool rampLoaded = false;
     SDL_GPUTextureFormat depthFormat = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
     bool cleared = false;
-    SDL_GPUShader *vertexShader = nullptr, *pixelShader = nullptr;
+    SDL_GPUShader *vertexShader = nullptr, *pixelShader = nullptr, *depthShader = nullptr;
+    SDL_GPUShader *plainShaders[kPlainPixels] = {};             // PlainPixels'
+    std::map<S_pipelineKey, SDL_GPUGraphicsPipeline *> plainPipelines[4][kPlainPixels];     // their pipelines, by E_pass
     SDL_GPUBuffer *vertexBuffer = nullptr, *indexBuffer = nullptr, *defaultsBuffer = nullptr;
     Uint32 vertexCapacity = 0, indexCapacity = 0;
     SDL_GPUTransferBuffer *frameTransfer = nullptr, *staging = nullptr;

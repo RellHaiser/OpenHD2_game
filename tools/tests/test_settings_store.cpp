@@ -228,65 +228,63 @@ void SetEnvironment(const char *name, const char *value)
 #endif
 }
 
-void TestTakeIn(const std::string &dir)
+// The old files that held the port's settings are neither taken in nor read; settings.ini is only marked.
+void TestPortSettings(const std::string &dir)
 {
     SetEnvironment("HD2_SETTINGS", nullptr);
-    const std::string path = dir + "take.ini";
+    const std::string path = dir + "port.ini";
     std::remove(path.c_str());
-    WriteFile(dir + "HD2_Improved.ini", "; the player's notes\r\n[Graphics]\r\nHorPlus=1\r\nFieldOfView = 100\r\n[Mouse]\r\nFullTurns=1\r\n");
-    WriteFile(dir + "LS3DF.ini", "[Graphics]\nAnisotropicFiltering=16\n[Render]\nMSAA=4\nSDLGPU=1\n");
+    WriteFile(dir + "HD2_Improved.ini", "[Graphics]\nHorPlus=1\n");
+    WriteFile(dir + "LS3DF.ini", "[Render]\nSDLGPUDebug=1\nMSAA=4\n[Diagnostics]\nEvents=1\n");
+    {
+        settings::C_Store store(path);
+        const std::string done = settings::MarkPortSettings(store);
+        Check(done.find("holds the port's settings from now on") != std::string::npos, "Port settings: a new file, marked", done);
+        CheckEqual(ReadFile(path), "[Settings]\nVersion=1\n", "Port settings: nothing of the old files in it");
+        CheckEqual(settings::MarkPortSettings(store), "", "Port settings: marked once");
+    }
     WriteFile(path, std::string("[") + kGame + "]\nlanguage=czech\n[Render]\nMSAA=8\n");
     {
         settings::C_Store store(path);
-        const std::string done = settings::TakeInLegacyFiles(store, dir);
-        Check(done.find("took in HD2_Improved.ini, LS3DF.ini") != std::string::npos, "TakeIn: the report", done);
-        CheckEqual(Value(store, "Graphics", "HorPlus"), "1", "TakeIn: a value of HD2_Improved.ini");
-        CheckEqual(Value(store, "Graphics", "FieldOfView"), "100", "TakeIn: a spaced value, trimmed");
-        CheckEqual(Value(store, "graphics", "AnisotropicFiltering"), "16", "TakeIn: LS3DF.ini's [Graphics] joins the same section");
-        CheckEqual(Value(store, "Render", "MSAA"), "8", "TakeIn: a value settings.ini has already wins");
-        CheckEqual(Value(store, "Render", "SDLGPU"), "1", "TakeIn: a new value in a section settings.ini has");
-        CheckEqual(Value(store, kGame, "language"), "czech", "TakeIn: the registry's section kept");
-        CheckEqual(Value(store, "Settings", "Version"), "1", "TakeIn: marked");
-        WriteFile(dir + "LS3DF.ini", "[Render]\nMSAA=2\nOpenGL=1\n");
-        CheckEqual(settings::TakeInLegacyFiles(store, dir), "", "TakeIn: once only");
-        CheckEqual(Value(store, "Render", "OpenGL"), "<missing>", "TakeIn: the legacy file is not read again");
+        settings::MarkPortSettings(store);
+        CheckEqual(Value(store, "Settings", "Version"), "1", "Port settings: an older file, marked");
+        CheckEqual(Value(store, "Render", "MSAA"), "8", "Port settings: its own values kept");
+        CheckEqual(Value(store, kGame, "language"), "czech", "Port settings: the registry's section kept");
+        CheckEqual(Value(store, "Render", "SDLGPUDebug"), "<missing>", "Port settings: nothing added to it");
+        CheckEqual(Value(store, "Diagnostics", "Events"), "<missing>", "Port settings: no section added to it");
     }
     {
         std::remove(path.c_str());
         SetEnvironment("HD2_SETTINGS", "NONE");
         settings::C_Store store(path);
-        CheckEqual(settings::TakeInLegacyFiles(store, dir), "", "TakeIn: HD2_SETTINGS=none takes nothing in");
-        Check(ReadFile(path).empty(), "TakeIn: HD2_SETTINGS=none writes no file");
+        CheckEqual(settings::MarkPortSettings(store), "", "Port settings: HD2_SETTINGS=none marks nothing");
+        Check(ReadFile(path).empty(), "Port settings: HD2_SETTINGS=none writes no file");
         SetEnvironment("HD2_SETTINGS", nullptr);
     }
-    {
-        std::remove((dir + "HD2_Improved.ini").c_str());
-        std::remove((dir + "LS3DF.ini").c_str());
-        settings::C_Store store(path);
-        const std::string done = settings::TakeInLegacyFiles(store, dir);
-        Check(done.find("holds the port's settings from now on") != std::string::npos, "TakeIn: no legacy files, marked", done);
-    }
-    std::remove(path.c_str());
+    std::remove((dir + "HD2_Improved.ini").c_str());
+    std::remove((dir + "LS3DF.ini").c_str());
 
     // The engine's and the game's lookup (ls3d::platform::SettingsPath), next to this executable (writable: its folder).
     char found[1024];
     const std::string beside = user_data::Path(settings::kFileName);
     const auto lookup = [&] {
-        return ls3d::platform::SettingsPath(reinterpret_cast<const void *>(&TestTakeIn), "LS3DF.ini", found, sizeof found)
+        return ls3d::platform::SettingsPath(reinterpret_cast<const void *>(&TestPortSettings), "LS3DF.ini", found, sizeof found)
                    ? std::string(found)
                    : std::string("<none>");
     };
     const std::string legacy = user_data::GameDirectory() + "LS3DF.ini";
-    if (!ls3d::platform::ModuleFilePath(reinterpret_cast<const void *>(&TestTakeIn), "", found, sizeof found)) {
+    if (!ls3d::platform::ModuleFilePath(reinterpret_cast<const void *>(&TestPortSettings), "", found, sizeof found)) {
         // (A LS3D_FORCE_POSIX build on Windows: no module path, as GameDirectory's check says.)
         CheckEqual(lookup(), "<none>", "SettingsPath: no module path: no file");
         std::printf("SettingsPath: no module path in this build: its lookups not checked\n");
         return;
     }
     std::remove(beside.c_str());
-    CheckEqual(lookup(), legacy, "SettingsPath: no settings.ini: the legacy file");
+    // (Only the 32-bit Windows build has the old files.)
+    const std::string unmarked = LS3D_PORTABLE ? beside : legacy;
+    CheckEqual(lookup(), unmarked, "SettingsPath: no settings.ini");
     WriteFile(beside, std::string("[") + kGame + "]\nlanguage=english\n");
-    CheckEqual(lookup(), legacy, "SettingsPath: settings.ini without [Settings] Version: the legacy file");
+    CheckEqual(lookup(), unmarked, "SettingsPath: settings.ini without [Settings] Version");
     WriteFile(beside, "[Settings]\nVersion=1\n[Render]\nMSAA=4\n");
     CheckEqual(lookup(), beside, "SettingsPath: a marked settings.ini");
     Check(ls3d::platform::IniInt("Render", "MSAA", 0, found) == 4, "SettingsPath: the engine's reader reads it");
@@ -539,7 +537,7 @@ void TestKeyTable()
         }
     }
     Check(setupKeys == 18, "Keys: 18 set-up keys");
-    Check(std::size(kKeys) == 109, "Keys: 109 rows", std::to_string(std::size(kKeys)));
+    Check(std::size(kKeys) == 110, "Keys: 110 rows", std::to_string(std::size(kKeys)));
     // The defaults that are not the original's.
     const struct { const char *section, *name; long value; } defaults[] = {
         {"Fixes", "Simulation", 1},       {"Game", "KnifeTakedown", 1},          {"Graphics", "HorPlus", 1},
@@ -695,7 +693,7 @@ int main(int argc, char **argv)
 
     TestText();
     TestMerge(dir);
-    TestTakeIn(dir);
+    TestPortSettings(dir);
     TestStore(dir);
     TestUserData();
 #if !LS3D_POSIX
