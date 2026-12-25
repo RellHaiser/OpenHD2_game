@@ -355,6 +355,7 @@ void TestSizes(std::mt19937 &rng)
 
 int main()
 {
+    _putenv_s("HD2_SETTINGS", "none");      // (LS3DF.ini in every build: platform::SettingsPath)
     std::mt19937 rng(7);
     TestIni();
     TestUniform(rng);

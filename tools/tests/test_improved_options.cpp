@@ -2,11 +2,16 @@
 #include <cstdio>
 
 #include "game/improved_options.h"
+#include "ls3d/win_types.h"
 
 namespace {
 
-// (The test's own folder: the options are read from beside the executable. No settings.ini there: from this file.)
+// (The test's own folder: the options are read from beside the executable. The 32-bit Windows build has no settings.ini.)
+#if LS3D_PORTABLE
+constexpr char FILE_NAME[] = "settings.ini";
+#else
 constexpr char FILE_NAME[] = "HD2_Improved.ini";
+#endif
 
 bool Write(const char *text)
 {

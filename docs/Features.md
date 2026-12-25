@@ -19,8 +19,8 @@ Everything OpenHD2 has that the original game has not, and every setting that co
 They are in the game's own Setup menu (Display Setup, Graphics Setup, and the sound, mouse and game pages), in English, German,
 French, Italian, Spanish and Czech. All of them are kept in one file, `settings.ini`, in the game's folder. If that folder cannot be
 written to, the file is in `%APPDATA%\HD2SabreSquadron` on Windows, in `~/.local/share/HD2SabreSquadron` on Linux and in
-`~/Library/Application Support/HD2SabreSquadron` on macOS. There is no registry and no `setup.exe`. Settings from an `LS3DF.ini` and
-an `HD2_Improved.ini` in the game's folder are taken over at the first start.
+`~/Library/Application Support/HD2SabreSquadron` on macOS. There is no registry and no `setup.exe`. An `LS3DF.ini` or
+`HD2_Improved.ini` in the game's folder is not read: set the options in the menu.
 
 Two programs do it differently. The 32-bit Windows build has no settings pages in its menu: it reads `LS3DF.ini` and `HD2_Improved.ini`, and
 the original's set-up from the registry. The dedicated server reads its own `HD2_Improved.ini`, or takes the options from

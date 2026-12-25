@@ -1,18 +1,18 @@
 # LS3DF.ini — optional graphics improvements
 
 The port can do a few things the original engine cannot. They are **off by default** (but for `NearPortalDistance`, below): without
-an `LS3DF.ini` the DLL behaves exactly like the original (the differential tests run this way). To
-turn them on, put an `LS3DF.ini` in the same folder as `LS3DF.dll`:
+its settings file the DLL behaves exactly like the original (the differential tests run this way).
 
-> **One settings file.** With the port's 64-bit (and other portable) `OpenHD2.exe`, the first run takes
-> `LS3DF.ini` and `HD2_Improved.ini` into `settings.ini` in the user data folder (the game's folder when
-> it can write there, else `%APPDATA%\HD2SabreSquadron`, `~/.local/share/HD2SabreSquadron` or
-> `~/Library/Application Support/HD2SabreSquadron`), with the same sections and keys, and marks it
-> (`[Settings] Version=1`). From then on the DLL and the game read `settings.ini` and these two files
-> no more: change the keys there (comments and order are kept when the game writes it). Without a
-> marked `settings.ini` (the original executable, the 32-bit build, a first run) the DLL reads
-> `LS3DF.ini` as below. `HD2_SETTINGS=none` in the environment keeps to `LS3DF.ini` and
-> `HD2_Improved.ini` (tests, scripts that write them); the dedicated server always does.
+> **Which file.** The 64-bit `OpenHD2.exe`, and the game for Linux and macOS, keep all their settings in `settings.ini`: in the game's
+> folder when it can write there, else in `%APPDATA%\HD2SabreSquadron`, `~/.local/share/HD2SabreSquadron` or
+> `~/Library/Application Support/HD2SabreSquadron`. The Setup menu changes it, and so can you (comments and order are kept when the game
+> writes it). The sections and keys are those below. An `LS3DF.ini` or `HD2_Improved.ini` in the game's folder is neither taken over nor
+> read there, since December 2026: options meant for debugging came along unnoticed.
+>
+> The 32-bit Windows build has no such menu: put an `LS3DF.ini` in the same folder as `LS3DF.dll`. (With a 64-bit game's `settings.ini` in
+> that folder, marked `[Settings] Version=1`, it reads that one instead.) The dedicated server reads only `[Diagnostics]`, from its own
+> `LS3DF.ini`. `HD2_SETTINGS=none` in the environment makes every build read `LS3DF.ini` and `HD2_Improved.ini` (tests, scripts that
+> write them).
 
 ```ini
 [Graphics]
