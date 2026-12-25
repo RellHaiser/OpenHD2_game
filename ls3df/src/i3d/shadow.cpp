@@ -954,13 +954,17 @@ void AddDetailedVisual(I3D_visual *v, S_detailed &d, bool &skinned)
     if (skin && !positions)
         return;
     const S_matrix &m = (o->visualFlags & VISF_WORLD_SPACE) ? IdentityMatrix() : o->GetMatrix();
+    d.vertices.resize(base + static_cast<size_t>(n));
+    d.uvs.resize((base + static_cast<size_t>(n)) * 2);
+    S_vector4 *to = d.vertices.data() + base;
+    float *uv = d.uvs.data() + base * 2;
     for (int i = 0; i < n; ++i) {
         // (0x20-byte vertices: position, normal, texture coordinates.)
         const float *src = reinterpret_cast<const float *>(raw + static_cast<size_t>(i) * 0x20);
         const S_vector p = (skin ? S_vector(positions[i].x, positions[i].y, positions[i].z) : S_vector(src[0], src[1], src[2])) * m;
-        d.vertices.push_back({p.x, p.y, p.z, 0.0f});
-        d.uvs.push_back(src[6]);
-        d.uvs.push_back(src[7]);
+        *to++ = {p.x, p.y, p.z, 0.0f};
+        *uv++ = src[6];
+        *uv++ = src[7];
     }
     for (I3D_face_group *g = level->faceGroups; g; g = g->next) {
         if (g->numFaces <= 0)
@@ -979,12 +983,16 @@ void AddDetailedVisual(I3D_visual *v, S_detailed &d, bool &skinned)
         if (!faces)
             continue;
         std::vector<uint16_t> &out = cut ? d.Cut(cut) : d.indices;
+        const size_t before = out.size();
+        out.resize(before + static_cast<size_t>(g->numFaces) * 3);
+        uint16_t *index = out.data() + before;
         for (int f = 0; f < g->numFaces; ++f, faces += 3) {
             if (faces[0] >= n || faces[1] >= n || faces[2] >= n)
                 continue;
             for (int k = 0; k < 3; ++k)
-                out.push_back(static_cast<uint16_t>(base + faces[k]));
+                *index++ = static_cast<uint16_t>(base + faces[k]);
         }
+        out.resize(static_cast<size_t>(index - out.data()));
     }
 }
 

@@ -27,7 +27,7 @@
 //   --msaa N, --alpha-coverage: LS3DF.ini's MSAA and AlphaToCoverage, for SDL_GPU and OpenGL; the pictures
 //   written are then named <capture>.msaa<N>[.a2c].<backend>.png. (A self-test's capture has no samples
 //   in it and is replayed on Direct3D 8 without any, so its edges differ: a low figure there is expected.)
-//   --ao, --ao-strength PERCENT, --ao-radius CM: LS3DF.ini's AmbientOcclusion, for SDL_GPU and OpenGL; the
+//   --ao, --ao-strength PERCENT, --ao-radius CM, --ao-fast: LS3DF.ini's AmbientOcclusion, for SDL_GPU and OpenGL; the
 //   pictures written are then named <capture>...ao.<backend>.png.
 //   --bicubic: LS3DF.ini's BicubicLightmaps, for SDL_GPU and OpenGL; a capture made without the option
 //   (no lightmap marks, no patch borders) has its lit meshes' lightmaps marked by their stages, so the
@@ -77,11 +77,13 @@
 // test-sources: src/platform/*.cpp src/platform/win32/*.cpp src/platform/std/*.cpp src/platform/sdl3/*.cpp
 #include <windows.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -115,6 +117,109 @@ DWORD FloatBits(float f)
     DWORD d;
     std::memcpy(&d, &f, 4);
     return d;
+}
+
+// A vertex buffer rewritten between a frame's draws, on a backend: the draws share a copy of its vertices, but each must
+// have those that were in the buffer when it was drawn. One range, a quad: drawn twice at the left in red; written again
+// and drawn in green beside it; then locked, and written and drawn twice before it is unlocked, in blue and in white. The
+// colour in the middle of each place.
+struct S_rewriteCheck {
+    DWORD colours[4] = {};
+};
+constexpr DWORD kRewriteColours[4] = {0xff0000, 0x00ff00, 0x0000ff, 0xffffff};
+bool RewriteCheck(Device *d, HWND window, S_rewriteCheck *out)
+{
+    if (!d->Open())
+        return false;
+    D3DDISPLAYMODE mode = {};
+    d->GetAdapterDisplayMode(0, &mode);
+    D3DPRESENT_PARAMETERS p = {};
+    p.BackBufferWidth = 256;
+    p.BackBufferHeight = 192;
+    p.BackBufferFormat = mode.Format;
+    p.BackBufferCount = 1;
+    p.SwapEffect = D3DSWAPEFFECT_DISCARD;
+    p.hDeviceWindow = window;
+    p.Windowed = TRUE;
+    p.EnableAutoDepthStencil = TRUE;
+    p.AutoDepthStencilFormat = D3DFMT_D16;
+    if (FAILED(d->CreateDevice(0, D3DDEVTYPE_HAL, window, D3DCREATE_SOFTWARE_VERTEXPROCESSING | D3DCREATE_MULTITHREADED, &p))) {
+        d->Close();
+        return false;
+    }
+    constexpr DWORD kFormat = D3DFVF_XYZRHW | D3DFVF_DIFFUSE;
+    VertexBuffer *vertices = nullptr;
+    IndexBuffer *indices = nullptr;
+    BYTE *data = nullptr;
+    bool ok = SUCCEEDED(d->CreateVertexBuffer(4 * sizeof(S_screenVertex), D3DUSAGE_WRITEONLY, kFormat, D3DPOOL_MANAGED, &vertices)) &&
+              SUCCEEDED(d->CreateIndexBuffer(6 * sizeof(uint16_t), D3DUSAGE_WRITEONLY, D3DFMT_INDEX16, D3DPOOL_MANAGED, &indices)) &&
+              SUCCEEDED(d->Lock(indices, 0, 0, &data, 0));
+    if (ok) {
+        const uint16_t quad[6] = {0, 1, 2, 2, 1, 3};
+        std::memcpy(data, quad, sizeof quad);
+        d->Unlock(indices);
+        const auto write = [&data](int place) {
+            const float x0 = place * 64.0f, x1 = x0 + 64.0f;
+            const DWORD colour = 0xff000000 | kRewriteColours[place];
+            const S_screenVertex quadAt[4] = {
+                {x0, 0, 0.5f, 1, colour}, {x1, 0, 0.5f, 1, colour}, {x0, 192, 0.5f, 1, colour}, {x1, 192, 0.5f, 1, colour}};
+            std::memcpy(data, quadAt, sizeof quadAt);
+        };
+        const auto draw = [d]() { return SUCCEEDED(d->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, 4, 0, 2)); };
+        d->SetVertexShader(kFormat);
+        d->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
+        d->SetRenderState(D3DRS_ZENABLE, FALSE);
+        d->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
+        d->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_DIFFUSE);
+        d->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
+        d->Clear(0, nullptr, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER, 0xff000000, 1.0f, 0);
+        d->BeginScene();
+        d->SetStreamSource(0, vertices, sizeof(S_screenVertex));
+        d->SetIndices(indices, 0);
+        for (int place = 0; place < 2 && ok; ++place) {
+            ok = SUCCEEDED(d->Lock(vertices, 0, 0, &data, 0));
+            if (!ok)
+                break;
+            write(place);
+            d->Unlock(vertices);
+            ok = draw() && draw();
+        }
+        if (ok && (ok = SUCCEEDED(d->Lock(vertices, 0, 0, &data, 0)))) {
+            for (int place = 2; place < 4; ++place) {
+                write(place);
+                ok = draw() && ok;
+            }
+            d->Unlock(vertices);
+        }
+        d->EndScene();
+    }
+    Surface *target = nullptr, *image = nullptr;
+    D3DSURFACE_DESC desc = {};
+    D3DLOCKED_RECT locked = {};
+    ok = ok && SUCCEEDED(d->GetRenderTarget(&target)) && target && SUCCEEDED(d->GetDesc(target, &desc)) &&
+         (desc.Format == D3DFMT_X8R8G8B8 || desc.Format == D3DFMT_A8R8G8B8) &&
+         SUCCEEDED(d->CreateImageSurface(desc.Width, desc.Height, desc.Format, &image)) && image &&
+         SUCCEEDED(d->CopyRects(target, nullptr, 0, image, nullptr)) && SUCCEEDED(d->LockRect(image, &locked, nullptr, D3DLOCK_READONLY));
+    if (ok) {
+        for (int place = 0; place < 4; ++place) {
+            const uint8_t *q = static_cast<const uint8_t *>(locked.pBits) + 96 * locked.Pitch + (place * 64 + 32) * 4;
+            out->colours[place] = static_cast<DWORD>(q[2]) << 16 | static_cast<DWORD>(q[1]) << 8 | q[0];
+        }
+        d->UnlockRect(image);
+    }
+    if (image)
+        d->Release(image);
+    if (target)
+        d->Release(target);
+    d->SetStreamSource(0, nullptr, 0);
+    d->SetIndices(nullptr, 0);
+    if (vertices)
+        d->Release(vertices);
+    if (indices)
+        d->Release(indices);
+    d->ReleaseDevice();
+    d->Close();
+    return ok;
 }
 
 // LS3DF.ini SoftParticles on a backend: an opaque floor, and a particle quad standing on it, facing the camera,
@@ -1269,7 +1374,7 @@ int main(int argc, char **argv)
     const char *sdlWindow = nullptr;
     bool noVsync = false, fullscreen = false;             // (the SDL_GPU backend: the least it must reach; 0: report only)
     int msaa = 0;
-    bool alphaCoverage = false, gamma = false, occlusion = false, bicubic = false, soft = false, perPixel = false, sun = false;
+    bool alphaCoverage = false, gamma = false, occlusion = false, occlusionFast = false, bicubic = false, soft = false, perPixel = false, sun = false;
     bool water = false, waterMotion = false, waterGlint = false, waterFrameBlend = false, lodFades = false;
     int renderScale = 0, sharpening = 0;
     bool bloom = false, tone = false;
@@ -1316,6 +1421,8 @@ int main(int argc, char **argv)
             gamma = true;
         else if (!std::strcmp(argv[i], "--ao"))
             occlusion = true;
+        else if (!std::strcmp(argv[i], "--ao-fast"))
+            occlusion = occlusionFast = true;
         else if (!std::strcmp(argv[i], "--bicubic"))
             bicubic = true;
         else if (!std::strcmp(argv[i], "--soft"))
@@ -1407,6 +1514,7 @@ int main(int argc, char **argv)
         e.occlusion = occlusion;
         e.occlusionStrength = occlusionStrength;
         e.occlusionRadius = occlusionRadius;
+        e.occlusionFast = occlusionFast;
         SetEnhancements(e);
     }
     const std::string tag = (msaa ? ".msaa" + std::to_string(msaa) + (alphaCoverage ? ".a2c" : "") : "") + (g_anisotropy ? ".aniso" : "") + (occlusion ? ".ao" : "") + (bicubic ? ".cubic" : "") + (soft ? ".soft" : "") + (perPixel ? ".ppl" : "") + (sun ? ".sun" : "") + (water ? ".water" : "") +
@@ -1436,6 +1544,15 @@ int main(int argc, char **argv)
             std::printf("self-test: drawn live on OpenGL\n");
         } else {
             g_pGfx = FrameRecorder(direct);
+        }
+        if (live == "sdlgpu" || live == "opengl") {
+            S_rewriteCheck c;
+            const bool drawn = RewriteCheck(g_pGfx, window, &c);
+            const bool ok = drawn && std::equal(std::begin(c.colours), std::end(c.colours), std::begin(kRewriteColours));
+            std::printf("self-test: a buffer rewritten between draws: %06lx %06lx %06lx %06lx (want ff0000 00ff00 0000ff ffffff)%s\n",
+                        c.colours[0], c.colours[1], c.colours[2], c.colours[3], ok ? "" : "  FAIL");
+            if (!ok)
+                return 1;
         }
         if (soft && (live == "sdlgpu" || live == "opengl")) {
             S_softCheck c;

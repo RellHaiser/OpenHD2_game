@@ -10,7 +10,8 @@
 //   [Fixes]
 //   Simulation=0      ; without the simulation fixes, the original's behaviour (default 1: with them)
 //
-// Every machine of a multiplayer game must have the same: turn it off to play with original clients or servers.
+// Every machine of a multiplayer game must have the same: the host's counts, and goes to the clients with this build
+// (game/host_options.h).
 //
 // The graphics improvements change only what this machine shows, so any machine can turn them on:
 //
@@ -92,8 +93,8 @@
 
 namespace improved {
 
-// Whether the simulation fixes are on (the option is read once, on first use; in the 1.12-compatible build never in a
-// network game: game/compat_112.h).
+// This machine's simulation fixes (read once, on first use). Whether the game that runs has them:
+// host_options::SimulationFixes.
 bool SimulationFixes();
 // (Port) The options below are read again on their next use (the in-game Options menu calls it after writing them);
 // SimulationFixes keeps the value it was first read with.

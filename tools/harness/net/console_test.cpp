@@ -1,5 +1,6 @@
 // The console commands (part 10e-i: net/net_console_commands.cpp) with the game around them faked: every effect logged.
-// MinGW; build_console.bat; run console_test.exe ("console: N checks, 0 failures").
+// MinGW; build_console.bat, build_console_ds.bat (the dedicated server's); run console_test.exe ("console: N checks, 0
+// failures").
 #if defined(_WIN32)
 #include <winsock2.h>
 #include <windows.h>
@@ -247,8 +248,16 @@ bool CoopKnifeTakedown() { return g_iniOption; }
 bool CarryBodies() { return g_iniOption; }
 bool CoopDisguise() { return g_iniOption; }
 bool Compass() { return g_iniOption; }
+bool SimulationFixes() { return g_iniOption; }
 bool ClimbVehicles() { return g_iniOption; }
 }
+#ifdef HD2_DEDICATED
+namespace rpc {
+bool SetConfigToken(const char *) { return false; }
+bool HasConfigToken() { return false; }
+void Start() {}
+}
+#endif
 C_ItemDef *g_defs[300];
 C_ItemDef *GetItemDef(int typeId) { return typeId < 300 ? g_defs[typeId] : nullptr; }
 void C_game::Print(const char *format, ...)
@@ -346,7 +355,11 @@ void TestTokens()
     // The table: names at 0x204 steps, the id at +0x200, the end -1.
     CHECK(std::strcmp(g_votableCommands[41], "kickplayer") == 0 && *reinterpret_cast<int *>(g_votableCommands[41] + 0x200) == 41);
     CHECK(*reinterpret_cast<int *>(g_votableCommands[14] + 0x200) == 0 && g_votableCommands[14][0] == 0);
-    CHECK(*reinterpret_cast<int *>(g_votableCommands[HD2_COMPAT_112 ? 66 : 71] + 0x200) == -1);
+    int end = HD2_COMPAT_112 ? 66 : 72;                // (without the host's options in the 1.12-compatible build)
+#ifdef HD2_DEDICATED
+    ++end;                                              // (rpctoken)
+#endif
+    CHECK(*reinterpret_cast<int *>(g_votableCommands[end] + 0x200) == -1);
     const char *empty = "\"\"";
     CHECK(ReadConsoleToken(&empty, word, &value, g_votableCommands[0]) == 2 && value == 0);   // (the empty entry: id 0)
 }
@@ -430,7 +443,7 @@ void TestRules()
 // line with one is refused as the original refuses it, and nothing is set or sent.
 void TestHostOptions()
 {
-    for (const char *word : {"knifetakedowns", "carrybodies", "coopdisguise", "compass", "climbvehicles"}) {
+    for (const char *word : {"knifetakedowns", "carrybodies", "coopdisguise", "compass", "simulationfixes", "climbvehicles"}) {
         for (const auto role : {GAME_ROLE_LOCAL, GAME_ROLE_SERVER, GAME_ROLE_CLIENT}) {
             for (const char *value : {"", " 0", " 1"}) {
                 Reset(role);
@@ -446,6 +459,22 @@ void TestHostOptions()
     }
     g_iniOption = false;
 }
+
+// The simulation fixes: single player's by its setting; no network game's, whatever the setting, the command or a host's rules say.
+void TestSimulationFixes()
+{
+    for (const bool own : {false, true}) {
+        Reset(GAME_ROLE_LOCAL);
+        g_iniOption = own;
+        CHECK(!Run("simulationfixes 1") && host_options::SimulationFixes() == own);
+        for (const auto role : {GAME_ROLE_SERVER, GAME_ROLE_CLIENT}) {
+            g_gameRole = role;
+            CHECK(host_options::ReadRule(0x4B00 | host_options::SIMULATION_FIXES) == 1);
+            CHECK(!host_options::SimulationFixes() && !host_options::IsOn(host_options::SIMULATION_FIXES));
+        }
+    }
+    g_iniOption = false;
+}
 #else
 // The host's options.
 void TestHostOptions()
@@ -456,12 +485,14 @@ void TestHostOptions()
     } options[] = {{"knifetakedowns", host_options::KNIFE_TAKEDOWN},
                    {"carrybodies", host_options::CARRY_BODIES},
                    {"coopdisguise", host_options::DISGUISE},
+                   {"simulationfixes", host_options::SIMULATION_FIXES},
                    {"climbvehicles", host_options::CLIMB_VEHICLES},
                    {"compass", host_options::COMPASS}};
     for (const auto &o : options) {
         const std::string word = o.word;
         const std::string off = "print " + word + "  0|", on = "print " + word + "  1|";
         const bool live = o.option == host_options::COMPASS || o.option == host_options::CLIMB_VEHICLES;
+        const bool every = live || o.option == host_options::SIMULATION_FIXES;
         // Before the session: the setting shown, then the console's before it.
         Reset(GAME_ROLE_LOCAL);
         g_mp.gameType = MP_GAME_COOPERATIVE;
@@ -480,18 +511,18 @@ void TestHostOptions()
         CHECK(host_options::IsOn(o.option) == !live);
         g_gameRole = GAME_ROLE_LOCAL;
         CHECK(Run((word + " 1").c_str()));
-        // The other games have the compass and climbing alone, on the server and sent to the clients.
+        // The other games have the compass, the simulation fixes and climbing alone, on the server and sent to the clients.
         g_gameRole = GAME_ROLE_SERVER;
         g_mp.gameType = MP_GAME_DEATHMATCH;
-        CHECK(host_options::IsOn(o.option) == live);
-        CHECK(host_options::WriteRule(1, false) == (live ? 0x4B00 | o.option : 1));
+        CHECK(host_options::IsOn(o.option) == every);
+        CHECK(host_options::WriteRule(1, false) == (every ? 0x4B00 | o.option : 1));
         const int sent = host_options::WriteRule(1, true);
         CHECK(sent == (0x4B00 | o.option));
         // A client has the host's, and changes nothing.
         g_gameRole = GAME_ROLE_CLIENT;
         CHECK(host_options::ReadRule(sent) == 1);
         CHECK(Run((word + " 0").c_str()) && All() == on);
-        CHECK(host_options::IsOn(o.option) == live);
+        CHECK(host_options::IsOn(o.option) == every);
         // (What it would host with stays its own, for the create server screen.)
         CHECK(host_options::GetOwn(o.option));
         host_options::Set(o.option, false);
@@ -510,6 +541,45 @@ void TestHostOptions()
     CHECK(Run("knifetakedowns 1 carrybodies 0 compass 1 maxping 6") && g_netMaxPing == 6);
     CHECK(host_options::Get(host_options::KNIFE_TAKEDOWN) && !host_options::Get(host_options::CARRY_BODIES) &&
           host_options::Get(host_options::COMPASS));
+}
+
+// The simulation fixes: every network game's, and every machine's the host's.
+void TestSimulationFixes()
+{
+    using host_options::SimulationFixes;
+    for (const int gameType : {MP_GAME_COOPERATIVE, MP_GAME_DEATHMATCH}) {
+        const bool cooperative = gameType == MP_GAME_COOPERATIVE;
+        for (const bool on : {false, true}) {
+            const char *set = on ? "simulationfixes 1" : "simulationfixes 0";
+            // The console's before the setting; single player keeps to the setting.
+            Reset(GAME_ROLE_LOCAL);
+            g_mp.gameType = gameType;
+            g_iniOption = !on;
+            CHECK(Run(set));
+            CHECK(SimulationFixes() == !on);
+            g_gameRole = GAME_ROLE_SERVER;
+            CHECK(SimulationFixes() == on);
+            // Not once hosted.
+            CHECK(Run(on ? "simulationfixes 0" : "simulationfixes 1") && SimulationFixes() == on);
+            g_iniOption = false;
+            const int sent = host_options::WriteRule(1, cooperative);
+            CHECK(((sent & 0x4B10) == 0x4B10) == on);
+            // A client: the host's, whatever its own is.
+            g_gameRole = GAME_ROLE_CLIENT;
+            for (const bool own : {false, true}) {
+                g_iniOption = own;
+                CHECK(host_options::ReadRule(sent) == 1);
+                CHECK(SimulationFixes() == on && host_options::IsOn(host_options::SIMULATION_FIXES) == on);
+                // An original host has none.
+                CHECK(host_options::ReadRule(1) == 1 && !SimulationFixes());
+                // Back in single player: its own.
+                g_gameRole = GAME_ROLE_LOCAL;
+                CHECK(SimulationFixes() == own);
+                g_gameRole = GAME_ROLE_CLIENT;
+            }
+        }
+    }
+    g_iniOption = false;
 }
 #endif
 
@@ -592,10 +662,18 @@ void TestHelp()
     CHECK(g_log[2] == "print respawntime allowrespawn friendlyfire autoteambalance ");
     CHECK(g_log[16] == "print gsm adpcm pcm none ");
 #if HD2_COMPAT_112
+#ifdef HD2_DEDICATED
+    CHECK(g_log.back() == "print dumpentity rpctoken ");
+#else
     CHECK(g_log.back() == "print dumpentity ");
+#endif
 #else
     CHECK(g_log[17] == "print dumpentity compass knifetakedowns carrybodies ");
-    CHECK(g_log.back() == "print coopdisguise climbvehicles ");
+#ifdef HD2_DEDICATED
+    CHECK(g_log.back() == "print coopdisguise simulationfixes climbvehicles rpctoken ");
+#else
+    CHECK(g_log.back() == "print coopdisguise simulationfixes climbvehicles ");
+#endif
 #endif
 }
 
@@ -1037,6 +1115,7 @@ int main()
     TestProcessor();
     TestRules();
     TestHostOptions();
+    TestSimulationFixes();
     TestMaps();
     TestStyleDomain();
     TestHelp();

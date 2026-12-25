@@ -470,6 +470,14 @@ void Reset()
     g_gameRole = GAME_ROLE_SERVER;
 }
 
+bool AllDeleted(const S_Connection &c)
+{
+    for (const S_Mapping &m : c.mappings)
+        if (!m.deleted)
+            return false;
+    return !c.mappings.empty();
+}
+
 void TestOpen()
 {
     // Opened: told (not on a client), port .. port + 3 mapped on the firewalled connections (not a shared access
@@ -495,14 +503,15 @@ void TestOpen()
     g_log.clear();
     Net().ConfigureFirewall(11001, true);
     CHECK(g_log.empty());
-    // Closed: the first firewalled connection's UDP mappings of port .. port + 3 deleted (4 times).
+    // Closed: the UDP mappings of port .. port + 3 deleted on every connection they were made on, no other mapping. (Fix
+    // S8, docs/HD2_1.12_Improved_Fixes.md: the original closed the first firewalled connection only.)
     g_connections[0].mappings.push_back({"other", 6, 11001, 11001, "*", 1});
     g_connections[0].mappings.push_back({"other2", 17, 11009, 11009, "*", 1});
     Net().ConfigureFirewall(0, false);
-    CHECK(CountLogged("delete HD2 port") == 4 && Logged("enum mappings 0") && g_live == 0);
+    CHECK(CountLogged("delete HD2 port") == 8 && Logged("enum mappings 0") && g_live == 0);
     CHECK(!g_connections[0].mappings[4].deleted && !g_connections[0].mappings[5].deleted &&
           g_connections[0].mappings[0].deleted && g_connections[0].mappings[3].deleted);
-    CHECK(g_connections[2].mappings[0].deleted == false);
+    CHECK(AllDeleted(g_connections[2]));
     // Closed already: nothing.
     g_log.clear();
     Net().ConfigureFirewall(0, false);
@@ -516,10 +525,10 @@ void TestOpen()
     CHECK(Logged("app print Firewall settings have been modified!") == (GAME_ROLE_CLIENT_TEST == 0) &&
           g_connections[0].mappings.size() == 4);
     CHECK(Logged("add HD2 port -3 17 65533 65533 0 * 1") && Logged("add HD2 port 0 17 0 0 0 * 1"));
-    // (Closing compares the sign-extended port: 65533 .. 65535 stay, as in the original.)
+    // (Closing compares the port unsigned, fix S8: in the original 65533 .. 65535 stayed.)
     g_log.clear();
     Net().ConfigureFirewall(77, false);
-    CHECK(CountLogged("delete HD2 port") == 1 && Logged("delete HD2 port 0") && g_live == 0);
+    CHECK(CountLogged("delete HD2 port") == 4 && AllDeleted(g_connections[0]) && g_live == 0);
 }
 
 void TestNoFirewall()
@@ -554,9 +563,10 @@ void TestNoFirewall()
     CHECK(g_live == 0);
 }
 
-void TestRemoveFirst()
+void TestRemoveEvery()
 {
-    // Closing finds the first firewalled connection that is no shared access host (not the others).
+    // Closing goes through every firewalled connection that is no shared access host (fix S8; the original stopped at
+    // the first); the others keep their mappings.
     Reset();
     g_connections.push_back(Connection(0x100, static_cast<NETCON_MEDIATYPE>(8)));
     g_connections.push_back(Connection(0));
@@ -571,9 +581,8 @@ void TestRemoveFirst()
         c.mappings.resize(4);
     g_log.clear();
     Net().ConfigureFirewall(0, false);
-    CHECK(CountLogged("delete m") == 4 && g_connections[2].mappings[0].deleted && g_connections[2].mappings[3].deleted);
-    CHECK(!g_connections[0].mappings[0].deleted && !g_connections[1].mappings[0].deleted &&
-          !g_connections[3].mappings[0].deleted && g_live == 0);
+    CHECK(CountLogged("delete m") == 8 && AllDeleted(g_connections[2]) && AllDeleted(g_connections[3]));
+    CHECK(!g_connections[0].mappings[0].deleted && !g_connections[1].mappings[0].deleted && g_live == 0);
 }
 
 void TestNothingToClose()
@@ -748,7 +757,7 @@ int main()
 #if defined(_WIN32)
     TestOpen();
     TestNoFirewall();
-    TestRemoveFirst();
+    TestRemoveEvery();
     TestNothingToClose();
     TestWatcher();
     TestBlocks();

@@ -81,6 +81,7 @@ SUITES = [
     T("net.commands", "net/build_commands.bat", TMP + r"\netcommands_test.exe", tree_copy="net/netcommands_test.exe"),
     T("net.game", "net/build_game.bat", TMP + r"\netgame_test.exe", tree_copy="net/netgame_test.exe"),
     T("net.console", "net/build_console.bat", TMP + r"\console_test.exe", tree_copy="net/console_test.exe"),
+    T("net.console_ds", "net/build_console_ds.bat", TMP + r"\console_ds_test.exe", tree_copy="net/console_ds_test.exe"),
     T("net.firewall", "net/build_firewall.bat", TMP + r"\firewall_test.exe", tree_copy="net/firewall_test.exe"),
     T("net.gamespy", "net/build_gamespy.bat", TMP + r"\gamespy_test.exe", tree_copy="net/gamespy_test.exe"),
     # (Forwarded object messages cleared by force, deleted once; net/fwd_test.cpp.)
@@ -109,6 +110,7 @@ SUITES = [
     T("compat_112", "compat_112/build.bat", TMP + r"\compat_112\compat_112_test.exe"),
     T("compat_112.game", "compat_112/build_game.bat", TMP + r"\compat_112_game\compat_112_game_test.exe"),
     T("compat_112.console", "compat_112/build_console.bat", TMP + r"\compat_112_console_test.exe"),
+    T("compat_112.console_ds", "compat_112/build_console_ds.bat", TMP + r"\compat_112_console_ds_test.exe"),
     T("climb_vehicles", "climb_vehicles/build.bat", TMP + r"\climb_vehicles_test.exe"),
     T("net_compass", "net_compass/build.bat", TMP + r"\net_compass_test.exe"),
     T("physics", "physics/build.bat", TMP + r"\physics_test.exe", needs=("mingw",)),

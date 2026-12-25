@@ -323,6 +323,7 @@ void S_MultiplayerSettings::WriteDescription(const char *fileName)
         {"knifetakedowns", host_options::KNIFE_TAKEDOWN},
         {"carrybodies", host_options::CARRY_BODIES},
         {"coopdisguise", host_options::DISGUISE},
+        {"simulationfixes", host_options::SIMULATION_FIXES},
         {"climbvehicles", host_options::CLIMB_VEHICLES}};
     for (const auto &option : options)
         std::fprintf(file, "%s %d\n", option.first, host_options::GetOwn(option.second) ? 1 : 0);
