@@ -19,6 +19,9 @@ namespace ls3d::gfx::fixed {
 
 constexpr int kStages = 3;          // texture stages the shaders draw (the engine uses up to 3)
 constexpr int kMaxLights = 8;
+// The blocks of uniforms that change with the draws are this many bytes, or a multiple: what every API lets a block start
+// at, so a frame's go to the GPU as they lie, without a copy for their places.
+constexpr size_t kUniformStep = 256;
 // LS3DF.ini SunShadows: the casters' map, a depth texture of kSunTiles x kSunTiles tiles, one a caster.
 constexpr int kSunTile = 256;
 constexpr int kSunTiles = 8;
@@ -59,7 +62,9 @@ struct S_vertexUniforms {
     I4 mode;
     I4 texGen[kStages];
     F4 fog;
+    F4 unused[1];                   // (to a whole number of kUniformStep)
 };
+static_assert(sizeof(S_vertexUniforms) % kUniformStep == 0);
 struct S_pixelUniforms {
     I4 colorStage[kStages];
     I4 alphaStage[kStages];
@@ -98,7 +103,9 @@ struct S_pixelUniforms {
     F4 waterFrame;                  // LS3DF.ini WaterFrameBlend: x how far its animation is to the next frame (slot 4),
                                     // y the stage it is drawn on, z: 1, it fades between them
     F4 waterDrift;                  // x, y: how far the frame's picture moves into the next's (texture coordinates)
+    F4 unused[3];
 };
+static_assert(sizeof(S_pixelUniforms) % kUniformStep == 0);
 // The frame's sun shadows (LS3DF.ini SunShadows; fixed_function.hlsl's ShadowUniforms): the casters' map
 // and their volumes, for every draw that takes them.
 struct S_shadowUniforms {

@@ -603,7 +603,8 @@ and felt no different from its vsync, so the default stays what the game asks fo
 **Only the render thread touches OpenGL.** The engine's texture thread works on memory alone; a
 texture it releases has its GPU copy deleted at the next frame.
 
-Uniforms go up as one buffer a frame, each block a range of it; vertices and indices likewise. The
+Uniforms go up as one buffer a frame, each block a range of it (the draws' blocks are whole multiples of 256 bytes,
+where every driver lets a range start, so they go up as the frame holds them); vertices and indices likewise. The
 pipeline key becomes state changes, made only when it differs. `SDLGPUDebug=1` also asks for a debug
 context, and OpenGL's errors go to the log.
 
