@@ -627,6 +627,11 @@ bursts of frames over 20 ms that Direct3D 12 through SDL_GPU mostly did not have
 game asks for (no vsync, its own limit of about 96 frames a second), Direct3D 12 held about 10.5 ms
 and felt no different from its vsync, so the default stays what the game asks for.
 
+At most two frames are handed over and not yet drawn, as with SDL_GPU: after a swap the game waits for the fence of the
+swap two before it (`LowLatency` waits for the last one). Intel's driver on Windows takes many more, and then holds one
+swap until the GPU has caught up. Burgundy 1 in co-op at 1280x720 on a UHD 750, December 2026: the slowest hundredth of
+the frames took 107 ms, now 38, at the same frame rate.
+
 **Only the render thread touches OpenGL.** The engine's texture thread works on memory alone; a
 texture it releases has its GPU copy deleted at the next frame.
 
