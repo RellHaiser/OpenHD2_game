@@ -318,6 +318,15 @@ soldiers were more pixels than the picture. With all the enhancements on (Libya 
 UHD 750 at 640x480) the slices and this took a frame with 30 dead soldiers in view from 26.1 to 15.3 ms, and one with none
 from 11.9 to 9.8. The pictures are the same.
 
+**Plain draws.** `PSMain` holds everything a draw can ask for, and what a draw does not ask for costs it time all the same.
+So it is compiled three times more without what is optional (`PLAIN_PIXELS`): for the two texture stage setups that nearly
+all of the game's draws have (a texture times the diffuse colour, doubled; a texture plus the diffuse colour, times a
+lightmap), and for any other. `PlainPixels` says from a draw's pixel block which of them draws it as `PSMain` would: none
+if it takes sun shadows, per-pixel lighting, the cubic filter, water, a soft fade or a cross-fade. The pictures are the same,
+byte for byte. Burgundy 1 in co-op, 20 views at 1280x720 on an Intel UHD 750 with the enhancements off, December 2026: 18.6 to
+6.3 ms a frame on OpenGL, 10.5 to 5.9 on Direct3D 12. A new optional part of `PSMain` needs its `HAS_` macro and its place in
+`PlainPixels`.
+
 **Detailed shadows** (`[Render] DetailedShadows`, with `SunShadows`: both backends). The `.6ds` shapes are coarse (the
 SAS jeep's body is 106 triangles; every soldier shares `shdpuppet`'s 26 rigid pieces), so a seated soldier's hands do
 not meet the wheel or the gun in the shadows. With the option, `SubmitSunShadows` gives the device each caster's
