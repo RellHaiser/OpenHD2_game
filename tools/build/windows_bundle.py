@@ -5,7 +5,7 @@ DLLs ffmpeg_windows.sh built and, for x64, the vorbisfile.dll vorbis_win64.sh bu
 Usage: python tools/build/windows_bundle.py [--arch x86|x64] --ffmpeg DIR [--vorbis DIR] OUT
 
     OUT gets SDL3.dll, soft_oal.dll, FFmpeg's five DLLs and x64's vorbisfile.dll, and licenses/ with each one's licence,
-    those of the code built into SDL3 and OpenAL Soft (third_party.py), and FFMPEG-BUILD.txt: the source and options
+    those of the code built into SDL3, OpenAL Soft and FFmpeg (third_party.py), and FFMPEG-BUILD.txt: the source and options
     FFmpeg's DLLs were built from.
 """
 import argparse
@@ -63,7 +63,7 @@ def main():
 
     for name in FFMPEG_DLLS:
         shutil.copy2(os.path.join(args.ffmpeg, "bin", name), args.out)
-    shutil.copy2(os.path.join(args.ffmpeg, "COPYING.LGPLv2.1"), os.path.join(licenses, "FFmpeg-COPYING.LGPLv2.1.txt"))
+    write_licenses("FFmpeg", fetch(source_url("FFmpeg")), licenses)
     shutil.copy2(os.path.join(args.ffmpeg, "FFMPEG-BUILD.txt"), os.path.join(licenses, "FFMPEG-BUILD.txt"))
 
     if args.vorbis:

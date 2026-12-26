@@ -11,11 +11,13 @@ Unmodified, each a file of its own that the game loads when it runs.
 |---|---|---|---|
 | [SDL 3](https://github.com/libsdl-org/SDL): graphics, window, input | zlib | `SDL3-LICENSE.txt`, `SDL3-BUNDLED.txt` | Windows, Linux, macOS |
 | [OpenAL Soft](https://github.com/kcat/openal-soft): sound | LGPL 2 or later | `OpenAL-Soft-COPYING.txt`, `OpenAL-Soft-BUNDLED.txt` | Windows, macOS |
-| [FFmpeg](https://ffmpeg.org): video | LGPL 2.1 or later | `FFmpeg-COPYING.LGPLv2.1.txt`, `FFMPEG-BUILD.txt` | Windows, Linux, macOS |
+| [FFmpeg](https://ffmpeg.org): video | LGPL 2.1 or later | `FFmpeg-COPYING.LGPLv2.1.txt`, `FFmpeg-BUNDLED.txt`, `FFMPEG-BUILD.txt` | Windows, Linux, macOS |
 | [libogg](https://github.com/xiph/ogg) and [libvorbis](https://github.com/xiph/vorbis), in `vorbisfile.dll` or `libvorbisfile.3.dylib`: music | BSD 3-Clause | `OGG-COPYING.txt`, `VORBIS-COPYING.txt` | Windows x64, macOS |
 | [MinGW-w64](https://www.mingw-w64.org)'s runtime, in FFmpeg's, OpenAL Soft's and Vorbis' DLLs | ZPL 2.1, MIT, BSD and others | `MinGW-w64-runtime.txt` | Windows |
 
-- The `-BUNDLED` files have the licences of the code that is built into SDL and OpenAL Soft.
+- The `-BUNDLED` files have the licences of the code that is built into SDL, OpenAL Soft and FFmpeg.
+- FFmpeg: this software is based in part on the work of the Independent JPEG Group. FFmpeg has changed the group's files
+  (`jfdctfst.c`, `jrevdct.c`); its [repository](https://github.com/FFmpeg/FFmpeg) shows how.
 - OpenAL Soft's 3D sound for headphones is based on the KEMAR HRTF measurements by Bill Gardner and Keith Martin, MIT Media
   Laboratory, copyright 1994.
 - The same DLLs have parts of GCC's own runtime libraries in them, under the GCC Runtime Library Exception.

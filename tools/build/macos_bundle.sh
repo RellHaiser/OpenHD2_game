@@ -73,7 +73,7 @@ options="--enable-shared --disable-static --disable-programs --disable-doc --dis
 for name in avutil.59 avcodec.61 avformat.61 swscale.8 swresample.5; do
     cp -L "$work/ffmpeg-install/lib/lib$name.dylib" "$out"
 done
-cp "$work/ffmpeg/COPYING.LGPLv2.1" "$out/licenses/FFmpeg-COPYING.LGPLv2.1.txt"
+python3 "$here/third_party.py" licenses FFmpeg "$work/ffmpeg.tar.gz" "$out/licenses"
 {
     echo "FFmpeg $(tag FFMPEG_TAG) (LGPL 2.1 or later), built by tools/build/macos_bundle.sh."
     echo
