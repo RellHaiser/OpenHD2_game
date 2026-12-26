@@ -79,6 +79,9 @@ Under `[items.<number>]` alone:
 | `compass` | true, false | false | It is a compass |
 | `camera` | true, false | false | It is a photo camera |
 | `equip_in_hands` | true, false | true | The equipment screen puts it into the soldier's hands |
+| `fallback_model` | a model file's name | none | The model where the file of `model` is missing |
+
+A model is the mesh with the name of its file. Headgear whose file has none of that name gets the file's first mesh.
 
 Under `[components.<component>]` or `[items.<number>.<component>]`:
 

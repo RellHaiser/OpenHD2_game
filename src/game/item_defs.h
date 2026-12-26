@@ -112,6 +112,7 @@ struct S_ItemRules {
     bool compass = false;
     bool camera = false;
     bool equipInHands = true;                           // the equipment screen puts it into the hands
+    std::string fallbackModel;                          // the model file to take where the item's own is missing
     // The components'.
     int mineTrigger = ITEM_TRIGGER_ANY;
     float mineTriggerRadius = 0.15f;                    // m: the sphere a wheel has to touch

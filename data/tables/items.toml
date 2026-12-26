@@ -123,6 +123,9 @@ bare_headed = true
 [items.229]                     # the photo camera
 camera = true
 
+[items.230]                     # the knit cap: items.sav has "b_en_kulich", the game's file another name
+fallback_model = "b_en_kulich1"
+
 [items.243.backpack]            # the radio for the air attack
 support = "air_attack"
 

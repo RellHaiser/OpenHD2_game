@@ -21,16 +21,49 @@
 #include "game/resource_cache.h"
 #include "ls3d/igraph.h"
 
-// --- what item_defs.cpp needs of the game and the engine: nothing here is called -------------------
+// --- what item_defs.cpp needs of the game and the engine --------------------------------------------
+
+namespace {
+
+// Model files: the name of each, and of the one mesh in it. The driver and the model that is open are fakes whose method
+// tables have only what C_ItemDef::GetModel calls, in the slots of i3d.h.
+std::map<std::string, std::string> g_modelFiles;
+std::string g_openMesh;                                 // of the file that is open
+int g_meshFrame;                                        // stands for the mesh
+
+struct S_FakeEngine {
+    void **methods;
+};
+uint32_t __stdcall FakeRelease(S_FakeEngine *) { return 0; }
+I3D_frame *__stdcall FakeFindChildFrame(S_FakeEngine *, const char *name, uint32_t)
+{
+    return !name || g_openMesh == name ? reinterpret_cast<I3D_frame *>(&g_meshFrame) : nullptr;
+}
+void *g_driverMethods[0x100 / 4], *g_modelMethods[0x100 / 4];
+S_FakeEngine g_fakeDriver = {g_driverMethods}, g_fakeModel = {g_modelMethods};
+I3D_frame *__stdcall FakeCreateFrame(S_FakeEngine *, int) { return reinterpret_cast<I3D_frame *>(&g_fakeModel); }
+
+}  // namespace
 
 template <class T> C_ResourceCache<T>::~C_ResourceCache() {}
-template <class T> HRESULT C_ResourceCache<T>::OpenInto(T *, const char *, uint32_t, void *, void *, int) { return I3D_OK; }
+template <class T> HRESULT C_ResourceCache<T>::OpenInto(T *, const char *name, uint32_t, void *, void *, int)
+{
+    const auto file = g_modelFiles.find(name);
+    if (file == g_modelFiles.end())
+        return I3D_OK + 1;
+    g_openMesh = file->second;
+    return I3D_OK;
+}
 I3D_model *C_ModelCache::Create() { return nullptr; }
 void C_ModelCache::Duplicate(I3D_model *, I3D_model *) {}
 C_ModelCache g_modelCache;
-extern "C" I3D_driver *I3DGetDriver() { return nullptr; }
+extern "C" I3D_driver *I3DGetDriver() { return reinterpret_cast<I3D_driver *>(&g_fakeDriver); }
 extern "C" IGraph *GetIGraph() { return nullptr; }
-bool CloneFrameTree(I3D_frame *&, I3D_frame *, I3D_frame *) { return false; }
+bool CloneFrameTree(I3D_frame *&copy, I3D_frame *source, I3D_frame *)
+{
+    copy = source;
+    return true;
+}
 void ReleaseFrameTree(I3D_frame *) {}
 C_ItemDef *GetItemDef(int) { return nullptr; }
 
@@ -339,6 +372,42 @@ void TestProblems()
     CHECK(problems.empty());
 }
 
+// --- the models ------------------------------------------------------------------------------------
+
+// The mesh that item `id` of `text` gets; empty: none.
+std::string MeshOf(int id, const std::string &text)
+{
+    const std::unique_ptr<C_ItemDef> def = Define(Make(text), id);
+    g_openMesh.clear();
+    return CHECK(def != nullptr) && def->GetModel() ? g_openMesh : "";
+}
+
+void TestModels()
+{
+    g_driverMethods[0x54 / 4] = reinterpret_cast<void *>(&FakeCreateFrame);
+    g_modelMethods[0x00 / 4] = reinterpret_cast<void *>(&FakeRelease);
+    g_modelMethods[0x48 / 4] = reinterpret_cast<void *>(&FakeFindChildFrame);
+    const auto item = [](int id, const char *behaviour, const char *model) {
+        return "[items." + std::to_string(id) + "]\nrecord = \"static\"\nbehaviour = \"" + behaviour + "\"\nmodel = \"" + model + "\"\n";
+    };
+    // The original's files, as far as they matter: the knit cap's has another name than item 230 says, the mesh in the
+    // civilian hat's another one than its file, and a uniform's has the parts of a soldier.
+    g_modelFiles = {{"b_en_kulich1", "b_en_kulich1"}, {"d_ci_cap", "B_ge_lodAF"}, {"cap", "cap"}, {"EN01", "body"}, {"d_foto", "d_foto"}};
+    CHECK(MeshOf(300, item(300, "headgear", "cap")) == "cap");
+    CHECK(MeshOf(230, item(230, "headgear", "b_en_kulich")) == "b_en_kulich1");
+    CHECK(MeshOf(224, item(224, "headgear", "d_ci_cap")) == "B_ge_lodAF");
+    // Nothing else gets a mesh of another name, and no model stays none.
+    CHECK(MeshOf(300, item(300, "uniform", "EN01")).empty());
+    CHECK(MeshOf(300, item(300, "headgear", "missing")).empty());
+    CHECK(MeshOf(300, item(300, "headgear", "")).empty());
+    // A mod's own: its file for the knit cap, or another item under the number.
+    CHECK(MeshOf(230, item(230, "compass_camera", "d_foto")) == "d_foto");
+    g_modelFiles["b_en_kulich"] = "b_en_kulich";
+    CHECK(MeshOf(230, item(230, "headgear", "b_en_kulich")) == "b_en_kulich");
+    // And a file of a mod's for any item.
+    CHECK(MeshOf(300, item(300, "headgear", "missing") + "fallback_model = \"cap\"\n") == "cap");
+}
+
 // --- data/tables: the original's code ---------------------------------------------------------------
 
 // C_HumanEquipment::GetHolsterSlot as the original has it (14: none).
@@ -412,6 +481,7 @@ void TestOriginalRules()
         CHECK(rules.mineStepRadius == 0.5f);
         CHECK(rules.mineTrigger == (id == 0x46 ? ITEM_TRIGGER_HUMANS : id == 0x47 ? ITEM_TRIGGER_VEHICLES : ITEM_TRIGGER_ANY));
         CHECK(rules.helmetPassChance == 0.3f && rules.helmetPassDamage == 5.0f && rules.helmetStopDamage == 0.2f);
+        CHECK(rules.fallbackModel == (id == 230 ? "b_en_kulich1" : ""));
         CHECK(rules.bareHeaded == (id == 0x79) && rules.flare == (id == 261) && rules.reticle.empty());
         CHECK(rules.support == (id == 243 ? ITEM_SUPPORT_AIR_ATTACK : id == 244 ? ITEM_SUPPORT_ARTILLERY : ITEM_SUPPORT_NONE));
     }
@@ -573,6 +643,7 @@ int main(int argc, char **argv)
     TestNames();
     TestChanges();
     TestProblems();
+    TestModels();
     TestOriginalRules();
     TestHolsters();
     std::printf(g_failed ? "%d failed\n" : "all right\n", g_failed);
