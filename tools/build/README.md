@@ -215,7 +215,8 @@ Only the two Windows x86 jobs and the sources must pass for a release: another o
   that to `main`. The 1.12-compatible build has columns of its own: its releases have a tag on that branch that
   starts with `v1.12.` (`v1.12.1`) or ends in `-1.12`. The numbers are in [`game_version.h`](../../src/game/game_version.h).
 - `updates.yml` then publishes `updates.json` on GitHub Pages, for the game's [update check](../../src/game/update_check.h). It
-  always runs on `main`, for both builds. The repository's Settings, Pages, Source has to be *GitHub Actions*.
+  always runs on `main`, for both builds. The repository's Settings, Pages, Source has to be *GitHub Actions*,
+  and the custom domain `updates.openhd2.org`: the address built into the released games, so it has to stay.
 - A release's tag has to be its code's version, `v1.13.1` or `v1.13` for 1.13.0: `release.yml` stops at another one
   ([`check_tag.py`](check_tag.py)). A tag that is no version (`v2026-12-17-1.12`) makes a release that the update check never offers.
 - `tests.yml` runs the harness suites ([tools/harness](../harness/README.md)).
