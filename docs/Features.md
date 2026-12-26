@@ -154,7 +154,7 @@ The reverb that some missions of Sabre Squadron have can be heard again too.
 | Climb onto vehicles | `[Game] ClimbVehicles` | On by default, on the Create Server screen. A player's soldier can climb onto vehicles, as in the game's first version. In multiplayer the host's setting counts for every player |
 | Skip intro movies | `[Game] SkipIntro` | The game starts in the main menu, without the logos and the intro. The intro can still be watched from the menu's FILMS |
 | Simulation fixes | `[Fixes] Simulation` | On by default. Fixes to AI, vehicles, physics and timing ([list](HD2_1.12_Improved_Fixes.md#the-simulation-fixes)). In multiplayer the host's setting counts for every player |
-| Language | `[Game] Language` | The language of the texts, of those installed |
+| Language | `[Game] Language` | The language of the texts, of those installed. English if none is set. If the game does not have that language's texts, an installed one is used |
 
 The host's five are the last of the server rules on the Create Server screen, not in the options: they count for the games you
 host, and in somebody else's game the host's count. A server's config can set them with the console commands `knifetakedowns`,
