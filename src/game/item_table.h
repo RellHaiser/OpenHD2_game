@@ -1,0 +1,39 @@
+// (Port) The item table as the game reads it: Tables\items.sav's records, changed by the items.toml files
+// (docs/Data_Tables.md), and with what items.sav has no room for. No engine and no files here: the items module
+// (items_module.cpp) makes the definitions of it.
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "common/toml_file.h"
+#include "game/item_defs.h"
+
+// Tables\items.sav: 500 slots; a slot is an int (0 = empty) or 508 bytes (the int, the
+// record type, the definition's 500-byte stream).
+constexpr int ITEMS_TABLE_SIZE = 0x3D860;
+constexpr int ITEM_SLOT_SIZE = 508;
+constexpr int ITEM_RECORD_HEADER = 8;
+constexpr int ITEM_RECORD_STREAM = 500;
+
+struct S_ItemRecord {
+    bool present = false;
+    int type = ITEM_AMMO;                               // E_ItemRecordType
+    std::vector<uint8_t> stream;                        // ITEM_RECORD_STREAM bytes (present)
+    S_ItemRules rules;
+};
+
+using ItemTable = std::vector<S_ItemRecord>;            // by item type, MAX_ITEM_TYPES of them
+
+// items.sav's records, without any rules of the port's.
+ItemTable ReadItemTable(const uint8_t *data, size_t size);
+
+// Takes what items.toml does not have, and values that are not what they should be, out of a file's `layer`; each is said
+// in `problems`.
+void CheckItemLayer(toml_file::S_Value &layer, std::vector<std::string> &problems);
+// Changes `table` by the files' values together (checked). What does not fit an item is said and left out.
+void ApplyItemLayers(ItemTable &table, const toml_file::S_Value &values, std::vector<std::string> &problems);
+
+// A number for all that must be the same on the machines of a network game.
+uint32_t ItemTableChecksum(const ItemTable &table);

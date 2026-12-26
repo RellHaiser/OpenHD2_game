@@ -798,8 +798,8 @@ void C_HumanMovement::UpdateAnimation(int time)
     UpdateSounds(false);
     if (IsServer()) {
         // Damaging ground; falling out of the world kills.
-        if (work->GetUnknownB8() == 5 && m_unknown764 == 0x46)
-            DamageByMaterial(0x46, time);
+        if (work->GetUnknownB8() == 5 && GetMaterialRules(m_unknown764).groundDamageKind == MATERIAL_DAMAGE_COLD_WATER)
+            DamageByMaterial(m_unknown764, time);
         else if (!m_unknown760)
             DamageByMaterial(m_damageMaterial, time);
         const S_vector pos = m_owner->GetPosition();

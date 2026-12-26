@@ -1138,7 +1138,7 @@ void C_HumanMovement::Footstep(bool left)
         return;
     C_HumanWork *work = m_owner->GetWork();
     C_HumanMovement *movement = m_owner->GetMovement();
-    if ((movement->m_flags & MOVE_FLAG_FULL_DETAIL) && !m_owner->IsLocalPlayer() && (material == 0x29 || material == 0x2A)) {
+    if ((movement->m_flags & MOVE_FLAG_FULL_DETAIL) && !m_owner->IsLocalPlayer() && GetMaterialRules(material).stepDust) {
         // Dust of a remote human's step on sand, more often the faster it goes.
         float roll;
         switch (work->GetGait()) {
@@ -1447,32 +1447,25 @@ void C_HumanMovement::StopUseSound()
 void C_HumanMovement::DamageByMaterial(int material, int time)
 {
     const S_vector zero(0.0f, 0.0f, 0.0f);
-    if (material < 0x44)
+    if (material < 0)
         return;
-    switch (material) {
-    case 0x46:                                          // fire
-        m_owner->Hit(HIT_FIRE, static_cast<float>(time) * 0.12f, zero, zero, nullptr, 0);
+    // (Port) By the material's rules; the original's numbers: 0x46 cold water, 0x47 fire, 0x5A barbed wire, 0x48 and the
+    // swamp 0x5D, which kill.
+    const S_MaterialRules &rules = GetMaterialRules(material);
+    if (rules.groundDamage != 0.0f) {
+        const E_HitType type = rules.groundDamageKind == MATERIAL_DAMAGE_COLD_WATER ? HIT_COLD_WATER
+                               : rules.groundDamageKind == MATERIAL_DAMAGE_SWAMP    ? HIT_SWAMP
+                                                                                   : HIT_ENVIRONMENT;
+        const bool kills = rules.groundDamage < 0.0f;
+        m_owner->Hit(type, kills ? -1.0f : static_cast<float>(time) * rules.groundDamage, zero, zero, nullptr, 0);
+        // It goes on while the body rests there (cold water: while it swims, C_HumanMovement::Tick).
+        if (!kills && type != HIT_COLD_WATER)
+            m_damageMaterial = material;
         return;
-    case 0x47:
-        m_owner->Hit(HIT_ENVIRONMENT, static_cast<float>(time) * 0.16f, zero, zero, nullptr, 0);
-        m_damageMaterial = 0x47;
-        return;
-    case 0x5A:
-        m_owner->Hit(HIT_ENVIRONMENT, static_cast<float>(time) * 0.14f, zero, zero, nullptr, 0);
-        m_damageMaterial = 0x5A;
-        return;
-    case 0x48:
-        m_owner->Hit(HIT_ENVIRONMENT, -1.0f, zero, zero, nullptr, 0);
-        return;
-    case 0x5D:
-        m_owner->Hit(HIT_9, -1.0f, zero, zero, nullptr, 0);
-        return;
-    default:
-        break;
     }
     // Exploding ground (mines): with the body's dying animations only once a second.
     const bool allowed = m_animState.anim.anim < 0xBE || (GetGame()->GetMissionTime() / 100) % 10 == 0;
-    if ((material == 0x44 || material == 0x45 || material == 0x62) && allowed && IsServer())
+    if (rules.minefield && allowed && IsServer())
         SendExplosionMessage(m_owner->GetFrame()->GetWorldPos(), material);
 }
 

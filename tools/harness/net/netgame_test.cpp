@@ -28,6 +28,12 @@ typedef int socklen_t;
 #include "game/actors_module.h"
 #include "game/campaign.h"
 #include "game/console.h"
+#include "game/data_tables.h"
+#include "game/material_table.h"
+#include "game/host_options.h"
+#include "game/items_module.h"
+#include "game/options_handler.h"
+#include "game/shots.h"
 #include "game/controls.h"
 #include "game/game.h"
 #include "game/game_app.h"
@@ -290,6 +296,26 @@ void C_game::PrintColored(const S_vector &color, const char *format, ...)
     Log("colored %.0f %s", color.x, line);
 }
 void C_GameApp::PrintMessage(const char *text) { Log("app print %s", text); }
+
+// The tables' check: this machine's tables, and the host's option.
+std::map<std::string, std::string> g_gameFiles;
+uint32_t g_itemsSum, g_materialsSum;
+bool g_checkTables = true;
+bool data_tables::ReadGameFile(const std::string &path, std::string &content)
+{
+    const auto file = g_gameFiles.find(path);
+    content = file != g_gameFiles.end() ? file->second : std::string();
+    return file != g_gameFiles.end();
+}
+bool ReadGameItemTable(ItemTable &, std::vector<std::string> &) { return g_itemsSum != 0; }
+uint32_t ItemTableChecksum(const ItemTable &) { return g_itemsSum; }
+bool ReadGameMaterialTable(S_MaterialTable &, std::vector<std::string> &) { return g_materialsSum != 0; }
+uint32_t MaterialTableChecksum(const S_MaterialTable &) { return g_materialsSum; }
+C_str PortText(int, const char *english) { return C_str(english); }
+bool host_options::GetOwn(E_HostOption option) { return option == CHECK_TABLES && g_checkTables; }
+#ifndef NET_MESSAGES_TEST
+void C_NetGame::UpdateTableCheck() {}
+#endif
 
 // The other sub-parts' C_NetGame members.
 void C_NetGame::ConfigureFirewall(int port, bool open) { Log("firewall %d %d", port, open); }

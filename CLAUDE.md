@@ -75,6 +75,8 @@ must match both engines. `LS3D_LAYOUT32` asserts the original's layouts in 32-bi
   here; the client test is constant false in the dedicated server.
 - `src/net`: game packets go over the game's own UDP transport (`C_NetTransport`, session port + 1); only the session uses DirectPlay 8,
   through `transport.h`, with a native implementation for portable builds. See `src/net/transport.md`.
+- `data/tables/*.toml` hold values the original had in its code, built into both programs; `Tables\OpenHD2\*.toml` changes them, and the
+  original's tables (`docs/Data_Tables.md`). A value for items, holsters or materials goes there, not into an `if` on a number.
 - `src/script` compiles and runs the missions' scripts (`docs/HD2_Mission_Scripting_Language.md`).
 
 **The engine** (`ls3df/src`): the scene graph and renderer (`i3d`), window and textures (`igraph`), sound (`isnd`). Everything

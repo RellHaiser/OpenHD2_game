@@ -15,6 +15,9 @@ checked again against the source. The silenced-weapon result was also checked ag
 **What it leaves out.** File-format and chunk layouts, struct offsets, network protocol framing, the GameSpy
 cipher, archive keys and pure engine plumbing. Those are not game data.
 
+**What has moved since.** The rows marked **Done** are in OpenHD2's own [data tables](Data_Tables.md), `items.toml`,
+`holsters.toml` and `materials.toml`, with the original's values. The places in the code that these rows name are those of the commit above.
+
 ---
 
 ## Contents
@@ -54,9 +57,9 @@ These are the most useful items, ordered by value for effort.
 | # | What | Why it matters | Where it could go |
 |---|------|----------------|-------------------|
 | 1 | **`IsSilencedType`**: item IDs 7, 0x16, 0x104 (`src/game/items.h:44-52`) and its 7 open-coded copies | A new silenced weapon needs code changes in 8 places | **Already in the data.** `C_AnimatedItemDef::m_attachment` is 2 (silencer) for exactly items 7, 22 and 260 in `items.ver`. Test `GetAttachment() == 2`. Stock data would behave the same. |
-| 2 | **Holster sets**: uniform model names, nation and set index (`src/game/equipment_frames.cpp:27-110`), plus the per-model joint exceptions (`:154-177`) | A new uniform model gets no holsters unless it is in the list | A holster table keyed by model name, or holster fields on uniform item defs |
-| 3 | **`GetHolsterSlot`**: item IDs mapped to holster slots (`src/game/human_equipment.cpp:952-993`) | Adding a grenade, mine or medkit type means editing this switch | A holster-slot column per item |
-| 4 | **Single-use item IDs** (Panzerfaust 0x26, aqualung 0xE7, camera 0xE5, radios 0xF3/0xF4, compass 9, signal pistol 0x105) | The same ID is defined in 3 to 5 files each | Flags or subtypes on item defs (§3) |
+| 2 | **Holster sets**: uniform model names, nation and set index (`src/game/equipment_frames.cpp:27-110`), plus the per-model joint exceptions (`:154-177`) | A new uniform model gets no holsters unless it is in the list | **Done:** `holsters.toml`, keyed by model name |
+| 3 | **`GetHolsterSlot`**: item IDs mapped to holster slots (`src/game/human_equipment.cpp:952-993`) | Adding a grenade, mine or medkit type means editing this switch | **Done:** `holster_slot` in `items.toml` |
+| 4 | **Single-use item IDs** (Panzerfaust 0x26, aqualung 0xE7, camera 0xE5, radios 0xF3/0xF4, compass 9, signal pistol 0x105) | The same ID is defined in 3 to 5 files each | **Done** (§3) |
 | 5 | **Mission-name prefix matching** (`src/game/human_movement.cpp:205-228`) for cold weather, camouflage set and climate | New missions can't opt in | Per-mission properties file |
 | 6 | **Difficulty rules** scattered over about 12 files | No single place to tune or add a level | A `difficulty` table |
 | 7 | **AI weapon tables** (ranges, burst lengths, preference orders) keyed by weapon behaviour | All rifles behave alike whatever their item data | An AI section per behaviour or per item |
@@ -77,7 +80,7 @@ Knowing what is already loaded shows where new fields fit most naturally.
 | `Tables\dog_anim.sav` | `src/game/melee_tracker.cpp:1038` | Dog animations (the dog's tuning is not in it) |
 | `Tables\speech.set`, `dabing\*.dat` | `src/game/human_speech.cpp:23`, `src/game/speech_slots.cpp:130-142` | Speech sets: sentence to samples |
 | `Tables\IngameSounds.def` | `src/game/sound_table.cpp:220` | Sound groups by chapter |
-| `Tables\hdmaterials.def` | `src/game/speech_slots.cpp:513` | Materials, including car-surface fields |
+| `Tables\hdmaterials.def` | `src/game/material_table.cpp` | Materials, including car-surface fields |
 | `Tables\effects.def`, `effects_car.def` | `src/game/particles.cpp:1116`, `src/game/speech_slots.cpp:522` | Particle effects (referenced from code by index, §15) |
 | `Tables\tyres.bin` | `src/game/car_tables.cpp:83` | Tyres |
 | `Tables\gamecam.set` | `src/game/camera_module.cpp:40` | Camera settings (a subset, §13) |
@@ -108,18 +111,18 @@ kind needs code changes.
 |----------|------|-----------|-------------------------|
 | 7, 0x16 (22), 0x104 (260) | De Lisle C.C., Sten + silencer, silenced Parabellum | `src/game/items.h:44-52` `IsSilencedType`. Open-coded copies: `src/game/item_instances.cpp:713` (shot heard at 0.3 range), `src/game/squad_actions.cpp:1433-1437`, `src/game/squad_commander.cpp:94-98`, `src/game/interface_members.cpp:85-88`, `src/game/interface_rollmenu.cpp:668` (capture order), `src/game/equipment_screen.cpp:87` and `src/game/game_menu.cpp:86` (`PAIRED_ITEMS`, substitute scoring) | `GetAttachment() == 2`: matches stock data exactly. The 0.3 hearing scale could become a weapon field. |
 | 0x26 (38) | Panzerfaust 60 (single-use launcher) | `src/game/enemy_controller.cpp:46`, `src/game/sniper_controller.cpp:37`, `src/game/human_items.cpp:36` (empty one not kept), `src/game/first_person_view.cpp:59` (warhead frame), `src/game/game_menu.cpp:110` (no ammo stocked) | Already derivable: it is the only launcher with no ammo item (-1). A "disposable" flag would be clearer. |
-| 0x3D (61), 0x3F (63) | Stielhandgranate 39, Type 97 grenade | `src/game/human_equipment.cpp:952-993` `GetHolsterSlot` | Holster slot per item (§4) |
-| 0x42 (66), 0x43 (67), 0xFB (251) | Clam bomb, explosives bag, magnetic mine | `GetHolsterSlot`. Also `src/game/car_save.cpp:30` (0x42 as the charge on a car) | Holster slot per item; a "vehicle charge" flag |
-| 0x35 (53), 0x36 (54) | Medikit big, medikit | `GetHolsterSlot` | Holster slot per item |
-| 0x46 (70), 0x47 (71) | Anti-personnel mine, anti-tank mine | `src/game/mine.cpp:19-26`: trigger (humans or cars), sink 0.07/0.08 m, trigger radius 0.15/0.4 m, sphere height 0.2, arm delay 2000 ms | Trigger fields on `C_MineComp` |
+| 0x3D (61), 0x3F (63) | Stielhandgranate 39, Type 97 grenade | `src/game/human_equipment.cpp:952-993` `GetHolsterSlot` | **Done:** `holster_slot` |
+| 0x42 (66), 0x43 (67), 0xFB (251) | Clam bomb, explosives bag, magnetic mine | `GetHolsterSlot`. Also `src/game/car_save.cpp:30` (0x42 as the charge on a car) | **Done:** `holster_slot`. The charge on a car still needs a flag |
+| 0x35 (53), 0x36 (54) | Medikit big, medikit | `GetHolsterSlot` | **Done:** `holster_slot` |
+| 0x46 (70), 0x47 (71) | Anti-personnel mine, anti-tank mine | `src/game/mine.cpp:19-26`: trigger (humans or cars), sink 0.07/0.08 m, trigger radius 0.15/0.4 m (of a wheel; a soldier's is 0.5 m for both, in `human.cpp`), sphere height 0.2, arm delay 2000 ms | **Done:** `triggered_by`, `trigger_radius`, `step_radius`, `sink_depth`. The height and the delay are the same for all mines and still in the code |
 | 0x3B (59) | Wire cutter | `src/game/squad_commander.cpp:53`. Elsewhere the code finds it by behaviour 19 (`src/game/human_items.cpp:354`), so it is inconsistent. | Use behaviour 19 everywhere |
-| 0xE5 (229) | Camera | `src/game/human_controller.cpp:67`, `src/game/interface_rollmenu.cpp:58`, `src/game/interface_signals.cpp:87`, `src/game/human_equipment.cpp:139` | Subtype or flag under behaviour 18 |
+| 0xE5 (229) | Camera | `src/game/human_controller.cpp:67`, `src/game/interface_rollmenu.cpp:58`, `src/game/interface_signals.cpp:87`, `src/game/human_equipment.cpp:139` | **Done:** `camera` |
 | 0xE7 (231) | Aqualung | `src/game/item_defs.cpp:37` (+ part names `mask`, `finL`, `finR`, `tank`), `src/game/human_items.cpp:37`, `src/game/equipment_screen.cpp:67`, `src/game/human_movement_base.cpp:71` | `C_BackpackComp::m_subtype == 2` (already in data) |
-| 0xF3 (243), 0xF4 (244) | Radio (air attack), radio (artillery) | `src/game/player_controller.cpp:91-93` (range 500, height 60), `src/game/interface_signals.cpp:88-89` | Backpack subtype 1 plus a "support kind" field |
-| 9 | Compass | `src/game/interface.cpp:85` (HUD compass), `src/game/equipment_screen.cpp:99` (auto-equip) | Flag under behaviour 18 |
-| 0x105 (261) | Signal pistol | `src/game/shots.cpp:45` (flare shots: model `m_w_flare`, scale 0.5, half speed, effect 23), `src/game/equipment_panel.cpp:43` | Projectile-visual fields on the weapon |
-| 0x79 (121) | Uniform EN06 ("bare-head uniform") | `src/game/equipment_screen.cpp:99` | A "no headgear" flag on the uniform |
-| `< 0xEF`, 0xFB, 0xFD | ID ranges | `GetHolsterSlot` treats every ID below 0xEF as holster slot 5 | Holster slot per item |
+| 0xF3 (243), 0xF4 (244) | Radio (air attack), radio (artillery) | `src/game/player_controller.cpp:91-93` (range 500, height 60), `src/game/interface_signals.cpp:88-89` | **Done:** `support`. The range and the height are still in the code |
+| 9 | Compass | `src/game/interface.cpp:85` (HUD compass), `src/game/equipment_screen.cpp:99` (auto-equip) | **Done:** `compass` |
+| 0x105 (261) | Signal pistol | `src/game/shots.cpp:45` (flare shots: model `m_w_flare`, scale 0.5, half speed, effect 23), `src/game/equipment_panel.cpp:43` | **Done:** `flare`, `equip_in_hands`. What a flare looks like is still in the code |
+| 0x79 (121) | Uniform EN06 ("bare-head uniform") | `src/game/equipment_screen.cpp:99` | **Done:** `bare_headed` |
+| `< 0xEF`, 0xFB, 0xFD | ID ranges | `GetHolsterSlot` treats every ID below 0xEF as holster slot 5 | **Done:** `holster_slot`. The rule is still that of items without one |
 | 54 names | `GIVEN_ITEMS` console table | `src/net/net_console_vars.cpp:76-86` (`giveitem` cheat) | A script/console name per item def |
 
 **Behaviour numbers as bare literals.** Several call sites pass behaviour numbers directly:
@@ -133,11 +136,11 @@ kind needs code changes.
 
 - **Holster sets** (`src/game/equipment_frames.cpp`):
   - `g_holsterSets[10]` (`:27-30`): set model names `def_holster_set`, `en_vyb01..03`, `ge_vyb01`, `it_vyb01`, `ja_vyb`, `ru_vyb`, `us_vyb`, `us_vyb2`.
-  - `g_holsterModels[]` (`:32-110`): 78 uniform model names (`CI01`…`US04`, `NPC_*`), each with a holster-set index (-1 = none) and a nation.
+  - `g_holsterModels[]` (`:32-110`): 80 uniform model names (`CI01`…`US04`, `NPC_*`), each with a holster-set index (-1 = none) and a nation.
   - `g_holsterDummies[]` (`:112-117`): 24 dummy names (`"1"`, `"41"`, `"ee2"`, …) mapped to holster slots.
   - `HolsterJoint` (`:154-177`): special cases by model and dummy name. `EN06` hangs dummy `1` on joint `o` and dummies `83`/`51` on `d`. `US03` hangs `81`/`82`/`83` on `d`. British models hang `42` on `d`.
   - Model offsets for the long gun, head and backpack (`:12-14`).
-  - → One holster file: set models, then a row per uniform model (set, nation, joint overrides). Or put a holster-set field in the uniform item def and keep only the joint overrides in a table.
+  - → **Done:** `holsters.toml` has all of these but the three model offsets.
 - **Long-gun hang pose**: `src/game/human_equipment.cpp:579-607` (offsets, tilt, rotation by magazine and behaviour). This is **duplicated with slightly different numbers** in `src/game/menu_soldier.cpp:520-543`. The put-away rule `b<3 || (b>7 && b!=12)` appears at `src/game/human_equipment.cpp:748` and `:1189`. → Offsets per carry mode or per item.
 - **Model name suffixes** (`src/game/human_equipment.cpp:1554-1642`): the behaviour picks `sm`/`me`/`lo`/`panzer`; backpacks over 30 kg are `bigbag`, others `smlbag`; the headgear type picks `helm`/`brig`/`lod`. → A field on the item def.
 - **Aqualung parts** attach to joints `f`, `u`, `q` (`src/game/human_equipment.cpp:526-551`, duplicated in `src/game/menu_soldier.cpp:463-482`).
@@ -164,22 +167,22 @@ same.
   - Default AI burst 100..400 ms: `src/game/ai_combat.cpp:351-356`.
 - **Squad weapon preference order** (`src/game/squad_combat.cpp:1158-1215` `BuildWeaponPrefs`): 7 hand-written lists of 10 `PREF_*` classes for indoors, no target, and near/middle/far against humans or vehicles. Distance bands are in `IsWeaponSuitable` (`:1322-1361`) and check intervals at `:1150-1156`, `:1317`. → A preferences file keyed by situation.
 - **Covering fire**: behaviours that cannot give covering fire (`src/game/squad_combat.cpp:839-848, 872-880`).
-- **Recoil** (`src/game/player_weapons.cpp:478-528` `ApplyRecoil`): sidearm 0.8, SMG 0.3, rifle 0.4 (none through a reticle scope), LMG 0.4, assault 0.5. Aimed ×0.5, difficulty scaling. → A recoil field on `C_FirearmComp`.
+- **Recoil** (`src/game/player_weapons.cpp:478-528` `ApplyRecoil`): sidearm 0.8, SMG 0.3, rifle 0.4 (none through a reticle scope), LMG 0.4, assault 0.5. Aimed ×0.5, difficulty scaling. → **Done:** `recoil`, `recoil_through_reticle`; the aimed and difficulty factors are still in the code.
 - **Fire rules** (`src/game/player_weapons.cpp`):
   - No automatic fire for sidearm, rifle or launcher (`:252-253`).
   - LMG only when lying still (`:63, 258, 576, 621-649`, and again at `src/game/squad_combat.cpp:630`).
   - Launcher only when standing still (`:65, 247, 635, 646`).
   - Throw tuning (`:28-51`).
-  - → Flags: full-auto, prone-only, stationary-only.
+  - → **Done** but for the throw tuning: `automatic`, `stance`.
 - **Scopes**:
-  - Reticle frames by aim mode 0-3 are `arisaka`, `k98`, `springfield`, `lee_enfield` (`src/game/interface_status.cpp:147-150`). Mask `sniper`, binocular frame `scope` (`:143-144`). → A reticle frame name in `C_ScopeComp`.
+  - Reticle frames by aim mode 0-3 are `arisaka`, `k98`, `springfield`, `lee_enfield` (`src/game/interface_status.cpp:147-150`). Mask `sniper`, binocular frame `scope` (`:143-144`). → **Done** for a scope's own: `reticle`.
   - The "aim mode < 4 is a reticle" test is defined 7 times: `src/game/controls.cpp:3404`, `src/game/game_menu.cpp:95`, `src/game/player_weapons.cpp:56`, `src/game/equipment_screen.cpp:88`, `src/game/interface.cpp:89`, `src/game/interface_inventory.cpp:1270`, `src/game/squad_combat.cpp:1230`.
   - The weapon-stats display (zoom from tan 40°, the stat set) is **triplicated**: `src/game/controls.cpp:3697-3731`, `src/game/game_menu.cpp:1568-1595`, `src/game/interface_inventory.cpp:1249-1276`.
   - The weapon model's own FOV: 65° normal, 40° through the sights, 10° binoculars (`src/game/first_person_view.cpp:37-56`). The camera's aimed zoom is already per item: `C_ScopeComp::m_aimedFovFactor` (`src/game/player_controller.cpp:236`, `src/game/player_net.cpp:280`).
 - **Ballistics** (`src/game/shots.cpp`):
   - Ricochet rules (`:633-639`); gravity 9.8 (`:653, 994, 1598`); maximum range 600 m (`:656, 997`).
   - Damage scale by what was hit: thin 0.5, human 1.0, car 0.1 (`:902, 940, 966`).
-  - Melee reach 1.2 and backstab reach 0.5 (`:2391-2464`).
+  - Melee reach 1.2 and backstab reach 0.5 (`:2391-2464`). **Done:** `reach`, `backstab_reach`.
   - Explosion message 5 m / 1000 damage (`:2466-2474`).
   - Names: flyby `e_incm%d.wav` (`:777`), `trace`/`shell3rd`/`shellFPV` (`:1765-1768`), decals `x_decal`/`x_expl`/`x_blood%02d` (`:1872-1882`).
 - **Shot noise and frames** (`src/game/item_instances.cpp`): noise interval 1000 ms (`:60`), frame names `flash`, `shdum`, `blsdum`, `cardum`, `projectile`, `mag1-3` (`:335-600`).
@@ -354,17 +357,26 @@ installed is refused. Missions added at a campaign's end keep its saved games va
 
 ## 12. Materials and surfaces
 
-Material IDs are indices into `hdmaterials.def` (defined in `src/game/shots.h:84-97`). The code gives some of
-them fixed meanings.
+Material IDs are indices into `hdmaterials.def`. The code gave some of them fixed meanings. **Done** for all of these but the fallback
+materials and the helmet's material (12): they are values in `materials.toml`, by the names in the last column.
 
-| Where | Material IDs | Meaning | Suggested flag in `hdmaterials.def` |
-|-------|--------------|---------|-------------------------------------|
-| `src/game/car_tables.cpp:174-188` | 0x30, 0x33-0x37, 0x40, 0x41, 0x5F | Tyre squeal and skid marks | `tyreSqueal`, `skidMarks` |
-| `src/game/car_callbacks.cpp:76-80`, `src/game/rigid_body_step.cpp:222-224` | 0x1F, 0x20, 0x46 | Water | `isWater` |
-| `src/game/car_callbacks.cpp:471-476` | 0x44, 0x45, 0x62 | Minefield (blows up under a wheel: radius 3, damage 5000) | `isMinefield` |
-| `src/game/rigid_body_step.cpp:17-18` | 0x43, 0x55 | Tent canvas and paper always collide | `alwaysSolid` |
-| `src/game/air_attack.cpp:46` | 42 | Only deep sand shows strafing dust | `showsStrafeDust` |
+| Where | Material IDs | Meaning | In `materials.toml` |
+|-------|--------------|---------|---------------------|
+| `src/game/car_tables.cpp:174-188` | 0x30, 0x33-0x37, 0x40, 0x41, 0x5F | Tyre squeal and skid marks | `tyre_squeal`, `skid_marks` |
+| `src/game/car_callbacks.cpp:76-80`, `src/game/rigid_body_step.cpp:222-224` | 0x1F, 0x20, 0x46 | Water | `water` |
+| `src/game/car_callbacks.cpp:471-476` | 0x44, 0x45, 0x62 | Minefield (blows up under a wheel: radius 3, damage 5000) | `minefield` |
+| `src/game/rigid_body_step.cpp:17-18` | 0x43, 0x55 | Tent canvas and paper always collide | `always_solid` |
+| `src/game/air_attack.cpp:46` | 42, and 0x44 for the dust | Only deep sand shows strafing shots and dust | `strafe_shots`, `strafe_dust` |
 | `src/game/surface_marks.cpp:39-53` | 13 entries | Footprint texture prefix (`s_` snow, `a_` sand, `d_` dirt, `b_` blood, `w_` wet) | `footprint` |
+| `src/game/human_movement_base.cpp:1447-1477`, `src/game/human_movement.cpp:801` | 0x46 cold water, 0x47 fire, 0x5A barbed wire, 0x48 and 0x5D (swamp) deadly | Ground that hurts soldiers | `ground_damage`, `ground_damage_kind` |
+| `src/game/melee_tracker_movement.cpp:1096-1104` | The same | Ground that hurts dogs, at other rates | `dog_ground_damage` |
+| `src/game/human_movement_base.cpp:1141` | 0x29, 0x2A | Steps on sand raise dust | `step_dust` |
+| `src/game/shots.cpp:572`, `:943`, `:1205`, `src/game/air_attack.cpp:216`, `src/game/game.cpp:721`, `src/game/room_acoustics.cpp:95` | 76, 77 | Borders of the level: 76 stops shots, 77 lets them pass | `border` |
+| `src/game/shots.cpp:1232` | 62 | Glass: a grenade's touch destroys it | `fragile` |
+| `src/game/shots.cpp:119` | 31-34, 41, 43, 62, 70 | A projectile that passes through makes the hit sound and effect | `pass_effect` |
+| `src/game/human_pose_physics.cpp:77` | 0x0B-0x5F | How far bodies bounce: 0.5, 0.25, 0.75, else 1 | `body_bounce` |
+| `src/game/room_acoustics.cpp:40` | 11-100 | OpenHD2's reverb: how much sound a wall swallows | `sound_absorption` |
+| `src/game/human_locomotion.cpp:1128` | 0x27, 0x28 | Stone stairs count as level ground, in a flag that nothing reads | Not moved |
 | `src/game/car_parts.cpp:43`, `src/game/car_hits.cpp:584`, `src/game/ladder.cpp:18`, `src/game/radio.cpp:120` | 0x42, 11, 25, 11 | Fallback materials | Named defaults |
 
 Footprint limits (30 per human, 30 s life, fade, range) are at `src/game/surface_marks.cpp:60-73`. The car-surface
@@ -635,6 +647,7 @@ own inconsistencies; confirm against the exe before "fixing" any of them.
    Other existing fields would change the game if read. For example, the melee ideal ranges (2, 0.7) are not the
    fixed 1.2 m reach, and headgear protection (350, 100, 10) has no stated mapping to the helmet rule.
 3. **Add sidecar files instead of changing the shipped formats.** For example: an `items_ext` file keyed by item ID (holster slot, disposable, recoil, AI ranges); `holsters`; `mission_props`; `difficulty`; `mp_rules`. The original executable and existing tools keep working on the stock tables. The port reads the sidecar if it exists, and **its built-in defaults equal today's hardcoded values**, so a missing file plays exactly as now. That keeps the port's parity with the original testable.
+   **Started** with the items, the holsters and the materials: [Data_Tables.md](Data_Tables.md) has the format, and how to add a table.
 4. **Key by name, not index.** Where data refers to models, effects, sound groups or animation slots, prefer names (`explosion_large`, `ANIM_STAND`) to indices, so new entries can be inserted without renumbering.
 5. **Leave in code:**
    - Script opcode and function tables (§21).
@@ -670,6 +683,9 @@ behaviour; which headgear counts as a helmet (headgear type 0).
 
 ### 25.2 Existing data could drive it, but the game would change
 
+**Done** for the items: reach, helmets and recoil are values of their own in `items.toml`, at the original's numbers, so nothing
+changes. **Done** in the same way for the materials, in `materials.toml`. The AI's ranges and bursts are still in the code.
+
 | Hardcoded value | Existing field | Why it is not the same |
 |-----------------|----------------|------------------------|
 | Melee reach 1.2 m (`src/game/shots.cpp:2391-2464`) | `C_MeleeComp::m_idealRange` | Knives store 2, empty hands 0.7 |
@@ -680,7 +696,8 @@ behaviour; which headgear counts as a helmet (headgear type 0).
 
 ### 25.3 Needs new fields in an existing file
 
-Nothing stored separates these cases.
+Nothing stored separates these cases. **Done** for all of `items.sav`'s below, in `items.toml`, and of `hdmaterials.def`'s, in
+`materials.toml`. The other files' are still in the code.
 
 - **`items.sav`**:
   - **Holster slot.** The German (61) and Japanese (63) grenades get slots 7 and 8; the British ones (60, 62) get 6. Only an accidental mix of team and fuse time tells them apart. The same goes for the clam bomb and magnetic mine (slot 10) vs the explosives bag (slot 11) vs dynamite and mines (slot 9), and for the two medkits (12, 13).
@@ -694,7 +711,7 @@ Nothing stored separates these cases.
   - **Tyre squeal and skid marks.** Roads, rock, concrete and paving share footstep sounds with walls and stairs.
   - Water, minefield, always-solid and strafe-dust flags.
   - **Footprint kind.** Snow material 91 has no snow footstep sound.
-  - Side note: `src/game/shots.h` describes 0x62 as past the table's end. That is true of the base game's `.def` (98 materials). Sabre Squadron's `.ver` has 101, and 0x62 is "Tráva 3 (minove pole)", a minefield grass.
+  - Side note: 0x62 is past the table's end in the base game's `.def` (98 materials). Sabre Squadron's `.ver` has 101, and 0x62 is "Tráva 3 (minove pole)", a minefield grass.
 - **`effects.def`**: a "runs while paused" flag, and names for the effects code uses by index (§15).
 - **Campaign `.gdt`**:
   - Per-mission flags: solo, no equipment screen, hidden from single missions, no wheel effects.
@@ -706,7 +723,7 @@ Nothing stored separates these cases.
 
 No table holds anything like these:
 
-- **Holster sets per uniform model.** Nation and set index are not in the uniform defs; their team is only allied, axis or all.
+- **Holster sets per uniform model. Done:** `holsters.toml`. Nation and set index are not in the uniform defs; their team is only allied, axis or all.
 - **Per-mission climate, cold weather and camouflage set.** No field is known; whether something like "the scene uses snow materials" could stand in has not been checked.
 - Difficulty rules.
 - AI perception, morale and tuning; squad weapon preferences; formations.

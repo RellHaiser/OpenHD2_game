@@ -145,10 +145,11 @@ struct T_SessionClient : T_Client {
     {
         const auto *d = static_cast<const DPN_APPLICATION_DESC *>(desc);
         const auto *join = static_cast<const S_JoinRequest *>(data);
-        Log("client connect %s %d %d %d %d %s %d %d %d %s %u %d %d %u", GuidName(&d->application).c_str(),
+        Log("client connect %s %d %d %d %d %s %d %d %d %s %u %d %d %u, tables %u %d %d", GuidName(&d->application).c_str(),
             host != nullptr, device != nullptr, security != nullptr, credentials != nullptr, join->password,
             join->versionMajor, join->versionMinor, join->unknown1C, join->name, size, context != nullptr,
-            handle != nullptr, flags);
+            handle != nullptr, flags, join->tables.sums[CHECKED_ITEMS], join->tables.sums[CHECKED_MATERIALS] != 0,
+            join->tables.sums[CHECKED_TYRES] != 0);
         return g_connectResult;
     }
     HRESULT STDMETHODCALLTYPE GetConnectionInfo(void *info, DWORD) override
@@ -870,6 +871,9 @@ void TestConnect()
     g_graphFlags = 0x21;
     g_log.clear();
     g_addresses = 0;
+    // (Port: and the tables' checksums, 0 for one there is not.)
+    g_itemsSum = 77;
+    g_gameFiles = {{"tables\\tyres.bin", "tyres"}};
     CHECK(net.Connect(&server) == 0 && server.port == 31567 && Logged("firewall 31567 1") && Logged("graph flags 1") &&
           net.m_unknown448 == 0 && !net.m_unknown8 && net.m_serverLink->m_id == 0 && net.m_transport->m_running &&
           Logged("address 1 release") && Logged("address 2 release"));
@@ -877,7 +881,7 @@ void TestConnect()
           net.m_transport->m_connections.size() == 1 && net.m_unknown338 == static_cast<int>(server.address) &&
           reinterpret_cast<S_ServerEntry *>(net.m_serverEntry)->port == 1234);
     CHECK(Logged("client cancel 0 32768") && Logged("client info " PLAYER_INFO_SIZE " 1 Joiner 0 0 80000000") &&
-          Logged("client caps 20 0 2000 -1 4000 0") && Logged("client connect game 1 1 0 0 secret 1 2 2 Joiner 84 0 1 0") &&
+          Logged("client caps 20 0 2000 -1 4000 0") && Logged("client connect game 1 1 0 0 secret 1 2 2 Joiner 96 0 1 0, tables 77 0 1") &&
           net.m_joinStatus == NET_JOIN_JOINING && g_gameRole == GAME_ROLE_CLIENT && net.m_joinTime == 0);
     // The connect's failures: role 7 (not E_PENDING).
     net.Close(true);
@@ -903,7 +907,7 @@ void TestConnect()
         named = named || (l.rfind("client info " PLAYER_INFO_SIZE " 1 J", 0) == 0 && static_cast<unsigned char>(l[18]) == 0xE9);
     CHECK(named);
     char cut[64];
-    std::snprintf(cut, sizeof cut, "J\xC3\xA9%.48s 84", "0123456789012345678901234567890123456789012345678901234567");
+    std::snprintf(cut, sizeof cut, "J\xC3\xA9%.48s 96", "0123456789012345678901234567890123456789012345678901234567");
     bool cutName = false;
     for (const std::string &l : g_log)
         cutName = cutName || l.find(cut) != std::string::npos;

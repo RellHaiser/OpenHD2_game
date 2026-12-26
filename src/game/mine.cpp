@@ -2,6 +2,8 @@
 #include "common/crt.h"
 #include "game/mine.h"
 
+#include <algorithm>
+
 #include "common/chunk.h"
 #include "game/actors_module.h"                         // g_temporaryActors, g_actorsModule, temp messages
 #include "game/car.h"
@@ -17,12 +19,6 @@ namespace {
 
 bool IsClient() { return (g_gameRole & GAME_ROLE_CLIENT_TEST) != 0; }
 
-constexpr int ITEM_MINE_HUMANS = 0x46;                  // set off by humans only
-constexpr int ITEM_MINE_CARS = 0x47;                    // set off by cars only
-constexpr float SINK_HUMANS = 0.07f;                    // m into the ground along the frame's z axis
-constexpr float SINK_CARS = 0.08f;
-constexpr float RADIUS_HUMANS = 0.15f;                  // the sphere's
-constexpr float RADIUS_CARS = 0.4f;
 constexpr float SPHERE_HEIGHT = 0.2f;                   // m above the frame
 constexpr float ARM_DELAY = 2000.0f;                    // ms
 constexpr int ARMED = -1;                               // m_armTime once armed
@@ -48,12 +44,21 @@ C_MineComp *MineComponent(int itemId)
     return def ? static_cast<C_MineComp *>(def->GetComponent()) : nullptr;
 }
 
-// How far, and which way, Setup sinks a mine of item `itemId` on `frame`: along the frame's z axis (0: other items).
+// What sets a mine off, its sphere's radius and how deep it lies (items.toml; the original has them here for the item
+// types 70, humans only, and 71, cars only).
+const S_ItemRules &MineRules(int itemId)
+{
+    static const S_ItemRules NONE;
+    const C_ItemDef *def = GetItemDef(itemId);
+    return def ? def->GetRules() : NONE;
+}
+
+// How far, and which way, Setup sinks a mine of item `itemId` on `frame`: along the frame's z axis.
 S_vector SinkOf(I3D_frame *frame, int itemId)
 {
-    if (itemId != ITEM_MINE_HUMANS && itemId != ITEM_MINE_CARS)
+    const float depth = MineRules(itemId).mineSinkDepth;
+    if (depth == 0.0f)
         return S_vector(0.0f, 0.0f, 0.0f);
-    const float depth = itemId == ITEM_MINE_HUMANS ? SINK_HUMANS : SINK_CARS;
     const S_vector axis = frame->GetMatrix()(2).NormalizedGame();
     return S_vector(axis.x * depth, axis.y * depth, axis.z * depth);
 }
@@ -87,7 +92,7 @@ void C_Mine::Setup(C_Human *owner, int itemId, int materialId)   // 0x005fe010
     m_armed = false;
     m_itemId = itemId;
     m_owner = owner;
-    if (itemId == ITEM_MINE_HUMANS || itemId == ITEM_MINE_CARS) {
+    if (MineRules(itemId).mineSinkDepth != 0.0f) {
         const S_vector sink = SinkOf(m_frame, itemId);
         const S_vector &pos = m_frame->GetWorldPos();
         m_frame->SetPos(S_vector(pos.x - sink.x, pos.y - sink.y, pos.z - sink.z));
@@ -178,7 +183,8 @@ void C_Mine::Arm()                                      // 0x005febb0
     m_volume.flags = COLLISION_SHAPE_SPHERE;
     m_volume.center = S_vector(m_position.x, m_position.y, m_position.z);
     m_volume.centerW = m_position.w;
-    m_volume.radius = m_itemId == ITEM_MINE_CARS ? RADIUS_CARS : RADIUS_HUMANS;
+    m_volume.radius = MineRules(m_itemId).mineTriggerRadius;
+    s_largestStepRadius = std::max(s_largestStepRadius, MineRules(m_itemId).mineStepRadius);
     m_volume.frame = m_frame;
     m_volume.type = COLLISION_TYPE_MINE;
     m_volume.actor = this;
@@ -249,9 +255,10 @@ void C_Mine::OnSteppedOn(C_Actor *actor, int)           // 0x005fefb0 (DS 0x0062
 {
     if (!m_armed || actor == m_owner)
         return;
-    if (actor->GetType() == ACTOR_HUMAN && m_itemId == ITEM_MINE_CARS)
+    const int trigger = MineRules(m_itemId).mineTrigger;
+    if (actor->GetType() == ACTOR_HUMAN && trigger == ITEM_TRIGGER_VEHICLES)
         return;
-    if (actor->GetType() == ACTOR_CAR && m_itemId == ITEM_MINE_HUMANS)
+    if (actor->GetType() == ACTOR_CAR && trigger == ITEM_TRIGGER_HUMANS)
         return;
     m_armed = false;
     if (m_volumeAdded)

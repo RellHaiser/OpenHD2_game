@@ -16,7 +16,7 @@
 #include "game/particles.h"                             // g_particlesModule
 #include "game/pending.h"                               // RandomFloat, g_sightModule
 #include "game/resource_cache.h"                        // g_soundCache
-#include "game/shots.h"                                 // MATERIAL_STOP / MATERIAL_PASS
+#include "game/materials.h"
 #include "game/world.h"                                 // GetCameraModule
 #include "ls3d/i3d.h"
 #include "ls3d/igraph.h"                                // ISndGetDriver
@@ -46,7 +46,6 @@ constexpr uint16_t PROP_EMPTY = 1;
 constexpr uint16_t PROP_HIT_POINTS = 2;
 constexpr uint16_t PROP_DAMAGE = 4;
 
-constexpr int MATERIAL_DEEP_SAND = 42;                  // "Písek - moc" (shots and dust only show there; dust on MATERIAL_MINEFIELD too)
 constexpr int EFFECT_SMOKE = 0x10;                      // shot down
 constexpr int EFFECT_BULLET = 4;                        // a shot landing
 constexpr int EFFECT_DUST = 0x3B;
@@ -212,8 +211,7 @@ S_CollisionVolume *RayTestPastBorders(const S_vector4 &from, const S_vector4 &di
         normal = {facing.x, facing.y, facing.z, normal.w};
         if (!hit)
             break;
-        const int material = GetVolumeMaterial(*hit);
-        if (material != MATERIAL_STOP && material != MATERIAL_PASS)
+        if (GetMaterialRules(GetVolumeMaterial(*hit)).border == MATERIAL_NO_BORDER)
             break;
         if (std::fabs((facing.y * ray.y + facing.z * ray.z) + facing.x * ray.x) < 0.001)
             break;
@@ -275,8 +273,7 @@ bool C_AirAttack::S_Dust::Update(int frameTime)         // 0x005e94f0
     S_CollisionVolume *hit = CollisionRayTest(from, S_vector(0.0f, -50.0f, 0.0f), &ground, nullptr, 0xFFFFFFFF, 0);
     if (!hit)
         return false;
-    const int material = GetVolumeMaterial(*hit);
-    if (material != MATERIAL_DEEP_SAND && material != MATERIAL_MINEFIELD)
+    if (!GetMaterialRules(GetVolumeMaterial(*hit)).strafeDust)
         return false;
     frame->SetPosInline(S_vector(ground.x, ground.y + 2.0f, ground.z));
     frame->Update();
@@ -1037,8 +1034,7 @@ void C_AirAttack::Tick(int timeDelta)                   // 0x005e71e0
         CollisionRayTest(Vec(m_position), S_vector(0.0f, -40.0f, 0.0f), &ground, nullptr, 0xFFFFFFFF, 0);
     if (!hit)
         return;
-    const int material = GetVolumeMaterial(*hit);
-    if (material != MATERIAL_DEEP_SAND && material != MATERIAL_MINEFIELD)
+    if (!GetMaterialRules(GetVolumeMaterial(*hit)).strafeDust)
         return;
     AddDust({ground.x, ground.y + 2.0f, ground.z, 0.0f}, m_direction);
     m_dustTime = DUST_INTERVAL;
@@ -1125,7 +1121,7 @@ void C_AirAttack::Fire(int frameTime)                   // 0x005e81c0
         const float mx = hitPos.x - now.x, my = hitPos.y - now.y, mz = hitPos.z - now.z;
         const float miss = LengthOf((mx * mx + mz * mz) + my * my);
         // Struck sand: it lands in (twice the miss distance) ms.
-        if (!hit || GetVolumeMaterial(*hit) != MATERIAL_DEEP_SAND)
+        if (!hit || !GetMaterialRules(GetVolumeMaterial(*hit)).strafeShots)
             continue;
         auto *bullet = new S_Bullet;
         bullet->pos = hitPos;

@@ -537,7 +537,7 @@ void TestKeyTable()
         }
     }
     Check(setupKeys == 18, "Keys: 18 set-up keys");
-    Check(std::size(kKeys) == 111, "Keys: 111 rows", std::to_string(std::size(kKeys)));
+    Check(std::size(kKeys) == 112, "Keys: 112 rows", std::to_string(std::size(kKeys)));
     // The defaults that are not the original's.
     const struct { const char *section, *name; long value; } defaults[] = {
         {"Fixes", "Simulation", 1},       {"Game", "KnifeTakedown", 1},          {"Graphics", "HorPlus", 1},

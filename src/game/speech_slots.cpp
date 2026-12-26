@@ -4,8 +4,10 @@
 #include <cstring>
 
 #include "game/car_effects.h"
+#include "game/data_tables.h"
 #include "game/game.h"
 #include "game/human.h"
+#include "game/material_table.h"
 #include "game/pending.h"
 #include "game/shots.h"
 #include "game/world.h"
@@ -510,20 +512,24 @@ void DrawDebugLine(const float *from, const float *to, uint32_t color, uint32_t 
 
 bool LoadMaterialTables()
 {
-    int file = dtaOpen("tables\\hdmaterials.def", false);
-    if (file < 0)
+    // (Port) With materials.toml's changes, and the materials' rules.
+    S_MaterialTable table;
+    std::vector<std::string> problems;
+    const bool read = ReadGameMaterialTable(table, problems);
+    data_tables::Report(problems);
+    std::copy(table.rules.begin(), table.rules.end(), g_materialRules);
+    if (!read)
         return false;
-    int size = dtaSeek(file, 0, SEEK_FROM_END);
-    dtaSeek(file, 0, SEEK_FROM_START);
-    g_materials = reinterpret_cast<S_MaterialDef *>(new char[static_cast<size_t>(size)]);
-    dtaRead(file, g_materials, size);
-    dtaClose(file);
-    g_materialCount = static_cast<uint32_t>(size) >> 8;
-    file = dtaOpen("tables\\effects_car.def", false);
+    const size_t bytes = table.records.size() * sizeof(S_MaterialDef);
+    g_materials = reinterpret_cast<S_MaterialDef *>(new char[bytes]);
+    if (bytes != 0)
+        std::memcpy(static_cast<void *>(g_materials), table.records.data(), bytes);
+    g_materialCount = static_cast<uint32_t>(table.records.size());
+    const int file = dtaOpen("tables\\effects_car.def", false);
     if (file < 0)
         return false;
     delete[] reinterpret_cast<char *>(g_carEffects);
-    size = dtaSeek(file, 0, SEEK_FROM_END);
+    const int size = dtaSeek(file, 0, SEEK_FROM_END);
     dtaSeek(file, 0, SEEK_FROM_START);
     g_carEffects = reinterpret_cast<S_CarEffectDef *>(new char[static_cast<size_t>(size)]);
     dtaRead(file, g_carEffects, size);

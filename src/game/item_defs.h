@@ -7,6 +7,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 class I3D_frame;
 class IImage;
@@ -82,6 +83,47 @@ enum : uint32_t {
     ITEM_FITS_LONG_GUN = 0x10,
     ITEM_FITS_BELT = 0x20,
     ITEM_FITS_BACKPACK_CONTENTS = 0x40,
+};
+
+// ---------------------------------------------------------------- the port's own values
+// (Port) S_ItemRules' values.
+enum : int {
+    ITEM_HOLSTER_NONE = -1,
+    ITEM_HOLSTER_LAST = 13,
+};
+enum : int {
+    ITEM_STANCE_ANY = 0,
+    ITEM_STANCE_STILL = 1,          // fired only by who stands or crouches and does not move
+    ITEM_STANCE_PRONE = 2,          // fired only by who lies and does not move
+};
+enum : int { ITEM_TRIGGER_ANY = 0, ITEM_TRIGGER_HUMANS = 1, ITEM_TRIGGER_VEHICLES = 2 };
+enum : int { ITEM_SUPPORT_NONE = 0, ITEM_SUPPORT_AIR_ATTACK = 1, ITEM_SUPPORT_ARTILLERY = 2 };
+
+// (Port) What items.sav has no room for and the original has in its code, by item type or by behaviour. The values are in
+// data/tables/items.toml (docs/Data_Tables.md); those here are of an item that file says nothing about.
+struct S_ItemRules {
+    int holsterSlot = ITEM_HOLSTER_NONE;                // a slot of holsters.toml
+    float recoil = 1.0f;
+    float recoilThroughReticle = -1.0f;                 // instead of it, with a scope that has a reticle; -1: the same
+    bool automatic = true;                              // the held fire key goes on firing
+    int stance = ITEM_STANCE_ANY;
+    float reach = 1.2f;                                 // melee: m
+    float backstabReach = 0.5f;
+    bool compass = false;
+    bool camera = false;
+    bool equipInHands = true;                           // the equipment screen puts it into the hands
+    // The components'.
+    int mineTrigger = ITEM_TRIGGER_ANY;
+    float mineTriggerRadius = 0.15f;                    // m: the sphere a wheel has to touch
+    float mineStepRadius = 0.5f;                        // m: how near its middle a human has to step
+    float mineSinkDepth = 0.0f;                         // m into the ground
+    bool flare = false;                                 // a firearm whose bullets are signal flares
+    std::string reticle;                                // a scope's, by its frame's name; empty: the aim mode's
+    bool bareHeaded = false;                            // a uniform worn without headgear
+    int support = ITEM_SUPPORT_NONE;                    // what a radio calls
+    float helmetPassChance = 0.3f;                      // of a bullet through the helmet
+    float helmetPassDamage = 5.0f;                      // the damage of one that goes through, times this
+    float helmetStopDamage = 0.2f;                      // of one that does not
 };
 
 // ---------------------------------------------------------------- components
@@ -171,7 +213,7 @@ public:
     void Load(int size, const void *data) override;     // 0x007df370 (DS 0x0081ac70)
 
 private:
-    float m_idealRange = 0.0f;                          // +0x24 (MeleeAttack uses a fixed 1.2 m reach)
+    float m_idealRange = 0.0f;                          // +0x24 (the reach of the knife is S_ItemRules::reach)
 };
 
 class C_MineComp : public C_WeaponComp {                // vtable 0x0081737c
@@ -400,6 +442,10 @@ public:
     // (Left null by Load; the inventory check prints it.)
     const char *GetDisplayName() const { return m_displayName; }
 
+    // (Port) Its values that items.sav does not have.
+    const S_ItemRules &GetRules() const { return m_rules; }
+    void SetRules(const S_ItemRules &rules) { m_rules = rules; }
+
     // Model of the item: the frame named like the model file inside it, loaded on first
     // use (through g_modelCache) and kept; null if the file has none.
     I3D_frame *GetModel();                              // 0x007dfbb0
@@ -437,6 +483,9 @@ protected:
     C_ItemComponent *m_component = nullptr;             // +0x48
     C_ItemComponent *m_secondaryComponent = nullptr;    // +0x4C C_ScopeComp on aimable weapons
     I3D_frame **m_divingGear = nullptr;                 // +0x50
+
+private:
+    S_ItemRules m_rules;                                // (Port) (the derived classes' offsets are the original's)
 };
 
 class C_AmmoItemDef : public C_ItemDef {                // vtable 0x008173e4, 0x58 bytes; deleting dtor 0x007e08a0 (DS 0x0081c7e0), dtor 0x007e08c0 (DS 0x0081c810)
@@ -505,3 +554,8 @@ bool IsSilencedType(int typeId);
 bool IsSupportRadioType(int typeId);
 bool IsAqualungType(int typeId);
 bool IsSingleUseLauncherType(int typeId);
+// (Port) The compass and the camera (S_ItemRules); a radio that calls the air attack, the artillery.
+bool IsCompassType(int typeId);
+bool IsCameraType(int typeId);
+bool IsAirAttackRadioType(int typeId);
+bool IsArtilleryRadioType(int typeId);

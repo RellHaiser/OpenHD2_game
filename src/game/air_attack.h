@@ -196,7 +196,7 @@ extern std::vector<C_AirAttack *> g_airAttacks;
 C_Actor *FindAirAttackFor(C_Human *human);              // 0x005e8b70 (__fastcall)
 // The planes' motor and gun sounds off while the game is paused (C_game::SetPaused).
 void PauseAirAttackSounds(bool paused);                 // 0x005e8d50 (__fastcall)
-// CollisionRayTest(from, dir, ...) through the borders (MATERIAL_STOP / MATERIAL_PASS volumes
+// CollisionRayTest(from, dir, ...) through the borders (the materials with a `border`, volumes
 // facing the ray): on from 5 cm past each, until less than 20 cm of the ray is left (then none).
 // (Also the effects module's, 0x00487240.)
 S_CollisionVolume *RayTestPastBorders(const S_vector4 &from, const S_vector4 &dir, S_vector4 *hitPos,

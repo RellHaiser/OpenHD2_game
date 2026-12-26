@@ -38,6 +38,7 @@ OpenHD2 uses FFmpeg and OpenAL Soft, which are covered by the GNU Lesser (Librar
 | [LZ4](https://github.com/lz4/lz4), copyright 2011-2020 Yann Collet. rw_data's LZ4 decoder and the packer's LZ4 and LZ4 HC compressors were written from its library (`lib`), and changed for the game's archives | BSD 2-Clause: [`LZ4.txt`](licenses/LZ4.txt) | `rw_data/src/dta_lz4.cpp`, `rw_data/tools/dta_pack.py` |
 | [FidelityFX CAS](https://github.com/GPUOpen-Effects/FidelityFX-CAS), copyright 2017-2019 Advanced Micro Devices. The sharpening filter, simplified | MIT: [`FidelityFX-CAS.txt`](licenses/FidelityFX-CAS.txt) | `ls3df/src/gfx/sdlgpu/shaders/resample.hlsl` |
 | [DirectShow base classes](https://github.com/microsoft/Windows-classic-samples), copyright Microsoft. Rewritten from the original `LS3DF.dll`; only the 32-bit Windows build has them | MIT: [`DirectShow-BaseClasses.txt`](licenses/DirectShow-BaseClasses.txt) | `ls3df/src/dshow` |
+| [toml++](https://github.com/marzer/tomlplusplus), copyright Mark Gillard. Reads the data tables; unchanged, one header | MIT: [`tomlplusplus.txt`](licenses/tomlplusplus.txt) | `third_party/tomlplusplus/toml.hpp` |
 
 The original game also had other companies' code built in, which OpenHD2 has rewritten along with the rest of the game. It is
 listed under "Third-party code" in the READMEs of [LS3DF](https://github.com/RellHaiser/OpenHD2_game/blob/main/ls3df/README.md#third-party-code)

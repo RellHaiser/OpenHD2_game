@@ -15,9 +15,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <string>
 #include <vector>
 
 #include "game/item_defs.h"
+#include "game/item_table.h"
 #include "game/items.h"
 #include "game/module.h"
 #include "ls3d/math.h"
@@ -161,7 +163,7 @@ private:
     void AddInstance(C_Item *item);                     // 0x007dcb40
     // New instance of the class that item type `typeId` needs.
     C_Item *NewItem(int typeId) const;
-    // Loads Tables\items.sav into m_items.
+    // Loads Tables\items.sav, and the changes of items.toml, into m_items.
     void LoadItemsTable();                              // 0x007dc960
     // Container-by-container part of the automatic placement shared by PutItem and
     // CanPutItem; returns the result and the container used.
@@ -188,7 +190,9 @@ private:
 
 extern C_ItemsModule g_itemsModule;                     // 0x0098b020
 
-// (Port) Which types of items Tables\items.sav has, without loading them; empty when it cannot be read.
+// (Port) Tables\items.sav with the changes of the items.toml files (data_tables.h); false: it cannot be read.
+bool ReadGameItemTable(ItemTable &table, std::vector<std::string> &problems);
+// (Port) Which types of items it has, without loading them; empty when it cannot be read.
 std::vector<bool> ReadItemTypes();
 
 // Definitions of the containers of `actor` (items saved in chunk 0x2775). (__thiscall

@@ -80,6 +80,7 @@ constexpr S_SettingKey kKeys[] = {
     {"Game", "CoopDisguise", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_HOST, nullptr, NO_FIELD},
     {"Game", "Compass", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_HOST, nullptr, NO_FIELD},
     {"Game", "ClimbVehicles", KIND_BOOL, 0, 1, 1, 1, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_HOST, nullptr, NO_FIELD},
+    {"Game", "CheckTables", KIND_BOOL, 0, 1, 1, 1, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_HOST, nullptr, NO_FIELD},
     // (Missing: as KnifeTakedown, whatever that is: improved::CoopKnifeTakedown. Nothing takes this row's default for it.)
     {"Game", "CoopKnifeTakedown", KIND_BOOL, 0, 1, 1, 1, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_HOST, nullptr, NO_FIELD},
     // (Read when the game starts, but no reason to ask for a restart.)

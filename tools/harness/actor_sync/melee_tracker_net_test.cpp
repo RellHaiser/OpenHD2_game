@@ -505,6 +505,29 @@ void TestWoundAndDeath()
     CHECK(Sounds(g_late, CHAPTER_DOG, YELP) == 0);
 }
 
+// (Port) Ground that hurts dogs, by its material's rules: on the server alone, as long as it lasts; -1 kills.
+void TestDamagingGround()
+{
+    Fresh();
+    S_Dog server(g_server), client(g_client);
+    server.Start();
+    client.Start();
+    Run(server, client, 1000);
+    float &damage = g_materialRules[GROUND_MATERIAL].dogGroundDamage;
+    const int full = server.actor->m_stats.health;
+    damage = 0.05f;
+    Run(server, client, 500);
+    const int hurt = server.actor->m_stats.health;
+    CHECK(hurt < full && server.actor->IsAlive() && client.actor->m_stats.health == hurt);
+    damage = 0.0f;
+    Run(server, client, 500);
+    CHECK(server.actor->m_stats.health == hurt);
+    damage = -1.0f;
+    Run(server, client, 500);
+    CHECK(!server.actor->IsAlive() && !client.actor->IsAlive());
+    damage = 0.0f;
+}
+
 void TestLateJoinerAlive()
 {
     Fresh();
@@ -674,6 +697,7 @@ float g_moveIterations = 10.0f;
 uint32_t g_materialCount = 3;
 alignas(16) uint8_t g_materialBytes[3 * sizeof(S_MaterialDef)];
 S_MaterialDef *g_materials = reinterpret_cast<S_MaterialDef *>(g_materialBytes);
+S_MaterialRules g_materialRules[MAX_MATERIALS + 1];
 std::vector<C_Car *> g_cars;
 
 bool __fastcall ReadControlState(C_NetMessage *, float *, float *, float *, void *, uint32_t *) { return false; }
@@ -808,12 +832,13 @@ int main()
     for (void *&slot : g_effectsVt)
         slot = reinterpret_cast<void *>(F_NotFaked);
     g_effectsVt[VirtualSlot(&C_GEffectsModule::FadeInModel)] = reinterpret_cast<void *>(F_FadeInModel);
-    reinterpret_cast<int *>(&g_materials[GROUND_MATERIAL])[9] = FOOTSTEP_GROUP;
+    g_materials[GROUND_MATERIAL].dogFootstepSound = FOOTSTEP_GROUP;
     TestNeverBound();
     TestClientSetUp();
     TestAttack();
     TestVoice();
     TestWoundAndDeath();
+    TestDamagingGround();
     TestLateJoinerAlive();
     TestOptimized();
     TestRestart();

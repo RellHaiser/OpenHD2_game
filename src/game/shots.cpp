@@ -88,8 +88,6 @@ void NormalizeIn(S_vector &v, E_SumOrder order)
 constexpr float PI = 3.14159274f;
 constexpr float TWO_PI = 6.28318548f;
 
-// Item type of the signal pistol: its bullets are flares.
-constexpr int ITEM_SIGNAL_PISTOL = 261;
 // Particle effect of a burning flare.
 constexpr int EFFECT_FLARE_SPARKS = 23;
 // Explosion effects of SendExplosionMessage() on the clients (one at random).
@@ -116,13 +114,6 @@ enum : uint16_t {
 // Projector visual mode of decals (3) and of a flying blood drop (0); not identified.
 constexpr int PROJECTOR_BUFFERED_DECAL = 3;
 constexpr int PROJECTOR_BUFFERED_DROP = 0;
-
-// Materials whose hit sound and effect a projectile plays when it passes through.
-bool HasProjectileHitEffect(int material)
-{
-    return (material > 30 && material < 35) || material == 41 || material == 43 || material == 62 ||
-           material == 70;
-}
 
 bool DecalsEnabled() { return g_gameProfile.GetDetailSettings()->IsEnabled(DETAIL_DECALS); }
 
@@ -571,9 +562,10 @@ bool C_BulletShot::Tick(int timeDelta)
                 if (IsServer() && hitFrame)
                     NotifyFrameHit(hitFrame);
             }
-            if (material == MATERIAL_PASS)
+            const int border = GetMaterialRules(material).border;
+            if (border == MATERIAL_BORDER_PASSES_SHOTS)
                 continue;
-            if (material == MATERIAL_STOP) {
+            if (border == MATERIAL_BORDER_STOPS_SHOTS) {
                 m_finished = true;
                 end = hit.pos;
                 break;
@@ -940,9 +932,10 @@ bool C_ProjectileShot::Tick(int timeDelta)
                 if (hitFrame && IsServer())
                     NotifyFrameHit(hitFrame);
             }
-            if (material == MATERIAL_PASS)
+            const int border = GetMaterialRules(material).border;
+            if (border == MATERIAL_BORDER_PASSES_SHOTS)
                 continue;
-            if (material == MATERIAL_STOP) {
+            if (border == MATERIAL_BORDER_STOPS_SHOTS) {
                 // Vanishes without an explosion.
                 m_exploded = true;
                 m_removeDelay = 0;
@@ -1036,7 +1029,7 @@ bool C_ProjectileShot::Tick(int timeDelta)
             break;
         }
         m_damage -= static_cast<float>(static_cast<int>(cost));
-        if (IsClient() && HasProjectileHitEffect(material)) {
+        if (IsClient() && GetMaterialRules(material).passEffect) {
             g_shotManager.PlayHitSound(m_shooter, material, hit.pos, false, m_fake);
             g_shotManager.PlayHitEffect(material, hit.pos, hit.normal);
         }
@@ -1204,9 +1197,10 @@ int __fastcall C_ThrownShot::OnContact(int event, int, void *context, const S_Ri
     C_Actor *actor = nullptr;
     if (!(volume->flags & COLLISION_FLAG_DYNAMIC)) {
         const int material = GetVolumeMaterial(*volume);
-        if (material == MATERIAL_PASS)
+        const int border = GetMaterialRules(material).border;
+        if (border == MATERIAL_BORDER_PASSES_SHOTS)
             return RIGID_BODY_REFUSE;
-        if (material == MATERIAL_STOP) {
+        if (border == MATERIAL_BORDER_STOPS_SHOTS) {
             shot->m_state = STATE_FINISHED;
             return 3;                                       // (counts: any value but 1)
         }
@@ -1231,7 +1225,7 @@ int __fastcall C_ThrownShot::OnContact(int event, int, void *context, const S_Ri
                         material == MATERIAL_NONE ? MATERIAL_IMPENETRABLE : g_materials[material].penetrationCost;
                     if (cost != MATERIAL_IMPENETRABLE && static_cast<float>(cost) < damage) {
                         if (IsServer())
-                            master->DamageFrame(part, material == MATERIAL_FRAGILE ? 10000 : static_cast<int>(damage));
+                            master->DamageFrame(part, GetMaterialRules(material).fragile ? 10000 : static_cast<int>(damage));
                         return RIGID_BODY_REFUSE;
                     }
                 }
@@ -2094,7 +2088,7 @@ void C_ShotManager::FireBulletFrom(C_Human *shooter, C_WeaponItem *weapon, const
                                    I3D_frame *muzzle, I3D_frame *ejectDummy, bool tracer, uint32_t flags,
                                    int shellSound)
 {
-    const bool flare = weapon->GetTypeId() == ITEM_SIGNAL_PISTOL;
+    const bool flare = weapon->GetDef()->GetRules().flare;
     auto *firearm = static_cast<C_FirearmComp *>(weapon->GetDef()->GetComponent());
     const bool fake = (flags & 0xFF) != 0;
     I3D_frame *trace = tracer ? m_traceModel : nullptr;
@@ -2461,10 +2455,10 @@ void MeleeAttack(C_Actor *attacker, C_Item *weapon, bool backstab, const S_vecto
     auto *human = static_cast<C_Human *>(attacker);
     S_vector hitPos, normal;
     if (backstab) {
-        // Half a metre ahead, horizontally; kills a human who faces away.
+        // Half a metre (items.toml) ahead, horizontally; kills a human who faces away.
         S_vector reach(dir.x, 0.0f, dir.z);
         reach.Normalize();
-        reach *= 0.5f;
+        reach *= weapon->GetDef()->GetRules().backstabReach;
         human->RemoveCollision(false);
         S_CollisionVolume *volume = g_collisionWorld.RayTestDynamic(pos, reach, &hitPos, &normal, 0, 0);
         human->RestoreCollision(false);
@@ -2480,7 +2474,7 @@ void MeleeAttack(C_Actor *attacker, C_Item *weapon, bool backstab, const S_vecto
 
     const float damage = static_cast<C_WeaponComp *>(weapon->GetDef()->GetComponent())->GetDamage();
     const S_vector from = pos;
-    const S_vector reach = dir * 1.2f;
+    const S_vector reach = dir * weapon->GetDef()->GetRules().reach;
     human->RemoveCollision(false);
     S_CollisionVolume *volume = g_collisionWorld.RayTest(from, reach, &hitPos, &normal, 1, 0);
     human->RestoreCollision(false);

@@ -34,7 +34,7 @@ The game never sends a message through DirectPlay. There is no `SendTo` or `Send
 | `EnumHosts` 0x00723e80 | `CoInitializeEx`; `EnumHosts(request 4 bytes, once/1 s or until cancelled)`; addresses released; on failure the client closed | `LanDiscovery::Startup`, `LanDiscovery::Query`, `Transport::CloseClient` |
 | `Connect` 0x007240f0 | `CancelAsyncOperation(ALL)` | `Transport::CancelClient` |
 | | `SetClientInfo(name, SYNC)` | `Transport::SetPlayerName` |
-| | addresses, `SetCaps`, `Connect(S_JoinRequest, 0x54 bytes)`, addresses released | `Transport::Connect` |
+| | addresses, `SetCaps`, `Connect(S_JoinRequest, 0x54 bytes)` (the port: 0x60, with the tables' checksums), addresses released | `Transport::Connect` |
 | `Shutdown` 0x0072e830 | server, then client: `CancelAsyncOperation(ALL)`, `Close`, `Release` | `Transport::CloseHost`, `Transport::CloseClient` |
 | `UpdateLags` 0x0072cde0 | `DestroyClient` (a player silent for 5 s) | `Transport::Disconnect` |
 | `Command` 0x0072d680 | `DestroyClient` (a kick) | `Transport::Disconnect` |
@@ -64,7 +64,7 @@ hosting) run on DirectPlay's worker threads.
 | `CREATE_PLAYER` 0xFFFF0007 | server | the DPNID, the player context (the slot from `INDICATE_CONNECT`); the name from `GetClientInfo`. `DPNERR_INVALIDPLAYER`: the host's own player | `OnPlayerJoined`, `OnOwnPlayerJoined`, `OnTransportError` |
 | `DESTROY_PLAYER` 0xFFFF0009 | server | the DPNID | `OnPlayerLeft` |
 | `ENUM_HOSTS_QUERY` 0xFFFF000A | server | the request (4 bytes: 0 a search or ping, 1 a status query, 2 a list's ping); the answer buffer and its size are written back | `OnHostsQuery` |
-| `INDICATE_CONNECT` 0xFFFF000E | server | the join request (`S_JoinRequest`, 0x54 bytes: password, version, name), the player's address; writes a 1-byte reply and the player context (the slot); refuses with a failure result | `OnConnectRequest` |
+| `INDICATE_CONNECT` 0xFFFF000E | server | the join request (`S_JoinRequest`, 0x54 bytes: password, version, name; the port's 0x60: the tables' checksums too, but in the 1.12-compatible build), the player's address; writes a 1-byte reply and the player context (the slot); refuses with a failure result | `OnConnectRequest` |
 | `INDICATED_CONNECT_ABORTED` 0xFFFF000F | server | the player context | `OnConnectAborted` |
 | `SERVER_INFO` 0xFFFF0015 | server | the server's DPNID (the host's own slot gets it) | `OnHostIdentified` |
 
@@ -170,7 +170,7 @@ closed or a client reconnected since), and applies the role filters DirectPlay's
 - **Name table.** The server is DPNID index 1 version 2, the client index 2 version 3, as `dpnet.dll` does it
   (DPNID = ((version << 20) | index) ^ instance.Data1). The entry flags are dpnet's own: server 0x402, client 0x200.
 - **CONNECT_INFO.** The application GUIDs follow 12 dwords after the packet type (instance at +48, application at
-  +64). The client sends the EX form with the 0x54-byte `S_JoinRequest` as its connect data.
+  +64). The client sends the EX form with the `S_JoinRequest` (0x54 bytes, 0x60 with the port's checksums) as its connect data.
 - **Enumeration.** A `dpnet.dll` client sends one query per network adapter, each from its own address, so the same
   query arrives several times within a few milliseconds. The native host answers a source port and payload once in
   250 ms; without that, an original client listed the server five times. The native client broadcasts to

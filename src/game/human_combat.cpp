@@ -249,6 +249,15 @@ void C_Human::ShowHitMessage(int type, int zone, int killerId)
 
 // ------------------------------------------------------------------------------ damage
 
+// (Port) What the helmet does to a bullet (items.toml); without an item on the head, as any helmet.
+static const S_ItemRules &HelmetRules(const C_Human *human)
+{
+    static const S_ItemRules ANY;
+    C_ItemContainer *head = human->GetContainer(ITEM_CONTAINER_HEAD);
+    const C_Item *item = head ? head->GetItem() : nullptr;
+    return item ? item->GetDef()->GetRules() : ANY;
+}
+
 void C_Human::Hit(E_HitType hitType, float amount, const S_vector &pos, const S_vector &dir, C_Actor *attackerActor,
                   T_ActorArg zone)
 {
@@ -341,17 +350,18 @@ void C_Human::Hit(E_HitType hitType, float amount, const S_vector &pos, const S_
         flags = HIT_FLAG_RIGHT_LEG;
         break;
     case HIT_ZONE_HELMET: {
-        // The helmet stops most shots; 30% go through as a head shot (not for the player's
+        // The helmet stops most shots; 30% (items.toml) go through as a head shot (not for the player's
         // soldiers on the easiest difficulty).
+        const S_ItemRules &helmet = HelmetRules(this);
         float value;
-        if (RandFloat() < 0.3f) {
+        if (RandFloat() < helmet.helmetPassChance) {
             if ((IsLocalGame() || g_gameProfile.IsCooperativeGame()) && m_role == HUMAN_ROLE_PLAYER &&
                 g_gameProfile.GetDifficulty() == 1)
                 value = amount;
             else
-                value = amount * 5.0f;
+                value = amount * helmet.helmetPassDamage;
         } else {
-            value = amount * 0.2f;
+            value = amount * helmet.helmetStopDamage;
         }
         damage = static_cast<int>(value);
         material = HELMET_MATERIAL;

@@ -1,0 +1,145 @@
+# OpenHD2: the pouches, holsters and grenades that soldiers wear on their uniforms.
+#
+# A soldier's model has a holster set: another model, whose frames are hung on the soldier's joints and shown while there
+# are items for their slot. Which slot an item is worn in: holster_slot in items.toml.
+#
+# The game reads what is built into the program, which is this file, and then Tables\OpenHD2\holsters.toml. The later one
+# counts, value by value: that file may be this one with changes, or have the changed values alone.
+# What is wrong in a file is in Tables\OpenHD2\errors.log. docs/Data_Tables.md has more.
+
+
+# --- frames ---------------------------------------------------------------------------------------
+# The frames of the holster sets that are used: the slot (0 to 13) whose items each shows, and the joint of the soldier's
+# model it hangs on ("c" the hips, "d" the back). At most four a slot, shown in the order of their names.
+
+[frames]
+1   = { slot = 0, joint = "c" }         # the holster
+2   = { slot = 1, joint = "c" }         # the knife
+41  = { slot = 2, joint = "c" }         # pouches: one for three items
+42  = { slot = 2, joint = "c" }
+43  = { slot = 2, joint = "c" }
+51  = { slot = 3, joint = "c" }         # pouches: one for three items
+52  = { slot = 3, joint = "c" }
+6   = { slot = 4, joint = "d" }         # binoculars
+7   = { slot = 5, joint = "c" }         # everything else
+81  = { slot = 6, joint = "c" }         # grenades
+82  = { slot = 6, joint = "c" }
+83  = { slot = 6, joint = "d" }
+91  = { slot = 7, joint = "c" }         # Stielhandgranaten
+92  = { slot = 7, joint = "c" }
+93  = { slot = 7, joint = "c" }
+31  = { slot = 8, joint = "c" }         # Japanese grenades
+32  = { slot = 8, joint = "c" }
+33  = { slot = 8, joint = "c" }
+aa  = { slot = 9, joint = "c" }         # mines and charges
+bb  = { slot = 10, joint = "c" }        # the Clam and the magnetic mine
+cc  = { slot = 11, joint = "c" }        # the explosives bag
+dd  = { slot = 12, joint = "c" }        # the big medkit
+ee1 = { slot = 13, joint = "c" }        # the medkit
+ee2 = { slot = 13, joint = "c" }
+
+
+# --- nations --------------------------------------------------------------------------------------
+# Joints for all models of a nation, by frame; they go before those above.
+
+[nations.british]
+joints = { 42 = "d" }
+
+[nations.german]
+
+[nations.russian]
+
+[nations.japanese]
+
+[nations.italian]
+
+[nations.american]
+
+[nations.civilian]
+
+
+# --- models ---------------------------------------------------------------------------------------
+# The soldiers' models, by the name of the file without ".4ds": the nation, the holster set (none: nothing is worn
+# visibly) and, in joints, the model's own joints, by frame; they go before the nation's.
+
+[models]
+CI01      = { nation = "civilian" }
+CI02      = { nation = "civilian" }
+CI03      = { nation = "civilian" }
+CI04      = { nation = "civilian" }
+CI05      = { nation = "civilian" }
+CI06      = { nation = "civilian" }
+CI07      = { nation = "civilian" }
+CI08      = { nation = "civilian" }
+CI09      = { nation = "civilian" }
+CI10      = { nation = "civilian" }
+CI11      = { nation = "civilian" }
+CI12      = { nation = "civilian" }
+CI13      = { nation = "civilian" }
+CI14      = { nation = "civilian" }
+CI15      = { nation = "civilian" }
+CI16      = { nation = "civilian" }
+NA01      = { nation = "civilian" }
+EN01      = { nation = "british", set = "en_vyb01" }
+EN02      = { nation = "british", set = "en_vyb01" }
+EN03      = { nation = "british" }
+EN04      = { nation = "british", set = "en_vyb02" }
+EN05      = { nation = "british" }
+EN06      = { nation = "british", set = "en_vyb03", joints = { 1 = "o", 42 = "c", 51 = "d" } }
+EN07      = { nation = "british", set = "en_vyb02" }
+EN08      = { nation = "british", set = "en_vyb01" }
+EN09      = { nation = "british", set = "en_vyb01" }
+EN10      = { nation = "british" }
+EN11      = { nation = "british" }
+EN12      = { nation = "british", set = "en_vyb01" }
+EN13      = { nation = "british" }
+EN14      = { nation = "british" }
+NPC_EN08  = { nation = "british", set = "en_vyb01" }
+GE01A     = { nation = "german", set = "ge_vyb01" }
+GE01B     = { nation = "german", set = "ge_vyb01" }
+GE02A     = { nation = "german", set = "ge_vyb01" }
+GE02B     = { nation = "german", set = "ge_vyb01" }
+GE02C     = { nation = "german", set = "ge_vyb01" }
+GE02D     = { nation = "german", set = "ge_vyb01" }
+GE03      = { nation = "german", set = "ge_vyb01" }
+GE03B     = { nation = "german", set = "ge_vyb01" }
+GE04      = { nation = "german", set = "ge_vyb01" }
+GE04B     = { nation = "german", set = "ge_vyb01" }
+GE05      = { nation = "german", set = "ge_vyb01" }
+GE05B     = { nation = "german", set = "ge_vyb01" }
+GE06      = { nation = "german", set = "ge_vyb01" }
+GE07      = { nation = "german", set = "ge_vyb01" }
+GE08      = { nation = "german" }
+GE09      = { nation = "german", set = "ge_vyb01" }
+GE09B     = { nation = "german", set = "ge_vyb01" }
+GE10      = { nation = "german", set = "ge_vyb01" }
+GE10B     = { nation = "german", set = "ge_vyb01" }
+GE11      = { nation = "german", set = "ge_vyb01" }
+GE13      = { nation = "german", set = "ge_vyb01" }
+GE13B     = { nation = "german", set = "ge_vyb01" }
+GE14      = { nation = "german", set = "ge_vyb01" }
+GE15      = { nation = "german", set = "ge_vyb01" }
+GE21      = { nation = "german" }
+GE21b     = { nation = "german" }
+GE27      = { nation = "german", set = "ge_vyb01" }
+GE27B     = { nation = "german" }
+GE28      = { nation = "german" }
+GE28B     = { nation = "german" }
+GE31      = { nation = "german", set = "ge_vyb01" }
+GE31B     = { nation = "german", set = "ge_vyb01" }
+GE32      = { nation = "german" }
+NPC_GE05b = { nation = "german", set = "ge_vyb01" }
+NPC_GE10b = { nation = "german", set = "ge_vyb01" }
+IT01      = { nation = "italian", set = "it_vyb01" }
+IT02      = { nation = "italian", set = "it_vyb01" }
+IT03      = { nation = "italian" }
+IT04      = { nation = "italian", set = "it_vyb01" }
+IT05      = { nation = "italian", set = "it_vyb01" }
+JA01      = { nation = "japanese", set = "ja_vyb" }
+JA02      = { nation = "japanese", set = "ja_vyb" }
+RU01      = { nation = "russian", set = "ru_vyb" }
+RU02      = { nation = "russian", set = "ru_vyb" }
+US01      = { nation = "american", set = "us_vyb" }
+US02      = { nation = "american", set = "us_vyb" }
+US03      = { nation = "american", set = "us_vyb2", joints = { 81 = "d", 82 = "d" } }
+US04      = { nation = "american", set = "us_vyb" }
