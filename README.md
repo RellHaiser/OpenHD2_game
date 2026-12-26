@@ -275,10 +275,10 @@ OpenHD2 uses these projects, with thanks to their authors:
 | [FidelityFX CAS](https://github.com/GPUOpen-Effects/FidelityFX-CAS) | Sharpening (changed) | MIT |
 | [DirectShow base classes](https://github.com/microsoft/Windows-classic-samples) | Video in the 32-bit Windows build (rewritten) | MIT |
 
-[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) has the details. Every package has it too, with the licence texts in its
-`licenses` folder. The source code of FFmpeg and OpenAL Soft is beside the packages, as `third-party-sources`.
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) has the details. Every package has it too, with the licence texts at
+its end. The source code of FFmpeg and OpenAL Soft is beside the packages, as `third-party-sources`.
 
-**Sharing a package:** keep `THIRD-PARTY-NOTICES.txt` and the `licenses` folder in it, and offer `third-party-sources` with it.
+**Sharing a package:** keep `THIRD-PARTY-NOTICES.txt` in it, and offer `third-party-sources` with it.
 
 ## Legal
 

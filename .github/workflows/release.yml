@@ -128,7 +128,7 @@ jobs:
 
           Mods: put mod .dta archives in a Mods folder beside the executable; their files replace the game's.
 
-          Licences: OpenHD2 uses FFmpeg and OpenAL Soft (LGPL), SDL 3 and other third-party code. See THIRD-PARTY-NOTICES.txt and the licenses folder in each package. third-party-sources has the source code of FFmpeg and OpenAL Soft: you don't need it to play.
+          Licences: OpenHD2 uses FFmpeg and OpenAL Soft (LGPL), SDL 3 and other third-party code. See THIRD-PARTY-NOTICES.txt in each package. third-party-sources has the source code of FFmpeg and OpenAL Soft: you don't need it to play.
           EOF
             gh release create "$TAG" assets/* --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
               --title "HD2 Community Edition $TAG" --notes-file notes.md --generate-notes
