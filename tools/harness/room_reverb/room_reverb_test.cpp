@@ -15,6 +15,7 @@
 #define private public
 #include "game/collision.h"
 #include "game/game.h"
+#include "game/materials.h"
 #include "game/room_acoustics.h"
 #include "game/room_reverb.h"
 #include "ls3d/i3d.h"
@@ -22,6 +23,8 @@
 #undef protected
 
 using namespace room_acoustics;
+
+S_MaterialRules g_materialRules[MAX_MATERIALS + 1];
 
 namespace {
 
@@ -36,6 +39,19 @@ int checks, failures;
     } while (0)
 
 enum { CONCRETE = 55, WOOD = 25, SNOW = 34, BORDER = 76 };
+
+// As materials.toml has them.
+void SetMaterialRules()
+{
+    const auto absorbs = [](int material, float low, float middle, float high) {
+        const float bands[] = {low, middle, high};
+        std::memcpy(g_materialRules[material].soundAbsorption, bands, sizeof bands);
+    };
+    absorbs(CONCRETE, 0.02f, 0.03f, 0.05f);
+    absorbs(WOOD, 0.15f, 0.09f, 0.08f);
+    absorbs(SNOW, 0.45f, 0.80f, 0.95f);
+    g_materialRules[BORDER].border = MATERIAL_BORDER_STOPS_SHOTS;
+}
 
 // ---- the level: rectangles across an axis, each of a material
 struct S_Wall {
@@ -444,6 +460,7 @@ C_game *GetGame() { return g_haveGame ? reinterpret_cast<C_game *>(g_gameBytes) 
 
 int main()
 {
+    SetMaterialRules();
     alignas(16) static uint8_t mesh[64];
     reinterpret_cast<uintptr_t &>(g_collisionWorld.m_mesh) = reinterpret_cast<uintptr_t>(mesh);
     g_sectorVt[I3D_SLOT_INDEX(0x44, 0x5C)] = reinterpret_cast<void *>(F_EnumFrames);

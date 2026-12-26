@@ -537,7 +537,7 @@ void TestKeyTable()
         }
     }
     Check(setupKeys == 18, "Keys: 18 set-up keys");
-    Check(std::size(kKeys) == 110, "Keys: 110 rows", std::to_string(std::size(kKeys)));
+    Check(std::size(kKeys) == 112, "Keys: 112 rows", std::to_string(std::size(kKeys)));
     // The defaults that are not the original's.
     const struct { const char *section, *name; long value; } defaults[] = {
         {"Fixes", "Simulation", 1},       {"Game", "KnifeTakedown", 1},          {"Graphics", "HorPlus", 1},
@@ -675,6 +675,26 @@ void TestSetup(const std::string &dir)
     }
     CheckEqual(ReadFile(path), legacy, "Setup: not writing: the file as it was");
     std::remove(path.c_str());
+
+    // The language played: the one set (none: english) when the game has its texts, else the first installed.
+    {
+        const auto choose = [](const char *set, const std::vector<std::string> &installed, const char *inMod = "") {
+            return setup_settings::ChooseLanguage(set, installed, [&](const std::string &name) {
+                for (const std::string &other : installed)
+                    if (settings::SameName(other, name))
+                        return true;
+                return settings::SameName(name, inMod);
+            });
+        };
+        CheckEqual(choose("", {"english", "german"}), "english", "Language: none set: english");
+        CheckEqual(choose("", {"german"}), "german", "Language: none set, a German game: german");
+        CheckEqual(choose("GERMAN", {"english", "german"}), "GERMAN", "Language: the one set, in any case");
+        CheckEqual(choose("deutsch", {"english", "german"}), "english", "Language: a name with no texts: the first installed");
+        CheckEqual(choose("english", {"german"}), "german", "Language: english set, a German game: german");
+        CheckEqual(choose("polish", {"english"}, "polish"), "polish", "Language: texts in a mod's archive only");
+        CheckEqual(choose("german", {}), "german", "Language: no texts at all: the one set");
+        CheckEqual(choose("", {}), "english", "Language: no texts at all, none set: english");
+    }
 
     // The shim's calls refuse a null key (GameSpy's id asks with one when its key is missing).
     DWORD size = 0;

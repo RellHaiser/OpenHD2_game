@@ -1,0 +1,651 @@
+// The item table and the holsters (src/game/item_table.h, holster_table.h): every value the files can give, against the
+// item classes that read them (item_defs.cpp itself, with a faked engine), what a wrong file does, and that the files of
+// data/tables are the original's code.
+//
+// With arguments it compares real tables instead (they are the game's, so not in ctest):
+//   test_item_table ITEMS.SAV                          that each item is worn where the original's code has it
+//   test_item_table ITEMS.SAV ITEMS.TOML [BASE.SAV]    and that the file, over BASE.SAV or alone, makes the same table
+//                                                      (tools/tables/convert_items.py)
+#include "game/item_table.h"
+
+#include <cstdio>
+#include <cstring>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "game/data_tables.h"
+#include "game/holster_table.h"
+#include "game/items_module.h"
+#include "game/resource_cache.h"
+#include "ls3d/igraph.h"
+
+// --- what item_defs.cpp needs of the game and the engine --------------------------------------------
+
+namespace {
+
+// Model files: the name of each, and of the one mesh in it. The driver and the model that is open are fakes whose method
+// tables have only what C_ItemDef::GetModel calls, in the slots of i3d.h.
+std::map<std::string, std::string> g_modelFiles;
+std::string g_openMesh;                                 // of the file that is open
+int g_meshFrame;                                        // stands for the mesh
+
+struct S_FakeEngine {
+    void **methods;
+};
+uint32_t __stdcall FakeRelease(S_FakeEngine *) { return 0; }
+I3D_frame *__stdcall FakeFindChildFrame(S_FakeEngine *, const char *name, uint32_t)
+{
+    return !name || g_openMesh == name ? reinterpret_cast<I3D_frame *>(&g_meshFrame) : nullptr;
+}
+void *g_driverMethods[0x100 / 4], *g_modelMethods[0x100 / 4];
+S_FakeEngine g_fakeDriver = {g_driverMethods}, g_fakeModel = {g_modelMethods};
+I3D_frame *__stdcall FakeCreateFrame(S_FakeEngine *, int) { return reinterpret_cast<I3D_frame *>(&g_fakeModel); }
+
+}  // namespace
+
+template <class T> C_ResourceCache<T>::~C_ResourceCache() {}
+template <class T> HRESULT C_ResourceCache<T>::OpenInto(T *, const char *name, uint32_t, void *, void *, int)
+{
+    const auto file = g_modelFiles.find(name);
+    if (file == g_modelFiles.end())
+        return I3D_OK + 1;
+    g_openMesh = file->second;
+    return I3D_OK;
+}
+I3D_model *C_ModelCache::Create() { return nullptr; }
+void C_ModelCache::Duplicate(I3D_model *, I3D_model *) {}
+C_ModelCache g_modelCache;
+extern "C" I3D_driver *I3DGetDriver() { return reinterpret_cast<I3D_driver *>(&g_fakeDriver); }
+extern "C" IGraph *GetIGraph() { return nullptr; }
+bool CloneFrameTree(I3D_frame *&copy, I3D_frame *source, I3D_frame *)
+{
+    copy = source;
+    return true;
+}
+void ReleaseFrameTree(I3D_frame *) {}
+C_ItemDef *GetItemDef(int) { return nullptr; }
+
+namespace {
+
+int g_failed;
+
+#define CHECK(condition) Check((condition), #condition, __LINE__)
+bool Check(bool right, const char *what, int line)
+{
+    if (!right) {
+        ++g_failed;
+        std::printf("line %d: %s\n", line, what);
+    }
+    return right;
+}
+
+using Problems = std::vector<std::string>;
+
+toml_file::S_Value Layer(const std::string &text, Problems &problems, const char *file = "test.toml")
+{
+    toml_file::S_Value layer;
+    std::string error;
+    if (!toml_file::Parse(text, file, layer, error))
+        problems.push_back(error);
+    CheckItemLayer(layer, problems);
+    return layer;
+}
+
+ItemTable Empty() { return ItemTable(MAX_ITEM_TYPES); }
+
+// The built-in items.toml, and `text` over it.
+ItemTable Apply(ItemTable table, const std::string &text, Problems &problems)
+{
+    toml_file::S_Value values = Layer(data_tables::BuiltIn("items"), problems, "items.toml");
+    toml_file::Merge(values, Layer(text, problems));
+    ApplyItemLayers(table, values, problems);
+    return table;
+}
+
+ItemTable Make(const std::string &text)
+{
+    Problems problems;
+    ItemTable table = Apply(Empty(), text, problems);
+    for (const std::string &problem : problems)
+        std::printf("  %s\n", problem.c_str());
+    CHECK(problems.empty());
+    return table;
+}
+
+std::unique_ptr<C_ItemDef> Define(const ItemTable &table, int id)
+{
+    const S_ItemRecord &record = table[static_cast<size_t>(id)];
+    std::unique_ptr<C_ItemDef> def;
+    if (!record.present)
+        return def;
+    if (record.type == ITEM_AMMO)
+        def.reset(new C_AmmoItemDef(id));
+    else if (record.type == ITEM_ANIMATED)
+        def.reset(new C_AnimatedItemDef(id));
+    else
+        def.reset(new C_StaticItemDef(id));
+    int size = ITEM_RECORD_STREAM;
+    def->SetRules(record.rules);
+    def->Load(&size, record.stream.data());
+    return def;
+}
+
+// --- items.sav's values ---------------------------------------------------------------------------
+
+struct S_TestField {
+    const char *part, *key, *type;
+};
+const S_TestField FIELDS[] = {
+#define ITEM_FIELD(part, key, type, offset, start, names, use) {#part, key, #type},
+#include "game/item_fields.inc"
+};
+struct S_TestComponent {
+    const char *part, *key;
+};
+const S_TestComponent COMPONENTS[] = {
+#define ITEM_COMPONENT(part, key, size) {#part, key},
+#include "game/item_fields.inc"
+};
+
+// The part's values as TOML, each different from all others and from what a new item starts with.
+std::string Values(const std::string &part, int &next)
+{
+    std::string text;
+    for (const S_TestField &field : FIELDS) {
+        if (part != field.part)
+            continue;
+        const std::string type = field.type, number = std::to_string(++next);
+        text += std::string(field.key) + " = ";
+        if (type == "INT")
+            text += number;
+        else if (type == "FLOAT")
+            text += number + ".25";
+        else if (type == "BOOL")
+            text += "true";
+        else
+            text += "\"t" + number + "\"";
+        text += "\n";
+    }
+    return text;
+}
+
+// Every value of every record type and component: what the classes read of the record they write again as it was.
+void TestEveryValue()
+{
+    int next = 1000;
+    for (const char *type : {"ammo", "animated", "static"}) {
+        for (const S_TestComponent &first : COMPONENTS) {
+            for (const S_TestComponent *second : {static_cast<const S_TestComponent *>(nullptr), &COMPONENTS[4]}) {
+                if (second && !std::strcmp(second->key, first.key))
+                    continue;
+                const std::string part = first.part;
+                std::string text = "[items.300]\nrecord = \"" + std::string(type) + "\"\ncomponents = [\"" + first.key + "\"";
+                text += second ? std::string(", \"") + second->key + "\"]\n" : "]\n";
+                const std::string own = !std::strcmp(type, "ammo") ? "AMMO" : !std::strcmp(type, "animated") ? "ANIMATED" : "STATIC";
+                text += Values("HEAD", next) + Values(own, next);
+                text += std::string("[items.300.") + first.key + "]\n" + Values(part, next);
+                if (part == "MELEE" || part == "MINE" || part == "PROJECTILE" || part == "FIREARM")
+                    text += Values("WEAPON", next);
+                if (second)
+                    text += std::string("[items.300.") + second->key + "]\n" + Values(second->part, next);
+                const ItemTable table = Make(text);
+                const std::unique_ptr<C_ItemDef> def = Define(table, 300);
+                if (!CHECK(def != nullptr))
+                    continue;
+                CHECK(def->GetComponent() && def->GetComponentKind() == &first - COMPONENTS);
+                CHECK((def->GetSecondaryComponent() != nullptr) == (second != nullptr));
+                std::vector<uint8_t> written(ITEM_RECORD_STREAM);
+                int size = ITEM_RECORD_STREAM;
+                def->Save(&size, written.data());
+                const std::vector<uint8_t> &stream = table[300].stream;
+                if (written != stream) {
+                    ++g_failed;
+                    for (size_t i = 0; i < stream.size(); ++i) {
+                        if (written[i] != stream[i]) {
+                            std::printf("%s, %s: written differently from 0x%X\n", type, first.key, static_cast<unsigned>(i));
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// The names mean what the classes' functions give.
+void TestNames()
+{
+    const ItemTable table = Make(R"(
+[items.499]
+record = "animated"
+components = ["firearm", "scope"]
+name = "A rifle, with an accent: \u00E9"
+text = 24999
+model = "m_rifle"
+weight = 4
+size = 3
+team = "axis"
+pouch = 1
+carry_mode = "rifle"
+behaviour = "rifle"
+attachment = "scope"
+ammo_item = 498
+[items.499.firearm]
+damage = 90.5
+can_reload = false
+muzzle_velocity = 780
+reload_time = 3.5
+short_name = "eightchr"
+[items.499.scope]
+aim_mode = "k98"
+fov_factor = 0.25
+reticle = "my_reticle"
+[items.498]
+record = "ammo"
+rounds = 5
+[items.497]
+record = "static"
+components = ["backpack"]
+behaviour = "backpack"
+[items.497.backpack]
+kind = "radio"
+support = "artillery"
+)");
+    const std::unique_ptr<C_ItemDef> rifle = Define(table, 499), ammo = Define(table, 498), radio = Define(table, 497);
+    if (!CHECK(rifle && ammo && radio))
+        return;
+    CHECK(rifle->GetTextId() == 24999 && rifle->GetWeight() == 4.0f && rifle->GetTeam() == 1);
+    CHECK(rifle->GetCarryMode() == 3 && rifle->GetBehaviour() == ITEM_BEHAVIOUR_RIFLE && rifle->GetAmmoItemId() == 498);
+    CHECK(rifle->GetUnknown0C() == 1);
+    auto *firearm = static_cast<C_FirearmComp *>(rifle->GetComponent());
+    CHECK(firearm->GetDamage() == 90.5f);
+    auto *scope = static_cast<C_ScopeComp *>(rifle->GetSecondaryComponent());
+    CHECK(scope->GetKind() == ICK_SCOPE && scope->GetAimMode() == 1);
+    CHECK(rifle->GetRules().reticle == "my_reticle" && !rifle->GetRules().automatic);
+    CHECK(rifle->GetRules().recoil == 0.4f && rifle->GetRules().recoilThroughReticle == 1.0f);
+    CHECK(ammo->GetAmmoAmount() == 5.0f && ammo->GetBehaviour() == ITEM_BEHAVIOUR_AMMO);
+    CHECK(radio->IsSupportRadio() && radio->GetRules().support == ITEM_SUPPORT_ARTILLERY);
+}
+
+// --- changing a table -----------------------------------------------------------------------------
+
+void TestChanges()
+{
+    const ItemTable first = Make(R"(
+[items.10]
+record = "animated"
+components = ["firearm", "scope"]
+behaviour = "smg"
+weight = 2.5
+[items.10.firearm]
+damage = 30.0
+[items.10.scope]
+fov_factor = 0.5
+[items.11]
+record = "ammo"
+)");
+    Problems problems;
+    // Only what is given changes.
+    ItemTable changed = Apply(first, "[items.10.firearm]\ndamage = 31.0\n", problems);
+    CHECK(problems.empty());
+    std::unique_ptr<C_ItemDef> def = Define(changed, 10);
+    CHECK(static_cast<C_FirearmComp *>(def->GetComponent())->GetDamage() == 31.0f && def->GetWeight() == 2.5f);
+    CHECK(changed[11].stream == first[11].stream);
+    // An item is taken away; one of its components goes and the other keeps its values.
+    changed = Apply(first, "[items.10]\ncomponents = [\"scope\"]\n[items.11]\npresent = false\n", problems);
+    CHECK(problems.empty() && !changed[11].present);
+    def = Define(changed, 10);
+    CHECK(def->GetComponentKind() == ICK_SCOPE && !def->GetSecondaryComponent() && def->GetWeight() == 2.5f);
+    CHECK(def->GetBehaviour() == ITEM_BEHAVIOUR_SMG);
+    // The checksum: of what counts in play, not of what only shows.
+    const uint32_t sum = ItemTableChecksum(first);
+    CHECK(ItemTableChecksum(Apply(first, "[items.10]\nmodel = \"other\"\ntext = 5\nname = \"x\"\nholster_slot = 3\n", problems)) == sum);
+    CHECK(ItemTableChecksum(Apply(first, "[items.10.firearm]\ndamage = 31\n", problems)) != sum);
+    CHECK(ItemTableChecksum(Apply(first, "[items.10]\nrecoil = 0.31\n", problems)) != sum);
+    CHECK(ItemTableChecksum(Apply(first, "[behaviours.smg]\nautomatic = false\n", problems)) != sum);
+    CHECK(ItemTableChecksum(Apply(first, "[items.12]\nrecord = \"ammo\"\n", problems)) != sum);
+    CHECK(ItemTableChecksum(changed) != sum);
+    ItemTable garbage = first;
+    garbage[10].stream[0x45] = 0xCD;                    // (nothing reads it)
+    CHECK(ItemTableChecksum(garbage) == sum && problems.empty());
+    // items.sav: read as it was written.
+    std::vector<uint8_t> file;
+    for (const S_ItemRecord &record : first) {
+        const int32_t head[2] = {record.present, record.type};
+        const auto *bytes = reinterpret_cast<const uint8_t *>(head);
+        file.insert(file.end(), bytes, bytes + (record.present ? 8 : 4));
+        file.insert(file.end(), record.stream.begin(), record.stream.end());
+    }
+    const ItemTable again = ReadItemTable(file.data(), file.size());
+    CHECK(again[10].stream == first[10].stream && again[11].present && again[11].type == ITEM_AMMO && !again[12].present);
+    for (size_t size = 0; size < file.size(); size += 37)
+        CHECK(ReadItemTable(file.data(), size).size() == static_cast<size_t>(MAX_ITEM_TYPES));
+}
+
+// Each wrong value is said, with its place, and only it is left out.
+void TestProblems()
+{
+    const struct {
+        const char *text, *problem;
+    } wrong[] = {
+        {"[items.10]\nwieght = 1\n", "test.toml, line 2: items.10.wieght is not known"},
+        {"[items.10]\nweight = \"heavy\"\n", "test.toml, line 2: items.10.weight has to be a number"},
+        {"[items.10]\nweight = nan\n", "test.toml, line 2: items.10.weight has to be a number"},
+        {"[items.10]\nweight = 1e300\n", "test.toml, line 2: items.10.weight has to be a number"},
+        {"[items.10]\nsize = 1.5\n", "test.toml, line 2: items.10.size has to be a whole number"},
+        {"[items.10]\nsize = 5000000000\n", "test.toml, line 2: items.10.size has to be a whole number"},
+        {"[items.10]\nteam = \"british\"\n", "test.toml, line 2: items.10.team has to be one of: allied, axis, all, none"},
+        {"[items.10]\nmodel = \"a_name_of_20_letters\"\n",
+         "test.toml, line 2: items.10.model has to be a text of at most 19 plain characters"},
+        {"[items.500]\nweight = 1\n", "test.toml, line 1: items.500 is not an item type: 0 to 499"},
+        {"[items.010]\nweight = 1\n", "test.toml, line 1: items.010 is not an item type: 0 to 499"},
+        {"[items]\n10 = 5\n", "test.toml, line 2: items.10 is not a table"},
+        {"[items.10]\nstance = \"lying\"\n", "test.toml, line 2: items.10.stance has to be one of: any, still, prone"},
+        {"[items.10]\nholster_slot = 14\n", "test.toml, line 2: items.10.holster_slot has to be a whole number from -1 to 13"},
+        {"[items.10.firearm]\nsupport = \"artillery\"\n", "test.toml, line 2: items.10.firearm.support is not known"},
+        {"[items.10.mine]\ndamage = 5\n", "test.toml, line 1: items.10 has no component mine"},
+        {"[items.10]\nrounds = 5\n", "test.toml, line 2: items.10.rounds is not a value of an item whose record is animated"},
+        {"[items.20]\npresent = true\n", "test.toml, line 1: items.20 is a new item and has no \"record\""},
+        {"[items.10]\ncomponents = [\"scope\", \"scope\"]\n",
+         "test.toml, line 2: items.10.components has to be at most two different components, as [\"firearm\", \"scope\"]"},
+        {"[behaviours.pistol]\nrecoil = 1\n", "test.toml, line 1: behaviours.pistol is not known"},
+        {"[behaviours.smg]\ncompass = true\n", "test.toml, line 2: behaviours.smg.compass is not known here"},
+        {"[components.mine]\ntrigger_radius = 0\n",
+         "test.toml, line 2: components.mine.trigger_radius has to be a number from 0.01 to 50"},
+        {"[item.10]\nweight = 1\n", "test.toml, line 1: item is not known"},
+    };
+    const ItemTable first = Make("[items.10]\nrecord = \"animated\"\ncomponents = [\"firearm\"]\nbehaviour = \"smg\"\n");
+    for (const auto &test : wrong) {
+        Problems problems;
+        const ItemTable table = Apply(first, std::string(test.text) + "[items.11]\nrecord = \"ammo\"\n", problems);
+        if (problems.size() != 1 || problems[0] != test.problem) {
+            ++g_failed;
+            std::printf("%s-> %s\n", test.text, problems.empty() ? "no problem" : problems[0].c_str());
+        }
+        CHECK(table[10].stream == first[10].stream && table[11].present);
+    }
+    // Our own file has values for items that a mod's items.sav may be without: nothing to say about those.
+    Problems problems;
+    Apply(Empty(), "[items.20]\nweight = 1\n", problems);
+    CHECK(problems.empty());
+}
+
+// --- the models ------------------------------------------------------------------------------------
+
+// The mesh that item `id` of `text` gets; empty: none.
+std::string MeshOf(int id, const std::string &text)
+{
+    const std::unique_ptr<C_ItemDef> def = Define(Make(text), id);
+    g_openMesh.clear();
+    return CHECK(def != nullptr) && def->GetModel() ? g_openMesh : "";
+}
+
+void TestModels()
+{
+    g_driverMethods[0x54 / 4] = reinterpret_cast<void *>(&FakeCreateFrame);
+    g_modelMethods[0x00 / 4] = reinterpret_cast<void *>(&FakeRelease);
+    g_modelMethods[0x48 / 4] = reinterpret_cast<void *>(&FakeFindChildFrame);
+    const auto item = [](int id, const char *behaviour, const char *model) {
+        return "[items." + std::to_string(id) + "]\nrecord = \"static\"\nbehaviour = \"" + behaviour + "\"\nmodel = \"" + model + "\"\n";
+    };
+    // The original's files, as far as they matter: the knit cap's has another name than item 230 says, the mesh in the
+    // civilian hat's another one than its file, and a uniform's has the parts of a soldier.
+    g_modelFiles = {{"b_en_kulich1", "b_en_kulich1"}, {"d_ci_cap", "B_ge_lodAF"}, {"cap", "cap"}, {"EN01", "body"}, {"d_foto", "d_foto"}};
+    CHECK(MeshOf(300, item(300, "headgear", "cap")) == "cap");
+    CHECK(MeshOf(230, item(230, "headgear", "b_en_kulich")) == "b_en_kulich1");
+    CHECK(MeshOf(224, item(224, "headgear", "d_ci_cap")) == "B_ge_lodAF");
+    // Nothing else gets a mesh of another name, and no model stays none.
+    CHECK(MeshOf(300, item(300, "uniform", "EN01")).empty());
+    CHECK(MeshOf(300, item(300, "headgear", "missing")).empty());
+    CHECK(MeshOf(300, item(300, "headgear", "")).empty());
+    // A mod's own: its file for the knit cap, or another item under the number.
+    CHECK(MeshOf(230, item(230, "compass_camera", "d_foto")) == "d_foto");
+    g_modelFiles["b_en_kulich"] = "b_en_kulich";
+    CHECK(MeshOf(230, item(230, "headgear", "b_en_kulich")) == "b_en_kulich");
+    // And a file of a mod's for any item.
+    CHECK(MeshOf(300, item(300, "headgear", "missing") + "fallback_model = \"cap\"\n") == "cap");
+}
+
+// --- data/tables: the original's code ---------------------------------------------------------------
+
+// C_HumanEquipment::GetHolsterSlot as the original has it (14: none).
+int OriginalHolsterSlot(int typeId, int behaviour, bool ammo, int pouch)
+{
+    switch (behaviour) {
+    case 0: return 1;
+    case 2: return 0;
+    case 9: return typeId == 0x3D ? 7 : typeId == 0x3F ? 8 : 6;
+    case 10: case 11: case 21: return typeId == 0x42 || typeId == 0xFB ? 10 : typeId == 0x43 ? 11 : 9;
+    case 13: return typeId == 0x35 ? 12 : typeId == 0x36 ? 13 : 14;
+    case 14: return 4;
+    default: break;
+    }
+    if (ammo)
+        return pouch == 0 ? 2 : pouch == 1 ? 3 : 14;
+    return typeId < 0xEF || typeId == 0xFB || typeId == 0xFD ? 5 : 14;
+}
+
+void TestOriginalRules()
+{
+    // The items with a slot of their own, and the behaviours that the original gives it with.
+    const std::map<int, std::vector<int>> own = {{0x3D, {9}}, {0x3F, {9}}, {0x42, {10, 11, 21}}, {0x43, {10, 11, 21}},
+                                                 {0xFB, {10, 11, 21}}, {0x35, {13}}, {0x36, {13}}, {0xFD, {3, 20, 22}}};
+    for (int behaviour = 0; behaviour <= 22; ++behaviour) {
+        std::string text;
+        for (int id = 0; id < MAX_ITEM_TYPES; ++id)
+            text += "[items." + std::to_string(id) + "]\nrecord = \"" + (id % 2 ? "static" : "animated") +
+                    "\"\nbehaviour = " + std::to_string(behaviour) + "\n";
+        const ItemTable table = Make(text);
+        for (int id = 0; id < MAX_ITEM_TYPES; ++id) {
+            const auto known = own.find(id);
+            if (known != own.end()) {
+                bool given = false;
+                for (const int with : known->second)
+                    given = given || with == behaviour;
+                if (!given)
+                    continue;
+            }
+            const S_ItemRules &rules = table[static_cast<size_t>(id)].rules;
+            const int slot = OriginalHolsterSlot(id, behaviour, false, 0);
+            if (!CHECK(rules.holsterSlot == (slot == 14 ? ITEM_HOLSTER_NONE : slot)))
+                std::printf("  item %d, behaviour %d: slot %d\n", id, behaviour, rules.holsterSlot);
+            // The controls and the recoil.
+            CHECK(rules.automatic == (behaviour != 2 && behaviour != 4 && behaviour != 6));
+            CHECK(rules.stance == (behaviour == 5 ? ITEM_STANCE_PRONE : behaviour == 6 ? ITEM_STANCE_STILL : ITEM_STANCE_ANY));
+            const float recoil = behaviour == 2 ? 0.8f : behaviour == 3 ? 0.3f : behaviour == 4 || behaviour == 5 ? 0.4f
+                                 : behaviour == 12 ? 0.5f : 1.0f;
+            CHECK(rules.recoil == recoil && rules.recoilThroughReticle == (behaviour == 4 ? 1.0f : -1.0f));
+            CHECK(rules.reach == 1.2f && rules.backstabReach == 0.5f);
+            CHECK(rules.compass == (id == 9) && rules.camera == (id == 0xE5) && rules.equipInHands == (id != 0x105));
+        }
+    }
+    for (int pouch = 0; pouch < 4; ++pouch) {
+        const ItemTable table = Make("[items.300]\nrecord = \"ammo\"\npouch = " + std::to_string(pouch) + "\n");
+        const int slot = OriginalHolsterSlot(300, ITEM_BEHAVIOUR_AMMO, true, pouch);
+        CHECK(table[300].rules.holsterSlot == (slot == 14 ? ITEM_HOLSTER_NONE : slot));
+    }
+    std::string text;
+    const char *const kinds[] = {"mine", "headgear", "uniform", "backpack", "firearm"};
+    for (int id = 0; id < MAX_ITEM_TYPES; ++id) {
+        const char *kind = id == 0x79 ? "uniform" : id == 243 || id == 244 ? "backpack" : id == 0x105 ? "firearm"
+                           : id == 0x46 || id == 0x47 ? "mine" : kinds[id % 5];
+        text += "[items." + std::to_string(id) + "]\nrecord = \"static\"\ncomponents = [\"" + kind + "\"]\n";
+    }
+    const ItemTable table = Make(text);
+    for (int id = 0; id < MAX_ITEM_TYPES; ++id) {
+        const S_ItemRules &rules = table[static_cast<size_t>(id)].rules;
+        CHECK(rules.mineSinkDepth == (id == 0x46 ? 0.07f : id == 0x47 ? 0.08f : 0.0f));
+        CHECK(rules.mineTriggerRadius == (id == 0x47 ? 0.4f : 0.15f));
+        CHECK(rules.mineStepRadius == 0.5f);
+        CHECK(rules.mineTrigger == (id == 0x46 ? ITEM_TRIGGER_HUMANS : id == 0x47 ? ITEM_TRIGGER_VEHICLES : ITEM_TRIGGER_ANY));
+        CHECK(rules.helmetPassChance == 0.3f && rules.helmetPassDamage == 5.0f && rules.helmetStopDamage == 0.2f);
+        CHECK(rules.fallbackModel == (id == 230 ? "b_en_kulich1" : ""));
+        CHECK(rules.bareHeaded == (id == 0x79) && rules.flare == (id == 261) && rules.reticle.empty());
+        CHECK(rules.support == (id == 243 ? ITEM_SUPPORT_AIR_ATTACK : id == 244 ? ITEM_SUPPORT_ARTILLERY : ITEM_SUPPORT_NONE));
+    }
+}
+
+// --- the holsters ---------------------------------------------------------------------------------
+
+// HolsterJoint as the original has it.
+std::string OriginalJoint(int slot, const std::string &frame, const std::string &model, bool british)
+{
+    if (slot == 4)
+        return "d";
+    if (model == "EN06")
+        return frame == "1" ? "o" : frame == "83" || frame == "51" ? "d" : "c";
+    if (model == "US03")
+        return frame == "81" || frame == "82" || frame == "83" ? "d" : "c";
+    return frame == "83" || (frame == "42" && british) ? "d" : "c";
+}
+
+toml_file::S_Value Holsters(const std::string &text, Problems &problems)
+{
+    toml_file::S_Value values, over;
+    std::string error;
+    CHECK(toml_file::Parse(data_tables::BuiltIn("holsters"), "holsters.toml", values, error));
+    CHECK(toml_file::Parse(text, "test.toml", over, error));
+    equipment::CheckHolsterLayer(values, problems);
+    equipment::CheckHolsterLayer(over, problems);
+    toml_file::Merge(values, std::move(over));
+    return values;
+}
+
+void TestHolsters()
+{
+    // The original's table of frames, in its order.
+    const std::pair<int, const char *> frames[] = {
+        {0, "1"}, {1, "2"}, {2, "41"}, {2, "42"}, {2, "43"}, {3, "51"}, {3, "52"}, {4, "6"}, {5, "7"}, {6, "81"}, {6, "82"},
+        {6, "83"}, {7, "91"}, {7, "92"}, {7, "93"}, {8, "31"}, {8, "32"}, {8, "33"}, {9, "aa"}, {10, "bb"}, {11, "cc"},
+        {12, "dd"}, {13, "ee1"}, {13, "ee2"}};
+    Problems problems;
+    std::map<std::string, equipment::S_HolsterModel> models;
+    for (equipment::S_HolsterModel &model : equipment::ReadHolsterModels(Holsters("", problems), problems))
+        models[model.model] = model;
+    CHECK(problems.empty() && models.size() == 80);
+    for (const auto &[name, model] : models) {
+        if (!CHECK(model.frames.size() == sizeof frames / sizeof frames[0]))
+            continue;
+        for (size_t i = 0; i < model.frames.size(); ++i) {
+            CHECK(model.frames[i].slot == frames[i].first && model.frames[i].name == frames[i].second);
+            CHECK(model.frames[i].joint == OriginalJoint(frames[i].first, frames[i].second, name, model.nation == "british"));
+        }
+    }
+    CHECK(models["EN06"].set == "en_vyb03" && models["US03"].set == "us_vyb2" && models["EN03"].set.empty());
+    CHECK(models["NPC_EN08"].nation == "british" && models["GE21B"].set.empty() && models["JA02"].set == "ja_vyb");
+
+    // A model more, one changed (in any case), a frame more; what is wrong is said.
+    models.clear();
+    const std::string over = "[frames]\nxx = { slot = 5, joint = \"d\" }\nyy = { slot = 14, joint = \"d\" }\n"
+                             "[models]\nfr01 = { nation = \"french\", set = \"fr_vyb\", joints = { 7 = \"o\" } }\n"
+                             "en01 = { set = \"\" }\n";
+    for (equipment::S_HolsterModel &model : equipment::ReadHolsterModels(Holsters(over, problems), problems))
+        models[model.model] = model;
+    CHECK(models.size() == 81 && models["EN01"].set.empty() && models["EN01"].nation == "british");
+    CHECK(models["FR01"].set == "fr_vyb" && models["FR01"].frames.size() == 25 && models["FR01"].frames[8].joint == "o");
+    CHECK(models["FR01"].frames[9].name == "xx" && models["FR01"].frames[9].joint == "d");
+    CHECK(problems.size() == 3 &&
+          problems[0] == "test.toml, line 3: frames.yy.slot has to be a slot from 0 to 13, or -1 for none" &&
+          problems[2] == "test.toml, line 5: models.FR01.nation is not one of [nations]: french");
+}
+
+// --- real tables -----------------------------------------------------------------------------------
+
+std::vector<uint8_t> ReadFile(const char *path)
+{
+    std::vector<uint8_t> data;
+    if (FILE *file = std::fopen(path, "rb")) {
+        uint8_t buffer[4096];
+        for (size_t size; (size = std::fread(buffer, 1, sizeof buffer, file)) != 0;)
+            data.insert(data.end(), buffer, buffer + size);
+        std::fclose(file);
+    }
+    return data;
+}
+
+ItemTable ReadTable(const char *path)
+{
+    std::vector<uint8_t> data = ReadFile(path);
+    data.resize(ITEMS_TABLE_SIZE);
+    return ReadItemTable(data.data(), data.size());
+}
+
+// The definition as its class writes it: all that is loaded.
+std::vector<uint8_t> Written(const ItemTable &table, int id)
+{
+    std::vector<uint8_t> stream(ITEM_RECORD_STREAM);
+    int size = ITEM_RECORD_STREAM;
+    if (const std::unique_ptr<C_ItemDef> def = Define(table, id))
+        def->Save(&size, stream.data());
+    return stream;
+}
+
+// (0xCD: what the original's tool left behind a short text's end.)
+bool IsSame(const std::vector<uint8_t> &real, const std::vector<uint8_t> &made)
+{
+    for (size_t i = 0; i < real.size(); ++i) {
+        if (real[i] != made[i] && !(real[i] == 0xCD && made[i] == 0))
+            return false;
+    }
+    return true;
+}
+
+int CompareFiles(int argc, char **argv)
+{
+    Problems problems;
+    const ItemTable real = ReadTable(argv[1]);
+    const ItemTable ours = Apply(real, "", problems);
+    int items = 0, different = 0;
+    for (int id = 0; id < MAX_ITEM_TYPES; ++id) {
+        const std::unique_ptr<C_ItemDef> def = Define(ours, id);
+        if (!def)
+            continue;
+        ++items;
+        const int slot = OriginalHolsterSlot(id, def->GetBehaviour(), def->GetRecordType() == ITEM_AMMO, def->GetUnknown0C());
+        if (def->GetRules().holsterSlot != (slot == 14 ? ITEM_HOLSTER_NONE : slot)) {
+            ++different;
+            std::printf("item %d, behaviour %d: worn in slot %d, the original's is %d\n", id, def->GetBehaviour(),
+                        def->GetRules().holsterSlot, slot);
+        }
+    }
+    if (argc > 2) {
+        const std::vector<uint8_t> bytes = ReadFile(argv[2]);
+        ItemTable made = argc > 3 ? ReadTable(argv[3]) : Empty();
+        ApplyItemLayers(made, Layer(std::string(bytes.begin(), bytes.end()), problems, argv[2]), problems);
+        for (int id = 0; id < MAX_ITEM_TYPES; ++id) {
+            const S_ItemRecord &a = real[static_cast<size_t>(id)], &b = made[static_cast<size_t>(id)];
+            if (a.present != b.present || (a.present && (a.type != b.type || !IsSame(Written(real, id), Written(made, id))))) {
+                ++different;
+                std::printf("item %d is not the same\n", id);
+            }
+        }
+        // (The port's values are those of the built-in file for both.)
+        if (ItemTableChecksum(Apply(made, "", problems)) != ItemTableChecksum(ours)) {
+            ++different;
+            std::printf("the checksums are not the same\n");
+        }
+    }
+    for (const std::string &problem : problems)
+        std::printf("%s\n", problem.c_str());
+    std::printf("%s: %d items, %d different, %d problems\n", argv[1], items, different, static_cast<int>(problems.size()));
+    return different != 0 || !problems.empty();
+}
+
+}  // namespace
+
+int main(int argc, char **argv)
+{
+    if (argc > 1)
+        return CompareFiles(argc, argv);
+    TestEveryValue();
+    TestNames();
+    TestChanges();
+    TestProblems();
+    TestModels();
+    TestOriginalRules();
+    TestHolsters();
+    std::printf(g_failed ? "%d failed\n" : "all right\n", g_failed);
+    return g_failed != 0;
+}

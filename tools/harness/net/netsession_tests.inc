@@ -56,6 +56,8 @@ std::string GuidName(const GUID *guid)
 // DirectPlay's server and client: the session's calls recorded (the 10d-i fakes' others kept).
 long g_hostResult, g_initResult, g_enumResult, g_clientInitResult, g_enumHostsResult, g_clientInfoResult, g_connectResult;
 int g_enumNullBuffer;
+// The service provider's devices: their names, their GUIDs' first field from 0x07060504 up.
+std::vector<const wchar_t *> g_devices = {L"Ethernet - IPv4 - 192.168.1.2"};
 struct T_SessionServer : T_Server {
     HRESULT STDMETHODCALLTYPE Initialize(void *, PFNDPNMESSAGEHANDLER handler, DWORD flags) override
     {
@@ -67,13 +69,16 @@ struct T_SessionServer : T_Server {
     {
         Log("server enum %s %d %d %u", GuidName(sp).c_str(), application != nullptr, buffer != nullptr, flags);
         if (!buffer) {
-            *size = 0x30;
-            *count = 1;
+            *size = static_cast<DWORD>(g_devices.size() * sizeof(DPN_SERVICE_PROVIDER_INFO));
+            *count = static_cast<DWORD>(g_devices.size());
             return static_cast<HRESULT>(0x80158230);   // (the buffer too small)
         }
-        // The first provider's device GUID at +4: 0x0D0D0D0D...
-        for (int i = 0; i < 0x30; ++i)
-            static_cast<uint8_t *>(buffer)[i] = static_cast<uint8_t>(i);
+        for (size_t i = 0; i < g_devices.size(); ++i) {
+            DPN_SERVICE_PROVIDER_INFO device = {};
+            device.guid.Data1 = 0x07060504 + static_cast<uint32_t>(i);
+            device.name = g_devices[i];
+            static_cast<DPN_SERVICE_PROVIDER_INFO *>(buffer)[i] = device;
+        }
         return g_enumResult;
     }
     HRESULT STDMETHODCALLTYPE SetCaps(const void *caps, DWORD flags) override
@@ -140,10 +145,11 @@ struct T_SessionClient : T_Client {
     {
         const auto *d = static_cast<const DPN_APPLICATION_DESC *>(desc);
         const auto *join = static_cast<const S_JoinRequest *>(data);
-        Log("client connect %s %d %d %d %d %s %d %d %d %s %u %d %d %u", GuidName(&d->application).c_str(),
+        Log("client connect %s %d %d %d %d %s %d %d %d %s %u %d %d %u, tables %u %d %d", GuidName(&d->application).c_str(),
             host != nullptr, device != nullptr, security != nullptr, credentials != nullptr, join->password,
             join->versionMajor, join->versionMinor, join->unknown1C, join->name, size, context != nullptr,
-            handle != nullptr, flags);
+            handle != nullptr, flags, join->tables.sums[CHECKED_ITEMS], join->tables.sums[CHECKED_MATERIALS] != 0,
+            join->tables.sums[CHECKED_TYRES] != 0);
         return g_connectResult;
     }
     HRESULT STDMETHODCALLTYPE GetConnectionInfo(void *info, DWORD) override
@@ -577,6 +583,24 @@ void TestHost()
     CHECK(net.Host(desc, true) == 0 && Logged("firewall 31567 1") && Logged("address 1 add port 31567 4") &&
           !Logged("qr2 key 51 isdedicated"));
     net.Close(true);
+    // The device: the first with an IPv4 address in its name, else the first of all.
+    const auto hostsOn = [&](std::vector<const wchar_t *> devices, const char *device) {
+        const std::vector<const wchar_t *> kept = g_devices;
+        g_devices = devices;
+        g_log.clear();
+        g_addresses = 0;
+        const bool hosted = net.Host(desc, false) == 0 && Logged(device);
+        net.Close(true);
+        g_devices = kept;
+        return hosted;
+    };
+    CHECK(hostsOn({L"vEthernet (Default Switch) - IPv6 - fe80::1", L"Ethernet - IPv4 - 192.168.1.2",
+                   L"VPN - IPv4 - 10.0.0.1"}, "address 1 device 07060505"));
+    CHECK(hostsOn({L"VPN - IPv4 - 10.0.0.1", L"Ethernet - IPv4 - 192.168.1.2"}, "address 1 device 07060504"));
+    CHECK(hostsOn({L"A - IPv6 - ::ffff:10.0.0.1", L"10.0.0.1 - IPv6 - fe80::1", L"B - IPv4 - 10.0.0.1"},
+                  "address 1 device 07060506"));
+    CHECK(hostsOn({L"A - IPv6 - fe80::1", L"B - IPv6 - fe80::2"}, "address 1 device 07060504"));
+    CHECK(hostsOn({nullptr, L"", L"Adapter 1.2.3", L"Adapter 1.2.3.4.5"}, "address 1 device 07060504"));
     // A provider other than TCP/IP: no port.
     std::memset(desc.serviceProvider, 0x11, 16);
     mp.unknown174 = 1;
@@ -847,6 +871,9 @@ void TestConnect()
     g_graphFlags = 0x21;
     g_log.clear();
     g_addresses = 0;
+    // (Port: and the tables' checksums, 0 for one there is not.)
+    g_itemsSum = 77;
+    g_gameFiles = {{"tables\\tyres.bin", "tyres"}};
     CHECK(net.Connect(&server) == 0 && server.port == 31567 && Logged("firewall 31567 1") && Logged("graph flags 1") &&
           net.m_unknown448 == 0 && !net.m_unknown8 && net.m_serverLink->m_id == 0 && net.m_transport->m_running &&
           Logged("address 1 release") && Logged("address 2 release"));
@@ -854,7 +881,7 @@ void TestConnect()
           net.m_transport->m_connections.size() == 1 && net.m_unknown338 == static_cast<int>(server.address) &&
           reinterpret_cast<S_ServerEntry *>(net.m_serverEntry)->port == 1234);
     CHECK(Logged("client cancel 0 32768") && Logged("client info " PLAYER_INFO_SIZE " 1 Joiner 0 0 80000000") &&
-          Logged("client caps 20 0 2000 -1 4000 0") && Logged("client connect game 1 1 0 0 secret 1 2 2 Joiner 84 0 1 0") &&
+          Logged("client caps 20 0 2000 -1 4000 0") && Logged("client connect game 1 1 0 0 secret 1 2 2 Joiner 96 0 1 0, tables 77 0 1") &&
           net.m_joinStatus == NET_JOIN_JOINING && g_gameRole == GAME_ROLE_CLIENT && net.m_joinTime == 0);
     // The connect's failures: role 7 (not E_PENDING).
     net.Close(true);
@@ -880,7 +907,7 @@ void TestConnect()
         named = named || (l.rfind("client info " PLAYER_INFO_SIZE " 1 J", 0) == 0 && static_cast<unsigned char>(l[18]) == 0xE9);
     CHECK(named);
     char cut[64];
-    std::snprintf(cut, sizeof cut, "J\xC3\xA9%.48s 84", "0123456789012345678901234567890123456789012345678901234567");
+    std::snprintf(cut, sizeof cut, "J\xC3\xA9%.48s 96", "0123456789012345678901234567890123456789012345678901234567");
     bool cutName = false;
     for (const std::string &l : g_log)
         cutName = cutName || l.find(cut) != std::string::npos;

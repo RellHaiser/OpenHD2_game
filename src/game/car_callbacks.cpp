@@ -77,7 +77,7 @@ T_ActorArg FloatArg(float value) { return static_cast<int>(FloatBits(value)); }
 // The water the car sinks into: neither the body nor the wheels meet it.
 bool IsWater(int material)
 {
-    return material == MATERIAL_COLD_WATER || material == MATERIAL_WADING_WATER || material == MATERIAL_SWIMMING_WATER;
+    return GetMaterialRules(material).water;
 }
 
 // The original 0x004d5140 (the car, the frame, the parameters, their kind, the index; the car
@@ -470,7 +470,7 @@ S_CollisionVolume *__fastcall CarOnWheelGround(void *context, S_CollisionVolume 
         return nullptr;
     }
     // Single player: a minefield blows up at the wheel's contact, the driver the culprit.
-    if (IsLocalGame() && (material == MATERIAL_MINEFIELD || material == MATERIAL_MINEFIELD_2 || material == MATERIAL_62)) {
+    if (IsLocalGame() && GetMaterialRules(material).minefield) {
         const S_vector pos = XYZ(car->m_vehicle.m_wheels[wheel]->unknown050);
         g_shotManager.Explode(car->GetDriver(), pos, 3.0f, 5000.0f, 3);
         static const int EFFECTS[3] = {0x2B, 0x30, 0x31};

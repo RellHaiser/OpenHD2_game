@@ -809,6 +809,7 @@ const S_PortLabel PORT_LABELS[] = {
     {"Game", "KnifeTakedown", 24096, "KNIFE TAKEDOWNS"},
     {"Game", "TakedownCue", 24097, "TAKEDOWN CUE"},
     {"Game", "SkipIntro", 24108, "SKIP INTRO MOVIES"},
+    {"Game", "UpdateCheck", 24115, "LOOK FOR UPDATES"},
     {"Graphics", "TrilinearFiltering", 24077, "TRILINEAR FILTERING"},
     {"Graphics", "TrueColorTextures", 24078, "32-BIT IMAGE TEXTURES"},
     {"Graphics", "TrueColorLightmaps", 24079, "32-BIT LIGHTMAPS"},
@@ -1133,36 +1134,14 @@ std::vector<C_OptionsHandler::S_PortChoice> MonitorChoices()
     return choices;
 }
 
-// The languages: the folders of Text with the game's texts, english first (the game's when the file names none), the
-// others by name.
+// The languages installed, in the order the game takes one when the file names none it has (C_GameProfile::GetLanguage).
 std::vector<C_OptionsHandler::S_PortChoice> LanguageChoices()
 {
     std::vector<C_OptionsHandler::S_PortChoice> choices;
     const settings_keys::S_SettingKey *key = settings_keys::Find(setup_settings::kGameSection, setup_settings::kLanguageKey);
     if (!key)
         return choices;
-    std::vector<std::string> names;
-    _finddata_t found;
-    const intptr_t find = FileFindFirst("Text\\*", &found);
-    if (find != -1) {
-        do {
-            const std::string name = found.name;
-            if ((found.attrib & _A_SUBDIR) && name != "." && name != ".." &&
-                FileExists(C_fstr("Text\\%s\\TEXTY.txt", name.c_str())))
-                names.push_back(name);
-        } while (FileFindNext(find, &found) == 0);
-        FileFindClose(find);
-    }
-    const auto lower = [](std::string text) {
-        for (char &c : text)
-            c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-        return text;
-    };
-    std::sort(names.begin(), names.end(), [&](const std::string &a, const std::string &b) {
-        const bool aFirst = settings::SameName(a, "english"), bFirst = settings::SameName(b, "english");
-        return aFirst != bFirst ? aFirst : lower(a) < lower(b);
-    });
-    for (const std::string &name : names) {
+    for (const std::string &name : InstalledLanguages()) {
         std::string text = name;
         for (char &c : text)
             c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
@@ -1453,7 +1432,8 @@ void C_OptionsHandler::BuildPageRows(S_ScreenDesc *desc, const S_PortTemplates &
     AddPageRows(desc, 0x800000, "keysscreen", CONTROLS_ROWS, "PC", {"scrollbar", "text_minimal normal maximal"},
                 {"Mouse/SensitivityPercent", "Mouse/FullTurns", "Mouse/ZoomMatched"}, t, false);
     AddPageRows(desc, 0xA00000, "gameoptions", GAME_ROWS, "PO", {"subtitles", "parental lock"},
-                {"Fixes/Simulation", "Game/KnifeTakedown", "Game/TakedownCue", "Game/SkipIntro"}, t, true);
+                {"Fixes/Simulation", "Game/KnifeTakedown", "Game/TakedownCue", "Game/SkipIntro",
+                 "Game/UpdateCheck"}, t, true);
 }
 
 void C_OptionsHandler::AddSliderBoxes(S_ScreenDesc *desc, const S_PortTemplates &t)

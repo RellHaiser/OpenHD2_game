@@ -15,10 +15,6 @@
 
 namespace {
 
-// Materials a contact always counts on (their volumes' actors are not asked about).
-constexpr int MATERIAL_TENT_CANVAS = 0x43;              // "Plátěná stěna stanu"
-constexpr int MATERIAL_PAPER = 0x55;                    // "Papír"
-
 constexpr float MIN_DENOMINATOR = 1e-06f;               // Collide's impulse denominator, at least
 constexpr float FRICTION_WEIGHTS = 3.0f;                // friction is at most 3 x the weight's
 constexpr float RAY_REACH = 0.3f;                       // the box's rays reach this far past a point
@@ -220,10 +216,10 @@ S_CollisionVolume *C_RigidBody::FilterContact(S_CollisionVolume *volume, const S
         if (m_callback(RIGID_BODY_EVENT_CONTACT, 0, m_context, &contact) == RIGID_BODY_REFUSE)
             return nullptr;
     }
-    const int material = GetVolumeMaterial(*volume);
-    if (material == MATERIAL_PAPER || material == MATERIAL_TENT_CANVAS)
+    const S_MaterialRules &rules = GetMaterialRules(GetVolumeMaterial(*volume));
+    if (rules.alwaysSolid)                              // (its actor is not asked about)
         return volume;
-    if (material == MATERIAL_WADING_WATER || material == MATERIAL_SWIMMING_WATER || material == MATERIAL_COLD_WATER)
+    if (rules.water)
         return nullptr;
     if ((volume->flags & COLLISION_FLAG_DYNAMIC) != 0 && volume->actor) {
         if (m_ignoreActors)

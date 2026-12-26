@@ -322,7 +322,8 @@ void S_MultiplayerSettings::WriteDescription(const char *fileName)
         {"carrybodies", host_options::CARRY_BODIES},
         {"coopdisguise", host_options::DISGUISE},
         {"simulationfixes", host_options::SIMULATION_FIXES},
-        {"climbvehicles", host_options::CLIMB_VEHICLES}};
+        {"climbvehicles", host_options::CLIMB_VEHICLES},
+        {"checktables", host_options::CHECK_TABLES}};
     for (const auto &option : options)
         std::fprintf(file, "%s %d\n", option.first, host_options::GetOwn(option.second) ? 1 : 0);
     // The voice chat's codec (the game's session's, not this one's; 0: none written).

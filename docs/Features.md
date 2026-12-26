@@ -152,13 +152,15 @@ The reverb that some missions of Sabre Squadron have can be heard again too.
 | Uniforms and disguise in co-op | `[Game] CoopDisguise` | On the Create Server screen. Uniforms can be swapped with a tied enemy and disguise the player in co-op too, by the host's setting, on maps that do not lock the enemies' uniforms |
 | Multiplayer compass | `[Game] Compass` | On the Create Server screen. A soldier who carries the compass sees it in multiplayer too, by the host's setting: all of it in co-op, only the needle in the other games. The map has to allow the item (9) in `mpmaplist.txt` |
 | Climb onto vehicles | `[Game] ClimbVehicles` | On by default, on the Create Server screen. A player's soldier can climb onto vehicles, as in the game's first version. In multiplayer the host's setting counts for every player |
+| Matching mods only | `[Game] CheckTables` | On by default, on the Create Server screen. The games you host refuse players whose items, materials or tyres are not yours, and tell them which differ ([more](Data_Tables.md#network-games)). Not in the 1.12-compatible version |
 | Skip intro movies | `[Game] SkipIntro` | The game starts in the main menu, without the logos and the intro. The intro can still be watched from the menu's FILMS |
+| Look for updates | `[Game] UpdateCheck` | On by default, not in the 32-bit Windows version. When the game starts it asks GitHub for the newest version's number. If yours is older, the main menu offers to open the download page. "No" passes that version over. Nothing else is sent, and nothing is downloaded or installed |
 | Simulation fixes | `[Fixes] Simulation` | On by default. Fixes to AI, vehicles, physics and timing ([list](HD2_1.12_Improved_Fixes.md#the-simulation-fixes)). In multiplayer the host's setting counts for every player |
-| Language | `[Game] Language` | The language of the texts, of those installed |
+| Language | `[Game] Language` | The language of the texts, of those installed. English if none is set. If the game does not have that language's texts, an installed one is used |
 
 The host's five are the last of the server rules on the Create Server screen, not in the options: they count for the games you
 host, and in somebody else's game the host's count. A server's config can set them with the console commands `knifetakedowns`,
-`carrybodies`, `coopdisguise`, `compass` and `climbvehicles`, each with 0 or 1 ([details](HD2_1.12_Improved_Fixes.md#game-options)), and the
+`carrybodies`, `coopdisguise`, `compass`, `climbvehicles` and `checktables`, each with 0 or 1 ([details](HD2_1.12_Improved_Fixes.md#game-options)), and the
 simulation fixes with `simulationfixes`. The original's server answers each with "Unrecognised command" and runs on
 without them. The [server launcher](../tools/server_launcher/README.md) has boxes for the first four.
 
@@ -172,7 +174,18 @@ are the same for every profile.
 - **Videos** play through FFmpeg, without Bink's DLL.
 - **Cutscenes** show on screens wider than 16:9. In the original only the subtitles do.
 - **Bug fixes:** crashes, hangs and network faults of the original ([list](HD2_1.12_Improved_Fixes.md#fixes-that-are-always-on)).
-- **Version 1.13:** a server takes only players of its own version, so OpenHD2 and the original, 1.12, do not play together. The
+- **Hosting on a PC with IPv6:** a server, or a game hosted from the menus, is open on an IPv4 address, which the other players need to
+  join it. On such a PC it could be open on an IPv6 address alone, and nobody could join.
+- **Submersibles, dogs, trains and attacking planes in multiplayer:** they work for every player, also one who joins later. In the
+  original they stand still or miss their collision and menus on the other players' machines, and a dog on a map crashes their game.
+- **Ammo of mounted guns in multiplayer:** a stationary weapon or a vehicle's gun can use ammo with any item ID, 0 to 499. In the
+  original it has to be below 256, or the other players cannot reload the gun. The 1.12-compatible build keeps that limit.
+- **The radio for artillery attack** (item 244) works in multiplayer. In the original the other players' games crash when a strike ends, and only
+  one of its shells does damage. A map offers it with `<ITEM item_id="244" item_num="1"/>` in its `ALLOWEDITEMS` in `mpmaplist.txt`.
+  With this radio and the one for air raids (item 243) everyone near the caller now hears what is said
+  ([more](HD2_1.12_Improved_Fixes.md#the-radios-for-fire-support)).
+- **Version 1.14:** a server takes only players of its own version, so OpenHD2 does not play with the original, 1.12, or with its
+  own 1.13. The
   [1.12-compatible build](https://github.com/RellHaiser/OpenHD2_game/blob/1.12-compatible/docs/1.12_Compatible_Build.md) plays with
   the original, and not with this one.
 - **Internet games:** the list of servers comes from a community master server at `openhd2.org`, and a server lists itself there. GameSpy's

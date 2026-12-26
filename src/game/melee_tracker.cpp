@@ -10,12 +10,14 @@
 #include <mmsystem.h>                                   // timeGetTime
 #endif
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <new>
 
 #include "common/chunk.h"
 #include "common/object_pool.h"
+#include "game/actor_net.h"                             // SyncsActors
 #include "game/actors_module.h"                         // g_actorsModule (resolve saved actor ids)
 #include "game/app.h"                                   // MicrosecondsNow
 #include "game/game.h"                                  // GetGame()->Print
@@ -28,6 +30,7 @@
 #include "game/sound_table.h"                           // SOUND_CHAPTER_*
 #include "ls3d/i3d.h"
 #include "ls3d/rw_data.h"                               // dtaOpen (LoadAnimTable)
+#include "net/bitstream.h"
 #include "common/ms_rand.h"
 
 namespace {
@@ -175,12 +178,207 @@ void C_MeleeTracker::OnSightEvent(int lost, int targetIndex)    // 0x005d5cb0
     }
 }
 
+// --- network games (the port's) ---------------------------------------------------------------------
+
+namespace {
+enum E_MeleeTrackerMessage {
+    MSG_ANIMATION = 0,                                  // its id
+    MSG_VOICE = 1,                                      // 1: the last yelp, 0: a bark
+    MSG_HEALTH = 2,
+    MSG_OPTIMIZED = 3,
+};
+constexpr int MSG_BITS = 2;
+constexpr int ANIM_COUNT = 0x17;                        // of g_meleeTrackerAnims
+constexpr int ANIMATION_BITS = 5;                       // 0..0x17 (none)
+constexpr int HEALTH_BITS = 16;
+constexpr int TIME_BITS = 16;                           // ms; all set: over
+constexpr int TIME_OVER = 0xFFFF;
+constexpr float MAX_DOG_SPEED = 12.0f;                  // m/s, a lunge and a fall included
+constexpr float MAX_WALK_RATE = 1.4f;                   // of a walk's animation, at heel (DecideMove)
+
+bool TellsClients()
+{
+    return SyncsActors() && IsServer();
+}
+
+// Moved by the server, on another machine.
+bool IsRemote()
+{
+    return SyncsActors() && !IsServer();
+}
+
+uint32_t HealthBits(int health)
+{
+    return static_cast<uint32_t>(health < 0 ? 0 : health > 0xFFFF ? 0xFFFF : health);
+}
+}  // namespace
+
+void C_MeleeTracker::SendAnimation(int id)
+{
+    if (!TellsClients())
+        return;
+    C_BitStream *msg = CreateActorMessage(m_netId, true);
+    msg->WriteBits(MSG_ANIMATION, MSG_BITS);
+    msg->WriteBits(static_cast<uint32_t>(id), ANIMATION_BITS);
+    SendActorMessage(msg);
+}
+
+void C_MeleeTracker::SendVoice(bool yelp)
+{
+    if (!TellsClients())
+        return;
+    C_BitStream *msg = CreateActorMessage(m_netId, true);
+    msg->WriteBits(MSG_VOICE, MSG_BITS);
+    msg->WriteBits(yelp ? 1 : 0, 1);
+    SendActorMessage(msg);
+}
+
+void C_MeleeTracker::SendHealth()
+{
+    if (!TellsClients())
+        return;
+    C_BitStream *msg = CreateActorMessage(m_netId, true);
+    msg->WriteBits(MSG_HEALTH, MSG_BITS);
+    msg->WriteBits(HealthBits(m_stats.health), HEALTH_BITS);
+    SendActorMessage(msg);
+}
+
+void C_MeleeTracker::OnMessage(C_BitStream *msg)        // 0x005d4c90
+{
+    const uint32_t kind = msg->ReadBits(MSG_BITS);
+    const uint32_t value = msg->ReadBits(kind == MSG_ANIMATION ? ANIMATION_BITS : kind == MSG_HEALTH ? HEALTH_BITS : 1);
+    if (!IsRemote() || !m_movement.GetMeleeTracker())
+        return;
+    switch (kind) {
+    case MSG_ANIMATION:
+        if (value < ANIM_COUNT)
+            m_movement.PlayAnimation(static_cast<int>(value));
+        break;
+    case MSG_VOICE:
+        if (value)
+            m_movement.Yelp();
+        else
+            m_movement.Bark();
+        break;
+    case MSG_HEALTH:
+        UnknownD0(static_cast<int>(value), 0, 0, 0);
+        break;
+    default:
+        if ((value != 0) != m_optimized)
+            SetOptimized(value != 0);
+        break;
+    }
+}
+
+void C_MeleeTracker::WriteState(C_BitStream *msg)
+{
+    if (!SyncsActors())
+        return;
+    const bool bound = m_movement.GetMeleeTracker() != nullptr;
+    const int time = bound ? m_movement.GetAnimationTime() : -1;
+    msg->WriteBits(HealthBits(m_stats.health), HEALTH_BITS);
+    msg->WriteBits(m_optimized ? 1 : 0, 1);
+    msg->WriteBits(static_cast<uint32_t>(m_movement.m_364), ANIMATION_BITS);
+    msg->WriteBits(static_cast<uint32_t>(time < 0 ? TIME_OVER : time < TIME_OVER ? time : TIME_OVER - 1), TIME_BITS);
+}
+
+void C_MeleeTracker::ReadState(C_BitStream *msg)
+{
+    if (!SyncsActors())
+        return;
+    const int health = static_cast<int>(msg->ReadBits(HEALTH_BITS));
+    const bool optimized = msg->ReadBits(1) != 0;
+    const uint32_t animation = msg->ReadBits(ANIMATION_BITS);
+    const int time = static_cast<int>(msg->ReadBits(TIME_BITS));
+    if (!IsRemote() || !m_movement.GetMeleeTracker())
+        return;
+    if (health == 0)
+        UnknownD0(0, 0, 0, 0);
+    else
+        m_stats.health = health;
+    if (animation < ANIM_COUNT)
+        m_movement.ResumeAnimation(static_cast<int>(animation), time == TIME_OVER ? -1 : time);
+    if (optimized != m_optimized)
+        SetOptimized(optimized);
+}
+
+void C_MeleeTracker::ForgetHuman(const C_Actor *human)
+{
+    if (C_MeleeTrackerAI *ai = GetFullAI())
+        ai->ForgetHuman(human);
+    const auto drop = [human](C_Actor **begin, C_Actor **&end) {
+        if (begin)
+            end = std::remove(begin, end, human);
+    };
+    drop(m_seenBegin, m_seenEnd);
+    if (m_playersBegin)
+        m_playersEnd = std::remove(m_playersBegin, m_playersEnd, static_cast<const C_Human *>(human));
+    if (m_sightingsBegin) {
+        m_sightingsEnd = std::remove_if(m_sightingsBegin, m_sightingsEnd, [human](S_MeleeTrackerSighting *sighting) {
+            if (sighting->source != human)
+                return false;
+            ReleaseMeleeTrackerSighting(sighting);
+            return true;
+        });
+    }
+}
+
+void C_MeleeTracker::StartPlace()
+{
+    if (!SyncsActors())
+        return;
+    C_ActorPlace::S_Setup setup;
+    setup.maxSpeed = MAX_DOG_SPEED;
+    setup.maxClimb = MAX_DOG_SPEED;
+    m_place.Start(GetNetId(), GetPosition4(), GetDirection4(), setup);
+    m_sentPos = GetPosition4();
+}
+
+void C_MeleeTracker::SendPlace(int timeDelta)
+{
+    const S_vector4 &pos = GetPosition4();
+    const float perSecond = timeDelta > 0 ? 1000.0f / static_cast<float>(timeDelta) : 0.0f;
+    m_place.Send(pos, GetDirection4(), 0.0f,
+                 S_vector((pos.x - m_sentPos.x) * perSecond, (pos.y - m_sentPos.y) * perSecond, (pos.z - m_sentPos.z) * perSecond),
+                 timeDelta);
+    m_sentPos = pos;
+}
+
+void C_MeleeTracker::UpdateRemote(int frameTime)
+{
+    if (m_place.IsOn()) {
+        m_place.Receive(frameTime);
+        SetPosition4(m_place.GetPosition());
+        SetDirection4(m_place.GetDirection());
+    }
+    if (m_optimized)
+        return;
+    // At heel the walk is a little faster than its animation, by the server's m_speedTarget: here by the way it goes.
+    if (MeleeTrackerAnimClass(m_movement.m_364) == 1 && m_place.IsOn()) {
+        const S_vector rate = m_place.GetRate();
+        const float walk = std::fabs(g_meleeTrackerAnims[m_movement.m_364].speed);
+        const float pace = walk > 0.0f ? std::sqrt(rate.x * rate.x + rate.z * rate.z) / walk : 1.0f;
+        m_movement.SetAnimSpeed(pace > 1.0f ? (pace < MAX_WALK_RATE ? pace : MAX_WALK_RATE) : 1.0f);
+    }
+    HeadLook(frameTime);
+    m_movement.UpdateRemote(frameTime);
+    GetFrame()->Tick(frameTime);
+    GetFrame()->Update();
+}
+
 // --- controller -----------------------------------------------------------------------------------
 
 void C_MeleeTracker::SetOptimized(bool on)              // 0x005d5870
 {
+    const bool changed = on != m_optimized;
     m_movement.SetOptimized(on);
     m_optimized = on;
+    if (changed && TellsClients()) {
+        C_BitStream *msg = CreateActorMessage(m_netId, true);
+        msg->WriteBits(MSG_OPTIMIZED, MSG_BITS);
+        msg->WriteBits(on ? 1 : 0, 1);
+        SendActorMessage(msg);
+    }
 }
 
 C_MeleeTrackerAI *C_MeleeTracker::GetFullAI() const
@@ -230,6 +428,14 @@ void C_MeleeTracker::SetController(int mode)            // 0x005d5890
 
 void C_MeleeTracker::Update(int frameTime)              // 0x005d5810
 {
+    // Fix: a dog whose body was never bound does nothing: a client's in a 1.12 network game, where the original's first
+    // tick (0x005d5620) reads through the missing controller, and one without the animation table.
+    if (!m_movement.GetMeleeTracker())
+        return;
+    if (IsRemote()) {
+        UpdateRemote(frameTime);
+        return;
+    }
     if (m_optimized || m_movement.m_374 == 4)
         return;
     TrackVelocity(frameTime);
@@ -242,6 +448,28 @@ void C_MeleeTracker::Update(int frameTime)              // 0x005d5810
 }
 
 void C_MeleeTracker::Tick(int timeDelta)                // 0x005d5620 (DS 0x005efed0)
+{
+    if (!m_movement.GetMeleeTracker())                  // Fix: as in Update
+        return;
+    if (IsRemote()) {
+        if (m_optimized || !IsAlive())
+            return;
+        m_movement.FindMaterial();
+        UpdateLookBehaviour(timeDelta);
+        LookAround();
+        return;
+    }
+    Simulate(timeDelta);
+    if (!SyncsActors())
+        return;
+#ifdef HD2_DEDICATED
+    // (Port: the server has no frames to update, so its dogs would only ever play the first moment of an animation.)
+    Update(timeDelta);
+#endif
+    SendPlace(timeDelta);
+}
+
+void C_MeleeTracker::Simulate(int timeDelta)
 {
     if (m_optimized || m_movement.m_374 == 4)
         return;
@@ -277,13 +505,18 @@ void C_MeleeTracker::Tick(int timeDelta)                // 0x005d5620 (DS 0x005e
     m_movement.Update(timeDelta);
     if (m_ai && m_ai->GetTarget())
         static_cast<C_Human *>(m_ai->GetTarget())->GetMovement()->m_locomotion.ScaleStanceVolumes(false);
+    LookAround();
+    HearPlayers();
+}
+
+void C_MeleeTracker::LookAround()
+{
     // The look-around: a livelier one while the body plays animations 7..12.
     const S_vector4 none = {0.0f, 0.0f, 0.0f, 0.0f};
     if (m_movement.m_364 < 7 || m_movement.m_364 > 12)
         SetLookBehaviour(none, 4, 0);
     else
         SetLookBehaviour(none, 0x18, 1);
-    HearPlayers();
 }
 
 void C_MeleeTracker::TrackVelocity(int timeDelta)       // 0x005d64e0
@@ -844,7 +1077,8 @@ const char HEAD_BONE_NAME[] = "f";                      // 0x008390ec (also via 
 void C_MeleeTracker::StartMission(bool server)          // 0x005d5290
 {
     Activate(server);
-    if (!server)
+    // (Port: in a network game each machine sets it up, once.)
+    if (!server && !IsRemote())
         return;
     // The animation table is shared by every tracker; the first one to start loads it.
     if (!g_meleeTrackerAnims[1].anim && !LoadAnimTable())
@@ -855,6 +1089,7 @@ void C_MeleeTracker::StartMission(bool server)          // 0x005d5290
     m_startRot.Make(GetFrame()->GetMatrix());
     SetupFrame();
     m_movement.Bind(static_cast<I3D_model *>(GetFrame()), this);
+    StartPlace();
 }
 
 void C_MeleeTracker::ReleaseHeadOverrides()
@@ -879,7 +1114,11 @@ void C_MeleeTracker::ReleaseSightings()
 void C_MeleeTracker::StopMission(bool server)           // 0x005d5390
 {
     Deactivate(server);
-    if (!server)
+    if (!server && !IsRemote())
+        return;
+    m_place.Stop();
+    // Fix: a dog never set up has nothing to put back, and no start to be put back to.
+    if (!m_movement.GetMeleeTracker())
         return;
     ReleaseHeadOverrides();
     // Fix: the original detaches the controller without checking there is one.
@@ -889,6 +1128,7 @@ void C_MeleeTracker::StopMission(bool server)           // 0x005d5390
     }
     m_ai = nullptr;
     m_movement.FreeVolumesAndSounds();
+    m_movement.m_meleeTracker = nullptr;                // (Port: until it is bound again it does nothing)
     m_seenEnd = m_seenBegin;
     ReleaseSightings();
     if (m_sightObserverId >= 0) {
@@ -915,6 +1155,8 @@ void C_MeleeTracker::StopMission(bool server)           // 0x005d5390
 
 void C_MeleeTracker::RestartMission(bool /*server*/)    // 0x005d45f0
 {
+    if (!m_movement.GetMeleeTracker())                  // Fix: as in Update
+        return;
     m_stats = m_startStats;
     ReleaseHeadOverrides();
     m_seenEnd = m_seenBegin;
@@ -933,8 +1175,14 @@ void C_MeleeTracker::RestartMission(bool /*server*/)    // 0x005d45f0
     frame->SetRot(m_startRot);
     frame->SetOn(true);
     frame->Update();
+    if (SyncsActors()) {
+        // (Port: the controller and the body take the direction from here; it was still the last round's.)
+        const S_matrix &world = frame->GetMatrix();
+        SetDirection4({world.m[2][0], world.m[2][1], world.m[2][2], world.m[2][3]});
+    }
     SetupFrame();
     m_movement.Reset();
+    StartPlace();
 }
 
 void C_MeleeTracker::ReloadModel()                      // 0x005d5560
@@ -1002,6 +1250,8 @@ void C_MeleeTracker::SetupFrame()                       // 0x005d4db0
         mode = 7;
     }
     SetController(mode);
+    if (IsRemote())                                     // (Port: the server's senses are the dog's)
+        return;
 
     m_sightObserverId = g_sightModule.AddObserver(frame, SIGHT_ALL);
     m_sightId = g_sightModule.AddTarget(frame, SIGHT_ALL);
@@ -1037,7 +1287,6 @@ namespace {
 // Tables\dog_anim.sav: one 0x18-byte record per animation id (the file name is the game's own).
 constexpr int ANIM_RECORD_SIZE = 0x18;
 constexpr int ANIM_NAME_SIZE = 0x14;                    // +0x00 the animation file, then +0x14 the blend ms
-constexpr int ANIM_COUNT = 0x17;
 // The track whose first position key gives an animation's root-motion speed.
 const char ANIM_SPEED_TRACK[] = "anim";                 // 0x0083e1f0
 }  // namespace
@@ -1189,6 +1438,7 @@ void C_MeleeTracker::Hit(E_HitType type, float amount, const S_vector &pos, cons
 
     if (m_stats.health <= 0) {
         m_stats.health = 0;
+        SendHealth();
         if (m_ai)                                       // Fix: the original assumes a controller
             m_ai->Disable();
         m_movement.SetMode(5, 0);                       // dead
@@ -1206,6 +1456,7 @@ void C_MeleeTracker::Hit(E_HitType type, float amount, const S_vector &pos, cons
         }
         return;
     }
+    SendHealth();
     PlayHitReaction();
     if (m_ai)                                           // Fix: as above
         m_ai->OnSeenHuman(static_cast<int>(type), attacker);
@@ -1329,11 +1580,17 @@ void C_MeleeTracker::HearPlayers()                      // 0x005d7760
         return;
     m_55c = 0;
     const float rangeSq = static_cast<float>(m_stats.hearRange * m_stats.hearRange);
+    // (Port: in a network game the players come and go: from the slots each time.)
+    if (SyncsActors())
+        m_playersEnd = m_playersBegin;
     // The list from the frame setup; filled from the player slots when it is empty.
     if (m_playersBegin == m_playersEnd) {
         // (The slot is asked for again for each use, as the original does.)
         for (int i = 0; i < C_ActorsModule::PLAYER_SLOTS; ++i) {
             if (!g_actorsModule.GetHuman(i))
+                continue;
+            // (Port: not one who left the game. GetHuman still finds their soldier until it is deleted, 20 s later.)
+            if (SyncsActors() && !g_actorsModule.GetActor(i))
                 continue;
             // Fix: as in SetupFrame, a non-human removed actor is skipped (the original reads
             // its role regardless).

@@ -82,13 +82,6 @@ enum : uint8_t {
     STYLE_ENTRY_SELECTED = 0x35,
 };
 
-// Item types: the photo camera; the radios that call the fire support (multiplayer).
-enum : int {
-    ITEM_PHOTO_CAMERA = 0xE5,
-    ITEM_SUPPORT_RADIO_F3 = 0xF3,
-    ITEM_SUPPORT_RADIO_F4 = 0xF4,
-};
-
 // The formation types whose entry is off (the current one), and the one without the order entry.
 enum : int {
     FORMATION_ENTRY_0 = 3,
@@ -170,6 +163,15 @@ bool HasItem(C_Human *member, int typeId)
     if (member && member->FindItem(typeId))
         return true;
     return !member && PlayerTeam()->HasItem(typeId);
+}
+
+bool HasCamera(C_Human *member)
+{
+    for (int typeId = 0; typeId < MAX_ITEM_TYPES; ++typeId) {
+        if (IsCameraType(typeId) && HasItem(member, typeId))
+            return true;
+    }
+    return false;
 }
 
 // The point the selected soldier looks at within `reach` m (what the ray from the camera hits,
@@ -429,9 +431,9 @@ void C_SignalsPanel::BuildPage()
         return;
     case SIGNAL_PAGE_SUPPORT:
         copyPage(TABLE_SUPPORT);
-        if (!selected->FindItem(ITEM_SUPPORT_RADIO_F3))
+        if (!selected->FindItemOfKind(IsAirAttackRadioType))
             m_entries[0].action = SIGNAL_DISABLED;
-        if (!selected->FindItem(ITEM_SUPPORT_RADIO_F4))
+        if (!selected->FindItemOfKind(IsArtilleryRadioType))
             m_entries[1].action = SIGNAL_DISABLED;
         return;
     default:
@@ -650,8 +652,7 @@ void C_SignalsPanel::BuildTargetPage()
         return;
     }
     case ACTOR_PHOTO_PLACE:
-        SetEntry(0, 0x1B6A, HasItem(m_member, ITEM_PHOTO_CAMERA) ? HUMAN_COMMAND_ENTER_VEHICLE
-                                                                 : SIGNAL_DISABLED_COMMAND);
+        SetEntry(0, 0x1B6A, HasCamera(m_member) ? HUMAN_COMMAND_ENTER_VEHICLE : SIGNAL_DISABLED_COMMAND);
         return;
     default:
         return;

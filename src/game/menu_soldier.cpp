@@ -213,9 +213,6 @@ void C_MenuSoldier::InitHolsters()
     // leaves them behind.)
     for (S_HolsterSlot &slot : m_holsters)
         slot = S_HolsterSlot();
-    I3D_frame *jointC = m_model->FindChildFrame(JOINT_C, FRAME_MASK_ANY);
-    I3D_frame *jointD = m_model->FindChildFrame(JOINT_D, FRAME_MASK_ANY);
-    I3D_frame *jointO = m_model->FindChildFrame(JOINT_O, FRAME_MASK_ANY);
 
     // The holster set of the model: its file name without path and extension, past the "mp_"
     // of the menu copies.
@@ -232,22 +229,23 @@ void C_MenuSoldier::InitHolsters()
     const S_HolsterModel *model = FindHolsterModel(modelName.c_str());
     // (Not in the list: the message "HolsterInit chyba - panak '<model>' nenalezen v seznamu.
     // Oznamte skutecnost TS." is built and never shown.)
-    if (!model || model->set < 0)
+    if (!model || model->set.empty())
         return;
+    const std::vector<I3D_frame *> joints = FindHolsterJoints(m_model, *model);
     auto *holsters = static_cast<I3D_model *>(I3DGetDriver()->CreateFrame(FRAME_MODEL));
-    if (g_modelCache.OpenInto(holsters, g_holsterSets[model->set]) == I3D_OK) {
+    if (g_modelCache.OpenInto(holsters, model->set.c_str()) == I3D_OK) {
         holsters->LinkTo(m_model, 0);
-        for (const S_HolsterDummy *dummy = g_holsterDummies; dummy->slot != HOLSTER_SLOT_COUNT; ++dummy) {
-            I3D_frame *frame = holsters->FindChildFrame(dummy->name, FRAME_MASK_ANY);
+        for (std::size_t i = 0; i < model->frames.size(); ++i) {
+            I3D_frame *frame = holsters->FindChildFrame(model->frames[i].name.c_str(), FRAME_MASK_ANY);
             if (!frame)
                 continue;
-            S_HolsterSlot &slot = m_holsters[dummy->slot];
+            S_HolsterSlot &slot = m_holsters[model->frames[i].slot];
             if (slot.frameCount >= 4)
                 continue;
             slot.frames[slot.frameCount++] = frame;
             frame->AddRef();
             holsters->RemoveModelFrame(frame);
-            frame->LinkTo(HolsterJoint(*dummy, *model, jointC, jointD, jointO), LINK_1);
+            frame->LinkTo(joints[i], LINK_1);
             frame->SetOn(false);
         }
     }

@@ -105,6 +105,7 @@ bool CoopDisguise() { return false; }
 bool Compass() { return g_option; }
 bool SimulationFixes() { return false; }
 bool ClimbVehicles() { return false; }
+bool CheckTables() { return false; }
 }
 
 namespace {

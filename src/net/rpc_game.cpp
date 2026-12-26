@@ -212,7 +212,7 @@ const struct {
     {"domain", SETTING_DOMAIN},        {"voicechat", SETTING_VOICE},        {"rpctoken", SETTING_TOKEN},
     {"compass", SETTING_SWITCH},       {"knifetakedowns", SETTING_LAUNCH_SWITCH}, {"carrybodies", SETTING_LAUNCH_SWITCH},
     {"coopdisguise", SETTING_LAUNCH_SWITCH}, {"simulationfixes", SETTING_LAUNCH_SWITCH},
-    {"climbvehicles", SETTING_SWITCH},
+    {"climbvehicles", SETTING_SWITCH}, {"checktables", SETTING_SWITCH},
 };
 
 // A whole number that fits an int: a JSON number, or a string that is one.

@@ -50,6 +50,7 @@
 #include <string>
 #include <vector>
 #include "game/setup_settings.h"
+#include "game/update_check.h"
 #if LS3D_POSIX && !defined(_WIN32)
 #include <dlfcn.h>
 #endif
@@ -297,12 +298,10 @@ void MountDataArchives()
     uint32_t maskLow = static_cast<uint32_t>(MsRand()) << 16;
     maskLow |= MsRand() & 0xFFFF;
 
-    const C_str language = g_gameProfile.GetLanguage();
-    const C_fstr languageArchive("Lang%s.dta", static_cast<const char *>(language));
-
+    C_str languageArchive;                         // (named below)
     const char *names[16] = {
         "PatchX03.dta", "PatchX02.dta", "PatchX01.dta", "SabreSquadron.dta", "",
-        languageArchive, "LangEnglish.dta", "Patch.dta", "Models.dta", "Missions.dta",
+        "", "LangEnglish.dta", "Patch.dta", "Models.dta", "Missions.dta",
         "Maps.dta", "Sounds.dta", "Scripts.dta", "Others.dta", "Maps_C.dta", "Maps_U.dta",
     };
 
@@ -313,6 +312,12 @@ void MountDataArchives()
             continue;                              // (an archive left out of the release)
         if (i == 6 && g_archives[5])
             continue;                              // English only when the language archive is missing
+        if (i == 5) {
+            // (Port: asked here, not before the first archive: with it the mods were mounted, and one of them may have
+            // the language's texts.)
+            languageArchive = C_fstr("Lang%s.dta", static_cast<const char *>(g_gameProfile.GetLanguage()));
+            names[i] = languageArchive;
+        }
 #ifdef HD2_DEDICATED
         if (i == 10 || i == 11)
             continue;                              // (DS 0x00724db7) textures and sounds: the server opens neither
@@ -1012,6 +1017,9 @@ int RunGame()
     RunExitSequence();
     ShutdownGame();
     CloseHandle(g_frameTimerEvent);
+#if LS3D_PORTABLE && !defined(HD2_DEDICATED)
+    update_check::Stop();
+#endif
     return g_restartRequested ? 2 : 1;
 }
 

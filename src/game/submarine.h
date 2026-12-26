@@ -3,12 +3,16 @@
 // "SEAT01") that the pilot drives at up to 6 m/s, turning and diving (to its "Max waterlevel"
 // property at the most); its hull's boxes (the "BODYCOLB00" frame's children) stop it and turn it
 // away; its "BODY" bobs and rolls; its "sroub" propeller turns; five engine and water sounds.
+//
+// (Port) In network games too, as a car: the original sets a client's up with nothing (no boxes, so nobody can get in) and
+// sends nothing. The pilot's machine moves it, the server's without a player at the controls; the others take its place.
 #pragma once
 
 #include <cstdint>
 #include <vector>
 
 #include "game/actor.h"
+#include "game/actor_net.h"
 #include "ls3d/math.h"
 
 class C_CameraFrameKeeper;
@@ -28,6 +32,8 @@ public:
     float GetBob() const { return m_bob; }
     // The turn rate (-0.5..0.5).
     void SetTurn(float turn) { m_turn = turn; }         // +0xF8
+    // (Port) Network games: someone of another team, alive, is aboard (as C_Car::HasEnemyAboard).
+    bool HasEnemyAboard(const C_Human *human);
 
     // Clients (and a local game): the body's bobbing, the controls, the move, the camera.
     void Update(int frameTime) override;                // 0x14 0x005e0e20
@@ -40,7 +46,7 @@ public:
     // water level; another id is entered and not left (quirk kept).
     bool ReadProperties(C_chunk &chunk) override;       // 0x34 0x005dfe50
     void CopyFrom(const C_Actor *source) override { C_Actor::CopyFrom(source); }   // 0x38 0x005df3c0
-    // A server: the hull's boxes, the sounds (paused), the pilot's camera keeper.
+    // A server: the hull's boxes, the sounds (paused), the pilot's camera keeper. (Port: a network game's client too.)
     void StartMission(bool server) override;            // 0x3C 0x005df3d0
     // On the server side or a pure client: the body back, everything reset, the sounds stopped.
     void StopMission(bool server) override;             // 0x40 0x005dfca0
@@ -53,6 +59,7 @@ public:
     bool LoadGame(C_chunk &chunk) override;             // 0x4C 0x005dea30
 
     // --- the seats (0 the pilot's, 1) ---
+    // (Port: always where the server does not allow vehicles.)
     bool IsSeatBlocked(int seat) override;              // 0x6C 0x005e0270
     bool SetSeatBlocked(int seat, bool blocked) override;   // 0x70 0x005e0290
     // In the seat's frame (the boat's without one), at its origin facing +z; the pilot's camera
@@ -91,13 +98,18 @@ private:
     void UpdateVolumes();                               // 0x005e0e60
     // The boxes into (out of) the world.
     void SetVolumesActive(bool active);                 // 0x005e1010
-    // A server: the body bobs (0.05 m) and rolls with the game's time.
+    // A server (Port: every machine): the body bobs (0.05 m) and rolls with the game's time.
     void Bob(uint32_t time);                            // 0x005e14d0
     // The controls move the speeds: the speed (±6) and the climb (±1) by 1 per s, decaying by 1
     // per s without; the turn by 0.1 per s (±0.5), decaying by 0.5 per s.
     void ApplyControls(int frameTime);                  // 0x005e1d90
     // A server: the move, the turn, the climb, the collisions, the propeller and the sounds.
     void Move(int frameTime);                           // 0x005e15e0
+    // Move's two halves: false without a frame to move.
+    bool MoveHull(int frameTime);
+    void UpdateEffects(int frameTime);
+    // (Port) Update in a network game: moved here and sent, or received.
+    void UpdateNetwork(int frameTime);
     // The hull's boxes (from the second) swept from where they were: on a hit it turns away (by
     // the speed) and goes back (false).
     bool CheckCollision(float time);                    // 0x005e1090
@@ -128,6 +140,9 @@ private:
     float m_up = 0.0f;                                  // +0x108
     bool m_volumesActive = false;                       // +0x10C
     C_CameraFrameKeeper *m_camera = nullptr;            // +0x110 the pilot seat's third person camera
+    // (Port)
+    C_ActorPlace m_place;                               // network games
+    bool m_allowed = true;                              // the server allows vehicles (else hidden, and nobody gets in)
 };
 
 // The submarines of the mission (0x008ac9a8).

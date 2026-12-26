@@ -221,6 +221,7 @@ bool CoopDisguise() { return false; }
 bool Compass() { return false; }
 bool SimulationFixes() { return false; }
 bool ClimbVehicles() { return false; }
+bool CheckTables() { return false; }
 }
 
 namespace {
@@ -239,6 +240,7 @@ C_WeaponItem *Item(int typeId)
     C_WeaponComp *comp = Raw<C_WeaponComp>();
     comp->m_attackDelay = 1000.0f;
     def->m_component = comp;
+    new (&def->m_rules) S_ItemRules();
     C_WeaponItem *item = Raw<C_WeaponItem>();
     item->m_kind = ITEM_KIND_WEAPON;
     item->m_typeId = typeId;

@@ -52,8 +52,7 @@ constexpr float EMPTY_CLICK_RANDOM = 100.0f;
 constexpr int BUTTON_BINOCULARS = 0xF;
 constexpr float BINOCULARS_JITTER = 0.01f;
 
-// The recoil's scale per weapon behaviour, the scope's aim modes that keep it (the reticles
-// 0..3 of behaviour 4), the recoil's share of the view.
+// The scope's aim modes with a reticle (0..3), the recoil's share of the view.
 constexpr int SCOPE_AIM_MODE_IRON_SIGHTS = 5;
 constexpr int SCOPE_RETICLE_MODES = 4;
 constexpr float RECOIL_VIEW_SCALE = 0.2f;
@@ -254,18 +253,19 @@ void C_PlayerController::WeaponControls(int timeDelta)
 
     // --- the firearms
     C_WeaponItem *weapon = static_cast<C_WeaponItem *>(m_handsItem);
-    if (behaviour == ITEM_BEHAVIOUR_LAUNCHER && (m_moveFlags & MOVE_MOVING_MASK)) {
+    const int stance = StanceOf(weapon);
+    if (stance == ITEM_STANCE_STILL && (m_moveFlags & MOVE_MOVING_MASK)) {
         // A launcher does nothing on the move.
         m_buttons[BUTTON_RELOAD] = 0.0f;
         m_buttons[BUTTON_FIRE] = 0.0f;
     }
-    if (behaviour == ITEM_BEHAVIOUR_SIDEARM || behaviour == ITEM_BEHAVIOUR_RIFLE || behaviour == ITEM_BEHAVIOUR_LAUNCHER)
-        m_axes[AXIS_FIRE] = 0.0f;                       // no automatic fire
+    if (!weapon->GetDef()->GetRules().automatic)
+        m_axes[AXIS_FIRE] = 0.0f;
     if (m_buttons[BUTTON_FIRE] == 0.0f && m_axes[AXIS_FIRE] == 0.0f) {
         // The reload key, when the human is free for it and the weapon not full.
         if (m_buttons[BUTTON_RELOAD] == 0.0f)
             return;
-        if (behaviour == ITEM_BEHAVIOUR_LMG && (m_moveFlags & MOVE_NOT_LYING_STILL))
+        if (stance == ITEM_STANCE_PRONE && (m_moveFlags & MOVE_NOT_LYING_STILL))
             return;
         if (m_human->m_body.GetClimbState() != 0 || m_human->m_body.IsWorkState5() || m_human->m_carried)
             return;
@@ -530,31 +530,12 @@ void C_PlayerController::ApplyRecoil(S_vector4 &view)
     if (recoil == 0.0f)
         return;
     C_ItemDef *def = m_handsItem->GetDef();
-    switch (def->GetBehaviour()) {
-    case ITEM_BEHAVIOUR_SIDEARM:
-        recoil *= 0.8f;
-        break;
-    case 3:
-        recoil *= 0.3f;
-        break;
-    case 4: {
-        // Through a reticle scope it stays. (The behaviour asked again, as the original.)
-        const C_ItemComponent *scope = def->GetSecondaryComponent();
-        if (def->GetBehaviour() == 4 && scope && scope->GetKind() == ICK_SCOPE &&
-            static_cast<const C_ScopeComp *>(scope)->GetAimMode() < SCOPE_RETICLE_MODES)
-            break;
-        recoil *= 0.4f;
-        break;
-    }
-    case 5:
-        recoil *= 0.4f;
-        break;
-    case 12:
-        recoil *= 0.5f;
-        break;
-    default:
-        break;
-    }
+    // By the behaviour (items.toml): a rifle's stays through a reticle scope.
+    const S_ItemRules &rules = def->GetRules();
+    const C_ItemComponent *scope = def->GetSecondaryComponent();
+    const bool reticle = scope && scope->GetKind() == ICK_SCOPE &&
+                         static_cast<const C_ScopeComp *>(scope)->GetAimMode() < SCOPE_RETICLE_MODES;
+    recoil *= reticle && rules.recoilThroughReticle >= 0.0f ? rules.recoilThroughReticle : rules.recoil;
     // Aimed, half of it; tired, up to twice as much.
     if (IsClient() && GetGame()->GetFirstPersonView()->IsAimViewOn())
         recoil *= 0.5f;
@@ -619,7 +600,7 @@ void C_PlayerController::UpdateZoom()
             return;
         if ((m_moveFlags & MOVE_MOVING_MASK) && (m_moveFlags & (MOVE_PACE_MARCH | MOVE_PACE_4)))
             return;
-        if (BehaviourOf(item) == ITEM_BEHAVIOUR_LMG && (m_moveFlags & MOVE_NOT_LYING_STILL))
+        if (StanceOf(item) == ITEM_STANCE_PRONE && (m_moveFlags & MOVE_NOT_LYING_STILL))
             return;
         if (m_viewMode == VIEW_NORMAL) {
             const bool sights = static_cast<const C_ScopeComp *>(scope)->GetAimMode() == SCOPE_AIM_MODE_IRON_SIGHTS;
@@ -651,6 +632,7 @@ void C_PlayerController::UpdateWeaponReady(int timeDelta)
         return;
     }
     const int behaviour = BehaviourOf(m_handsItem);
+    const int stance = StanceOf(m_handsItem);
     const uint32_t flags = m_moveFlags;
     const bool moving = (flags & MOVE_MOVING_MASK) != 0;
     if (!m_weaponRaised) {
@@ -664,10 +646,10 @@ void C_PlayerController::UpdateWeaponReady(int timeDelta)
             // Raised for the sights and the scopes, for an LMG, and for a
             // reload.
             if (m_viewMode != VIEW_IRON_SIGHTS && m_viewMode != VIEW_SCOPE &&
-                (behaviour != ITEM_BEHAVIOUR_LMG || !(flags & MOVE_LYING) || moving)) {
+                (stance != ITEM_STANCE_PRONE || !(flags & MOVE_LYING) || moving)) {
                 if (m_buttons[BUTTON_RELOAD] == 0.0f)
                     return;
-                if (behaviour == ITEM_BEHAVIOUR_LMG && (flags & MOVE_NOT_LYING_STILL))
+                if (stance == ITEM_STANCE_PRONE && (flags & MOVE_NOT_LYING_STILL))
                     return;
             }
             RaiseWeapon();
@@ -675,10 +657,10 @@ void C_PlayerController::UpdateWeaponReady(int timeDelta)
         }
         // The trigger raises the weapon (LMG lying still, 6 standing still, not
         // marching or crawling).
-        if (behaviour == ITEM_BEHAVIOUR_LMG) {
+        if (stance == ITEM_STANCE_PRONE) {
             if (moving || (flags & (MOVE_CROUCHING | MOVE_STANDING)))
                 return;
-        } else if (behaviour == ITEM_BEHAVIOUR_LAUNCHER && (flags & MOVE_LAUNCHER_BLOCK)) {
+        } else if (stance == ITEM_STANCE_STILL && (flags & MOVE_LAUNCHER_BLOCK)) {
             return;
         }
         if (moving && (flags & (MOVE_PACE_MARCH | MOVE_LYING)))
@@ -694,9 +676,9 @@ void C_PlayerController::UpdateWeaponReady(int timeDelta)
     // Raised: lowered when the human moves in a way the weapon does not allow.
     bool lower = (flags & MOVE_LYING) && moving;
     if (!lower) {
-        if (behaviour == ITEM_BEHAVIOUR_LAUNCHER)
+        if (stance == ITEM_STANCE_STILL)
             lower = moving || (flags & MOVE_LYING);
-        else if (behaviour == ITEM_BEHAVIOUR_LMG)
+        else if (stance == ITEM_STANCE_PRONE)
             lower = (flags & MOVE_NOT_LYING_STILL) != 0;
     }
     if (lower) {

@@ -1,0 +1,145 @@
+# OpenHD2: what the game's own item table, Tables\items.sav, does not say about the items.
+#
+# The game reads items.sav, or the one of a mod in its place, then what is built into the program, which is this file, and
+# then Tables\OpenHD2\items.toml. The later one counts, value by value: that file may be this one with changes, or have the
+# changed values alone. Any value of items.sav can be given here too, under the names that docs/Data_Tables.md lists.
+# What is wrong in a file is in Tables\OpenHD2\errors.log.
+#
+# In a network game every player needs the server's values (the server's option "checktables").
+
+
+# --- by behaviour ---------------------------------------------------------------------------------
+# What all items of a behaviour have. An item can have its own: the same key under [items.<number>].
+#
+# holster_slot            where a soldier wears it: a slot of holsters.toml, 0 to 13; -1 nowhere
+# recoil                  how far a shot moves the aim (1.0 when it is not given)
+# recoil_through_reticle  instead of recoil with a scope that has a reticle (when not given: as recoil)
+# automatic               goes on firing while the fire key is held
+# stance                  how it is fired: "any"; "still", not moving and not lying; "prone", lying and not moving
+# reach, backstab_reach   of the knife, and of its stab in the back, in metres
+
+[behaviours.melee]
+holster_slot = 1
+reach = 1.2
+backstab_reach = 0.5
+
+[behaviours.sidearm]
+holster_slot = 0
+recoil = 0.8
+automatic = false
+
+[behaviours.smg]
+recoil = 0.3
+
+[behaviours.rifle]
+recoil = 0.4
+recoil_through_reticle = 1.0
+automatic = false
+
+[behaviours.lmg]
+recoil = 0.4
+stance = "prone"
+
+[behaviours.launcher]
+automatic = false
+stance = "still"
+
+[behaviours.assault]
+recoil = 0.5
+
+[behaviours.thrown]
+holster_slot = 6
+
+[behaviours.mine]
+holster_slot = 9
+
+[behaviours.sticky_charge]
+holster_slot = 9
+
+[behaviours.mission_explosive]
+holster_slot = 9
+
+[behaviours.medkit]
+holster_slot = -1
+
+[behaviours.binoculars]
+holster_slot = 4
+
+# An item that no holster_slot is given for, neither here nor below: ammunition is worn by its pouch (0 is slot 2, 1 is
+# slot 3), everything else up to item 238 in slot 5, and the items after that nowhere.
+
+
+# --- by component ---------------------------------------------------------------------------------
+# What all items with the component have. An item can have its own, under [items.<number>.<component>].
+
+[components.mine]
+triggered_by = "any"            # or "humans", "vehicles"
+trigger_radius = 0.15           # metres: how near a wheel has to come
+step_radius = 0.5               # metres: how near a soldier has to step
+sink_depth = 0.0                # metres into the ground when it is laid
+
+[components.headgear]           # (of helmets: what a bullet does that hits one)
+helmet_pass_chance = 0.3        # that it goes through
+helmet_pass_damage = 5.0        # the damage then, times the bullet's
+helmet_stop_damage = 0.2        # and when it does not
+
+
+# --- items ----------------------------------------------------------------------------------------
+
+[items.9]                       # the compass
+compass = true
+
+[items.53]                      # the big medkit
+holster_slot = 12
+
+[items.54]                      # the medkit
+holster_slot = 13
+
+[items.61]                      # Stielhandgranate 39
+holster_slot = 7
+
+[items.63]                      # the Japanese type 97 grenade
+holster_slot = 8
+
+[items.66]                      # the Clam
+holster_slot = 10
+
+[items.67]                      # the explosives bag
+holster_slot = 11
+
+[items.70.mine]                 # the anti-personnel mine
+triggered_by = "humans"
+trigger_radius = 0.15
+sink_depth = 0.07
+
+[items.71.mine]                 # the anti-tank mine
+triggered_by = "vehicles"
+trigger_radius = 0.4
+sink_depth = 0.08
+
+[items.121.uniform]             # the uniform EN06, worn bare-headed: no headgear is chosen for it
+bare_headed = true
+
+[items.229]                     # the photo camera
+camera = true
+
+[items.230]                     # the knit cap: items.sav has "b_en_kulich", the game's file another name
+fallback_model = "b_en_kulich1"
+
+[items.243.backpack]            # the radio for the air attack
+support = "air_attack"
+
+[items.244.backpack]            # the radio for the artillery
+support = "artillery"
+
+[items.251]                     # the magnetic mine
+holster_slot = 10
+
+[items.253]                     # the Enigma
+holster_slot = 5
+
+[items.261]                     # the signal pistol
+equip_in_hands = false
+
+[items.261.firearm]
+flare = true

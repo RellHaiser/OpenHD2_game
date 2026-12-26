@@ -12,6 +12,7 @@
 #include "game/actor.h"
 #include "game/campaign.h"
 #include "game/campaign_pack.h"
+#include "game/compat_112.h"
 #include "game/collision.h"
 #include "game/game.h"
 #include "game/human.h"
@@ -797,8 +798,8 @@ void C_HumanMovement::UpdateAnimation(int time)
     UpdateSounds(false);
     if (IsServer()) {
         // Damaging ground; falling out of the world kills.
-        if (work->GetUnknownB8() == 5 && m_unknown764 == 0x46)
-            DamageByMaterial(0x46, time);
+        if (work->GetUnknownB8() == 5 && GetMaterialRules(m_unknown764).groundDamageKind == MATERIAL_DAMAGE_COLD_WATER)
+            DamageByMaterial(m_unknown764, time);
         else if (!m_unknown760)
             DamageByMaterial(m_damageMaterial, time);
         const S_vector pos = m_owner->GetPosition();
@@ -891,7 +892,8 @@ void C_HumanMovement::UpdatePhysics(int time)
             I3D_frame *parent = m_owner->GetFrame()->GetParent();
             if ((parent && parent->GetType() == FRAME_SECTOR) ||
                 (vehicle && (vehicle->GetType() == ACTOR_STATIC_WEAPON ||
-                             (vehicle->GetType() == ACTOR_CAR && !(vehicle->GetSeatFlags(m_seat) & SEAT_FLAG_HIDDEN)))))
+                             ((vehicle->GetType() == ACTOR_CAR ||   // (Port: submersibles too)
+                               (ACTOR_SYNC_114 && vehicle->GetType() == ACTOR_SUBMARINE)) && !(vehicle->GetSeatFlags(m_seat) & SEAT_FLAG_HIDDEN)))))
                 m_owner->GetFrame()->SetOn(true);
         }
     }

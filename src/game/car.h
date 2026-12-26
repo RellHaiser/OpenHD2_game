@@ -637,8 +637,9 @@ private:
     // player's own seat; for a living gunner: the server acts and sends them on, a client shows
     // them), rounds, ammo for the store. Fix: a seat without a weapon is passed over.
     void ReadMessages();                                // 0x004d2ec0 (DS 0x004c01f0)
-    // The item store's contents: each item's uid (16 bits) and type (8 bits), 0xFFFF last; read
-    // back (`add`: the items made and added to the store, not emptied first; else skipped).
+    // The item store's contents: each item's uid (16 bits) and type (STORE_ITEM_TYPE_BITS; the
+    // original's 8), 0xFFFF last; read back (`add`: the items made and added to the store, not emptied
+    // first; else skipped).
     void WriteStore(C_BitStream *msg);                  // 0x004de150
     void ReadStore(C_BitStream *msg, bool add);         // 0x004de1f0
     // A client's wreck (CAR_MSG_DESTROYED): the vehicle restarted at its speed (whole: the first

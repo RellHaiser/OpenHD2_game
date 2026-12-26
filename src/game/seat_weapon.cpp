@@ -23,6 +23,7 @@
 #include "common/chunk.h"
 #include "game/car.h"
 #include "game/collision.h"                             // g_collisionWorld
+#include "game/compat_112.h"                            // STORE_ITEM_TYPE_BITS
 #include "game/game.h"                                  // GetGame
 #include "game/coop_disguise.h"
 #include "game/human.h"
@@ -1358,11 +1359,11 @@ void C_SeatWeaponAmmoMessage::Write(C_BitStream *stream)     // 0x004c16d0
 {
     stream->WriteBits(static_cast<uint32_t>(type), MSG_TYPE_BITS);
     stream->WriteBits(static_cast<uint32_t>(uid), 16);
-    stream->WriteBits(static_cast<uint32_t>(typeId), 8);
+    stream->WriteBits(static_cast<uint32_t>(typeId), STORE_ITEM_TYPE_BITS);
 }
 
 void C_SeatWeaponAmmoMessage::Read(C_BitStream *stream)      // 0x004c1730
 {
     uid = static_cast<int16_t>(stream->ReadBits(16));
-    typeId = static_cast<int>(stream->ReadBits(8));
+    typeId = static_cast<int>(stream->ReadBits(STORE_ITEM_TYPE_BITS));
 }

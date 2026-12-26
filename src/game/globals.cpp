@@ -30,6 +30,7 @@ int g_localPlayerSlot;                                  // 0x00982104
 int g_netPlayerCount;                                   // 0x00982df0 (set by C_NetQuantizationTable::Set: its members)
 S_NetPlayer *g_netPlayerTable;                          // 0x00982dec
 S_MaterialDef *g_materials;                             // 0x0097b9b4
+S_MaterialRules g_materialRules[MAX_MATERIALS + 1];     // (Port)
 uint32_t g_materialCount;                               // 0x0097b9b8
 // Quirk kept: nothing writes this in the original, so the scale followers' formations get is zero: all their places are the leader's, then kept 1.2 m apart.
 S_vector g_defaultFormationScale(0.0f, 0.0f, 0.0f);     // 0x0089ae50

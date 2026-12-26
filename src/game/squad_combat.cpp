@@ -628,7 +628,7 @@ void C_SquadController::UpdateCombat(int timeDelta, bool ordersDone)
     if (m_handsItem && !m_human->m_vehicle) {
         const int behaviour = BehaviourOf(m_handsItem);
         const bool onRoute = (m_move->flags & S_AIMoveOrder::FLAG_ROUTE) != 0;
-        bool proneOnly = behaviour == ITEM_BEHAVIOUR_LMG;   // (fires only lying)
+        bool proneOnly = StanceOf(m_handsItem) == ITEM_STANCE_PRONE;    // (the LMGs)
         if (m_fireOrder->target || FireDirSquare(m_fireOrder->fireDir) >= 1e-16f) {
             if (onRoute && !m_move->unknown58) {
                 // Walking: now and then the member stops to fire.

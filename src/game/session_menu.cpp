@@ -249,6 +249,20 @@ bool C_SessionMenu::OnConsoleTick(void *menu, void *, C_Control *control, uint32
             self->AddLine(TEXT_REFUSED_ESCAPE);
             break;
         default:
+            // (Port) Other tables than the server's: which.
+            if (const int tables = OtherTablesOf(g_netGame.GetJoinStatus())) {
+                Post(CONSOLE_TEXT, CONTROL_MSG_CLEAR, 0);
+                for (const std::string &text : OtherTablesLines(tables)) {
+                    S_ControlMessage line;
+                    line.target = CONSOLE_TEXT;
+                    line.id = CONTROL_MSG_ADD_TEXT;
+                    line.value = static_cast<uint32_t>(self->m_style);
+                    line.text = C_str(text.c_str());
+                    PostControlMessage(line);
+                }
+                self->AddLine(TEXT_REFUSED_ESCAPE);
+                break;
+            }
             return true;
         }
         self->m_step = SESSION_STEP_FAILED;

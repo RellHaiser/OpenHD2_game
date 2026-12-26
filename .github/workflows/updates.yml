@@ -1,0 +1,51 @@
+# Publishes updates.json on GitHub Pages: the newest version of each build, which the game asks for when it starts
+# (src/game/update_check.h). Made by tools/build/downloads.py --updates from the published releases.
+#
+# It runs after every run of downloads.yml, that is when a release is published, changed or taken back, and by hand
+# (Actions, Updates, Run workflow). Such a run is always main's, whatever the release's tag: GitHub Pages takes nothing from
+# a tag, and the 1.12-compatible branch does not need this file.
+#
+# Once by hand: the repository's Settings, Pages, Source: GitHub Actions, and the custom domain updates.openhd2.org, whose
+# CNAME record points to rellhaiser.github.io. Released games ask that address for ever: keep it, wherever it points.
+name: Updates
+
+on:
+  workflow_run:
+    workflows: [Downloads]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: updates
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: updates.json
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}updates.json
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Make it
+        run: |
+          mkdir "$RUNNER_TEMP/site"
+          python3 tools/build/downloads.py --updates "$RUNNER_TEMP/site/updates.json"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/site
+      - id: deploy
+        uses: actions/deploy-pages@v4

@@ -13,6 +13,7 @@
 #include "common/chunk.h"
 #include "game/actor.h"
 #include "game/actors_module.h"
+#include "game/data_tables.h"
 #include "game/game.h"
 #include "game/pending.h"
 #include "game/resource_cache.h"
@@ -24,13 +25,6 @@
 C_ItemsModule g_itemsModule(MODULE_ITEMS, "Items");
 
 namespace {
-
-// Tables\items.sav: 500 slots; a slot is an int (0 = empty) or 508 bytes (the int, the
-// record type, the definition's 500-byte stream).
-constexpr int ITEMS_TABLE_SIZE = 0x3D860;
-constexpr int ITEM_SLOT_SIZE = 508;
-constexpr int ITEM_RECORD_HEADER = 8;
-constexpr int ITEM_RECORD_STREAM = 500;
 
 // Missions\<mission>\items.dat.
 constexpr int MISSION_ITEMS_VERSION = 0x10;
@@ -358,70 +352,60 @@ C_ItemDef *C_ItemsModule::GetItemDef(int typeId) const
     return typeId >= 0 && typeId < MAX_ITEM_TYPES ? m_items[typeId] : nullptr;
 }
 
+bool ReadGameItemTable(ItemTable &table, std::vector<std::string> &problems)
+{
+    const int file = dtaOpen("Tables\\items.sav", 0);
+    if (file == DTA_INVALID_HANDLE)
+        return false;
+    // (A shorter file's missing slots are empty.)
+    std::vector<uint8_t> data(ITEMS_TABLE_SIZE);
+    const int size = dtaRead(file, data.data(), ITEMS_TABLE_SIZE);
+    dtaClose(file);
+    if (size == -1)
+        return false;
+    table = ReadItemTable(data.data(), data.size());
+    ApplyItemLayers(table, data_tables::Read("items", CheckItemLayer, problems), problems);
+    return true;
+}
+
 void C_ItemsModule::LoadItemsTable()
 {
-    const C_fstr path("Tables\\items.sav");
-    const int file = dtaOpen(path, 0);
-    if (file == DTA_INVALID_HANDLE) {
+    ItemTable table;
+    std::vector<std::string> problems;
+    if (!ReadGameItemTable(table, problems)) {
         ShowMessage("KRITICKA chyba pri nahravani souboru items.sav", "I/O ERROR", 0);
-        dtaClose(file);
         GetGame()->SetState(GAME_STATE_QUIT);
         return;
     }
-    std::vector<uint8_t> data(ITEMS_TABLE_SIZE);
-    if (dtaRead(file, data.data(), ITEMS_TABLE_SIZE) == -1) {
-        ShowMessage("KRITICKA chyba pri nahravani souboru items.sav", "I/O ERROR", 0);
-        dtaClose(file);
-        GetGame()->SetState(GAME_STATE_QUIT);
-        return;
-    }
-    dtaClose(file);
-
-    const uint8_t *cursor = data.data();
+    data_tables::Report(problems);
     for (int id = 0; id < MAX_ITEM_TYPES; ++id) {
-        int present;
-        std::memcpy(&present, cursor, sizeof(int));
-        if (!present) {
-            m_items[id] = nullptr;
-            cursor += sizeof(int);
-            continue;
-        }
-        int type;
-        std::memcpy(&type, cursor + sizeof(int), sizeof(int));
-        C_ItemDef *def = nullptr;
-        if (type == ITEM_AMMO)
+        const S_ItemRecord &record = table[static_cast<size_t>(id)];
+        C_ItemDef *def;
+        if (!record.present)
+            def = nullptr;
+        else if (record.type == ITEM_AMMO)
             def = new C_AmmoItemDef(id);
-        else if (type == ITEM_ANIMATED)
+        else if (record.type == ITEM_ANIMATED)
             def = new C_AnimatedItemDef(id);
-        else if (type == ITEM_STATIC)
+        else
             def = new C_StaticItemDef(id);
         m_items[id] = def;
-        if (!def) {
-            // (An unknown record type only skips 8 bytes and desynchronises the rest.)
-            cursor += ITEM_RECORD_HEADER;
-            continue;
+        if (def) {
+            int size = ITEM_RECORD_STREAM;
+            def->SetRules(record.rules);
+            def->Load(&size, record.stream.data());
         }
-        int size = ITEM_RECORD_STREAM;
-        def->Load(&size, cursor + ITEM_RECORD_HEADER);
-        cursor += ITEM_SLOT_SIZE;
     }
 }
 
 std::vector<bool> ReadItemTypes()
 {
     std::vector<bool> types;
-    const int file = dtaOpen("Tables\\items.sav", 0);
-    if (file == DTA_INVALID_HANDLE)
-        return types;
-    std::vector<uint8_t> data(ITEMS_TABLE_SIZE);
-    const int size = dtaRead(file, data.data(), ITEMS_TABLE_SIZE);
-    dtaClose(file);
-    // (LoadItemsTable's steps.)
-    for (int at = 0; at + static_cast<int>(sizeof(int)) <= size && types.size() < MAX_ITEM_TYPES;) {
-        int present;
-        std::memcpy(&present, &data[static_cast<size_t>(at)], sizeof(int));
-        types.push_back(present != 0);
-        at += present ? ITEM_SLOT_SIZE : static_cast<int>(sizeof(int));
+    ItemTable table;
+    std::vector<std::string> problems;                  // (LoadItemsTable reports them)
+    if (ReadGameItemTable(table, problems)) {
+        for (const S_ItemRecord &record : table)
+            types.push_back(record.present);
     }
     return types;
 }

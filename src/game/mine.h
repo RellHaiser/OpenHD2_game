@@ -1,8 +1,9 @@
 // A mine (C_Mine, actor type 2, vtable 0x00812f08, 0x120 bytes; original 0x005fde00..0x005ff150): a
 // temporary actor laid by a human (or placed for the mission) from a mine item. Two seconds after it
-// is laid it arms: a sphere around it (COLLISION_TYPE_MINE) that a human's feet or a car's wheels
-// meet (OnSteppedOn), and it explodes with its item's damage and range. Item 0x47 (radius 0.4 m)
-// ignores humans, 0x46 (0.15 m) ignores cars; the layer's own steps never set it off.
+// is laid it arms: a sphere around it (COLLISION_TYPE_MINE) that a car's wheels meet, or a human who
+// steps within 0.5 m of its middle (OnSteppedOn), and it explodes with its item's damage and range.
+// Item 0x47 (radius 0.4 m) ignores humans, 0x46 (0.15 m) ignores cars; the layer's own steps never set
+// it off. (The distances and what sets it off: items.toml.)
 #pragma once
 
 #include <cstdint>
@@ -23,6 +24,8 @@ public:
     // two seconds later. `materialId` is its material (callers pass -1).
     void Setup(C_Human *owner, int itemId, int materialId);   // 0x005fe010
     int GetItemId() const { return m_itemId; }          // +0x90
+    // (Port) The largest step_radius (items.toml) of the mines armed so far: how far a human has to look for one.
+    static float GetLargestStepRadius() { return s_largestStepRadius; }
     // Who laid it (null for mines placed in the mission).
     C_Human *GetOwner() const { return m_owner; }       // +0x9C
     // Where it was laid: the frame's place before Setup sank it. A client sinks the place it is sent.
@@ -54,6 +57,7 @@ public:
     int GetMaterialId(I3D_frame *) override { return m_materialId; }   // 0xD8 0x005feeb0
 
 private:
+    static inline float s_largestStepRadius = 0.0f;
     // The sphere 0.2 m above the frame, added; the countdown over.
     void Arm();                                         // 0x005febb0
     // The countdown runs on by `time` ms (while it runs).

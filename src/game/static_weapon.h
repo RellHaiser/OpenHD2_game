@@ -114,7 +114,8 @@ private:
 
     // The seat weapon's messages from the net object.
     void ReadMessages();                                // 0x00603290
-    // The store: each item's uid (16 bits) and type (8), 0xFFFF last; read back (added with `add`).
+    // The store: each item's uid (16 bits) and type (STORE_ITEM_TYPE_BITS; the original's 8), 0xFFFF
+    // last; read back (added with `add`).
     void WriteStore(C_BitStream *msg);                  // 0x006035b0
     void ReadStore(C_BitStream *msg, bool add);         // 0x00603650
     // To `state` (nothing when already in it): shown / hidden, destroyed / intact, the box.

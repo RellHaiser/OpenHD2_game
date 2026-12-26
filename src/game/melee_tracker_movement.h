@@ -207,6 +207,8 @@ public:
     // Plays the next animation of the sequence through the mixer (driven by the actor each frame).
     // `unused` is a stack argument the caller passes but the body ignores.
     void StepAnimation(int unused);                     // 0x005c4cb0
+    // (Port) Starts animation `id` with its sound (of StepAnimation, for a client's dog too).
+    void PlayAnimation(int id);
     // Advances the attack animation sequence (driven by the AI when attacking).
     void CheckAttackSequence();                         // 0x005c5a90
     // Turns the meleeTracker ~2.8 rad for a bark-at reaction (driven by the AI, with a cooldown).
@@ -227,6 +229,17 @@ public:
     void FreeVolumesAndSounds();                        // 0x005c83a0
 
     // --- networking ----------------------------------------------------------------
+    // (Port) A client's dog, which the server moves: every frame the frame put at the actor's place, the animation, the
+    // footsteps and the volumes; every tick the ground's material for the footsteps.
+    void UpdateRemote(int timeDelta);
+    void FindMaterial();
+    // (Port) A late joiner's dog: `id` as it is after `time` ms (-1: over, in its last pose), without its sound.
+    void ResumeAnimation(int id, int time);
+    // (Port) The ms the current animation has played, -1 once it is over.
+    int GetAnimationTime() { return m_mixer.GetActiveTrackTime(0); }
+    // (Port) The sounds without an animation of their own: a bark, and the last yelp.
+    void Bark();
+    void Yelp();
     // Sets the networked world position and derives the interpolation velocity.
     void SetNetPosition(const float *pos);              // 0x005c0f50
 
@@ -242,6 +255,14 @@ private:
     // match the original signature.
     void ApplyNetInterp(int frameTime);                 // 0x005c1430
     void HandleAnimEvents();                             // 0x005c1600
+    // (Port: of UpdateAnimation and LoadGame, for a client's dog too.)
+    void EaseAnimSpeed(int timeDelta);
+    void TakeFinishedStage();
+    void PlaceVolumes();
+    // A sound of chapter 0xB at the mouth frame. (Port: BuildSequence's and PlayAnimSound's.)
+    int MouthSound(int flags, int group);
+    // PlayAnimation without the sound.
+    void StartAnimation(int id);
     // `flag` is an unused second argument the caller passes as 1.
     bool TurnToFacing(int timeDelta, int flag);         // 0x005c1b80
     void UpdateSpheres();                               // 0x005c1dc0

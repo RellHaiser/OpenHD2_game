@@ -1,0 +1,101 @@
+// The tables' checksums (see table_checksums.h).
+#include "game/table_checksums.h"
+
+#include <vector>
+
+#include "common/c_str.h"
+#include "common/fnv.h"
+#include "game/data_tables.h"
+#include "game/items_module.h"
+#include "game/material_table.h"
+#include "game/options_handler.h"                       // PortText
+
+namespace {
+
+const char *const NAMES[CHECKED_TABLES] = {"items", "materials", "tyres"};
+constexpr int TEXT_OTHER_TABLES = 24118, TEXT_FIRST_TABLE = 24119;
+
+uint32_t Items()
+{
+    ItemTable table;
+    std::vector<std::string> problems;                  // (said when the items are loaded)
+    return ReadGameItemTable(table, problems) ? ItemTableChecksum(table) : 0;
+}
+
+uint32_t Materials()
+{
+    S_MaterialTable table;
+    std::vector<std::string> problems;                  // (said when the materials are loaded)
+    return ReadGameMaterialTable(table, problems) ? MaterialTableChecksum(table) : 0;
+}
+
+uint32_t Tyres()
+{
+    std::string file;
+    if (!data_tables::ReadGameFile("tables\\tyres.bin", file))
+        return 0;
+    C_Fnv sum;
+    sum.Add(file.data(), file.size());
+    return sum.Get();
+}
+
+template <class F> std::string List(int tables, F name)
+{
+    std::string text;
+    for (int i = 0; i < CHECKED_TABLES; ++i) {
+        if (tables & 1 << i)
+            text += (text.empty() ? "" : ", ") + std::string(name(i));
+    }
+    return text;
+}
+
+}  // namespace
+
+S_TableChecksums ReadTableChecksums()
+{
+    S_TableChecksums checksums = {};
+    checksums.sums[CHECKED_ITEMS] = Items();
+    checksums.sums[CHECKED_MATERIALS] = Materials();
+    checksums.sums[CHECKED_TYRES] = Tyres();
+    return checksums;
+}
+
+int CompareTables(const S_TableChecksums &first, const S_TableChecksums &second)
+{
+    int different = 0;
+    for (int i = 0; i < CHECKED_TABLES; ++i) {
+        if (first.sums[i] != second.sums[i])
+            different |= 1 << i;
+    }
+    return different;
+}
+
+std::string TableNames(int tables)
+{
+    return List(tables, [](int table) { return NAMES[table]; });
+}
+
+std::vector<std::string> OtherTablesLines(int tables)
+{
+    const std::string names = List(tables, [](int table) {
+        return std::string(PortText(TEXT_FIRST_TABLE + table, NAMES[table]).c_str());
+    });
+    std::string text = PortText(TEXT_OTHER_TABLES, "Your mods do not match the server's: %s.").c_str();
+    const size_t at = text.find("%s");
+    if (at != std::string::npos)
+        text.replace(at, 2, names);
+    // (Indented as the original's lines are.)
+    constexpr size_t LONGEST_LINE = 30;
+    std::vector<std::string> lines;
+    while (!text.empty()) {
+        size_t end = text.size();
+        if (end > LONGEST_LINE) {
+            end = text.rfind(' ', LONGEST_LINE);
+            if (end == std::string::npos || end == 0)
+                end = LONGEST_LINE;
+        }
+        lines.push_back("  " + text.substr(0, end));
+        text.erase(0, end < text.size() && text[end] == ' ' ? end + 1 : end);
+    }
+    return lines;
+}

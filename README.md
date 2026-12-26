@@ -59,7 +59,7 @@ repository builds on it with improvements and new features, most of them optiona
 - **Custom campaigns and missions:** a folder or a single file each, with a place of their own in the menu.
 - **Mods without overwriting files:** put an archive in the `Mods` folder, take it out again.
 - **Multiplayer stays open:** a dedicated server of its own, and a list of Internet servers from a community master server, in
-  place of GameSpy's, which is gone. This is version 1.13: the original, 1.12, and this
+  place of GameSpy's, which is gone. This is version 1.14: the original, 1.12, and this
   game refuse each other. To play with the original's servers and players, take the 1.12-compatible build.
 
 **[All features and settings →](docs/Features.md)**
@@ -124,6 +124,8 @@ The **1.12-compatible** build is for playing with the original game: on original
 - **Everything together:** the package's `LS3DF.dll` and `rw_data.dll` belong to `OpenHD2.exe`. It crashes with the original
   `LS3DF.dll`, and mods need this `rw_data.dll`.
 - **Linux** also needs `libvorbisfile`, OpenAL Soft and a Vulkan or OpenGL 3.3 driver.
+- **New versions:** when it starts, the game asks GitHub for the newest version's number, sends nothing about you, and offers
+  the download page if yours is older. LOOK FOR UPDATES in the game options turns it off. (Not in the 32-bit Windows version.)
 - **After a crash,** `OpenHD2.RPT` beside the executable says where it was. Please attach it to an
   [issue](https://github.com/RellHaiser/OpenHD2_game/issues). The next crash overwrites it.
 
@@ -162,7 +164,8 @@ python rw_data/tools/dta_pack.py MyMod Mods/MyMod.dta --key blank
 ```
 
 More in [rw_data's documentation](rw_data/README.md#mods), and in the
-[mission scripting reference](docs/HD2_Mission_Scripting_Language.md) for missions of your own.
+[mission scripting reference](docs/HD2_Mission_Scripting_Language.md) for missions of your own. Values of items, holsters and materials can be
+changed in text files: [data tables](docs/Data_Tables.md).
 
 ### Custom campaigns
 
@@ -217,6 +220,7 @@ The other presets, what each needs, the options, the packages and CI are in [too
 | [`rw_data`](rw_data/README.md) | The game's archives and the `Mods` folder |
 | [`hd2ds_sabresquadron`](hd2ds_sabresquadron/README.md) | What only the dedicated server has; the rest of it is `src` |
 | [`tools`](tools/README.md) | Building, tests, debugging, the server launcher, model tools |
+| [`data`](data) | OpenHD2's own [data tables](docs/Data_Tables.md), built into the programs |
 | [`docs`](docs) | Documentation |
 | [`licenses`](licenses) | Licences of the [third-party code](#licences) in this repository |
 
@@ -237,6 +241,7 @@ Paths under `_re/` in comments and documents are in [HD2_SabreSquadron](https://
 **Working on the code**
 
 - [Known bugs and quirks of the game](docs/HD2_Known_Bugs_and_Quirks.md) and [of the server](docs/HD2DS_Known_Bugs_and_Quirks.md)
+- [Data tables: items, holsters and materials](docs/Data_Tables.md)
 - [Game data that is fixed in the code](docs/HD2_Hardcoded_Game_Data.md)
 - [64-bit and other systems](docs/Cross_Platform_64bit_Plan.md)
 - [Renderers](ls3df/docs/render_device.md), [sound](ls3df/docs/sound_device.md), [video](ls3df/docs/video_device.md) and
@@ -263,6 +268,7 @@ OpenHD2 uses these projects, with thanks to their authors:
 | [FFmpeg](https://ffmpeg.org) | Video | LGPL 2.1 or later |
 | [libogg](https://github.com/xiph/ogg) and [libvorbis](https://github.com/xiph/vorbis) | Music | BSD 3-Clause |
 | [LZ4](https://github.com/lz4/lz4) | Compression in mod archives (`rw_data`, changed) | BSD 2-Clause |
+| [toml++](https://github.com/marzer/tomlplusplus) | Reading the data tables | MIT |
 | [FidelityFX CAS](https://github.com/GPUOpen-Effects/FidelityFX-CAS) | Sharpening (changed) | MIT |
 | [DirectShow base classes](https://github.com/microsoft/Windows-classic-samples) | Video in the 32-bit Windows build (rewritten) | MIT |
 

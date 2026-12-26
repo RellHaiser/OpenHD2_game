@@ -15,6 +15,7 @@
 #include <cstdint>
 
 #include "common/chunk.h"
+#include "game/actor_net.h"
 #include "game/actors_module.h"
 #include "game/carry_bodies.h"
 #include "game/checkpoints.h"
@@ -34,6 +35,7 @@
 #include "game/pending.h"
 #include "game/prisoners.h"
 #include "game/sound_module.h"
+#include "game/submarine.h"
 #include "game/team.h"
 #include "game/world.h"
 #include "ls3d/i3d.h"
@@ -67,8 +69,6 @@ enum : int {
     TEXT_HEALED_HIMSELF = 0x2278,                       // %s: the medic
 };
 
-// The photo camera (item type) the photo places need.
-constexpr int ITEM_PHOTO_CAMERA = 0xE5;
 // A fuse of a mine laid on the ground: the ray down from half a metre in front of the body.
 constexpr float MINE_PLACE_DISTANCE = 0.5f;
 constexpr float MINE_PLACE_RAY = 2.0f;
@@ -479,6 +479,9 @@ void C_HumanController::ControlVehicle()
     if (vehicle->GetType() == ACTOR_CAR) {
         static_cast<C_Car *>(vehicle)->ApplyControls(m_axes, m_buttons);
     } else if (vehicle->GetType() == ACTOR_SUBMARINE) {
+        // (Port: in a network game the pilot only.)
+        if (SyncsActors() && m_human->m_seat != 0)
+            return;
         const float *axes = m_axes;
         static_cast<C_Submarine *>(vehicle)->SetControls(axes[AXIS_FORWARD] - axes[AXIS_BACK],
                                                          axes[AXIS_LEFT] - axes[AXIS_RIGHT], axes[8] - axes[9]);
@@ -961,6 +964,15 @@ void C_HumanController::UpdateInteraction(int timeDelta)
         EndInteraction(true);
 }
 
+void C_HumanController::JumpNetPosition()
+{
+    // The network position jumps to where the human gets out.
+    if (C_NetProperty *property = m_netObject->GetProperty(1)) {
+        const S_matrix &m = m_human->GetFrame()->GetMatrix();
+        property->GetTrack().SetValue(reinterpret_cast<const S_vector4 &>(m.m[3]));
+    }
+}
+
 void C_HumanController::LeaveVehicle()
 {
     C_Actor *vehicle = m_human->m_vehicle;
@@ -983,17 +995,14 @@ void C_HumanController::LeaveVehicle()
     case ACTOR_CAR:
         vehicle->SetSeatBlocked(seat, false);
         m_human->ExecuteBodyCommand(Interact(INTERACT_FLAG_BODY | INTERACT_LEAVE_CAR, vehicle, seat));
-        if (!IsLocalGame()) {
-            // The network position jumps to where the human gets out.
-            if (C_NetProperty *property = m_netObject->GetProperty(1)) {
-                const S_matrix &m = m_human->GetFrame()->GetMatrix();
-                property->GetTrack().SetValue(reinterpret_cast<const S_vector4 &>(m.m[3]));
-            }
-        }
+        if (!IsLocalGame())
+            JumpNetPosition();
         break;
     case ACTOR_SUBMARINE:
         vehicle->SetSeatBlocked(seat, false);
         m_human->ExecuteBodyCommand(Interact(INTERACT_FLAG_BODY | INTERACT_LEAVE_SUBMARINE, vehicle, seat));
+        if (SyncsActors())
+            JumpNetPosition();
         break;
     case ACTOR_STATIC_WEAPON:
         vehicle->SetSeatBlocked(seat, false);
@@ -1028,7 +1037,7 @@ bool C_HumanController::UseActor(const S_HumanCommand &command)
         static_cast<C_Switch *>(actor)->Toggle();
         return true;
     case ACTOR_PHOTO_PLACE: {
-        C_Item *camera = m_human->FindItem(ITEM_PHOTO_CAMERA);
+        C_Item *camera = m_human->FindItemOfKind(IsCameraType);
         if (!camera)
             return false;
         m_interactionTarget = actor;
@@ -1045,7 +1054,7 @@ bool C_HumanController::UseActor(const S_HumanCommand &command)
         return true;
     }
     case ACTOR_SUBMARINE:
-        if (actor->IsSeatBlocked(seat))
+        if (actor->IsSeatBlocked(seat) || static_cast<C_Submarine *>(actor)->HasEnemyAboard(m_human))
             return false;
         actor->SetSeatBlocked(seat, true);
         m_human->ExecuteBodyCommand(Interact(INTERACT_FLAG_BODY | INTERACT_ENTER_SUBMARINE, actor, seat));
@@ -1666,13 +1675,12 @@ void C_HumanController::ApplyWeaponControls(int timeDelta, uint32_t fireFlags)
     case ITEM_BEHAVIOUR_SIDEARM:
     case ITEM_BEHAVIOUR_RIFLE:
     case ITEM_BEHAVIOUR_LAUNCHER:
-        // No automatic fire.
-        m_axes[AXIS_FIRE] = 0.0f;
-        break;
     case ITEM_BEHAVIOUR_SMG:
     case ITEM_BEHAVIOUR_LMG:
     case 7:
     case ITEM_BEHAVIOUR_ASSAULT:
+        if (!m_handsItem->GetDef()->GetRules().automatic)
+            m_axes[AXIS_FIRE] = 0.0f;
         break;
     default:
         return;

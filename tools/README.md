@@ -8,8 +8,9 @@ How to build, test and package the port, and the scripts CMake and CI use: see [
 
 ## Tests (`tests/`)
 
-`ctest --preset NAME` runs `test_rpc`, `test_crash_report`, `test_settings_store`, `test_frame_clock`, `test_frame_steps` and
-`test_hud_shape`, with rw_data's tests and the engines' boundary checks ([build/README.md](build/README.md#tests)). The others run by themselves:
+`ctest --preset NAME` runs `test_rpc`, `test_crash_report`, `test_settings_store`, `test_frame_clock`, `test_frame_steps`,
+`test_hud_shape`, `test_item_table` and `test_material_table`, with rw_data's tests and the engines' boundary checks
+([build/README.md](build/README.md#tests)). The others run by themselves:
 
 | Test | What it tests |
 |---|---|
@@ -34,6 +35,11 @@ They need a compiler and no game files: see [harness/README.md](harness/README.m
 | `layout_offsets.py` | A class's layout with its members' original offset comments (32-bit MinGW) |
 | `ds_port_compare.py` | Which functions compile differently for the dedicated server (with the commands of the `windows-x86` build) |
 | `name_audit.py` | Model and animation names in the source with the unpacked game's files |
+
+## Data tables (`tables/`)
+
+`convert_items.py` and `convert_materials.py` translate a table of the original game into OpenHD2's format, whole or only what a mod changes
+([docs](../docs/Data_Tables.md#converting-an-original-table)).
 
 ## Debugging a running game or server (`debug/`)
 

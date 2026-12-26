@@ -58,6 +58,16 @@ if(NOT WIN32 OR CMAKE_SIZEOF_VOID_P EQUAL 8)
   endif()
 endif()
 
+# The update check: what it makes of the update file, and the file itself (tools/build/downloads.py).
+if(NOT WIN32 OR CMAKE_SIZEOF_VOID_P EQUAL 8)
+  port_test(test_update_check SOURCES game/update_check.cpp common/https_get.cpp common/json.cpp)
+  if(WIN32)
+    target_link_libraries(test_update_check PRIVATE winhttp.lib shell32.lib)
+  else()
+    target_link_libraries(test_update_check PRIVATE ${CMAKE_DL_LIBS})
+  endif()
+endif()
+
 # The crash report: its formats, and a child that crashes (Windows' exception filter, the others' signal handler).
 if(WIN32)
   port_test(test_crash_report SOURCES game/crash_report.cpp common/c_str.cpp)
@@ -76,10 +86,24 @@ else()
   target_link_libraries(test_crash_report PRIVATE ${CMAKE_DL_LIBS})
 endif()
 
+# The item table and the holsters, with the files of data/tables. It includes the game's headers, so the game's flags.
+port_test(test_item_table SOURCES common/c_str.cpp common/toml_file.cpp game/holster_table.cpp game/item_defs.cpp game/item_table.cpp)
+target_sources(test_item_table PRIVATE ${data_tables_source})
+set_property(TARGET test_item_table PROPERTY COMPILE_OPTIONS)
+hd2_compile_flags(test_item_table)
+target_compile_definitions(test_item_table PRIVATE LS3D_API= RW_DATA_API=)
+
+# The materials' table, with its file of data/tables.
+port_test(test_material_table SOURCES common/toml_file.cpp game/material_table.cpp)
+target_sources(test_material_table PRIVATE ${data_tables_source})
+set_property(TARGET test_material_table PROPERTY COMPILE_OPTIONS)
+hd2_compile_flags(test_material_table)
+
 # The code of each engine that belongs in a backend stays there.
 if(NOT Python3_EXECUTABLE)
   find_package(Python3 REQUIRED COMPONENTS Interpreter)
 endif()
+add_test(NAME test_downloads COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_downloads.py")
 add_test(NAME ls3df_boundaries COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/ls3df/tools/check.py")
 add_test(NAME ls3drf_boundaries COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/ls3drf/tools/check.py")
 

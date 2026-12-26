@@ -9,12 +9,16 @@
 // ("bluur") turns; four motor sounds and five gun sounds. Shot down (its hit points) it smokes
 // and flies on. Low over sand it raises dust within 60 m of the camera. Its box
 // (COLLISION_TYPE_PIKE) moves with it. The squads' gunners fire at it (FindAirAttackFor).
+// (Port) In a network game the server flies it and hits; the clients get its place and its run (C_ActorPlace, S_NetState) and
+// make the flashes, the shots' strikes, the sounds, the smoke and the dust themselves. In the original theirs only circled.
 #pragma once
 
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include "game/actor.h"
+#include "game/actor_net.h"
 #include "game/collision.h"
 #include "ls3d/math.h"
 
@@ -44,6 +48,12 @@ public:
     bool SaveGame(C_chunk &chunk) override;             // 0x48 0x005e30b0
     bool LoadGame(C_chunk &chunk) override;             // 0x4C 0x005e3420
     void UnknownD0(int, int, int, int) override {}      // 0xD0 0x005e3b70
+    // (Port) Its run (S_NetState).
+    void OnMessage(C_BitStream *msg) override;          // 0x1C
+    void WriteState(C_BitStream *msg) override;         // 0x50
+    void ReadState(C_BitStream *msg) override;          // 0x54
+    // (Port) Its target is deleted: it circles until the script gives it another.
+    void ForgetHuman(const C_Actor *human) override;
     // Damage (any kind) while it has hit points; below 0 it is shot down: smoke, the script told.
     void Hit(E_HitType type, float amount, const S_vector &pos, const S_vector &dir, C_Actor *attacker,
              T_ActorArg flags) override;                       // 0xD4 0x005e3b80
@@ -88,6 +98,33 @@ private:
         int particle = -1;                              // +0x20
         int time = 0;                                   // +0x24 ms left
     };
+
+    // (Port) What a client is told of the run, whenever it changes.
+    struct S_NetState {
+        bool shown = true;                              // its frame (the scripts hide it)
+        int state = AIR_ATTACK_LEAVING;
+        bool idle = true;
+        bool targetInSight = false;
+        bool shotDown = false;
+        bool gone = false;                              // shot down and far away: it stops
+        int targetActor = -1;                           // the target: an actor's id
+        std::string targetFrame;                        // or a frame's name
+
+        bool operator==(const S_NetState &other) const;
+        void Write(C_BitStream *msg) const;
+        void Read(C_BitStream *msg);
+    };
+    S_NetState GetNetState() const;
+    void TakeNetState(const S_NetState &state);         // (on a client)
+    void FindTarget();                                  // the frame of m_netState's target, when it is there
+    void Fly(int frameTime);                            // Update's own part: the server's
+    void UpdateRemote(int frameTime);
+    void UpdateDusts(int frameTime);
+    void UpdateEngine(int frameTime);                   // the propeller, a motor sound when none plays
+    void ChangeMotor();
+    void UpdateEffects(int frameTime);                  // the frame at its place, the sounds, the shots, the box, the flashes
+    void StartSmoke();
+    void Vanish();                                      // m_gone: the smoke and the dust end
 
     void SetTurn(float turnRate, float climbRate)       // 0x005e7550
     {
@@ -138,6 +175,8 @@ private:
     std::vector<I3D_sound *> m_impactSounds;            // +0x1C0 "sand0N"
     std::vector<I3D_sound *> m_whizzSounds;             // +0x1D0 "whizzN"
     std::vector<S_Dust *> m_dusts;                      // +0x1E0
+    C_ActorPlace m_place;                               // (Port) its place in a network game
+    S_NetState m_netState;                              // (Port) the last one sent / received
 };
 
 // The air attacks' creator (g_actorCreators[ACTOR_AIR_ATTACK], vtable 0x00812920).
@@ -157,7 +196,7 @@ extern std::vector<C_AirAttack *> g_airAttacks;
 C_Actor *FindAirAttackFor(C_Human *human);              // 0x005e8b70 (__fastcall)
 // The planes' motor and gun sounds off while the game is paused (C_game::SetPaused).
 void PauseAirAttackSounds(bool paused);                 // 0x005e8d50 (__fastcall)
-// CollisionRayTest(from, dir, ...) through the borders (MATERIAL_STOP / MATERIAL_PASS volumes
+// CollisionRayTest(from, dir, ...) through the borders (the materials with a `border`, volumes
 // facing the ray): on from 5 cm past each, until less than 20 cm of the ray is left (then none).
 // (Also the effects module's, 0x00487240.)
 S_CollisionVolume *RayTestPastBorders(const S_vector4 &from, const S_vector4 &dir, S_vector4 *hitPos,

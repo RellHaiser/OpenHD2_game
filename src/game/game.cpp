@@ -707,7 +707,7 @@ float C_game::GetLightIntensity(const S_vector &pos, I3D_sector *sector, bool oc
                              light->GetAttenuation(0));
         }
         if (occlusion) {
-            // Lit only when the ray to the light hits nothing (or glass / foliage, 'M' / 'L').
+            // Lit only when the ray to the light hits nothing (or a border of the level).
             S_vector delta;
             if (type == I3DLIGHT_DIRECTIONAL) {
                 const S_vector &axis = light->GetLightDir();
@@ -717,11 +717,8 @@ float C_game::GetLightIntensity(const S_vector &pos, I3D_sector *sector, bool oc
                 delta = {lightPos.x - pos.x, lightPos.y - pos.y, lightPos.z - pos.z};
             }
             const S_CollisionVolume *hit = g_collisionWorld.RayTest(pos, delta, nullptr, nullptr, rayFlags, 0x910000);
-            if (hit) {
-                const int material = GetVolumeMaterial(*hit);
-                if (material != 'M' && material != 'L')
-                    continue;
-            }
+            if (hit && GetMaterialRules(GetVolumeMaterial(*hit)).border == MATERIAL_NO_BORDER)
+                continue;
         }
         direct += value;
     }

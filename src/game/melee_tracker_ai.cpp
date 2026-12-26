@@ -580,6 +580,19 @@ void C_MeleeTrackerAI::ClearAttack()
     }
 }
 
+void C_MeleeTrackerAI::ForgetHuman(const C_Actor *human)
+{
+    if (m_target == human) {
+        ClearAttack();                                  // (the one ordered too)
+        ClearPath();
+        MeleeTrackerMovement(m_meleeTracker)->CheckAttackSequence();
+    }
+    if (m_orderedTarget == human)
+        m_orderedTarget = nullptr;
+    if (m_owner == human)
+        SetOwnerActor(nullptr);
+}
+
 void C_MeleeTrackerAI::OwnerPosition(float *out)
 {
     C_Actor *owner = m_owner;

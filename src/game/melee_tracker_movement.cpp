@@ -8,6 +8,7 @@
 
 #include "common/crt.h"
 
+#include <algorithm>
 #include <cfloat>
 #include <cmath>
 #include <cstdint>
@@ -642,7 +643,7 @@ void C_MeleeTrackerMovement::TurnDir(float *dir)
 // ---------------------------------------------------------------------------
 // the per-frame animation update
 
-void C_MeleeTrackerMovement::UpdateAnimation(int timeDelta)
+void C_MeleeTrackerMovement::EaseAnimSpeed(int timeDelta)
 {
     const float seconds = static_cast<float>(timeDelta) * 0.001f;
     // Ease the animation-speed weight toward its target.
@@ -653,6 +654,22 @@ void C_MeleeTrackerMovement::UpdateAnimation(int timeDelta)
             m_speed += m_speedTarget <= m_speed ? -seconds : seconds;
     }
     m_mixer.SetTrackRate(0, m_speed);
+}
+
+void C_MeleeTrackerMovement::TakeFinishedStage()
+{
+    const bool stageFinished = m_mixer.TakeStageFinished();
+    if (stageFinished && m_364 != 5 && m_364 != 6) {
+        if (m_animFrame)
+            ResetAnimFrame(m_animFrame);
+        m_168 = nullptr;
+        m_moveDir = {};
+    }
+}
+
+void C_MeleeTrackerMovement::UpdateAnimation(int timeDelta)
+{
+    EaseAnimSpeed(timeDelta);
 
 #ifndef HD2_DEDICATED   // not in the server (DS 0x005d69f0); MouseLook would also reset m_facing
     if (AiMode(m_meleeTracker) == 1) {
@@ -674,14 +691,7 @@ void C_MeleeTrackerMovement::UpdateAnimation(int timeDelta)
 
     const S_vector4 facing = m_meleeTracker->GetDirection4();
     SetWorldDir(&facing.x);
-
-    const bool stageFinished = m_mixer.TakeStageFinished();
-    if (stageFinished && m_364 != 5 && m_364 != 6) {
-        if (m_animFrame)
-            ResetAnimFrame(m_animFrame);
-        m_168 = nullptr;
-        m_moveDir = {};
-    }
+    TakeFinishedStage();
 
     // The frame time clock for the net interpolation (ApplyNetInterp plays it back).
     if (m_3c0 == 0) {
@@ -698,6 +708,43 @@ void C_MeleeTrackerMovement::UpdateAnimation(int timeDelta)
     ApplyNetInterp(m_388);
 }
 
+void C_MeleeTrackerMovement::UpdateRemote(int timeDelta)
+{
+    if (m_370 > 0)
+        m_370 -= timeDelta;
+    EaseAnimSpeed(timeDelta);
+    m_mixer.UpdateStages(timeDelta, timeDelta, false, nullptr);
+
+    const S_vector4 facing = m_meleeTracker->GetDirection4();
+    SetWorldDir(&facing.x);
+    TakeFinishedStage();
+    I3D_frame *frame = m_meleeTracker->GetFrame();
+    const S_vector4 &pos = m_meleeTracker->GetPosition4();
+    frame->SetPos(S_vector(pos.x, pos.y, pos.z));
+    GetGame()->GetScene()->UpdateFrameSector(frame, S_vector(pos.x, pos.y + 0.5f, pos.z));
+    frame->Update();
+
+    HandleAnimEvents();
+    m_bitePending = false;                               // (the server's dog bites)
+    PlaceVolumes();
+}
+
+void C_MeleeTrackerMovement::ResumeAnimation(int id, int time)
+{
+    if (!g_meleeTrackerAnims[id].anim)
+        return;
+    StartAnimation(id);
+    const int length = m_mixer.GetTrackLength(0);
+    if (time < 0)                                        // (a blend longer than the animation: over too)
+        time = std::max(length, g_meleeTrackerAnims[id].blendTime);
+    m_mixer.UpdateStages(time, time, false, nullptr);
+    TakeFinishedStage();
+    for (int track = 0; track < MELEE_TRACKER_MIXER_TRACKS; ++track) {
+        int count = 0;                                   // (its footsteps up to now: not heard)
+        m_mixer.TakeSoundEvents(track, &count);
+    }
+}
+
 // Plays the note events of the two mixer tracks: footstep sounds and the lie-down slide.
 void C_MeleeTrackerMovement::HandleAnimEvents()
 {
@@ -709,8 +756,7 @@ void C_MeleeTrackerMovement::HandleAnimEvents()
             if (event == 0) {
                 // A footstep: the ground material's footstep sound at the meleeTracker's position.
                 S_SoundRequest request;
-                const int footstep =
-                    m_material >= 0 ? reinterpret_cast<const int *>(&g_materials[m_material])[9] : -1;
+                const int footstep = m_material >= 0 ? g_materials[m_material].dogFootstepSound : -1;
                 if (m_material >= 0 && footstep >= 0) {
                     const S_matrix &m = MeleeTrackerMatrix(m_meleeTracker->GetFrame());
                     request.pos = m(3);
@@ -994,6 +1040,12 @@ bool C_MeleeTrackerMovement::LoadGame(C_chunk &chunk)
     // The mixer's chunk next (its result not read), then the volumes moved to the spheres. (The original moves
     // them: the ones removed above stay out of the world; the frame's on-flag is not touched.)
     m_mixer.LoadGame(chunk);
+    PlaceVolumes();
+    return true;
+}
+
+void C_MeleeTrackerMovement::PlaceVolumes()
+{
     UpdateSpheres();
     if (m_meleeTracker->IsAlive()) {
         for (int i = 0; i < 2; ++i) {
@@ -1013,7 +1065,6 @@ bool C_MeleeTrackerMovement::LoadGame(C_chunk &chunk)
         m_volumeB[i]->radius = m_sphereRadius[i] * 2.5f;
         g_collisionWorld.MoveVolume(m_volumeB[i]);
     }
-    return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -1037,23 +1088,14 @@ void C_MeleeTrackerMovement::Update(int timeDelta)
     ClearNetBit(&framePos.x);
 
     // Deadly / damaging ground materials (server only; the time step read unsigned).
-    if (IsServer() && m_material > 0x45) {
+    // (Port) By the material's rules; the original's numbers: 0x46 cold water, 0x47 fire, 0x48, 0x5A barbed wire, 0x5D swamp.
+    const S_MaterialRules &rules = GetMaterialRules(m_material);
+    if (IsServer() && rules.dogGroundDamage != 0.0f) {
         const double t = static_cast<double>(static_cast<uint32_t>(timeDelta));
-        float amount = 0.0f;
-        E_HitType type = HIT_ENVIRONMENT;
-        bool hit = true;
-        switch (m_material) {
-        case 0x46: amount = static_cast<float>(t * 0.01f); break;
-        case 0x47: amount = static_cast<float>(t * 0.03f); break;
-        case 0x5A: amount = static_cast<float>(t * 0.02f); break;
-        case 0x48: amount = static_cast<float>(t * 0.5f); break;
-        case 0x5D: amount = -1.0f; type = HIT_9; break;
-        default: hit = false; break;
-        }
-        if (hit) {
-            const S_vector zero(0.0f, 0.0f, 0.0f);
-            m_meleeTracker->Hit(type, amount, zero, zero, nullptr, 0);
-        }
+        const float amount = rules.dogGroundDamage < 0.0f ? -1.0f : static_cast<float>(t * rules.dogGroundDamage);
+        const E_HitType type = rules.groundDamageKind == MATERIAL_DAMAGE_SWAMP ? HIT_SWAMP : HIT_ENVIRONMENT;
+        const S_vector zero(0.0f, 0.0f, 0.0f);
+        m_meleeTracker->Hit(type, amount, zero, zero, nullptr, 0);
     }
 
     // The spheres follow the simulated position: the frame is put there for UpdateSpheres (and
@@ -1434,6 +1476,19 @@ void C_MeleeTrackerMovement::SlopeSlide(S_MoveContacts *contacts, const float *n
     m_mixer.SetTrackRate(0, rate != 1.0f ? rate : 1.0f);
 }
 
+void C_MeleeTrackerMovement::FindMaterial()
+{
+    const S_vector4 &pos = m_meleeTracker->GetPosition4();
+    S_vector point, normal;
+    if (m_volumeA[0])
+        g_collisionWorld.SetIgnoredVolumes(m_volumeA, 2, 0);
+    const S_CollisionVolume *ground = CollisionRayTest(S_vector(pos.x, pos.y + 1.0f, pos.z), S_vector(0.0f, -1.5f, 0.0f), &point,
+                                                       &normal, 0xFFFFFFFF, 0x10000);
+    g_collisionWorld.SetIgnoredVolume(nullptr, 0);
+    if (ground)
+        m_material = VolumeMaterial(ground);
+}
+
 // ---------------------------------------------------------------------------
 // the move / collision step (0x005c3420)
 
@@ -1746,21 +1801,8 @@ void C_MeleeTrackerMovement::StepAnimation(int /*unused*/)
         return;
 
     if (entry.anim) {
-        S_MeleeTrackerMixerAnim anims[2] = {};
-        anims[0].anim = entry.anim;
-        anims[0].speed = entry.speed;
-        anims[0].weight = 1.0f;
-        anims[0].blendTime = static_cast<float>(blendTime);
-        anims[0].crossfade = 1;
-        anims[0].anim->SetPlayMode(MeleeTrackerAnimOneShot(id) ? 1 : 2);
-        m_mixer.PlayStages(anims);
-        m_368 = m_364;
-        m_364 = id;
-        if (entry.speed == 0.0f)
-            m_3e0 |= 1;
-        else
-            m_3e0 &= ~1u;
-        PlayAnimSound(id);
+        PlayAnimation(id);
+        m_meleeTracker->SendAnimation(id);
     }
     m_36c = 0;
 
@@ -1770,6 +1812,61 @@ void C_MeleeTrackerMovement::StepAnimation(int /*unused*/)
         seq = m_queue[m_35c];
         QueuePopFront();
     }
+}
+
+void C_MeleeTrackerMovement::StartAnimation(int id)
+{
+    const S_MeleeTrackerAnim &entry = g_meleeTrackerAnims[id];
+    S_MeleeTrackerMixerAnim anims[2] = {};
+    anims[0].anim = entry.anim;
+    anims[0].speed = entry.speed;
+    anims[0].weight = 1.0f;
+    anims[0].blendTime = static_cast<float>(m_364 == 5 ? 400 : entry.blendTime);
+    anims[0].crossfade = 1;
+    anims[0].anim->SetPlayMode(MeleeTrackerAnimOneShot(id) ? 1 : 2);
+    m_mixer.PlayStages(anims);
+    m_368 = m_364;
+    m_364 = id;
+    if (entry.speed == 0.0f)
+        m_3e0 |= 1;
+    else
+        m_3e0 &= ~1u;
+}
+
+void C_MeleeTrackerMovement::PlayAnimation(int id)
+{
+    if (!g_meleeTrackerAnims[id].anim)
+        return;
+    StartAnimation(id);
+    PlayAnimSound(id);
+}
+
+int C_MeleeTrackerMovement::MouthSound(int flags, int group)
+{
+    S_SoundRequest req;
+    const S_vector &mouth = MeleeTrackerMatrix(m_bodyFrame)(3);
+    const S_vector4 dp = m_meleeTracker->GetPosition4();
+    req.pos = S_vector(mouth.x - dp.x, mouth.y - dp.y, mouth.z - dp.z);
+    req.flags = static_cast<uint32_t>(flags);
+    req.attachTo = m_meleeTracker->GetFrame();
+    req.source = nullptr;
+    req.chapter = 0xB;
+    req.group = group;
+    return GetSoundModule()->Play(req);
+}
+
+void C_MeleeTrackerMovement::Bark()
+{
+    if (m_soundHandle[1] != -1)
+        GetSoundModule()->Stop(&m_soundHandle[1]);
+    m_soundHandle[1] = -1;
+    m_370 = 500;
+    m_soundHandle[1] = MouthSound(5, 4);
+}
+
+void C_MeleeTrackerMovement::Yelp()
+{
+    MouthSound(1, 2);
 }
 
 // ---------------------------------------------------------------------------
@@ -1797,18 +1894,6 @@ void C_MeleeTrackerMovement::BuildSequence()
     int subA = GetSeqAnimB();                           // local_7c
 
     auto ensureSlot = [this, &slot]() { return slot != nullptr || (slot = QueuePushSlot()) != nullptr; };
-    auto mouthSound = [this](int flags, int group) {
-        S_SoundRequest req;
-        const S_vector &mouth = MeleeTrackerMatrix(m_bodyFrame)(3);
-        const S_vector4 dp = m_meleeTracker->GetPosition4();
-        req.pos = S_vector(mouth.x - dp.x, mouth.y - dp.y, mouth.z - dp.z);
-        req.flags = static_cast<uint32_t>(flags);
-        req.attachTo = m_meleeTracker->GetFrame();
-        req.source = nullptr;
-        req.chapter = 0xB;
-        req.group = group;
-        return GetSoundModule()->Play(req);
-    };
 
     // --- sub-mode B transitions ---
     if (GetSeqAnimC() != m_subModeB && (slot = QueuePushSlot()) != nullptr) {
@@ -1938,11 +2023,8 @@ void C_MeleeTrackerMovement::BuildSequence()
                 QueuePopBack();
                 if (m_370 > 0)
                     return;
-                if (m_soundHandle[1] != -1)
-                    GetSoundModule()->Stop(&m_soundHandle[1]);
-                m_soundHandle[1] = -1;
-                m_370 = 500;
-                m_soundHandle[1] = mouthSound(5, 4);
+                Bark();
+                m_meleeTracker->SendVoice(false);
                 return;
             }
             SeqPush(slot, 0x12);
@@ -1957,7 +2039,8 @@ void C_MeleeTrackerMovement::BuildSequence()
             } else {
                 SeqPush(slot, MsRand() % 3 + 0xF);
             }
-            mouthSound(1, 2);
+            Yelp();
+            m_meleeTracker->SendVoice(true);
             chosen = 0xD;
             break;
         }
@@ -2023,22 +2106,8 @@ void C_MeleeTrackerMovement::PlayAnimSound(int animId)
     m_soundHandle[0] = -1;
     SetAnimSpeed(1.0f);
 
-    // A looped ACTION-chapter sound (chapter 0xB) from the meleeTracker's mouth frame.
-    auto mouthSound = [this](int flags, int group) {
-        S_SoundRequest req;
-        const S_vector &mouth = MeleeTrackerMatrix(m_bodyFrame)(3);
-        const S_vector4 dp = m_meleeTracker->GetPosition4();
-        req.pos = S_vector(mouth.x - dp.x, mouth.y - dp.y, mouth.z - dp.z);
-        req.flags = static_cast<uint32_t>(flags);
-        req.attachTo = m_meleeTracker->GetFrame();
-        req.source = nullptr;
-        req.chapter = 0xB;
-        req.group = group;
-        return GetSoundModule()->Play(req);
-    };
-
     if (animId == 4) {
-        m_soundHandle[0] = mouthSound(0xD, 6);
+        m_soundHandle[0] = MouthSound(0xD, 6);
         return;
     }
     switch (animClass) {
@@ -2054,7 +2123,7 @@ void C_MeleeTrackerMovement::PlayAnimSound(int animId)
             ResetAnimFrame(m_animFrame);
         m_moveDir = {0.0f, 0.0f, 0.0f, m_moveDir.w};
         // (Kept in the third slot, as the original's.)
-        m_soundHandle[2] = mouthSound(5, 5);
+        m_soundHandle[2] = MouthSound(5, 5);
         return;
     case 4:
         if (m_370 < 1) {
@@ -2065,14 +2134,14 @@ void C_MeleeTrackerMovement::PlayAnimSound(int animId)
             m_soundHandle[1] = -1;
             m_soundHandle[2] = -1;
             m_370 = 500;
-            m_soundHandle[1] = mouthSound(5, 4);
+            m_soundHandle[1] = MouthSound(5, 4);
         }
         break;
     case 5:
         if (m_soundHandle[2] != -1)
             GetSoundModule()->Stop(&m_soundHandle[2]);
         m_soundHandle[2] = -1;
-        mouthSound(1, 8);
+        MouthSound(1, 8);
         break;
     case 6:
         if (m_soundHandle[2] != -1)
@@ -2081,7 +2150,7 @@ void C_MeleeTrackerMovement::PlayAnimSound(int animId)
             GetSoundModule()->Stop(&m_soundHandle[1]);
         m_soundHandle[1] = -1;
         m_soundHandle[2] = -1;
-        mouthSound(1, 7);
+        MouthSound(1, 7);
         break;
     default:
         break;

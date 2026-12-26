@@ -3,6 +3,9 @@
 // artillery strikes the player's radios call in (C_PlayerController::DesignateTarget). The server
 // runs them, one of each kind per team at a time, and sends them to the clients, which show the
 // planes, the blasts and the radio messages.
+//
+// (Port) The original's artillery is one explosion at the target and blasts around it that only the clients show, some of
+// which its end cuts off. Here every shell is an explosion, where the clients show its blast (C_ArtilleryStrike).
 #pragma once
 
 #include <cstdint>
@@ -102,11 +105,20 @@ private:
     I3D_sound *m_speech = nullptr;                      // +0x70 the radio (clients)
 };
 
-// An artillery strike under way (0x40 bytes, 16-byte aligned): the shells hit 7 s after the
-// call, the server's explosion on the ground below the point and 20 blasts within 20 m on the
-// clients; it ends 7 s later. The clients play the caller's radio messages.
+// An artillery strike under way (0x40 bytes, 16-byte aligned, in the original): the first shell hits the ground below
+// the point 7 s after the call, the others follow within 10 m of it to each side; it ends 7 s after the first, or with the
+// last. The clients play the caller's radio messages.
+//
+// (Port) Where and when the shells hit is worked out from the target alone, so the server's explosions and the clients'
+// blasts are the same shells without anything more in the message.
 class alignas(16) C_ArtilleryStrike {
 public:
+    static constexpr int SHELL_COUNT = 20;
+    // A shell follows the one before it after less than this (ms). (The original's blasts: 1000, and about 14 of them came
+    // before its end.) The last one hits within 19.4 s of the call: a caller who leaves the game is deleted after 20 s
+    // (C_ActorsModule::REMOVAL_DELAY), and without him an explosion would not know his team mates.
+    static constexpr int SHELL_GAP = 650;
+
     C_ArtilleryStrike(const S_vector4 &target, int team, C_Human *caller);   // 0x004719f0
     // (The destructor 0x00471b10 is empty.)
 
@@ -115,13 +127,19 @@ public:
     int GetTeam() const { return m_team; }
 
 private:
+    struct S_Shell {
+        float x, z;
+        int time;                                       // ms after the first
+    };
+    void HitGround(const S_Shell &shell, float range);
+
+    // (The original's +0x18..+0x20 are the timer and the counts of the clients' blasts.)
     S_vector4 m_target = {};                            // +0x00 300 m above the ground
-    int64_t m_time = 7000;                              // +0x10 ms until the shells hit
-    int m_blastTimer = 0;                               // +0x18 ms until the next blast
-    int m_blastsLeft = 0;                               // +0x1C
-    int m_blastCount = 20;                              // +0x20
-    float m_range = 20.0f;                              // +0x24 m
+    int64_t m_time = 7000;                              // +0x10 ms until the first shell hits
+    float m_range = 20.0f;                              // +0x24 m: the first shell's; the others hit within half of it
     float m_damage = 1000.0f;                           // +0x28
+    S_Shell m_shells[SHELL_COUNT];                      // (Port)
+    int m_nextShell = 0;                                // (Port)
     int m_team = 0;                                     // +0x2C (clients: 2)
     C_Human *m_caller = nullptr;                        // +0x30
     int m_speechTimer = 0;                              // +0x34 ms until the second radio message
@@ -165,6 +183,8 @@ public:
     void StartMission(bool server) override;            // 0x00472250
     // The strikes go.
     void StopMission(bool server) override;             // 0x00472270
+    // (Port) So they do at a new round: the original's went on into it.
+    void RestartMission(bool server) override;
     // The clients' strikes (the server's requests).
     bool OnMessage(C_BitStream *msg) override;          // 0x00472590
 

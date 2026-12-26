@@ -124,6 +124,7 @@ Of the 625 `Fix:` comments, 409 are original bugs in code the server runs; 56 mo
 By trigger: 190 by map or script data, 140 by internal state, 47 by save, config or local files, and 32 by a remote client or packet. The remote ones the original server is exposed to include:
 
 - `actors_module.cpp` (`C_TemporaryActorsList::WriteState`): on a map with armed mines placed in its `items.dat`, the map starting with players connected, a player joining or a round restarting crashed the server: such a mine has no owner, and its id was read through null (0x0049533e).
+- `human_combat.cpp` (`IsFriendOf`): a co-op mission with a dog and an enemy crashed the server as it loaded: in a network game the dog was read as a human.
 - `net_commands.cpp:168`: a chat line plus the player's name `sprintf`ed unbounded into a 0x144-byte console buffer.
 - `car_net.cpp:543`: a driving client's wheel number indexes the wheels unchecked (an out-of-range write).
 - `player_net.cpp:859`: every client control-state message leaks; memory grows without limit.
@@ -197,7 +198,7 @@ These shape how admins run the server. Changing them is low risk for players but
 | Q21 | `net/net_console_commands.cpp:466`; `net/net_session.cpp:194` | The `port` command also switches the domain to internet, which turns on GameSpy reporting and the CD-key gate *(1.12-improved: no gate, S9)*. On LAN the port setting is ignored (fixed 31567), so one LAN server per machine. The server always uses four UDP ports: the port and the next three. |
 | Q22 | `net/net_autorestart.cpp` | Liveness is a named mutex per session name: two sessions with one name collide, a hung server keeps its mutex and is never restarted. The pipe has one instance with a 3 s wait; one failed read ends the pipe thread. The watchdog stops after 100 s with no sessions. |
 | Q23 | `net/gamespy_qr2.cpp:178`; `net/gamespy_gcd.cpp:376` | The master server is fixed to `<game>.master.gamespy.com`, which no longer exists *(OpenHD2: `<game>.master.openhd2.org`, a community master)*. A key check with no answer passes after its retries ("Validation Timeout"). Two players sharing a key are refused as "CD Key in use". *(1.12-improved: keys are not checked, S9.)* |
-| Q24 | `net/net_session.cpp:164-175`, `:266` | Addresses are IPv4 only (`inet_addr`). The port adds `DPNSESSION_NODPNSVR` when hosting, because DirectPlay forced to IPv4 fails without it. |
+| Q24 | `net/net_session.cpp:164-175`, `:266` | Addresses are IPv4 only (`inet_addr`). The port adds `DPNSESSION_NODPNSVR` when hosting, because DirectPlay forced to IPv4 fails without it, and hosts on the first IPv4 device: DirectPlay forces IPv4 only for the programs in its registry list. |
 
 ### Port fixes that already change behaviour
 
@@ -206,6 +207,7 @@ These `Fix:` changes go beyond avoiding a crash. They matter when comparing the 
 | Where | Change from the original |
 | --- | --- |
 | `net_session.cpp:266` | Hosting works without DPNSVR, with DirectPlay forced to IPv4. |
+| `transport_dplay8_setup.cpp` (`OpenHost`) | Hosting takes the first device with an IPv4 address; the original took the first of all, which can be an IPv6 one. |
 | `squad_commander.cpp` (5 sites) | Squad commands skip allied NPCs and members the player took over. |
 | `human_special_moves.cpp:180` | A human's collision is restored after a wall hit; the original left the human out of the collision world. |
 | `human_idle.cpp:369` | No seat swap from an uninitialised slot; the original could move a living occupant to a random seat. |
@@ -214,6 +216,7 @@ These `Fix:` changes go beyond avoiding a crash. They matter when comparing the 
 | `melee_tracker_ai.cpp:1776`, `melee_tracker_movement.cpp:1599` | No uninitialised velocity is sent; the slope-slide path is always off. |
 | `mp_settings.cpp:310` | The server description writes the keyword's name instead of garbage. |
 | `net_commands.cpp:168` | Any negative chat sender shows as ADMIN, not only -1. |
+| `submarine.cpp`, `melee_tracker*.cpp`, `train.cpp`, `track.cpp`, `air_attack.cpp` | The server runs its dogs, trains and attacking planes, which stood still (it loads the tracks for the trains), and tells the clients about them and the submersibles ([more](HD2_1.12_Improved_Fixes.md#actors-the-original-left-out-of-network-games)). |
 | `common/os_files.cpp:114` | If a directory cannot be entered, nothing is deleted; the original deleted in the current directory instead. |
 
 ## Recommended fix order
