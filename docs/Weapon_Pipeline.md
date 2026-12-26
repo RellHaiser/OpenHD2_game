@@ -18,9 +18,15 @@ that builds them does (`tools/build_*.py`).
 the inventory's picture, on the Degtyarev's rig. It runs in Blender without the add-on. `tools/build_mg34_reload.py` makes its reload.
 `tools/build_mg34_lafette.py` is the example of B2.
 
-Much of the advice on textures, checks and grips comes from Readher's remakes of the Colt M1911A1, the Parabellum P08 and the Tokarev TT-33. Four of
-the scripts used for them are **not in this repository yet**: `weapon_kit.py` (puts the meshes on the rig), `surf.py` (paints the texture), `bake.py` and
-`sculta.py`. The steps below say what they do, so that it can be done without them.
+Much of the advice on textures, checks and grips comes from Readher's remakes of the Colt M1911A1, the Parabellum P08 and the Tokarev TT-33. The helper scripts
+used for them are in `tools/`:
+
+- `tools/sculta.py` and `tools/shapes.py`: run [Sculta](https://github.com/wrong-nebula/sculta), load its `.glb` parts in game axes with area-weighted corner normals, and inset/triangulate 2D outlines.
+- `tools/bake.py`: headless Blender script that packs UVs (1 FPV level or 3–4 carried levels), bakes Cycles AO/position/normal/part-ID maps, and writes a frame-grouped `.npz`.
+- `tools/paint.py` and `tools/surf.py`: paint a 24-bit diffuse BMP from baked maps with mottled patina, broken edge wear, studio specular, wood grain and stamped markings.
+- `tools/weapon_kit.py` and `tools/hands.py`: sample `.5DS` rest poses, graft baked FPV/world meshes onto donor rigs (`graft_fpv`, `graft_world`), and render offline verification sheets with `FPV_hands.4ds` skinned on the gun.
+
+The steps below also describe what they do, so everything can still be done by hand in Blender or Substance Painter without them.
 
 - [Limits](#limits)
 - [The steps](#the-steps)
@@ -107,7 +113,12 @@ each has to be an object of its own. Then:
 1. Import the `.glb`. Turn it so that the **muzzle points to Blender's +Y** and the top to +Z, and apply rotation and scale. Blender's +Y is
    the game's +Z (forward).
 2. Reduce to the budget; join, name and set the origins as in step 2.
-3. Bake the texture ([Textures](#textures)).
+3. Bake the texture ([Textures](#textures)). With a weapon script, `tools/bake.py` and `tools/paint.py` run headless in one step:
+
+   ```
+   blender -b --factory-startup -P tools/bake.py -- gun.py out_mesh.npz out_maps.npz 2048 fpv
+   python tools/paint.py gun.py out_maps.npz W_GUNFPV.BMP
+   ```
 4. Make the lower levels, closed simple shapes without holes. Which way depends on the model:
    - **Made in Sculta:** best written in the model's own script, as solid shapes with fewer details for each level. Decimating the detailed mesh as it is
      does not work: its edges are split and its walls thin, and it falls into shards.
@@ -164,6 +175,7 @@ Then:
 - **Put the moving parts where the animation has them.** The game sets back only `fpv_weapon` and `magazine`; every other moving part goes where the
   animation puts it, whatever the model's own rest pose is, and in some of the game's models the two differ. So take each part's place relative to
   `fpv_weapon` in the first frame of the shot, and move the mesh, made in the gun's own space, by the inverse of it. Then all parts meet as modelled.
+  (`tools/weapon_kit.py`'s `graft_fpv` and `graft_world` do this directly from `bake.py`'s `.npz` output.)
 - Move the dummies that no longer fit the new shape: `blsdum` and `flash` to the muzzle, `cardum` to the ejection port, `RW`, `LW` and
   `BUTT` to the grips and the stock, `backlink`.
 - Empty the donor's visuals that have no new mesh (`f['instance'], f['lods'] = 0, []`), or its old parts stay in the gun.
@@ -184,7 +196,7 @@ animation tracks that find no part. An `ERROR` is something the game cannot use.
 game's weapons have a few (the K98 ejects no cases in first person), so compare with the donor's. A model must also come through `hd2_4ds.py` unchanged:
 `h.dumps(h.loads(data)) == data`.
 
-Then look at it. Five pictures find most mistakes before the game does, and a build script should make them each time:
+Then look at it. Five pictures find most mistakes before the game does, and a build script should make them each time (`tools/weapon_kit.py`'s `render_view` and `save_sheet` render them offline, with `tools/hands.py` skinning `FPV_hands.4ds` from unpacked game assets via `HD2_MODELS_DIR` and `HD2_MAPS_DIR`):
 
 | Picture | What to look for |
 |---|---|
@@ -403,7 +415,7 @@ at 2048).
 
 ### What to paint in
 
-Bake ambient occlusion, position, normals and the parts' numbers from the detailed model, and build the colour from them. `surf.py` does it by
+Bake ambient occlusion, position, normals and the parts' numbers from the detailed model, and build the colour from them. `tools/bake.py`, `tools/paint.py` and `tools/surf.py` do it by
 script. In Substance Painter or Blender make the usual material and bake its light into the colour (a soft light from above, one from the side, strong
 occlusion, a little less colour). A model that comes with a base colour and a normal map uses both here: the colour times the occlusion, and the normal
 map's detail through the baked light. Sharpen a little after scaling down. Keep the colours weak, only wood may stay warm. The numbers in brackets are
