@@ -211,6 +211,7 @@ These go beyond avoiding a crash. They matter when comparing the port with the o
 | `squad_actions.cpp:1340`, `team.cpp:382` | Swapping a uniform with a non-human fails; removing a team member shows the right member. |
 | `common/os_files.cpp:114` | If a directory cannot be entered, nothing is deleted; the original deleted in the current directory instead. |
 | `net_session.cpp:266`, `mp_settings.cpp:310` | When hosting: works without DPNSVR on IPv4, and the server description writes the keyword's name instead of garbage. |
+| `transport_dplay8_setup.cpp` (`OpenHost`) | Hosting takes the first device with an IPv4 address; the original took the first of all, which can be an IPv6 one. |
 
 ## Port issues and open problems
 
