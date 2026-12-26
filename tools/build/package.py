@@ -12,11 +12,11 @@ Usage: python tools/build/package.py BUILD [--bundle DIR] [--server-only] [--out
 Windows (the releases are build/windows-x86-clang's and build/windows-x64-clang's):
 
     The game (OpenHD2.exe), the server (OpenHD2DS.exe), LS3DF.dll, LS3DRF.dll and rw_data.dll (the original's exports
-    and ordinals, and the Mods folder: these three replace the game's), each with its PDB, in OpenHD2-windows-<arch>.7z
-    (.zip without 7-Zip). --bundle DIR adds DIR's *.dll and its licenses folder: the DLLs LS3DF's optional backends load
-    (SDL3, OpenAL Soft, FFmpeg; see windows_bundle.py). x86 uses the game's own binkw32.dll and vorbisfile.dll, which
-    are 32-bit: x64 needs its bundle, whose vorbisfile.dll LS3DF.dll links to. Every file must be for the package's
-    architecture.
+    and ordinals, and the Mods folder: these three replace the game's), in OpenHD2-windows-<arch>.7z (.zip without
+    7-Zip). Their PDBs are in an archive of their own for x64, OpenHD2-windows-x64-symbols, and in x86's package.
+    --bundle DIR adds DIR's *.dll and its licenses folder: the DLLs LS3DF's optional backends load (SDL3, OpenAL Soft,
+    FFmpeg; see windows_bundle.py). x86 uses the game's own binkw32.dll and vorbisfile.dll, which are 32-bit: x64 needs
+    its bundle, whose vorbisfile.dll LS3DF.dll links to. Every file must be for the package's architecture.
 
 Other systems:
 
@@ -47,8 +47,8 @@ import tarfile
 
 import third_party
 
-WINDOWS_FILES = [name + ext for name, binary in (("OpenHD2", ".exe"), ("OpenHD2DS", ".exe"), ("LS3DF", ".dll"),
-                                                ("LS3DRF", ".dll"), ("rw_data", ".dll")) for ext in (binary, ".pdb")]
+WINDOWS_FILES = ["OpenHD2.exe", "OpenHD2DS.exe", "LS3DF.dll", "LS3DRF.dll", "rw_data.dll"]
+WINDOWS_PDBS = [os.path.splitext(name)[0] + ".pdb" for name in WINDOWS_FILES]
 # (The libraries' names without lib and .so or .dylib.)
 EXECUTABLES, LIBRARIES = ["OpenHD2", "OpenHD2DS"], ["ls3df", "ls3drf", "rw_data"]
 SERVER_EXECUTABLES, SERVER_LIBRARIES = ["OpenHD2DS"], ["ls3drf", "rw_data"]
@@ -230,9 +230,27 @@ def windows_arch(binary):
     return {0x14C: "x86", 0x8664: "x64"}.get(machine, "machine 0x%X" % machine)
 
 
+def write_archive(out, stem, folder):
+    """The files of `folder` in OUT/STEM.7z (a .zip without 7-Zip), without the folder itself: they are extracted into the
+    game's folder. Its path."""
+    sevenzip = shutil.which("7z") or shutil.which("7z.exe")
+    if not sevenzip:
+        return shutil.make_archive(os.path.join(out, stem), "zip", folder)
+    archive = os.path.abspath(os.path.join(out, stem + ".7z"))
+    if os.path.exists(archive):
+        os.remove(archive)
+    # (In the folder: 7-Zip keeps the folders of a path like build\x\*.)
+    subprocess.run([sevenzip, "a", "-t7z", "-mx=9", "-bd", archive, "*"], cwd=folder, check=True, stdout=subprocess.DEVNULL)
+    listed = re.findall(r"^Path = (.+)$", output(sevenzip, "l", "-ba", "-slt", archive), re.M)
+    wanted = [os.path.relpath(os.path.join(d, name), folder) for d, folders, names in os.walk(folder) for name in folders + names]
+    if sorted(listed) != sorted(wanted):
+        sys.exit("package: %s has other files than %s: %s" % (archive, folder, sorted(set(listed) ^ set(wanted))[:5]))
+    return archive
+
+
 def package_windows(build, out, bundle=None):
-    """The Windows release's files (see the docstring) in a folder and a .7z (a .zip without 7-Zip)."""
-    files = built(build, WINDOWS_FILES)
+    """The Windows release's files (see the docstring) in a folder and a .7z (a .zip without 7-Zip), x64's PDBs in another."""
+    files, pdbs = built(build, WINDOWS_FILES), built(build, WINDOWS_PDBS)
     arch = windows_arch(files[0])
     if arch not in ("x86", "x64"):
         sys.exit("package: %s is for %s, which is not packaged" % (files[0], arch))
@@ -242,7 +260,7 @@ def package_windows(build, out, bundle=None):
     folder = os.path.join(out, stem)
     shutil.rmtree(folder, ignore_errors=True)
     os.makedirs(folder)
-    for f in files:
+    for f in files + (pdbs if arch == "x86" else []):
         shutil.copy2(f, folder)
     if bundle:
         dlls = sorted(glob.glob(os.path.join(bundle, "*.dll")))
@@ -256,18 +274,19 @@ def package_windows(build, out, bundle=None):
     for name in sorted(os.listdir(folder)):
         if name.lower().endswith((".exe", ".dll")) and windows_arch(os.path.join(folder, name)) != arch:
             sys.exit("package: %s is for %s, not %s" % (name, windows_arch(os.path.join(folder, name)), arch))
-    sevenzip = shutil.which("7z") or shutil.which("7z.exe")
-    if sevenzip:
-        archive = os.path.join(out, stem + ".7z")
-        if os.path.exists(archive):
-            os.remove(archive)
-        subprocess.run([sevenzip, "a", "-t7z", "-mx=9", "-bd", archive, os.path.join(folder, "*")],
-                       check=True, stdout=subprocess.DEVNULL)
-    else:
-        archive = shutil.make_archive(os.path.join(out, stem), "zip", folder)
-    for name in sorted(os.listdir(folder)):
-        print("  %s" % name)
-    print("package:", archive)
+    archives = [(stem, folder)]
+    if arch == "x64":
+        symbols = os.path.join(out, stem + "-symbols")
+        shutil.rmtree(symbols, ignore_errors=True)
+        os.makedirs(symbols)
+        for f in pdbs:
+            shutil.copy2(f, symbols)
+        archives.append((stem + "-symbols", symbols))
+    for name, files_in in archives:
+        archive = write_archive(out, name, files_in)
+        for f in sorted(os.listdir(files_in)):
+            print("  %s" % f)
+        print("package:", archive)
     return 0
 
 
