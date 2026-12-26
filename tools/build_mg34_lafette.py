@@ -55,13 +55,14 @@ CRADLE = ('cradle', 'casing_chute')
 RECOILS = ('barrel_clamp', 'rear_gun_mount', 'recoil_buffer', 'recoil_frame', 'release_lever', 'trigger_linkage')
 GROUPS = ('gun', 'cradle', 'gear', 'mount')
 
-GUN_KEEP = {'barrel_jacket': 0.30, 'receiver': 0.52, 'top_cover': 0.80, 'rear_sight': 1.0, 'front_sight': 1.0,
-            'front_bushing': 0.50, 'muzzle_booster': 0.35, 'aa_sight_band': 0.25, 'barrel': 0.5, 'grip_screws': 0.4,
-            'buttstock': 0.5, 'stock_ferrule': 0.3, 'grip_panels': 0.4, 'cocking_handle': 0.5, 'bipod_head': 0.3}
-RECOIL_KEEP = 0.28
-MOUNT_KEEP = 0.27
-KEEP = {'cradle': 0.45, 'bolt_box': 0.40, 'bolt_box_lid': 0.50, 'casing_chute': 1.0}
-NEAR_LEVEL = {'gun': 0.42}                            # the second level's share of the first
+GUN_KEEP = {'barrel_jacket': 0.45, 'receiver': 0.80, 'top_cover': 1.0, 'rear_sight': 1.0, 'front_sight': 1.0,
+            'front_bushing': 0.60, 'muzzle_booster': 0.50, 'aa_sight_band': 0.40, 'barrel': 0.5, 'grip_screws': 0.5,
+            'buttstock': 0.6, 'stock_ferrule': 0.4, 'grip_panels': 0.6, 'cocking_handle': 0.7, 'bipod_head': 0.4}
+RECOIL_KEEP = 0.38
+MOUNT_KEEP = 0.36
+KEEP = {'cradle': 0.55, 'bolt_box': 0.50, 'bolt_box_lid': 0.60, 'casing_chute': 1.0}
+NEAR_TEXTURE, BELT_TEXTURE, FAR_TEXTURE = 2048, 512, 512
+NEAR_LEVEL = {'gun': 0.32}                            # the second level's share of the first (the others: 0.26)
 FAR = (((480, 120, 130, 440), 0.0055, 0.6), ((130, 30, 36, 130), 0.008, 0.35))   # triangles by group, voxel, texture scale
 DISTANCES = (6.0, 15.0, 32.0, 0.0)           # metres up to which each level is drawn
 
@@ -128,19 +129,8 @@ def arc():
     bm.free()
     o = bpy.data.objects.new('arc', me)
     bpy.context.scene.collection.objects.link(o)
-    o.data.materials.append(plain('steel', 0.20))
+    o.data.materials.append(b.source_material('steel', (0.040, 0.040, 0.042), (0.8, 0.5, 1.0)))
     return o
-
-
-def plain(name, value):
-    mat = bpy.data.materials.new(name)
-    mat.use_nodes = True
-    t = mat.node_tree
-    t.nodes.clear()
-    emit, out = t.nodes.new('ShaderNodeEmission'), t.nodes.new('ShaderNodeOutputMaterial')
-    emit.inputs['Color'].default_value = (value, value, value, 1)
-    t.links.new(emit.outputs[0], out.inputs['Surface'])
-    return mat
 
 
 def mark(o, value):
@@ -191,7 +181,7 @@ def round_pose(s):
 
 def load_round(a):
     """A round and its link about the round's middle, lying as in the feed: source x to the muzzle, the belt along z."""
-    parts = b.load_source(a, 'Gurt34', False)             # (thinned, the links bare what they covered)
+    parts = b.load_source(a, 'Gurt34')
     co = [v.co for v in parts['round'].data.vertices]                    # Blender's y is along the round, x along the belt
     lo, hi = min(c.y for c in co), max(c.y for c in co)
     width = [max(abs(c.x) for c in co if abs(c.y - end) < 0.004) for end in (lo, hi)]
@@ -269,8 +259,10 @@ def build_belt(a):
     low.name = 'belt'
     b.shade(low, 85)
     pack(low, 0.008)
-    px, mask = b.bake(low, list(parts.values()), 256, 0.0015, 0.0045)
-    b.save_bmp(b.tone(px, mask, 0.27, 'w_mg34belt'), os.path.join(a.out, 'Maps', 'w_mg34belt.bmp'))
+    # (`shade`: thinned, the links bare what they covered.)
+    sources = list(parts.values())
+    px = b.painted(b.bake(low, sources, a.size or BELT_TEXTURE, 0.0015, 0.0045), sources, 0.27, 'w_mg34belt', shade=1.0)
+    b.save_bmp(px, os.path.join(a.out, 'Maps', 'w_mg34belt.bmp'))
     far = b.duplicate(low)
     b.decimate(far, 0.45)
     b.shade(far, 120)
@@ -381,14 +373,15 @@ def build(a):
         o = b.join([near[g] for g in groups], name)
         b.shade(o, 52)
         b.unwrap(o, 0.003, angle=78)
-        px, mask = b.bake(o, [s for g in groups for s in sources[g]], 512, 0.0025, 0.0070)
-        b.save_bmp(b.tone(px, mask, mean, name), os.path.join(a.out, 'Maps', name + '.bmp'))
+        parts = [s for g in groups for s in sources[g]]
+        px = b.painted(b.bake(o, parts, a.size or NEAR_TEXTURE, 0.0025, 0.0070), parts, mean, name, nicks=0.2)
+        b.save_bmp(px, os.path.join(a.out, 'Maps', name + '.bmp'))
         for g in groups:
             atlas[g] = o
     levels = {g: [part_of(atlas[g], GROUPS.index(g))] for g in GROUPS}
     for g in GROUPS:                                     # the second level: the same texture
         x = b.duplicate(levels[g][0])
-        b.decimate(x, NEAR_LEVEL.get(g, 0.34))
+        b.decimate(x, NEAR_LEVEL.get(g, 0.26))
         b.shade(x, 65)
         levels[g].append(x)
 
@@ -404,8 +397,10 @@ def build(a):
             far.append(mark(o, i * len(GROUPS) + k))
     both = b.join(far, 'far')
     layout(both)
-    px, mask = b.bake(both, [s for g in GROUPS for s in sources[g] if s != gun['barrel']] + [b.black_core()], 256, 0.008, 0.035)
-    b.save_bmp(b.tone(px, mask, 0.165, 'w_mg34laflod'), os.path.join(a.out, 'Maps', 'w_mg34laflod.bmp'))
+    parts = [s for g in GROUPS for s in sources[g] if s != gun['barrel']] + [b.black_core()]
+    # (Rays from 2 cm out: these levels lie deep in the source, and nearer ones start inside the pads.)
+    px = b.painted(b.bake(both, parts, 2 * (a.size or FAR_TEXTURE), 0.020, 0.050), parts, 0.185, 'w_mg34laflod', halved=True)
+    b.save_bmp(px, os.path.join(a.out, 'Maps', 'w_mg34laflod.bmp'))
     for i in range(len(FAR)):
         for k, g in enumerate(GROUPS):
             levels[g].append(part_of(both, i * len(GROUPS) + k))

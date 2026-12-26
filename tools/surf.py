@@ -127,9 +127,10 @@ def _studio_spec(n, rough):
     return broad * (1.0 - 0.45 * rough) + crisp * (1.0 - 0.70 * rough)
 
 
-def metal(c, p, n, AO, d, noise, m, sheen=1.0):
+def metal(c, p, n, AO, d, noise, m, sheen=1.0, nicks=1.0):
     """Finished gunmetal: multi-scale bluing/oil patina, organically broken silver edge wear,
-    machining grain, directional scratches, crevice grime, and baked overhead studio specular."""
+    machining grain, directional scratches, crevice grime, and baked overhead studio specular.
+    `nicks`: how strong the bright specks are, less for a surface close to the eye."""
     macro = noise(p * (1.0, 1.0, 0.55), 26, 15)
     big = noise(p, 48, 0)
     mid = noise(p, 165, 1)
@@ -162,7 +163,7 @@ def metal(c, p, n, AO, d, noise, m, sheen=1.0):
     sc = np.clip(s1 * 0.60 + s2 * 0.45, 0.0, 1.0)
     c = c * (1.0 - 0.62 * sc[:, None]) + np.array([142.0, 144.0, 146.0]) * (0.62 * sc[:, None])
     nick = (noise(p, 880, 8) > 0.865) & (noise(p, 95, 9) > 0.58) & m
-    c[nick] = c[nick] * 0.45 + np.array([150.0, 148.0, 144.0]) * 0.55
+    c[nick] = c[nick] * (1.0 - 0.55 * nicks) + np.array([150.0, 148.0, 144.0]) * 0.55 * nicks
 
     # 4. Warm oxide/rust hint & deep oily carbon grime in crevices
     ru = ss(0.62, 0.88, 0.55 * noise(p, 92, 7) + 0.45 * noise(p, 410, 10)) * (0.30 + 0.70 * ss(1.3, 0.2, mm)) * m

@@ -15,7 +15,8 @@ Models, textures and tables for the game do not go in this repository, but in th
 that builds them does (`tools/build_*.py`).
 
 `tools/build_mg34.py` is a worked example of A1: the MG 34 with its belt drum, from two textured `.glb` files to both models, the textures and
-the inventory's picture, on the Degtyarev's rig. It runs in Blender without the add-on. `tools/build_mg34_reload.py` makes its reload.
+the inventory's picture, on the Degtyarev's rig. It runs in Blender without the add-on, and paints a source with base colour, ORM and normal maps with
+`tools/surf.py` (`painted`). `tools/build_mg34_reload.py` makes its reload.
 `tools/build_mg34_lafette.py` is the example of B2.
 
 Much of the advice on textures, checks and grips comes from Readher's remakes of the Colt M1911A1, the Parabellum P08 and the Tokarev TT-33. The scripts made
@@ -471,8 +472,15 @@ in the picture.
 | Mean brightness | 0.12 to 0.20 | 0.17 to 0.22, so that it can be read at a distance |
 | Darkest and brightest | gaps about 0.02, worn steel about 0.75 | the same |
 
-A static gun is one model for both, and its far levels can share a small texture. Small textures are no mistake: the MG 34s have 512×512 for the gun and look right at
-1024×768. At 2048 serrations, checkering, stamps and scratches stay sharp close to the eye.
+A static gun is one model for both, and its far levels can share a small texture. At 2048 serrations, checkering, stamps and scratches stay sharp close to the eye;
+the MG 34s had 512×512 at first, which was usable but blurred. Give less of the texture to what is far from the eye or behind it, such as the stock and
+the bipod's legs. The engine takes any size up to the graphics card's limit, and scales a larger one down.
+
+**Paint a carried gun's texture at twice its size and average it down.** One of its texels is about 1.5 mm wide, more than the wear on an edge, which otherwise comes
+out as a row of dots.
+
+A coarse level lies deep inside the detailed model. Start the bake's rays for it 2 to 3.5 cm out, or they find the inside: the MG 34's drum turned red from its
+primer at 25 m. Fill the texels whose rays find nothing from around them, or they are black (`painted` in `tools/build_mg34.py`).
 
 Save as BMP, 24-bit or 8-bit with a palette, sides powers of two. An opacity map is a second BMP. Leave a gap between the pieces of the layout (0.0025 of its width
 at 2048).
@@ -491,7 +499,7 @@ colours from 0 to 255.
    (62, 52, 44) and cool rubbed ones.
 3. **Worn edges, broken up.** Along convex edges (from about 22°) a soft rubbed band of 0.1 to 1.4 mm (112, 115, 120), and bright steel on the crest itself
    (186, 189, 192), through a mask of chips. An even line looks like a cartoon. Add scratches, a hint of rust (96, 62, 40), and dark grime (18, 16, 14) where
-   the occlusion is low.
+   the occlusion is low. A mounted gun's cover is right before the eye, where bright specks look like snow: `surf.metal(..., nicks=0.2)`.
 4. **Light from above.** Two soft lights, from (−0.28, 0.88, 0.38) and (0.42, 0.80, −0.42) in the gun's own axes, each with a broad and a narrow highlight. Rubbed metal
    and edges shine (roughness 0.1 to 0.3), dirt and parkerized steel hardly do (0.55 to 0.85), and gaps not at all.
 5. **Small relief as light and shadow.** Checkering, ribs, medallions and stamps: the side to the light 1.4 times as bright, the other half as bright.
@@ -531,6 +539,9 @@ OpenHD2 (not the original game, nor the 1.12-compatible build) also reads items 
 written there without touching `items.sav`, with its own `holster_slot`, `recoil` and `stance`, and `tools/tables/convert_items.py` shows a donor's values in this
 form. `FpvAnims.sav` is needed all the same. For the original game the item has to be in `items.sav`.
 
+- Set `holster_slot = 5` for a gun with a number after 238, or it does not count for the bag on the soldier's model, as the original's guns do.
+- `test_item_table ITEMS.SAV ITEMS.TOML BASE.SAV` (built with the tests, `tools/tests`) shows which items the file makes the same as the `items.sav` you play with.
+
 ### `Tables\FpvAnims.sav`
 
 One entry an item with 13 events, all of which must be there, empty or not: idle, idle empty, fire, fire last, aimed fire, aimed fire last,
@@ -558,11 +569,11 @@ Begin with the meshes on a donor (A1), before any table is changed: if that look
 
 ## What is not known yet
 
-- Tried so far: 17,900 vertices with textures of 512×512 (both MG 34s) in the original game, and about 11,000 with 2048×2048 (Readher's pistols) in OpenHD2.
-  Nothing between 18,000 and the limit of 30,000 has been tried.
+- Tried so far: 23,000 to 24,000 vertices with textures of 2048×2048 (both MG 34s) in the original game, and about 11,000 with 2048×2048 (Readher's pistols) in
+  OpenHD2. Nothing between 24,000 and the limit of 30,000 has been tried.
 - Hullyeah's lower levels were made for three models, but none has been textured and seen in the game.
 - Readher's scripts were run from the shape to the checked models with a simple trial pistol, in Blender 4.1. How the three pistols were built with them is not in
   this repository.
-- A new weapon in `items.toml` has not been tried yet.
+- A new weapon in `items.toml` has been checked with `test_item_table` (the MG 34s), but not in the game.
 - There is no tool here that writes `items.sav` or `FpvAnims.sav`, nor one that takes an animation from Blender (`hd2_5ds.py` writes one from a script's keys).
 - `weapon_check.py` cannot read models with skinned meshes, sectors or occluders (243 of the game's 5,214, no carried weapon among them).

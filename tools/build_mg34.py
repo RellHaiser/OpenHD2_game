@@ -26,6 +26,8 @@ from mathutils.bvhtree import BVHTree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hd2_4ds as h      # noqa: E402
 import hd2_5ds as h5     # noqa: E402
+import paint             # noqa: E402
+import surf              # noqa: E402
 
 # ---- where the gun sits on the donor's rig (source x, y, z -> frame's x = z, y = y + UP, z = x + AHEAD) ----
 SIGHT_LINE = 0.1358                  # source height of the line level with the rear notch's shoulders
@@ -46,11 +48,16 @@ DRUM_CENTRE = (0.118, 0.055, -0.085) # source
 
 # Share of the triangles each part keeps. The player sees the top and the left side from behind.
 FPV_KEEP = {
-    'barrel_jacket': 0.50, 'receiver': 0.80, 'top_cover': 0.90, 'rear_sight': 1.0, 'front_sight': 1.0,
-    'bipod_head': 0.45, 'front_bushing': 0.50, 'muzzle_booster': 0.50, 'aa_sight_band': 0.45, 'barrel': 0.6,
-    'grip_screws': 0.5, 'buttstock': 0.6, 'stock_ferrule': 0.5,
+    'barrel_jacket': 0.80, 'bipod_head': 0.70, 'front_bushing': 0.80, 'muzzle_booster': 0.75, 'aa_sight_band': 0.70,
+    'barrel': 0.6, 'grip_screws': 0.6, 'buttstock': 0.7, 'stock_ferrule': 0.6,
 }
-DRUM_KEEP = {'drum_body': 0.50, 'drum_lid': 0.60, 'sliding_door': 0.60, 'carry_handle': 0.45}
+DRUM_KEEP = {'drum_body': 0.75, 'drum_lid': 0.80, 'sliding_door': 0.80, 'carry_handle': 0.65}
+# Sizes of the textures, and the share of texels a part has that is far from the eye or behind it.
+FPV_TEXTURE, DRUM_TEXTURE, WORLD_TEXTURE = 2048, 1024, 1024
+FPV_TEXELS = {'buttstock': 0.45, 'stock_ferrule': 0.45, 'bipod_leg_l': 0.5, 'bipod_leg_r': 0.5, 'bipod_head': 0.6, 'grip_panels': 0.7,
+              'grip_frame': 0.7, 'grip_screws': 0.7, 'muzzle_booster': 0.7, 'front_bushing': 0.7, 'barrel': 0.5}
+# The first-person hand is a fist around the narrow grips of 2003: at its true 34 mm the fingertips are inside this grip.
+GRIP_WIDTH = 0.82
 # Gun and drum triangles; voxel size of the simplified shape (0: part by part, below); metres up to which it is drawn.
 WORLD_LEVELS = ((0, 180, 0, 5.0), (520, 90, 0.005, 12.0), (210, 40, 0.005, 25.0), (110, 16, 0.005, 0.0))
 # The nearest level part by part: sides of a turned shape, or triangles and the voxel size.
@@ -69,6 +76,7 @@ def parse_args():
     ap.add_argument('--game', required=True)
     ap.add_argument('--out', required=True)
     ap.add_argument('--stage', default='fpv,world,picture')
+    ap.add_argument('--size', type=int, help='sides of the textures, smaller for a quick look')
     return ap.parse_args(sys.argv[sys.argv.index('--') + 1:])
 
 
@@ -85,66 +93,71 @@ def reset():
     return scene
 
 
-def paint_material(a, name, hidden=True):
-    """The source's textures as one lit colour, the way the game's textures are painted. `hidden`: with their shade of
-    covered places."""
-    mat = bpy.data.materials.new(name + '_paint')
+MAPS = ('base', 'orm', 'normal', 'position')
+SOCKETS = {}                                             # material: (its emission, {map: the socket that gives it})
+
+
+def source_material(name, base, orm, normal=None):
+    """A material that shows one of MAPS at a time (show). `base`, `orm`, `normal`: a picture's path, or a colour."""
+    mat = bpy.data.materials.new(name + '_source')
     mat.use_nodes = True
     t = mat.node_tree
     t.nodes.clear()
 
-    def node(kind, **inputs):
-        n = t.nodes.new(kind)
-        for k, v in inputs.items():
-            setattr(n, k, v)
-        return n
-
-    def image(suffix, data):
-        n = node('ShaderNodeTexImage')
-        n.image = bpy.data.images.load(os.path.join(a.glb, '%s_%s.png' % (name, suffix)))
-        n.image.colorspace_settings.name = 'Non-Color' if data else 'sRGB'
-        return n.outputs['Color']
-
-    def math_node(op, x, y):
-        n = node('ShaderNodeMath', operation=op)
-        for i, v in enumerate((x, y)):
-            if isinstance(v, (int, float)):
-                n.inputs[i].default_value = v
-            else:
-                t.links.new(v, n.inputs[i])
+    def colour(value, data):
+        if isinstance(value, str):
+            n = t.nodes.new('ShaderNodeTexImage')
+            n.image = bpy.data.images.load(value)
+            n.image.colorspace_settings.name = 'Non-Color' if data else 'sRGB'
+        else:
+            n = t.nodes.new('ShaderNodeRGB')
+            n.outputs[0].default_value = (*value, 1)
         return n.outputs[0]
 
-    split = node('ShaderNodeSeparateColor')
-    t.links.new(image('ORM', True), split.inputs[0])
-    ao, rough = split.outputs[0] if hidden else 1.0, split.outputs[1]
-    bump = node('ShaderNodeNormalMap')
-    t.links.new(image('Normal', True), bump.inputs['Color'])
-    xyz = node('ShaderNodeSeparateXYZ')
-    t.links.new(bump.outputs[0], xyz.inputs[0])
-    up = math_node('ADD', math_node('MULTIPLY', xyz.outputs[2], 0.5), 0.5)          # 0 below ... 1 on top
-    light = math_node('ADD', math_node('MULTIPLY', up, 0.85), 0.35)
-    shade = math_node('MULTIPLY', light, math_node('POWER', ao, 1.5))
-    smooth = math_node('SUBTRACT', 1.0, rough)
-    sheen = math_node('MULTIPLY', math_node('POWER', up, 10.0), math_node('MULTIPLY', smooth, math_node('MULTIPLY', ao, 0.10)))
-    mix = node('ShaderNodeVectorMath', operation='SCALE')
-    t.links.new(image('BaseColor', False), mix.inputs[0])
-    t.links.new(shade, mix.inputs['Scale'])
-    add = node('ShaderNodeVectorMath', operation='ADD')
-    t.links.new(mix.outputs[0], add.inputs[0])
-    t.links.new(sheen, add.inputs[1])
-    emit = node('ShaderNodeEmission')
-    t.links.new(add.outputs[0], emit.inputs['Color'])
-    out = node('ShaderNodeOutputMaterial')
+    place = t.nodes.new('ShaderNodeNewGeometry')
+    facing = place.outputs['Normal']
+    if normal:
+        bump = t.nodes.new('ShaderNodeNormalMap')
+        t.links.new(colour(normal, True), bump.inputs['Color'])
+        facing = bump.outputs[0]
+    emit, out = t.nodes.new('ShaderNodeEmission'), t.nodes.new('ShaderNodeOutputMaterial')
     t.links.new(emit.outputs[0], out.inputs['Surface'])
+    SOCKETS[mat.name] = emit, dict(zip(MAPS, (colour(base, False), colour(orm, True), facing, place.outputs['Position'])))
+    show(mat, 'base')
     return mat
 
 
-def load_source(a, name, hidden=True):
-    """The glb's meshes in world space, {part: object}, with the painted material."""
+def lit(mat):
+    """Shows a source's colour with its shade and light from above, for the inventory's picture: painted() is for textures."""
+    t, (emit, sockets) = mat.node_tree, SOCKETS[mat.name]
+
+    def node(kind, operation, *inputs):
+        n = t.nodes.new(kind)
+        n.operation = operation
+        for socket, v in zip(n.inputs, inputs):
+            if isinstance(v, tuple):
+                socket.default_value = v
+            else:
+                t.links.new(v, socket)
+        return n.outputs['Vector' if operation != 'DOT_PRODUCT' else 'Value']
+    red = node('ShaderNodeVectorMath', 'DOT_PRODUCT', sockets['orm'], (1.0, 0.0, 0.0))
+    up = node('ShaderNodeVectorMath', 'DOT_PRODUCT', sockets['normal'], (0.0, 0.0, 0.42))
+    light = node('ShaderNodeVectorMath', 'ADD', up, (0.78, 0.78, 0.78))
+    shaded = node('ShaderNodeVectorMath', 'MULTIPLY', light, node('ShaderNodeVectorMath', 'MULTIPLY', red, red))
+    t.links.new(node('ShaderNodeVectorMath', 'MULTIPLY', sockets['base'], shaded), emit.inputs['Color'])
+
+
+def show(mat, which):
+    emit, sockets = SOCKETS[mat.name]
+    mat.node_tree.links.new(sockets[which], emit.inputs['Color'])
+
+
+def load_source(a, name):
+    """The glb's meshes in world space, {part: object}, with the source's maps."""
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=os.path.join(a.glb, name + '_textured.glb'))
     new = [o for o in bpy.data.objects if o not in before]
-    mat = paint_material(a, name, hidden)
+    mat = source_material(name, *(os.path.join(a.glb, '%s_%s.png' % (name, m)) for m in ('BaseColor', 'ORM', 'Normal')))
     parts = {}
     for o in new:
         if o.type == 'MESH':
@@ -189,7 +202,12 @@ def visible_faces(objects, rays=48):
         keep = seen[o.name] = set()
         co = o.data.vertices
         for p in o.data.polygons:
+            # Points all over the face and close to its edge: of a large one often only a rim is to be seen.
             points = [p.center] + [p.center.lerp(co[i].co, 0.7) for i in p.vertices]
+            ring = [p.center.lerp(co[i].co, 0.96) for i in p.vertices]
+            for q, w in zip(ring, ring[1:] + ring[:1]):
+                steps = min(16, max(1, math.ceil((w - q).length / 0.003)))
+                points += [q.lerp(w, k / steps) for k in range(steps)]
             n = p.normal
             for d in dirs:
                 if d.dot(n) > 0.05 and any(tree.ray_cast(q + n * 2e-5, d)[0] is None for q in points):
@@ -269,12 +287,14 @@ def unwrap(o, margin, scales=None, angle=66):
     bpy.ops.uv.smart_project(angle_limit=math.radians(angle), island_margin=0, area_weight=0.0, correct_aspect=False)
     bpy.ops.uv.select_all(action='SELECT')
     bpy.ops.uv.average_islands_scale()
-    if scales:
+    if scales or 'texels' in o.data.attributes:
         bpy.ops.object.mode_set(mode='OBJECT')
         uv = o.data.uv_layers.active.data
-        for p, part in zip(o.data.polygons, o.data.attributes['part'].data):
+        size = [scales[v.value // 2] for v in o.data.attributes['part'].data] if scales else \
+            [v.value for v in o.data.attributes['texels'].data]
+        for p, share in zip(o.data.polygons, size):
             for l in p.loop_indices:
-                uv[l].uv *= scales[part.value // 2]
+                uv[l].uv *= share
         bpy.ops.object.mode_set(mode='EDIT')
         bpy.ops.mesh.select_all(action='SELECT')
         bpy.ops.uv.select_all(action='SELECT')
@@ -285,10 +305,9 @@ def unwrap(o, margin, scales=None, angle=66):
 # ---- textures ----------------------------------------------------------------------------------------------
 
 def bake(low, sources, size, out, depth):
-    """The sources' painted colour on `low`'s own layout: size x size x 3, sRGB, row 0 at the bottom.
+    """The sources' maps on `low`'s own layout, {map: size x size x 3}, row 0 at the bottom, and the texels it uses.
     Rays start `out` above the low surface and end `depth` from there."""
-    k = 2                                                # baked larger, then averaged
-    img = bpy.data.images.new(low.name, size * k, size * k)
+    img = bpy.data.images.new(low.name, size, size, float_buffer=True, is_data=True)
     mat = bpy.data.materials.new(low.name)
     mat.use_nodes = True
     n = mat.node_tree.nodes.new('ShaderNodeTexImage')
@@ -303,10 +322,16 @@ def bake(low, sources, size, out, depth):
         o.select_set(True)
     low.select_set(True)
     bpy.context.view_layer.objects.active = low
-    bpy.ops.object.bake(type='EMIT', use_selected_to_active=True, cage_extrusion=out, max_ray_distance=depth,
-                        margin=6 * k, margin_type='EXTEND', use_clear=True)
-    px = np.array(img.pixels[:]).reshape(size * k, size * k, 4)[..., :3]
-    return px.reshape(size, k, size, k, 3).mean((1, 3)), island_mask(low, size)
+    maps = {}
+    for which in MAPS:
+        for m in {m for o in sources for m in o.data.materials}:
+            show(m, which)
+        bpy.ops.object.bake(type='EMIT', use_selected_to_active=True, cage_extrusion=out, max_ray_distance=depth,
+                            margin=3, margin_type='EXTEND', use_clear=True)
+        px = np.empty(size * size * 4, 'f4')
+        img.pixels.foreach_get(px)
+        maps[which] = px.reshape(size, size, 4)[..., :3].copy()
+    return maps, island_mask(low, size)
 
 
 def island_mask(o, size):
@@ -329,26 +354,99 @@ def island_mask(o, size):
     return mask
 
 
-def tone(px, mask, mean, name):
-    """The game's range (docs/Weapon_Pipeline.md): black gaps, a dark middle, light edges, little colour."""
+class Edges:
+    """A source's mesh for surf.edges: welded, in the game's axes."""
+    def __init__(self, o):
+        co = np.array([v.co[:] for v in o.data.vertices])
+        _, first, same = np.unique(np.round(co / 2e-6).astype(np.int64), axis=0, return_index=True, return_inverse=True)
+        self.v = game_axes(co[first])
+        same = same.reshape(-1)
+        self.f = [[int(same[i]) for i in p.vertices] for p in o.data.polygons]
+
+
+def game_axes(v):
+    """Blender's (x, -z, y) of a source point -> the game's (z, y, x)."""
+    return np.stack((-v[..., 1], v[..., 2], v[..., 0]), -1)
+
+
+def srgb(x):
+    x = np.clip(x, 0, 1)
+    return np.where(x <= 0.0031308, 12.92 * x, 1.055 * x ** (1 / 2.4) - 0.055)
+
+
+def grown(mask):
+    """A texel more all around."""
+    for ax in (0, 1):
+        mask = mask | np.roll(mask, 1, ax) | np.roll(mask, -1, ax)
+    return mask
+
+
+def painted(baked, sources, mean, name, sharp=0.35, shade=0.0, halved=False, nicks=1.0):
+    """The game's one texture from the sources' maps (docs/Weapon_Pipeline.md, "What to paint in"): the source's own colours,
+    with uneven steel, broken wear, light from above and dark gaps. `mean`: how bright. `shade`: the darkest the covered
+    places get, for what a reload shows. `halved`: baked at twice the size, for a texture whose texels are wider than the wear
+    on the edges, which would come out as dots. `nicks`: surf.metal's."""
+    maps, mask = baked
+    size = mask.shape[0]
+    used = grown(mask)
+    base = srgb(maps['base'][used].astype(float)) * 255
+    covered, rough, metal = maps['orm'][used].astype(float).T
+    n = game_axes(maps['normal'][used].astype(float))
+    n /= np.maximum(np.linalg.norm(n, axis=1), 1e-6)[:, None]
+    p = game_axes(maps['position'][used].astype(float))
+    black = (base.max(1) < 1) & (covered < 0.01)         # black_core
+    missed = ~p.any(1)                                   # a ray that found nothing: filled from around it, below
+    covered = np.maximum(covered, shade)
+    noise = surf.par(paint.noise)
+    d = np.asarray(surf.edges(None, [Edges(o) for o in sources], p), float)
+    steel = metal > 0.5
+    colour = surf.metal(base, p, n, covered, d, noise, steel, nicks=0.0 if halved else nicks)
+    # Wood and bakelite: their own grain, rubbed lighter at the edges, a dull shine.
+    other = base * (0.88 + 0.24 * noise(p, 60, 3))[:, None]
+    rubbed = surf.ss(1.2, 0.1, d * 1e3) * surf.ss(0.28, 0.72, noise(p, 200, 1)) * 0.30
+    other += (base * 0.9 + 22 - other) * rubbed[:, None]
+    other *= ((0.32 + 0.68 * covered ** 1.15) * (0.95 + 0.18 * n[:, 1]))[:, None]
+    other += (surf._studio_spec(n, rough) * covered * 18)[:, None] * (1.05, 0.95, 0.80)
+    colour = np.where(steel[:, None], colour, other)
+    colour[black] = 0
+    px = np.zeros((size, size, 3))
+    px[used] = np.clip(colour / 255, 0, 1)
+    used[used] = ~missed
+    px[~used] = 0
+    if halved:
+        size //= 2
+        weight = used.reshape(size, 2, size, 2).sum((1, 3))
+        px = px.reshape(size, 2, size, 2, 3).sum((1, 3)) / np.maximum(weight, 1)[..., None]
+        used, mask = weight > 0, mask.reshape(size, 2, size, 2).any((1, 3))
+    px = bled(px, used, 60 if halved else 12)            # (coarse levels lie deep in the source, where many rays miss)
     soft = px.copy()
     for ax in (0, 1):
         soft = (np.roll(soft, 1, ax) + 2 * soft + np.roll(soft, -1, ax)) / 4
-    px = px + 0.6 * (px - soft)                          # sharpened: the game filters it again
-    lum = px @ (0.299, 0.587, 0.114)
-    low, high = np.percentile(lum[mask], 4), np.percentile(lum[mask], 99)
-    px = np.clip((px - low) / (high - low), 0, 1) * 0.62
-    grey = (px @ (0.299, 0.587, 0.114))[..., None]
-    px = np.clip(grey + (px - grey) * 0.75, 0, 1) * (1.0, 1.0, 0.95)          # the source's steel is bluer than the game's
-    lum = (px @ (0.299, 0.587, 0.114))[mask]
-    gamma = 1.0
-    for _ in range(30):
-        gamma *= 1 + (np.mean(lum ** gamma) - mean) * 1.2
-    px = np.clip(px, 0, 1) ** gamma
-    lum = (px @ (0.299, 0.587, 0.114))[mask]
+    px = np.clip(px + sharp * (px - soft), 0, 1)         # sharpened: the game filters it again
+    weights = (0.299, 0.587, 0.114)
+    first = (px @ weights)[mask].mean()
+    for _ in range(8):                                   # to the wanted brightness; the lightest places stay as they are
+        now = (px @ weights)[mask].mean()
+        k = mean / now
+        px = px * k / (1 + (k - 1) * px)
+    lum = (px @ weights)[mask]
     chroma = (px.max(2) - px.min(2))[mask]
-    print('%s: mean %.2f p5 %.2f p95 %.2f colour %.2f (gamma %.2f, %.0f%% of the texture used)' % (
-        name, lum.mean(), *np.percentile(lum, (5, 95)), chroma.mean(), gamma, 100 * mask.mean()))
+    print('%s: mean %.2f (was %.2f) p5 %.2f p95 %.2f colour %.2f (%.0f%% of the texture used)' % (
+        name, lum.mean(), first, *np.percentile(lum, (5, 95)), chroma.mean(), 100 * mask.mean()))
+    return px
+
+
+def bled(px, used, steps):
+    """Colours carried past the edges of the layout's pieces, or the game's smaller copies mix in the black between them."""
+    px, used = px.copy(), used.copy()
+    for _ in range(steps):
+        total, count = np.zeros_like(px), np.zeros(used.shape)
+        for step, ax in ((1, 0), (-1, 0), (1, 1), (-1, 1)):
+            total += np.roll(px * used[..., None], step, ax)
+            count += np.roll(used, step, ax)
+        new = ~used & (count > 0)
+        px[new] = total[new] / count[new][:, None]
+        used |= new
     return px
 
 
@@ -422,23 +520,35 @@ def count(f):
 def build_fpv(a):
     reset()
     gun, drum = load_source(a, 'MG34'), load_source(a, 'Gurttrommel34')
+    for n in ('grip_frame', 'grip_panels', 'grip_screws'):
+        for v in gun[n].data.vertices:
+            v.co.y *= GRIP_WIDTH
     handle = gun.pop('cocking_handle')
     seen = visible_faces(list(gun.values()) + [handle])
     # The drum by itself, as the reload takes it off the gun; more rays, for the inside behind the belt's narrow slot.
     seen.update(visible_faces(list(drum.values()), 400))
-    low = {n: reduced(o, seen[o.name], FPV_KEEP.get(n, 0.75)) for n, o in gun.items()}
-    low['cocking_handle'] = reduced(handle, seen[handle.name], 0.7)
-    drum_low = join([reduced(o, seen[o.name], DRUM_KEEP.get(n, 0.7)) for n, o in drum.items()], 'drum')
+    low = {n: reduced(o, seen[o.name], FPV_KEEP.get(n, 1.0)) for n, o in gun.items()}
+    low['cocking_handle'] = reduced(handle, seen[handle.name], 1.0)
+    for n, o in low.items():
+        share = [FPV_TEXELS.get(n, 1.0)] * len(o.data.polygons)
+        if n == 'barrel_jacket':                         # its inside, seen through the holes
+            for i, f in enumerate(o.data.polygons):
+                if f.normal.dot(f.center - Vector((f.center.x, 0, BORE))) < 0:
+                    share[i] = 0.3
+        o.data.attributes.new('texels', 'FLOAT', 'FACE').data.foreach_set('value', share)
+    drum_low = join([reduced(o, seen[o.name], DRUM_KEEP.get(n, 1.0)) for n, o in drum.items()], 'drum')
     # One layout for the gun and its handle, which is a part of its own on the rig.
     cock = low.pop('cocking_handle')
     cock.data.attributes.new('is_cock', 'INT', 'FACE').data.foreach_set('value', [1] * len(cock.data.polygons))
     body = join(list(low.values()) + [cock], 'gun')
-    for o, size, name, mean, sources in ((body, 512, 'w_mg34gun', 0.165, list(gun.values()) + [handle]),
-                                         (drum_low, 256, 'w_mg34drum', 0.155, list(drum.values()))):
+    # The drum's inside is seen in the reload: not black.
+    for o, size, name, mean, dark, sources in (
+            (body, a.size or FPV_TEXTURE, 'w_mg34gun', 0.165, 0.0, list(gun.values()) + [handle]),
+            (drum_low, a.size or DRUM_TEXTURE, 'w_mg34drum', 0.155, 0.35, list(drum.values()))):
         shade(o)
-        unwrap(o, 0.003 if size == 512 else 0.005)
-        px, mask = bake(o, sources, size, 0.0015, 0.00375)
-        save_bmp(tone(px, mask, mean, name), os.path.join(a.out, 'Maps', name + '.bmp'))
+        unwrap(o, 0.0015)
+        px = painted(bake(o, sources, size, 0.0015, 0.00375), sources, mean, name, shade=dark)
+        save_bmp(px, os.path.join(a.out, 'Maps', name + '.bmp'))
     flags = [d.value for d in body.data.attributes['is_cock'].data]
     cock = duplicate(body)
     for o, want in ((body, 0), (cock, 1)):
@@ -577,14 +687,7 @@ def black_core():
     bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.017, depth=0.46, location=(0.495, 0, BORE),
                                         rotation=(0, math.pi / 2, 0))
     o = bpy.context.active_object
-    mat = bpy.data.materials.new('black')
-    mat.use_nodes = True
-    mat.node_tree.nodes.clear()
-    emit = mat.node_tree.nodes.new('ShaderNodeEmission')
-    emit.inputs['Color'].default_value = (0, 0, 0, 1)
-    out = mat.node_tree.nodes.new('ShaderNodeOutputMaterial')
-    mat.node_tree.links.new(emit.outputs[0], out.inputs['Surface'])
-    o.data.materials.append(mat)
+    o.data.materials.append(source_material('black', (0, 0, 0), (0, 0, 0)))
     return o
 
 
@@ -613,9 +716,19 @@ def build_world(a):
     unwrap(both, 0.003, {0: 1.0, 1: 0.6, 2: 0.35, 3: 0.25})
     # A black core in place of the barrel: a ray that finds nothing would take the colour of the hole's rim.
     sources = [o for n, o in gun.items() if n != 'barrel'] + list(drum.values()) + [black_core()]
-    px, mask = bake(both, sources, 512, 0.006, 0.030)
-    save_bmp(tone(px, mask, 0.165, 'w_mg34lod'), os.path.join(a.out, 'Maps', 'w_mg34lod.bmp'))
+    # The coarse levels lie deep in the source: their rays start further out, or the drum shows the red of its inside.
     flags = [v.value for v in both.data.attributes['part'].data]
+    baked = []
+    for coarse, out, depth in ((False, 0.006, 0.030), (True, 0.035, 0.065)):
+        x = duplicate(both)
+        drop_faces(x, [n for n, v in enumerate(flags) if (v >= 4) != coarse])
+        baked.append(bake(x, sources, 2 * (a.size or WORLD_TEXTURE), out, depth))
+        bpy.data.objects.remove(x)
+    (maps, mask), (far_maps, far_mask) = baked
+    near = grown(mask)
+    maps = {k: np.where(near[..., None], v, far_maps[k]) for k, v in maps.items()}
+    px = painted((maps, mask | far_mask), sources, 0.185, 'w_mg34lod', halved=True)
+    save_bmp(px, os.path.join(a.out, 'Maps', 'w_mg34lod.bmp'))
 
     rig = h.load(os.path.join(a.game, 'w_deg.4ds'))
     bren = h.load(os.path.join(a.game, 'w_bren.4ds'))
@@ -655,8 +768,9 @@ def build_world(a):
 def build_picture(a):
     """The inventory picture: the gun from its right, muzzle up, on the menu's paper."""
     scene = reset()
-    load_source(a, 'MG34')
-    load_source(a, 'Gurttrommel34')
+    for name in ('MG34', 'Gurttrommel34'):
+        load_source(a, name)
+        lit(bpy.data.materials[name + '_source'])
     width, height, k = 256, 128, 4
     cam = bpy.data.objects.new('camera', bpy.data.cameras.new('camera'))
     scene.collection.objects.link(cam)
