@@ -156,7 +156,7 @@ The reverb that some missions of Sabre Squadron have can be heard again too.
 | Skip intro movies | `[Game] SkipIntro` | The game starts in the main menu, without the logos and the intro. The intro can still be watched from the menu's FILMS |
 | Look for updates | `[Game] UpdateCheck` | On by default, not in the 32-bit Windows version. When the game starts it asks GitHub for the newest version's number. If yours is older, the main menu offers to open the download page. "No" passes that version over. Nothing else is sent, and nothing is downloaded or installed |
 | Simulation fixes | `[Fixes] Simulation` | On by default. Fixes to AI, vehicles, physics and timing ([list](HD2_1.12_Improved_Fixes.md#the-simulation-fixes)). In multiplayer the host's setting counts for every player |
-| Language | `[Game] Language` | The language of the texts, of those installed. English if none is set. If the game does not have that language's texts, an installed one is used |
+| Language | `[Game] Language` | The language of the texts, of those installed. English if none is set. If the game does not have that language's texts, an installed one is used. OpenHD2's own menus and messages are in English, Czech, French, German, Italian and Spanish, and in English in any other language |
 
 The host's five are the last of the server rules on the Create Server screen, not in the options: they count for the games you
 host, and in somebody else's game the host's count. A server's config can set them with the console commands `knifetakedowns`,

@@ -32,7 +32,6 @@ typedef int socklen_t;
 #include "game/material_table.h"
 #include "game/host_options.h"
 #include "game/items_module.h"
-#include "game/options_handler.h"
 #include "game/shots.h"
 #include "game/controls.h"
 #include "game/game.h"
@@ -226,6 +225,10 @@ C_PlayerOptions *C_GameProfile::GetDetailSettings() { return &g_options; }
 C_GameTexts g_texts;
 C_str C_GameTexts::Get(int id) const
 {
+    // (The tables' message: data/texts/english.txt.)
+    static const char *const TABLE_TEXTS[] = {"Your mods do not match the server's: %s.", "items", "materials", "tyres"};
+    if (id >= 24118 && id <= 24121)
+        return C_str(TABLE_TEXTS[id - 24118]);
     char text[16];
     std::snprintf(text, sizeof text, "T%X", id);
     return C_str(text);
@@ -311,7 +314,6 @@ bool ReadGameItemTable(ItemTable &, std::vector<std::string> &) { return g_items
 uint32_t ItemTableChecksum(const ItemTable &) { return g_itemsSum; }
 bool ReadGameMaterialTable(S_MaterialTable &, std::vector<std::string> &) { return g_materialsSum != 0; }
 uint32_t MaterialTableChecksum(const S_MaterialTable &) { return g_materialsSum; }
-C_str PortText(int, const char *english) { return C_str(english); }
 bool host_options::GetOwn(E_HostOption option) { return option == CHECK_TABLES && g_checkTables; }
 #ifndef NET_MESSAGES_TEST
 void C_NetGame::UpdateTableCheck() {}

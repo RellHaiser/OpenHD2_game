@@ -18,8 +18,8 @@
 #include "game/game.h"
 #include "game/game_internal.h"
 #include "game/game_menu.h"
+#include "game/game_texts.h"
 #include "game/improved_options.h"
-#include "game/options_handler.h"
 #include "game/pending.h"
 #include "game/profile.h"
 #include "game/resource_cache.h"
@@ -56,7 +56,7 @@ enum : int {
     TEXT_JOINED_MAP = 0x92C,                        // the in-game menu of a client entering a map
 };
 
-// (Port) The menu's message for a saved game whose campaign is gone (PortText); the message box's kind.
+// (Port) The menu's message for a saved game whose campaign is gone; the message box's kind.
 constexpr int TEXT_CAMPAIGN_MISSING = 24100;
 constexpr int MESSAGE_KIND_INFO = 2;
 // Sabre Squadron: a save made after its last mission takes one step more.
@@ -106,8 +106,7 @@ void ClearScreens()
 void ShowCampaignMissing(C_MenuState *menu)
 {
 #ifndef HD2_DEDICATED   // the server loads no saved games
-    menu->ShowMessage(MESSAGE_KIND_INFO, PortText(TEXT_CAMPAIGN_MISSING, "The campaign of this saved game is not installed."),
-                      0, 0);
+    menu->ShowMessage(MESSAGE_KIND_INFO, g_texts.Get(TEXT_CAMPAIGN_MISSING), 0, 0);
 #endif
 }
 

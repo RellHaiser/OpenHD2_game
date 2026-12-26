@@ -6,9 +6,9 @@
 #include "common/c_str.h"
 #include "common/fnv.h"
 #include "game/data_tables.h"
+#include "game/game_texts.h"
 #include "game/items_module.h"
 #include "game/material_table.h"
-#include "game/options_handler.h"                       // PortText
 
 namespace {
 
@@ -78,9 +78,9 @@ std::string TableNames(int tables)
 std::vector<std::string> OtherTablesLines(int tables)
 {
     const std::string names = List(tables, [](int table) {
-        return std::string(PortText(TEXT_FIRST_TABLE + table, NAMES[table]).c_str());
+        return std::string(g_texts.Get(TEXT_FIRST_TABLE + table).c_str());
     });
-    std::string text = PortText(TEXT_OTHER_TABLES, "Your mods do not match the server's: %s.").c_str();
+    std::string text = g_texts.Get(TEXT_OTHER_TABLES).c_str();
     const size_t at = text.find("%s");
     if (at != std::string::npos)
         text.replace(at, 2, names);

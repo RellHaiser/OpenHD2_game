@@ -24,10 +24,6 @@ namespace settings_keys {
 struct S_SettingKey;
 }
 
-// (Port) One of the port's own menu texts: from the loaded text files (the companion mod has them in every language:
-// TEXTY_AA_OPENHD2.txt), else `english`.
-C_str PortText(int id, const char *english);
-
 class C_OptionsHandler {
 public:
     explicit C_OptionsHandler(C_MenuState *menu) : m_menu(menu) {}

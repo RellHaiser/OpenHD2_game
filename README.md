@@ -220,7 +220,7 @@ The other presets, what each needs, the options, the packages and CI are in [too
 | [`rw_data`](rw_data/README.md) | The game's archives and the `Mods` folder |
 | [`hd2ds_sabresquadron`](hd2ds_sabresquadron/README.md) | What only the dedicated server has; the rest of it is `src` |
 | [`tools`](tools/README.md) | Building, tests, debugging, the server launcher, model tools |
-| [`data`](data) | OpenHD2's own [data tables](docs/Data_Tables.md), built into the programs |
+| [`data`](data) | OpenHD2's own [data tables](docs/Data_Tables.md) and the texts of its menus, built into the programs |
 | [`docs`](docs) | Documentation |
 | [`licenses`](licenses) | Licences of the [third-party code](#licences) in this repository |
 
