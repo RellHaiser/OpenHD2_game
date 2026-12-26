@@ -140,6 +140,10 @@ jobs:
       - name: Package
         if: ${{ matrix.package }}
         run: python tools/build/package.py build/${{ matrix.preset }} --bundle "${{ runner.temp }}\bundle"
+      - name: Check the package
+        if: ${{ matrix.package }}
+        shell: bash
+        run: python tools/checks/check_package.py build/${{ matrix.preset }}/package/*.7z
       - name: Upload the package
         if: ${{ matrix.package }}
         uses: actions/upload-artifact@v4
@@ -198,6 +202,8 @@ jobs:
           sh tools/build/linux_bundle.sh "$RUNNER_TEMP/bundle"
       - name: Package
         run: python tools/build/package.py build/linux --bundle "$RUNNER_TEMP/bundle"
+      - name: Check the package
+        run: python tools/checks/check_package.py build/linux/package/*.tar.gz
       - name: Upload the package
         uses: actions/upload-artifact@v4
         with:
@@ -225,6 +231,7 @@ jobs:
             ctest --preset freebsd || status=1
             # The server's tarball: in the workspace, which the VM copies back for the upload below.
             python3 tools/build/package.py build/freebsd --server-only --out "$PWD/package" || status=1
+            python3 tools/checks/check_package.py package/*.tar.gz || status=1
             rm -rf build
             exit $status
       - name: Upload the package
