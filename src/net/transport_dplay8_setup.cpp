@@ -42,6 +42,17 @@ DPN_CAPS SessionCaps()
     return caps;
 }
 
+// The device is a network adapter's IPv4 address: its name ends with one ("Ethernet - IPv4 - 192.168.1.2").
+bool IsIpv4Device(const DPN_SERVICE_PROVIDER_INFO &device)
+{
+    if (!device.name)
+        return false;
+    const wchar_t *space = std::wcsrchr(device.name, L' ');
+    unsigned a = 0, b = 0, c = 0, d = 0;
+    wchar_t more = 0;
+    return std::swscanf(space ? space + 1 : device.name, L"%u.%u.%u.%u%lc", &a, &b, &c, &d, &more) == 4;
+}
+
 uint32_t ReadPeerAddress(const void *handle)
 {
     return GetHostAddress(static_cast<IDirectPlay8Address *>(const_cast<void *>(handle)));
@@ -120,12 +131,15 @@ long DirectPlay8Transport::OpenHost(const void *serviceProvider, int port, Pendi
         *error = "Can't initialize server";
         return hr;
     }
-    // The service provider's first device.
+    // The service provider's first device with an IPv4 address.
+    // (Fix: the original took the first of all. DirectPlay lists IPv4 devices alone only to the programs named in the
+    // registry's DirectPlay8\IPAddressFamilySettings; to any other it can list an IPv6 one first, and a session hosted
+    // there is out of reach: the game's addresses are IPv4. For a named program the first device is the same.)
     const auto *provider = static_cast<const GUID *>(serviceProvider);
     DWORD size = 0;
     DWORD count = 0;
     server->EnumServiceProviders(provider, nullptr, nullptr, &size, &count, 0);
-    auto *devices = static_cast<uint8_t *>(operator new(size));
+    auto *devices = static_cast<DPN_SERVICE_PROVIDER_INFO *>(operator new(size));
     hr = server->EnumServiceProviders(provider, nullptr, devices, &size, &count, 0);
     if (!devices || hr < 0) {
         // (Fix: the buffer freed; the original leaked it.)
@@ -137,8 +151,13 @@ long DirectPlay8Transport::OpenHost(const void *serviceProvider, int port, Pendi
         *error = "Enumeration of devices failed.";
         return hr;
     }
-    GUID device;
-    std::memcpy(&device, devices + 4, sizeof device);
+    GUID device = devices[0].guid;
+    for (DWORD i = 0; i < count; ++i) {
+        if (IsIpv4Device(devices[i])) {
+            device = devices[i].guid;
+            break;
+        }
+    }
     operator delete(devices);
     hr = NetCreateInstance(CLSID_NetDirectPlay8Address, CLSCTX_ALL, IID_NetDirectPlay8Address,
                            reinterpret_cast<void **>(&address));

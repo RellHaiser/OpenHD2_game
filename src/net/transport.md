@@ -110,6 +110,20 @@ DirectPlay hands back (`operator new` before the event, `operator delete` on `RE
 result. The game's part (slots, names, CD keys, join status, server entries) is in the events, in `net_messages.cpp`
 (server) and `net_session.cpp` (client).
 
+**The host's network adapter.** The original hosts on the TCP/IP provider's first device (`EnumServiceProviders`), a
+device being one address of one adapter. DirectPlay lists IPv4 devices alone only to the programs named in the registry's
+`HKLM\SOFTWARE\Microsoft\DirectPlay8\IPAddressFamilySettings` (value 2 for the program's name without `.exe`; a 32-bit
+program reads it under `WOW6432Node`). To any other program it lists IPv6 and IPv4 devices together, and an IPv6 one can
+come first. A session hosted there cannot be joined, as the game's addresses are IPv4; a LAN search finds it, with an
+address the game cannot read. `OpenHost` therefore takes the first device whose name ends with an IPv4 address
+(`Ethernet - IPv4 - 192.168.1.2`), and the first of all when there is none. A named program gets the device it always got.
+As in the original, the session is reachable on that one adapter, not on the PC's others nor on 127.0.0.1; the native
+transport listens on all of them.
+
+Tested on 2026-12-26 on Windows 11, over the PC's LAN address: servers and games hosting in the 64-bit (Clang) and the
+32-bit (MSVC) build, under names not in the registry's list, each joined by both builds. Hosting on every IPv4 device works
+too (`Host` takes several addresses), but a LAN search then lists the server once for each address the searching PC reaches.
+
 Two allocations moved slightly. `CREATE_PLAYER`'s player-info buffer is now freed after the event returns; before,
 it was freed inside the players' lock, after the name was copied. Nothing observes the difference. The
 `INDICATE_CONNECT` reply byte is still allocated first, as before.

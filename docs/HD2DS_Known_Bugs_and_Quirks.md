@@ -197,7 +197,7 @@ These shape how admins run the server. Changing them is low risk for players but
 | Q21 | `net/net_console_commands.cpp:466`; `net/net_session.cpp:194` | The `port` command also switches the domain to internet, which turns on GameSpy reporting and the CD-key gate *(1.12-improved: no gate, S9)*. On LAN the port setting is ignored (fixed 31567), so one LAN server per machine. The server always uses four UDP ports: the port and the next three. |
 | Q22 | `net/net_autorestart.cpp` | Liveness is a named mutex per session name: two sessions with one name collide, a hung server keeps its mutex and is never restarted. The pipe has one instance with a 3 s wait; one failed read ends the pipe thread. The watchdog stops after 100 s with no sessions. |
 | Q23 | `net/gamespy_qr2.cpp:178`; `net/gamespy_gcd.cpp:376` | The master server is fixed to `<game>.master.gamespy.com`, which no longer exists *(OpenHD2: `<game>.master.openhd2.org`, a community master)*. A key check with no answer passes after its retries ("Validation Timeout"). Two players sharing a key are refused as "CD Key in use". *(1.12-improved: keys are not checked, S9.)* |
-| Q24 | `net/net_session.cpp:164-175`, `:266` | Addresses are IPv4 only (`inet_addr`). The port adds `DPNSESSION_NODPNSVR` when hosting, because DirectPlay forced to IPv4 fails without it. |
+| Q24 | `net/net_session.cpp:164-175`, `:266` | Addresses are IPv4 only (`inet_addr`). The port adds `DPNSESSION_NODPNSVR` when hosting, because DirectPlay forced to IPv4 fails without it, and hosts on the first IPv4 device: DirectPlay forces IPv4 only for the programs in its registry list. |
 
 ### Port fixes that already change behaviour
 
@@ -206,6 +206,7 @@ These `Fix:` changes go beyond avoiding a crash. They matter when comparing the 
 | Where | Change from the original |
 | --- | --- |
 | `net_session.cpp:266` | Hosting works without DPNSVR, with DirectPlay forced to IPv4. |
+| `transport_dplay8_setup.cpp` (`OpenHost`) | Hosting takes the first device with an IPv4 address; the original took the first of all, which can be an IPv6 one. |
 | `squad_commander.cpp` (5 sites) | Squad commands skip allied NPCs and members the player took over. |
 | `human_special_moves.cpp:180` | A human's collision is restored after a wall hit; the original left the human out of the collision world. |
 | `human_idle.cpp:369` | No seat swap from an uninitialised slot; the original could move a living occupant to a random seat. |
