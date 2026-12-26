@@ -167,7 +167,7 @@ bool HasItem(C_Human *member, int typeId)
 
 bool HasCamera(C_Human *member)
 {
-    for (int typeId = 0; typeId < MAX_ITEM_TYPES; ++typeId) {
+    for (const int typeId : g_itemsModule.GetItemTypes()) {
         if (IsCameraType(typeId) && HasItem(member, typeId))
             return true;
     }

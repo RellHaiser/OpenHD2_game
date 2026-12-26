@@ -9,6 +9,8 @@
 #include <cstdint>
 #include <string>
 
+#include "game/compat_112.h"                            // MAX_ITEM_TYPES
+
 class I3D_frame;
 class IImage;
 
@@ -547,10 +549,10 @@ private:
     int m_unknown64 = 0;                                // +0x64 uniforms only: -1..3
 };
 
-constexpr int MAX_ITEM_TYPES = 500;
+static_assert(MAX_ITEM_TYPES - 1 <= INT16_MAX, "S_SoldierItem and the network messages have a signed 16-bit type");
 
-// Definition of item type `typeId` (g_itemsModule.m_items), null outside
-// 0..MAX_ITEM_TYPES-1 or for an empty slot.
+// Definition of item type `typeId` (g_itemsModule.m_items), null for a type that does not exist
+// (0..MAX_ITEM_TYPES-1 can; -1: no item).
 C_ItemDef *GetItemDef(int typeId);                      // inline in the original (0x007df190)
 
 // The C_ItemDef kind tests by item type (false for a type with no definition).

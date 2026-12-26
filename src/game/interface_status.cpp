@@ -13,6 +13,7 @@
 #include "game/game_internal.h"
 #include "game/human.h"
 #include "game/item_defs.h"
+#include "game/items_module.h"
 #include "game/items.h"
 #include "game/pending.h"
 #include "game/profile.h"
@@ -164,7 +165,7 @@ bool C_Reticle::Init(I3D_scene *scene)
 
 void C_Reticle::HideOwn()
 {
-    for (int typeId = 0; typeId < MAX_ITEM_TYPES; ++typeId) {
+    for (const int typeId : g_itemsModule.GetItemTypes()) {
         const C_ItemDef *def = GetItemDef(typeId);
         if (!def || def->GetRules().reticle.empty())
             continue;

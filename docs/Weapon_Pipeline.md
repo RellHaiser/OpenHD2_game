@@ -530,7 +530,8 @@ record and its ammunition's, and change the model names, picture, text, weight, 
 - **The number.** An item is its slot's number, in missions, saved games and on the network: never renumber one, and everyone in a game needs
   the same table. **Ammunition for a mounted gun should be below 256**, as should anything kept in a vehicle's or a static gun's store: the
   original game and the 1.12-compatible build have 8 bits for it in network games, so there the other players could not reload the gun.
-  OpenHD2 itself takes any number since 1.14. A carried weapon's number may be up to 499.
+  OpenHD2 itself takes any number since 1.14. Numbers go up to 499 in `items.sav`, and in OpenHD2 up to 32767: those from 500 up in `items.toml` only
+  (below). A weapon for the original game or the 1.12-compatible build needs one up to 499.
 - Some rules go by number: the names `giveitem` knows and, without a `holster_slot`, the holster. In OpenHD2 the holster and the aimed weapon's tilt are
   values of the item in `items.toml` (below).
 
@@ -549,7 +550,7 @@ form. `FpvAnims.sav` is needed all the same. For the original game the item has 
 
 ### `Tables\FpvAnims.sav`
 
-One entry an item with 13 events, all of which must be there, empty or not: idle, idle empty, fire, fire last, aimed fire, aimed fire last,
+One entry an item with animations, in a chunk with the number 100 + the item's. It has 13 events, all of which must be there for the original, empty or not: idle, idle empty, fire, fire last, aimed fire, aimed fire last,
 reload, jammed, draw, put away, put away empty, aim in, aim out. Each holds up to four files with their share in percent. Copy the
 donor's entry under the new number. The names end in `.I3D` in the table and are `.5DS` files.
 

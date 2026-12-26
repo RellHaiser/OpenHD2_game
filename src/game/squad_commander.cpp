@@ -92,7 +92,7 @@ bool IsAxisUniform(const C_Item *uniform)
 bool HasSilencedWeapon(const C_Human *member)
 {
     // (The first item of each silenced type.)
-    for (int typeId = 0; typeId < MAX_ITEM_TYPES; ++typeId) {
+    for (const int typeId : g_itemsModule.GetItemTypes()) {
         if (!IsSilencedType(typeId))
             continue;
         C_Item *weapon = member->FindItem(typeId);

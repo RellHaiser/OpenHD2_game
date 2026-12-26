@@ -80,6 +80,11 @@ public:
     // Loads Tables\items.sav on first use.
     void EnsureItemsLoaded();                           // 0x007dc940 (DS 0x008176c0)
     C_ItemDef *GetItemDef(int typeId) const;            // 0x007df190
+    // (Port) The types that have a definition, in order: what to go through for all items. (The original tries each
+    // number up to 499.)
+    const std::vector<int> &GetItemTypes() const { return m_itemTypes; }
+    // (Port) One past the highest type, for what is kept by type: 500 (items.sav's slots), more with items.toml's.
+    int GetItemTypeEnd() const { return static_cast<int>(m_items.size()); }
 
     // --- instances ----------------------------------------------------------------
     // New item of type `typeId` with uid `uid` (< 0: a new uid) put into container
@@ -175,7 +180,9 @@ private:
 
     bool m_infiniteAmmo = false;                        // +0x0C console cheat (single player)
     bool m_itemsLoaded = false;                         // +0x0D
-    C_ItemDef *m_items[MAX_ITEM_TYPES] = {};            // +0x10
+    std::vector<C_ItemDef *> m_items;                   // +0x10 by type (the original: an array of 500), null for one that
+                                                        //       does not exist
+    std::vector<int> m_itemTypes;                       // (Port) GetItemTypes
     int m_lastUid = -1;                                 // +0x7E0
     bool m_missionActive = false;                       // +0x7E4 StartMission..StopMission
     bool m_unknown7E5 = false;                          // +0x7E5 cleared by StartMission

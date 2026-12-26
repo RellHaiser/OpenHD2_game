@@ -257,14 +257,17 @@ void C_FirstPersonView::LoadAnimTable()
         chunk.Close();
         return;
     }
-    // Quirks kept: one chunk id for every level (a Descend that fails leaves the last one read);
-    // the 13 event chunks are read whether the item's chunk has them or not; a variant whose
-    // first chunk is not 1000 leaves the reader a level too deep, and below the items the reader
-    // goes on while the size left is not 0 (then negative too: HasMore).
+    // Quirks kept: one chunk id for every level (a Descend that fails leaves the last one read); a
+    // variant whose first chunk is not 1000 leaves the reader a level too deep, and below the items
+    // the reader goes on while the size left is not 0 (then negative too: HasMore).
+    // (What a chunk is goes by its level, not its id: item 900's is 1000, as an animation's file, and
+    // the items 1900 to 1912 have the events' ids.)
     while (chunk.RemainingSize() > 0) {
         chunk.Descend(id);
         const int item = id - CHUNK_FPV_ITEM_BASE;
-        for (int e = 0; e < FPV_EVENT_COUNT; ++e) {
+        // Fix: an item without all 13 event chunks ends where its chunk does. (The original reads 13 in
+        // any case, the items after it as this one's events, and those are lost.)
+        for (int e = 0; e < FPV_EVENT_COUNT && chunk.RemainingSize() > 0; ++e) {
             chunk.Descend(id);
             if (chunk.HasMore()) {
                 const int event = id - CHUNK_FPV_EVENT_BASE;
@@ -275,7 +278,7 @@ void C_FirstPersonView::LoadAnimTable()
                         if (id == CHUNK_FPV_ANIM_FILE && chunk.HasMore()) {
                             // Fix: the original writes wherever the chunk ids point.
                             if (item >= 0 && item < MAX_ITEM_TYPES && event >= 0 && event < FPV_EVENT_COUNT) {
-                                S_FpvAnim &anim = m_anims[item][event];
+                                S_FpvAnim &anim = m_anims[item].events[event];
                                 ReadChunkString(chunk, anim.names[variant]);
                                 chunk.Read(&anim.ratios[variant], sizeof(int));
                             }
@@ -953,9 +956,10 @@ void C_FirstPersonView::PlayAnim(int event)
         }
     }
     // Fix: an event or item type outside the table read outside it.
-    if (event < 0 || event >= FPV_EVENT_COUNT || m_itemType < 0 || m_itemType >= MAX_ITEM_TYPES)
+    const auto item = m_anims.find(m_itemType);
+    if (event < 0 || event >= FPV_EVENT_COUNT || item == m_anims.end())
         return;
-    S_FpvAnim &anims = m_anims[m_itemType][event];
+    S_FpvAnim &anims = item->second.events[event];
     // A variant with a ratio and a file is needed.
     int variant = 0;
     while (anims.ratios[variant] < 1 || anims.names[variant].IsEmpty()) {

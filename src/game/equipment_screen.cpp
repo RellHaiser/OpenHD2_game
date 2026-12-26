@@ -8,6 +8,7 @@
 #include <climits>
 #include <cstring>
 #include <iterator>
+#include <map>
 #include <vector>
 
 #include "common/c_str.h"
@@ -1147,7 +1148,7 @@ bool C_EquipmentMenu::FindSubstitute(int &type, int ammo, bool axisOnly)
                static_cast<const C_ScopeComp *>(scope)->GetAimMode() < RETICLE_MODES;
     };
     int best = -1, bestScore = INT_MIN;
-    for (int candidate = 0; candidate < MAX_ITEM_TYPES; ++candidate) {
+    for (const int candidate : g_itemsModule.GetItemTypes()) {
         if (stock->Get(candidate) <= 0)
             continue;
         C_ItemDef *other = GetItemDef(candidate);
@@ -1207,10 +1208,9 @@ bool C_EquipmentMenu::FindSubstitute(int &type, int ammo, bool axisOnly)
 S_LoadoutPreset *C_EquipmentMenu::MatchPreset(const S_LoadoutPreset &preset, bool axisOnly)
 {
     auto *match = new S_LoadoutPreset();
-    // Each type's replacement in the belt and the backpack (a swapped weapon's ammunition).
-    int remap[MAX_ITEM_TYPES];
-    for (int i = 0; i < MAX_ITEM_TYPES; ++i)
-        remap[i] = i;
+    // Each type's replacement in the belt and the backpack (a swapped weapon's ammunition). (The original: an array of
+    // every type's.)
+    std::map<int, int> remap;
     // A place: its substitute, else its own type (none: none).
     const auto place = [&](int from, int &to) {
         int type = from;
@@ -1267,7 +1267,8 @@ S_LoadoutPreset *C_EquipmentMenu::MatchPreset(const S_LoadoutPreset &preset, boo
     };
     const auto items = [&](const S_PresetItem *from, int count, S_PresetItem *to, int &n, int max) {
         for (int i = 0; i < count; ++i) {
-            int type = remap[from[i].typeId];
+            const auto swapped = remap.find(from[i].typeId);
+            int type = swapped != remap.end() ? swapped->second : from[i].typeId;
             if (type == from[i].typeId && !FindSubstitute(type, 0, axisOnly)) {
                 if (type >= 0)
                     add(to, n, max, from[i].typeId, from[i].count);
@@ -1544,7 +1545,7 @@ void C_EquipmentMenu::Replenish(int soldierIndex, int round, int extra)
     const auto usable = [axis](const C_ItemDef *def) { return !axis || def->GetTeam() == ITEM_TEAM_AXIS; };
     // The first of a behaviour in the stock he has none of, put at `slot`.
     const auto first = [&](int behaviour, uint32_t slot) {
-        for (int type = 0; type < MAX_ITEM_TYPES; ++type) {
+        for (const int type : g_itemsModule.GetItemTypes()) {
             C_ItemDef *def = GetItemDef(type);
             if (stock->Get(type) > 0 && def && def->GetBehaviour() == behaviour && usable(def) &&
                 CountOwn(type, soldierIndex) == 0 && PutStoreItem(slot, type, 1, false))
@@ -1587,7 +1588,7 @@ void C_EquipmentMenu::Replenish(int soldierIndex, int round, int extra)
     const float firstAid = g_gameProfile.m_humanStore->Get(soldier->profileIndex)->stats[STAT_FIRST_AID];
     upTo(KIT_TYPES, BEHAVIOUR_KITS, static_cast<int>(firstAid * 0.02f * static_cast<float>(round + 1)));
     upTo(GRENADE_TYPES, BEHAVIOUR_GRENADE, maxGrenades);
-    for (int type = 0; type < MAX_ITEM_TYPES; ++type) {
+    for (const int type : g_itemsModule.GetItemTypes()) {
         if (IsCompassType(type) && stock->Get(type) > 0 && CountOwn(type, soldierIndex) < 1)
             DropStoreItem(type, 1, false);
     }
