@@ -313,8 +313,9 @@ record and its ammunition's, and change the model names, picture, text, weight, 
 - **Ammunition** is an item of its own. Use an existing one if the calibre is there.
 - **A mounted gun's item** (behaviour 8) has no models; its model is the gun or vehicle. The barrel's `itemid` points to it.
 - **The number.** An item is its slot's number, in missions, saved games and on the network: never renumber one, and everyone in a game needs
-  the same table. **Ammunition for a mounted gun must be below 256**, as must anything kept in a vehicle's or a static gun's store: those
-  messages have 8 bits for it. A carried weapon's number may be up to 499.
+  the same table. **Ammunition for a mounted gun should be below 256**, as should anything kept in a vehicle's or a static gun's store: the
+  original game and the 1.12-compatible build have 8 bits for it in network games, so there the other players could not reload the gun.
+  OpenHD2 itself takes any number since 1.14. A carried weapon's number may be up to 499.
 - Some rules go by number: the first-person sights' tilt (`FRONT_SIGHTS`), the holster and `giveitem`. A new item gets the default.
 
 ### `Tables\FpvAnims.sav`
