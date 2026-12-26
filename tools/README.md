@@ -58,5 +58,8 @@ They need a compiler and no game files: see [harness/README.md](harness/README.m
 - `rename.py` renames an identifier everywhere in `src/`.
 - `dump4ds.py`, `hd2_4ds.py`, `hd2_5ds.py`, `render4ds.py` and the `build_*.py` scripts here work on models and
   animations; `gun_clearance.py` and `roof_contact.py` measure them.
+- `weapon_check.py` checks a weapon's model for the frames, names and limits the game needs ([Making weapons](../docs/Weapon_Pipeline.md)).
+- `sculta.py`, `shapes.py`, `bake.py`, `paint.py`, `surf.py`, `hands.py` and `weapon_kit.py` make a weapon from a script: shape, texture, models on a
+  donor's rig and check pictures ([Making weapons](../docs/Weapon_Pipeline.md#with-the-scripts)). They need numpy and Pillow.
 - `holster_patcher.py` edits the holster table in an executable.
 - `server_launcher/` is the dedicated server's launcher ([README](server_launcher/README.md)).

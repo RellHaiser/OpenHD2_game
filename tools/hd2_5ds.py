@@ -1,4 +1,4 @@
-"""Reads / rewrites the object-name table of Hidden & Dangerous 2 .5ds animations (version 0x7A).
+"""Reads, changes and writes Hidden & Dangerous 2 .5ds animations (version 0x7A).
 
 Layout: "5DS\\0", u16 version, 8-byte stamp, u32 data size (file size - 18); the data block starts
 at 18: u16 object count, u16 frame count, then per object (u32 name offset, u32 key data offset),
@@ -17,6 +17,7 @@ next begins).
 
     python tools/hd2_5ds.py FILE.5ds                     # list objects and their tracks
 """
+import math
 import struct
 import sys
 
@@ -111,6 +112,88 @@ def rename(anim, mapping):
     out = bytes(head) + names
     out = out[:14] + struct.pack('<I', len(out) - DATA) + out[18:]
     return out
+
+
+def key(anim, name, track, frame):
+    """The value of object `name`'s `track` ('rot', 'pos' or 'scale') at `frame`, between the keys as the engine has it."""
+    obj = next(o for o in anim['objects'] if o['name'] == name)
+    frames, at = tracks(anim, obj)[track]
+    size = 4 if track == 'rot' else 3
+    n = 1
+    while n < len(frames) and frames[n] > frames[n - 1]:
+        n += 1                                  # (keys after the last ascending frame are never reached)
+    values = [struct.unpack_from('<%df' % size, anim['raw'], at + 4 * size * k) for k in range(n)]
+    i = max([k for k in range(n) if frames[k] <= frame], default=0)
+    if i + 1 >= n or frame <= frames[i]:
+        return values[i]
+    u = (frame - frames[i]) / (frames[i + 1] - frames[i])
+    a, b = values[i], values[i + 1]
+    if track != 'rot':
+        return tuple((1 - u) * x + u * y for x, y in zip(a, b))
+    cos = sum(x * y for x, y in zip(a, b))
+    if cos < 0:
+        b, cos = [-x for x in b], -cos
+    if cos < 0.9999:
+        t = math.acos(cos)
+        q = [(math.sin((1 - u) * t) * x + math.sin(u * t) * y) / math.sin(t) for x, y in zip(a, b)]
+    else:
+        q = [(1 - u) * x + u * y for x, y in zip(a, b)]
+    size = math.sqrt(sum(x * x for x in q))
+    return tuple(x / size for x in q)
+
+
+def quat_matrix(q):
+    """The rows (x, y, z axis) of a key's or a model frame's rotation; vectors are rows (v * M)."""
+    x, y, z, w = -q[0], -q[1], -q[2], q[3]
+    return [[1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w)],
+            [2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w)],
+            [2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y)]]
+
+
+def matrix_quat(m):
+    """The quaternion whose quat_matrix is `m` (a rotation)."""
+    d = (m[0][0], m[1][1], m[2][2])
+    q = [0.0] * 4
+    if sum(d) > 0:
+        s = 2 * math.sqrt(1 + sum(d))
+        q[3] = s / 4
+        for i in range(3):
+            j, k = (i + 1) % 3, (i + 2) % 3
+            q[i] = (m[j][k] - m[k][j]) / s
+    else:
+        i = d.index(max(d))
+        j, k = (i + 1) % 3, (i + 2) % 3
+        s = 2 * math.sqrt(max(0.0, 1 + d[i] - d[j] - d[k]))
+        q[i] = s / 4
+        q[j] = (m[i][j] + m[j][i]) / s
+        q[k] = (m[i][k] + m[k][i]) / s
+        q[3] = (m[j][k] - m[k][j]) / s
+    return (-q[0], -q[1], -q[2], q[3])
+
+
+def build(frames, objects, stamp=bytes(8)):
+    """The bytes of a new animation `frames` long (25 a second). `objects`: [(name, {'rot'|'pos'|'scale': [(frame, value), ...]})]."""
+    head = 4 + 8 * len(objects)
+    body, offsets = bytearray(), []
+    for _, keys in objects:
+        body += bytes(-(head + len(body)) % 16)
+        offsets.append(head + len(body))
+        body += struct.pack('<I', sum(bit for bit, name, _, _ in TRACKS if name in keys))
+        for _, name, size, align in TRACKS:
+            if name not in keys:
+                continue
+            times = [f for f, _ in keys[name]]
+            assert times and all(a < b for a, b in zip(times, times[1:])), 'frames must ascend'
+            body += struct.pack('<%dH' % (len(times) + 1), len(times), *times)
+            body += bytes(-(head + len(body)) % align)
+            for _, value in keys[name]:
+                body += struct.pack('<%df' % (size // 4), *value)
+    names, table = b'', b''
+    for (name, _), offset in zip(objects, offsets):
+        table += struct.pack('<II', head + len(body) + len(names), offset)
+        names += name.encode('latin1') + b'\0'
+    data = struct.pack('<HH', len(objects), frames) + table + bytes(body) + names
+    return b'5DS\0' + struct.pack('<H', 0x7A) + stamp + struct.pack('<I', len(data)) + data
 
 
 if __name__ == '__main__':
