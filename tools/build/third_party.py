@@ -1,6 +1,6 @@
 """The licences of the third-party code in OpenHD2's packages, and the sources the LGPL asks for.
 
-Usage: python tools/build/third_party.py licenses SDL3|OpenAL-Soft TARBALL DIR
+Usage: python tools/build/third_party.py licenses SDL3|OpenAL-Soft|FFmpeg TARBALL DIR
        python tools/build/third_party.py sources OUT.tar.gz
 
     licenses    DIR gets the licence texts of that library's source release: its own, and those of the code it has built in.
@@ -31,14 +31,15 @@ LICENSES = [
     (r"ls3df", ["FidelityFX-CAS.txt"], []),
     (r"SDL3", ["SDL3-LICENSE.txt", "SDL3-BUNDLED.txt"], []),
     (r"soft_oal|openal", ["OpenAL-Soft-COPYING.txt", "OpenAL-Soft-BUNDLED.txt"], ["MinGW-w64-runtime.txt"]),
-    (r"avutil|avcodec|avformat|avfilter|avdevice|swscale|swresample", ["FFmpeg-COPYING.LGPLv2.1.txt", "FFMPEG-BUILD.txt"],
-     ["MinGW-w64-runtime.txt"]),
+    (r"avutil|avcodec|avformat|avfilter|avdevice|swscale|swresample", ["FFmpeg-COPYING.LGPLv2.1.txt", "FFmpeg-BUNDLED.txt",
+                                                                             "FFMPEG-BUILD.txt"], ["MinGW-w64-runtime.txt"]),
     (r"vorbisfile", ["OGG-COPYING.txt", "VORBIS-COPYING.txt"], ["MinGW-w64-runtime.txt"]),
 ]
 
 # What a source release has: its own licence, then the notices of the code built into it, in one file. A notice is a whole
-# file, or the first comment with a copyright in it (COMMENT), or an XML protocol's <copyright> (XML).
-WHOLE, COMMENT, XML = "whole", "comment", "xml"
+# file, an XML protocol's <copyright> (XML), or the first comment with a copyright in it (COMMENT); another text here: the
+# first comment with that in it.
+WHOLE, COMMENT, XML = "whole", "copyright", "xml"
 RELEASES = {
     "SDL3": ("SDL3-LICENSE.txt", "LICENSE.txt", "SDL3-BUNDLED.txt", [
         ("yuv2rgb", r"src/video/yuv2rgb/LICENSE", WHOLE),
@@ -52,7 +53,18 @@ RELEASES = {
         ("Ambisonics code", r"BSD-3Clause", WHOLE),
         ("PFFFT", r"LICENSE-pffft", WHOLE),
         ("{fmt}", r"fmt-[^/]+/LICENSE", WHOLE),
-        ("ghc::filesystem", r"common/ghc_filesystem\.h", COMMENT)]),
+        ("ghc::filesystem", r"common/ghc_filesystem\.h", COMMENT),
+        ("Bauer stereophonic-to-binaural DSP (bs2b)", r"core/bs2b\.cpp", COMMENT)]),
+    # (The files the packages' configure options compile that are not, or not only, under the LGPL.)
+    "FFmpeg": ("FFmpeg-COPYING.LGPLv2.1.txt", "COPYING.LGPLv2.1", "FFmpeg-BUNDLED.txt", [
+        ("The Independent JPEG Group's DCTs, changed by FFmpeg", r"libavcodec/(jfdctfst|jrevdct)\.c", COMMENT),
+        ("The floating point AAN DCT", r"libavcodec/faandct\.c", COMMENT),
+        ("libjpeg-turbo's DCT (arm64)", r"libavcodec/aarch64/fdctdsp_neon\.S", COMMENT),
+        ("x264's assembler macros (x64, not on Windows)", r"libavutil/x86/x86inc\.asm", COMMENT),
+        ("musl's sscanf", r"libavutil/avsscanf\.c", COMMENT),
+        ("UUIDs, from e2fsprogs", r"libavutil/uuid\.c", "Theodore Ts'o"),
+        ("MIPS' fixed point functions", r"libavutil/fixed_dsp\.c", COMMENT),
+        ("zlib's Adler-32", r"libavutil/adler32\.c", COMMENT)]),
 }
 SOURCES_README = """\
 The sources of the LGPL libraries in OpenHD2's packages:
@@ -111,9 +123,9 @@ def notice(text, how):
         found = re.search(r"<copyright>(.*?)</copyright>", text, re.S)
         lines = found.group(1).strip("\n").split("\n") if found else []
     else:
-        comments = re.findall(r"/\*.*?\*/|(?:^[ \t]*//[^\n]*\n)+", text, re.S | re.M)
-        found = next((c for c in comments if re.search("copyright", c, re.I)), "")
-        lines = [re.sub(r"^\s*(/\*+|//|\*/|\*)?", "", line) for line in found.replace("*/", "").split("\n")]
+        comments = re.findall(r"/\*.*?\*/|(?:^[ \t]*//[^\n]*\n)+|(?:^[ \t]*;[^\n]*\n)+", text, re.S | re.M)
+        found = next((c for c in comments if re.search(re.escape(how), c, re.I)), "")
+        lines = [re.sub(r"^\s*(/\*+|//|\*/|\*|;\*+)?", "", line) for line in found.replace("*/", "").split("\n")]
     return "\n".join(line.strip() for line in lines).strip("\n")
 
 

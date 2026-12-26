@@ -30,11 +30,12 @@ cp -P "$work"/sdl-install/lib*/libSDL3.so* "$out"
 CONFIGURE="--enable-shared --disable-static --disable-programs --disable-doc --disable-everything --disable-autodetect
  --enable-decoder=bink,binkaudio_dct,binkaudio_rdft --enable-demuxer=bink --enable-protocol=file
  --enable-swscale --enable-swresample"
-curl -fsSL "https://github.com/FFmpeg/FFmpeg/archive/refs/tags/$FFMPEG_TAG.tar.gz" | tar -xz -C "$work"
+curl -fsSL "https://github.com/FFmpeg/FFmpeg/archive/refs/tags/$FFMPEG_TAG.tar.gz" -o "$work/ffmpeg.tar.gz"
+tar -xzf "$work/ffmpeg.tar.gz" -C "$work"
+python3 "$here/third_party.py" licenses FFmpeg "$work/ffmpeg.tar.gz" "$out/licenses"
 # shellcheck disable=SC2086
 (cd "$work"/FFmpeg-* && ./configure --prefix="$work/ff-install" $CONFIGURE > "$work/ff.log" && make -j "$jobs" > /dev/null && make install > /dev/null)
 cp -P "$work"/ff-install/lib/lib*.so* "$out"
-cp "$work"/FFmpeg-*/COPYING.LGPLv2.1 "$out/licenses/FFmpeg-COPYING.LGPLv2.1.txt"
 cat > "$out/licenses/FFMPEG-BUILD.txt" <<EOF
 FFmpeg $FFMPEG_TAG (LGPL 2.1 or later), built by tools/build/linux_bundle.sh.
 
