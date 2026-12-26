@@ -109,6 +109,7 @@ struct S_ItemRules {
     int stance = ITEM_STANCE_ANY;
     float reach = 1.2f;                                 // melee: m
     float backstabReach = 0.5f;
+    bool takedown = true;                               // melee: a knife, which the takedown is done with
     bool compass = false;
     bool camera = false;
     bool equipInHands = true;                           // the equipment screen puts it into the hands
@@ -120,6 +121,8 @@ struct S_ItemRules {
     float mineSinkDepth = 0.0f;                         // m into the ground
     bool flare = false;                                 // a firearm whose bullets are signal flares
     std::string reticle;                                // a scope's, by its frame's name; empty: the aim mode's
+    float frontSight = 0.0f;                            // m from the eye to the front sight's tip, aimed; 0: not tilted
+    float sightTilt = 3.0f;                             // degrees (improved::SightsTilt)
     bool bareHeaded = false;                            // a uniform worn without headgear
     int support = ITEM_SUPPORT_NONE;                    // what a radio calls
     float helmetPassChance = 0.3f;                      // of a bullet through the helmet

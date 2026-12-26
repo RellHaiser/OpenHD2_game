@@ -17,6 +17,7 @@
 # automatic               goes on firing while the fire key is held
 # stance                  how it is fired: "any"; "still", not moving and not lying; "prone", lying and not moving
 # reach, backstab_reach   of the knife, and of its stab in the back, in metres
+# takedown                a knife: the takedown from behind is done with it (when not given: true)
 
 [behaviours.melee]
 holster_slot = 1
@@ -78,6 +79,9 @@ trigger_radius = 0.15           # metres: how near a wheel has to come
 step_radius = 0.5               # metres: how near a soldier has to step
 sink_depth = 0.0                # metres into the ground when it is laid
 
+[components.scope]
+sight_tilt = 3.0                # degrees: how far aimed iron sights tilt (see the end of this file)
+
 [components.headgear]           # (of helmets: what a bullet does that hits one)
 helmet_pass_chance = 0.3        # that it goes through
 helmet_pass_damage = 5.0        # the damage then, times the bullet's
@@ -100,6 +104,9 @@ holster_slot = 7
 
 [items.63]                      # the Japanese type 97 grenade
 holster_slot = 8
+
+[items.65]                      # the empty hands
+takedown = false
 
 [items.66]                      # the Clam
 holster_slot = 10
@@ -143,3 +150,81 @@ equip_in_hands = false
 
 [items.261.firearm]
 flare = true
+
+
+# --- the front sights -----------------------------------------------------------------------------
+# With the option "Aimed weapon tilt" (SightsTilt) a weapon tilts through its iron sights, the muzzle up, about the tip of
+# its front sight, which stays where the shot goes. Only the picture changes.
+#
+# front_sight  metres from the eye to that tip, aimed; 0 or not given: the weapon does not tilt.
+#              With the right value the tip keeps still. If it rises, the value is too small; if it drops, too large.
+# sight_tilt   how far, 0 to 9 degrees
+#
+# Not here: the launchers, whose sights have ranges or stand beside the tube.
+
+[items.4.scope]                 # Karabiner 98K
+front_sight = 0.797
+
+[items.6.scope]                 # Enfield Mk. 4
+front_sight = 0.699
+
+[items.7.scope]                 # De Lisle
+front_sight = 0.642
+
+[items.8.scope]                 # Mosin-Nagant
+front_sight = 0.714
+
+[items.10.scope]                # M1 Garand
+front_sight = 0.782
+
+[items.11.scope]                # M1 Carbine
+front_sight = 0.627
+
+[items.12.scope]                # Arisaka
+front_sight = 0.784
+
+[items.14.scope]                # Springfield
+front_sight = 0.702
+
+[items.18.scope]                # MP 40
+front_sight = 0.602
+
+[items.19.scope]                # ZB 26
+front_sight = 0.918
+
+[items.20.scope]                # M1 Thompson
+front_sight = 0.488
+
+[items.21.scope]                # Sten
+front_sight = 0.517
+
+[items.22.scope]                # Sten with the silencer, which lies past the sight and would rise above it
+front_sight = 0.517
+sight_tilt = 2.0
+
+[items.23.scope]                # side by side shotgun: the barrels' end
+front_sight = 0.704
+
+[items.24.scope]                # PPSh
+front_sight = 0.493
+
+[items.25.scope]                # PPS-1943
+front_sight = 0.544
+
+[items.26.scope]                # MP 44
+front_sight = 0.712
+
+[items.28.scope]                # BAR
+front_sight = 0.970
+
+[items.29.scope]                # Bren
+front_sight = 0.917
+
+[items.31.scope]                # Degtyarev
+front_sight = 0.710
+
+[items.262.scope]               # G43
+front_sight = 0.668
+
+[items.263.scope]               # MAS 36
+front_sight = 0.707
