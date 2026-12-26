@@ -25,12 +25,16 @@
 #include "game/resource_cache.h"
 #include "game/sound_module.h"
 #include "game/team.h"
+#include "game/update_check.h"
 #include "game/world.h"
 #include "ls3d/igraph.h"
 #ifdef HD2_DEDICATED
 #include "net/rpc_game.h"
 #endif
 #include "script/script_module.h"
+#if LS3D_PORTABLE && !defined(HD2_DEDICATED)
+#include "common/settings_store.h"
+#endif
 
 // The engine's diagnostic event schema (header only: this module keeps its own stream; nothing
 // crosses the DLL boundary). Off unless LS3DF.ini [Diagnostics] Events=1.
@@ -222,6 +226,14 @@ bool C_GameApp::StartIntro()                            // 0x006c0fc0 (DS 0x0070
     if (StartFromCommandLine())
         return false;
 #ifndef HD2_DEDICATED   // DS 0x00706bb0: no movie
+#if LS3D_PORTABLE
+    // (Port) A newer version? Asked for now, so that the answer is there when the main menu is (C_MainMenu::OfferUpdate).
+    if (improved::UpdateCheck() && settings::HoldsPortSettings()) {
+        settings::S_Value skipped;
+        settings::Store().Get("Game", "UpdateSkipped", skipped);
+        update_check::Start(skipped.data);
+    }
+#endif
     // (Port: the menu at once, as after the last movie. This is before RunGame makes the speech sets and hooks the
     // window's messages: C_MainMenu::OnStart needs neither.)
     if (improved::SkipIntro())

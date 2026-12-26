@@ -305,6 +305,11 @@ bool SkipIntro()
     return ReadOption("Game", "SkipIntro", 0) != 0;
 }
 
+bool UpdateCheck()
+{
+    return ReadOption("Game", "UpdateCheck", 1) != 0;
+}
+
 int FrameLimit()
 {
 #ifdef HD2_DEDICATED

@@ -31,7 +31,7 @@ concurrency:
 
 jobs:
   check:
-    name: Ref is a tag
+    name: Ref is a tag, with the code's version
     runs-on: ubuntu-24.04
     steps:
       - name: Check
@@ -40,6 +40,10 @@ jobs:
             echo "::error::Run this workflow on a tag (choose it as the ref), not on ${{ github.ref }}."
             exit 1
           fi
+      - uses: actions/checkout@v4
+      # (A wrong one would have the game offer an update for ever: src/game/update_check.h.)
+      - name: The tag has the version of src/game/game_version.h
+        run: python3 tools/build/check_tag.py "$GITHUB_REF_NAME"
 
   build:
     name: Build
