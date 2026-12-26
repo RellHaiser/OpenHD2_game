@@ -2540,7 +2540,11 @@ void SendExplosionMessage(const S_vector &pos, int material)
     explosion.unknown18 = false;
     explosion.source = nullptr;
     explosion.Execute();
+    SendExplosionEffect(pos, material);
+}
 
+void SendExplosionEffect(const S_vector &pos, int material)
+{
     // CreateShotMessage (0x00452ca0) and SendShotMessage (0x00452d00), inlined.
     C_BitStream *msg = g_netGame.CreateMessage(MODULE_SHOTS, NET_DELIVERY_RELIABLE);
     msg->WriteBits(SHOT_MESSAGE_EXPLOSION, SHOT_MESSAGE_BITS);
