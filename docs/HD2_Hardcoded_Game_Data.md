@@ -17,6 +17,7 @@ cipher, archive keys and pure engine plumbing. Those are not game data.
 
 **What has moved since.** The rows marked **Done** are in OpenHD2's own [data tables](Data_Tables.md), `items.toml`,
 `holsters.toml` and `materials.toml`, with the original's values. The places in the code that these rows name are those of the commit above.
+What OpenHD2's own features have added since is in [section 26](#26-what-openhd2-added).
 
 ---
 
@@ -47,6 +48,7 @@ cipher, archive keys and pure engine plumbing. Those are not game data.
 23. [Inconsistencies found along the way](#23-inconsistencies-found-along-the-way)
 24. [Suggested approach](#24-suggested-approach)
 25. [What the existing data can already compute](#25-what-the-existing-data-can-already-compute)
+26. [What OpenHD2 added](#26-what-openhd2-added)
 
 ---
 
@@ -731,3 +733,42 @@ No table holds anything like these:
 - Multiplayer rules and the master server.
 - Menu layouts and text styles; key-binding and option defaults; music cues and movies.
 - The skeleton and animation-ID manifest.
+
+---
+
+## 26. What OpenHD2 added
+
+The sections above are the original's data. OpenHD2's own features brought more. This section was made on 26 December 2026 from all changes
+to the code since the commit above: the pull requests up to number 90, and the commits made without one. The names are those of the code on
+that day.
+
+### 26.1 By item number
+
+**Done:** both are in `items.toml`.
+
+| What | Pull request | Now |
+|------|--------------|-----|
+| **Front sights** (`FRONT_SIGHTS`, `first_person_view.cpp`): 22 weapons, how far the front sight is from the eye, and how far the weapon tilts (`SightsTilt`) | [4](https://github.com/RellHaiser/OpenHD2_game/pull/4) | `front_sight` and `sight_tilt` of an item's `scope` |
+| **Empty hands** (`ITEM_EMPTY_HANDS` 65, `knife_takedown.cpp`): the one item of the knives' behaviour that no takedown is done with | [13](https://github.com/RellHaiser/OpenHD2_game/pull/13) | `takedown` |
+
+### 26.2 Still in the code
+
+Most are the tuning of one feature. They matter when the original's value they follow becomes data: then both have to read the same place.
+
+| What | Pull request | Goes with |
+|------|--------------|-----------|
+| **Reach of co-op actions**: 3.5 m, 1.8 m up or down, written three times (`LATE_REACH` and `LATE_HEIGHT` in `carry_bodies.h`, `prisoners.h`, `coop_disguise.h`). It is the action menu's 1.8 m (`REACH`, `interface_rollmenu.cpp`) and the delay's share | [14](https://github.com/RellHaiser/OpenHD2_game/pull/14), [17](https://github.com/RellHaiser/OpenHD2_game/pull/17), [18](https://github.com/RellHaiser/OpenHD2_game/pull/18) | Interactions (§7). Merge the three first |
+| **Knife takedown**: reach 1.4 m, height 0.6 m, angles (cosine 0.8), and the server's allowance (`knife_takedown.h`) | [13](https://github.com/RellHaiser/OpenHD2_game/pull/13) | Melee rules (§5) |
+| **Compass in network games** (`net_compass.cpp`): sight factor 1.4 and cosine 0.5, no radar at difficulty 4, and when a deafened soldier hears a sound (251 ms, 0.7). All repeat single player's: `PLAYER_SIGHT_FACTOR` (`player_controller.cpp`), `DIFFICULTY_NO_RADAR` (`interface_compass.cpp`), `human_senses.cpp` | [30](https://github.com/RellHaiser/OpenHD2_game/pull/30) | Difficulty (§7) and perception (§8) |
+| **Limits on what the server sends of others' movement**: planes 110 m/s and 1000 m beyond the level (`air_attack.cpp`), dogs 12 m/s and a walk at most 1.4 times as fast (`melee_tracker.cpp`) | [65](https://github.com/RellHaiser/OpenHD2_game/pull/65) | Aircraft (§14) and dogs (§8): a faster one needs a higher limit |
+| **Artillery**: 20 shells, at most 650 ms apart, the later ones within 10 m (`heavy_fire_support.h` and `.cpp`) | [85](https://github.com/RellHaiser/OpenHD2_game/pull/85) | Fire support (§14, §25.3) |
+| **Rooms' reverb and sounds behind walls**: air absorption, the bunkers' reverb, longest decay 5 s (`room_acoustics.cpp`); a door 0.5, ways round 1.5 m and 0.8 (`sound_blocking.cpp`); 800 Hz and half the level (`audio_openal.cpp` of the engine). The walls' `sound_absorption` is in `materials.toml` | [7](https://github.com/RellHaiser/OpenHD2_game/pull/7) | Sound (§19) |
+| **Custom campaigns**: the presets the soldiers' kits start from (`STORE_KITS`, `equipment_screen.cpp`), the end photo's place (`operation_end.cpp`). The campaigns themselves are data (`campaign.xml`) | [15](https://github.com/RellHaiser/OpenHD2_game/pull/15) | Campaigns (§16) |
+| **HUD shape and size**: names and corners of the HUD model's frames (`interface.cpp`) | [40](https://github.com/RellHaiser/OpenHD2_game/pull/40), [44](https://github.com/RellHaiser/OpenHD2_game/pull/44) | Frame names (§11, §17) |
+| **Servers' names**: `openhd2.org` (`gamespy_internal.h`), `updates.openhd2.org` (`update_check.cpp`) | [41](https://github.com/RellHaiser/OpenHD2_game/pull/41), [82](https://github.com/RellHaiser/OpenHD2_game/pull/82) | Network (§18) |
+| **Headgear page of the multiplayer store**: its place after the uniforms and its text 2741 (`store_list.cpp`) | none | Menus (§17) |
+
+### 26.3 Already data
+
+- **Moving textures, ripples and swaying plants** ([19](https://github.com/RellHaiser/OpenHD2_game/pull/19), [22](https://github.com/RellHaiser/OpenHD2_game/pull/22), [25](https://github.com/RellHaiser/OpenHD2_game/pull/25)) are read from the models' own properties.
+- **Options** such as frame limits, field of view and HUD size are settings of the player or the host.
