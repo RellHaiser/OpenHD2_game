@@ -1,8 +1,8 @@
 #!/bin/sh
 # Builds the shared libraries a Linux package brings along, for systems whose packages have no such versions
 # (Ubuntu 24.04 and Linux Mint 22 have no SDL3 and FFmpeg 6, not 7): SDL3 and an FFmpeg 7 that decodes Bink
-# (the game's videos), with the versions engine_headers.sh fetches the headers of. Their files go to DIR (the
-# libraries and their links), and their licences to DIR/licenses, for tools/build/package.py --bundle DIR. Needs cmake,
+# (the game's videos), with the versions engine_headers.sh fetches the headers of. Their files go to DIR, each under the
+# name LS3DF loads it by, and their licences to DIR/licenses, for tools/build/package.py --bundle DIR. Needs cmake,
 # nasm, python3, and SDL3's X11, Wayland and audio development packages.
 #
 #   sh tools/build/linux_bundle.sh DIR
@@ -24,18 +24,20 @@ cmake -S "$work"/SDL-* -B "$work/sdl-build" -DCMAKE_BUILD_TYPE=Release -DSDL_SHA
       -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DCMAKE_INSTALL_PREFIX="$work/sdl-install" > "$work/sdl.log"
 cmake --build "$work/sdl-build" -j "$jobs" > /dev/null
 cmake --install "$work/sdl-build" > /dev/null
-cp -P "$work"/sdl-install/lib*/libSDL3.so* "$out"
+cp -L "$work"/sdl-install/lib*/libSDL3.so.0 "$out"
 
 # FFmpeg (LGPL, the default): Bink video and audio, the Bink container, files; swscale and swresample.
 CONFIGURE="--enable-shared --disable-static --disable-programs --disable-doc --disable-everything --disable-autodetect
  --enable-decoder=bink,binkaudio_dct,binkaudio_rdft --enable-demuxer=bink --enable-protocol=file
- --enable-swscale --enable-swresample"
+ --enable-swscale --enable-swresample --disable-avdevice --disable-avfilter --disable-postproc"
 curl -fsSL "https://github.com/FFmpeg/FFmpeg/archive/refs/tags/$FFMPEG_TAG.tar.gz" -o "$work/ffmpeg.tar.gz"
 tar -xzf "$work/ffmpeg.tar.gz" -C "$work"
 python3 "$here/third_party.py" licenses FFmpeg "$work/ffmpeg.tar.gz" "$out/licenses"
 # shellcheck disable=SC2086
 (cd "$work"/FFmpeg-* && ./configure --prefix="$work/ff-install" $CONFIGURE > "$work/ff.log" && make -j "$jobs" > /dev/null && make install > /dev/null)
-cp -P "$work"/ff-install/lib/lib*.so* "$out"
+for name in avutil.so.59 avcodec.so.61 avformat.so.61 swscale.so.8 swresample.so.5; do
+    cp -L "$work/ff-install/lib/lib$name" "$out"
+done
 cat > "$out/licenses/FFMPEG-BUILD.txt" <<EOF
 FFmpeg $FFMPEG_TAG (LGPL 2.1 or later), built by tools/build/linux_bundle.sh.
 
