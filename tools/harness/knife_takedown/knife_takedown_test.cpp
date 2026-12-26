@@ -241,6 +241,7 @@ C_WeaponItem *Item(int typeId)
     comp->m_attackDelay = 1000.0f;
     def->m_component = comp;
     new (&def->m_rules) S_ItemRules();
+    def->m_rules.takedown = typeId != EMPTY_HANDS;  // (items.toml)
     C_WeaponItem *item = Raw<C_WeaponItem>();
     item->m_kind = ITEM_KIND_WEAPON;
     item->m_typeId = typeId;

@@ -21,9 +21,6 @@ namespace knife_takedown {
 
 namespace {
 
-// "Empty hands": the third item of the knives' behaviour.
-constexpr int ITEM_EMPTY_HANDS = 65;
-
 // Too near each other to tell a direction (m).
 constexpr float NO_DISTANCE = 0.01f;
 
@@ -104,7 +101,7 @@ bool IsBlocked(const S_vector &from, const S_vector &victim, bool late)
 bool IsKnife(const C_Item *item)
 {
     return item && item->GetKind() == ITEM_KIND_WEAPON && item->GetDef()->GetBehaviour() == ITEM_BEHAVIOUR_MELEE &&
-           item->GetTypeId() != ITEM_EMPTY_HANDS;
+           item->GetDef()->GetRules().takedown;
 }
 
 bool CanAttack(const C_Human *attacker)
