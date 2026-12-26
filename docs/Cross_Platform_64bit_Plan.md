@@ -281,6 +281,9 @@ This is the smallest step that can be run, and it can be tested with tools that 
         IPAddressFamilySettings` (value 2). The 32-bit view (`WOW6432Node`) lists the original programs; a 64-bit
         program reads the 64-bit view, where `OpenHD2DS` is not listed. Unlisted, the x64 server bound an IPv6
         link-local address only and no client reached it. The test above ran it under a listed name.
+        **Fixed (2026-12-26):** hosting takes the first device with an IPv4 address, so the name no longer matters. The
+        32-bit build had the same fault under a name not in its list (`OpenHD2`, and `OpenHD2DS` unless added by hand), and
+        has the same fix. See "The host's network adapter" in [`transport.md`](../src/net/transport.md).
     - **Rounds played, and a single-player save resumed** (2026-12-15), by script (`tools/debug/send_keys.ps1`'s
       clicks, keys, `fire` and `look`): spawn, walk, turn, fire, reload, and a one-minute round's end into the
       next round's setup. Every pairing: the x64 client on the x64 server, the x64 client on the original

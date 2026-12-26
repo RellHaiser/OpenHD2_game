@@ -173,6 +173,8 @@ are the same for every profile.
 - **Videos** play through FFmpeg, without Bink's DLL.
 - **Cutscenes** show on screens wider than 16:9. In the original only the subtitles do.
 - **Bug fixes:** crashes, hangs and network faults of the original ([list](HD2_1.12_Improved_Fixes.md#fixes-that-are-always-on)).
+- **Hosting on a PC with IPv6:** a server, or a game hosted from the menus, is open on an IPv4 address, which the other players need to
+  join it. On such a PC it could be open on an IPv6 address alone, and nobody could join.
 - **Submersibles, dogs, trains and attacking planes in multiplayer:** they work for every player, also one who joins later. In the
   original they stand still or miss their collision and menus on the other players' machines, and a dog on a map crashes their game.
 - **Ammo of mounted guns in multiplayer:** a stationary weapon or a vehicle's gun can use ammo with any item ID, 0 to 499. In the

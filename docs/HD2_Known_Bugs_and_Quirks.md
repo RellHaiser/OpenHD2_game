@@ -216,6 +216,7 @@ These go beyond avoiding a crash. They matter when comparing the port with the o
 | `common/os_files.cpp:114` | If a directory cannot be entered, nothing is deleted; the original deleted in the current directory instead. |
 | `submarine.cpp`, `melee_tracker*.cpp`, `train.cpp`, `air_attack.cpp` | Submersibles, dogs, trains and attacking planes work on the clients of a network game; the original sends nothing about them ([more](HD2_1.12_Improved_Fixes.md#actors-the-original-left-out-of-network-games)). |
 | `net_session.cpp:266`, `mp_settings.cpp:310` | When hosting: works without DPNSVR on IPv4, and the server description writes the keyword's name instead of garbage. |
+| `transport_dplay8_setup.cpp` (`OpenHost`) | Hosting takes the first device with an IPv4 address; the original took the first of all, which can be an IPv6 one. |
 
 ## Port issues and open problems
 
