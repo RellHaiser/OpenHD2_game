@@ -3,9 +3,14 @@
 it when a release is published.
 
 Usage: python tools/build/downloads.py [--repo OWNER/NAME] [--releases FILE] [--readme FILE]
+       python tools/build/downloads.py --updates FILE [--repo OWNER/NAME] [--releases FILE]
 
 --releases takes the releases from a JSON file (the API's list) instead of asking GitHub with gh. Drafts do not count, and
 a pre-release only while there is no other. What is between the README's downloads markers is replaced.
+
+--updates writes the update file instead, updates.json, which the game asks for a newer version when it starts
+(src/game/update_check.h; updates.yml publishes it): the highest version of each build that is neither a draft nor a
+pre-release, with the systems it has packages for. A tag without a version (v2026-12-17-1.12) is left out.
 """
 import argparse
 import datetime
@@ -24,6 +29,9 @@ SYSTEMS = (("Windows", "0078D6", "", "", "windows-x64.7z", None),
            ("Linux", "FCC624", "&logo=linux&logoColor=black", "", "linux-x64.tar.gz", "linux-arm64.tar.gz"),
            ("macOS", "333333", "&logo=apple&logoColor=white", "11 or later", "macos-x64.tar.gz", "macos-arm64.tar.gz"),
            ("FreeBSD", "AB2B28", "&logo=freebsd&logoColor=white", "server", "server-freebsd-x64.tar.gz", None))
+# The update file's names of the two builds, and of the packages (the ends of their files' names; the game's own is one).
+UPDATE_LINES = (("full", False), ("1.12-compatible", True))
+PACKAGES = ("windows-x86", "windows-x64", "linux-x64", "linux-arm64", "macos-x64", "macos-arm64")
 MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November",
           "December")
 
@@ -38,6 +46,26 @@ def newest(releases, compat):
     found = [r for r in releases if not r["draft"] and is_compat(r["tag_name"]) == compat]
     found = [r for r in found if not r["prerelease"]] or found
     return max(found, key=lambda r: r["published_at"], default=None)
+
+
+def version_of(tag):
+    """A release's version by its tag, three numbers (v1.13: 1, 13, 0); None for a tag that is no version."""
+    match = re.fullmatch(r"v(\d{1,4})\.(\d{1,4})(?:\.(\d{1,4}))?", tag)
+    return tuple(int(n or 0) for n in match.groups()) if match else None
+
+
+def updates(releases):
+    """The update file's contents."""
+    lines = {}
+    for name, compat in UPDATE_LINES:
+        found = [r for r in releases if not r["draft"] and not r["prerelease"] and is_compat(r["tag_name"]) == compat and
+                 version_of(r["tag_name"])]
+        if found:
+            release = max(found, key=lambda r: version_of(r["tag_name"]))
+            files = [a["name"] for a in release["assets"]]
+            lines[name] = {"version": release["tag_name"][1:], "tag": release["tag_name"],
+                           "packages": [p for p in PACKAGES if any(re.search(r"-%s\.(7z|zip|tar\.gz)$" % p, f) for f in files)]}
+    return {"format": 1, "releases": lines}
 
 
 def cell(release, end):
@@ -86,6 +114,7 @@ def main():
     ap.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY") or "RellHaiser/OpenHD2_game")
     ap.add_argument("--releases", metavar="FILE")
     ap.add_argument("--readme", metavar="FILE", default=os.path.join(ROOT, "README.md"))
+    ap.add_argument("--updates", metavar="FILE")
     args = ap.parse_args()
     if args.releases:
         with open(args.releases, encoding="utf-8") as fh:
@@ -93,6 +122,12 @@ def main():
     else:
         releases = json.loads(subprocess.run(["gh", "api", "repos/%s/releases?per_page=100" % args.repo], check=True,
                                              capture_output=True).stdout)
+    if args.updates:
+        text = json.dumps(updates(releases), indent=2) + "\n"
+        with open(args.updates, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(text)
+        print(text, end="")
+        return
     with open(args.readme, encoding="utf-8", newline="") as fh:
         text = fh.read()
     end = "\r\n" if "\r\n" in text else "\n"

@@ -50,6 +50,7 @@
 #include <string>
 #include <vector>
 #include "game/setup_settings.h"
+#include "game/update_check.h"
 #if LS3D_POSIX && !defined(_WIN32)
 #include <dlfcn.h>
 #endif
@@ -1016,6 +1017,9 @@ int RunGame()
     RunExitSequence();
     ShutdownGame();
     CloseHandle(g_frameTimerEvent);
+#if LS3D_PORTABLE && !defined(HD2_DEDICATED)
+    update_check::Stop();
+#endif
     return g_restartRequested ? 2 : 1;
 }
 

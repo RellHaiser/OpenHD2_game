@@ -63,6 +63,7 @@ This runs the tests that need no game files. Each preset has it, except `windows
 | `test_rpc` | The dedicated server's management protocol, over the loopback |
 | `test_settings_store` | The settings store and the registry calls over it (not in 32-bit Windows builds, which use the registry) |
 | `test_frame_clock`, `test_frame_steps` | The main loop's clock and frame limit, and what the original does once a frame, at frame rates above 100 |
+| `test_update_check`, `test_downloads` | What the update check makes of the update file (not in 32-bit Windows builds), and the file and tag check themselves |
 | `test_hud_shape` | Where the unstretched HUD's edges are for each shape of screen, and the limits of its size |
 | `test_crash_report` | The crash report's signal handler (not on Windows) |
 | `ls3df_boundaries`, `ls3drf_boundaries` | Each engine's Windows, Direct3D and other system calls stay in their backends (`tools/check.py` of each) |
@@ -184,7 +185,8 @@ python tools/build/third_party.py sources OpenHD2-third-party-sources.tar.gz
 | `package.py` | Makes the packages. |
 | `linux_bundle.sh`, `macos_bundle.sh`, `windows_bundle.py`, `ffmpeg_windows.sh`, `vorbis_win64.sh` | Gather or build the libraries a package brings along. |
 | `third_party.py` | The licences a package needs, and the archive of the LGPL libraries' sources. |
-| `downloads.py` | Fills the download table of the main README from the published releases. |
+| `downloads.py` | Fills the download table of the main README from the published releases, and makes the update file, `updates.json`. |
+| `check_tag.py` | Checks that a release's tag has the version of its code. |
 | `engine_headers.sh` | Downloads the headers of SDL3, OpenAL Soft and FFmpeg. |
 | `compare_builds.py` | Compares two builds of a binary. |
 | `penter.cpp` | Records the functions that run, for `HD2_COVERAGE`. |
@@ -212,4 +214,8 @@ Only the two Windows x86 jobs and the sources must pass for a release: another o
 - `downloads.yml` fills the README's download table ([`downloads.py`](downloads.py)) when a release is published, and commits
   that to `main`. The 1.12-compatible build has columns of its own: its releases have a tag on that branch that
   starts with `v1.12.` (`v1.12.1`) or ends in `-1.12`. The numbers are in [`game_version.h`](../../src/game/game_version.h).
+- `updates.yml` then publishes `updates.json` on GitHub Pages, for the game's [update check](../../src/game/update_check.h). It
+  always runs on `main`, for both builds. The repository's Settings, Pages, Source has to be *GitHub Actions*.
+- A release's tag has to be its code's version, `v1.13.1` or `v1.13` for 1.13.0: `release.yml` stops at another one
+  ([`check_tag.py`](check_tag.py)). A tag that is no version (`v2026-12-17-1.12`) makes a release that the update check never offers.
 - `tests.yml` runs the harness suites ([tools/harness](../harness/README.md)).

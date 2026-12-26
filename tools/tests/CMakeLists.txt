@@ -58,6 +58,16 @@ if(NOT WIN32 OR CMAKE_SIZEOF_VOID_P EQUAL 8)
   endif()
 endif()
 
+# The update check: what it makes of the update file, and the file itself (tools/build/downloads.py).
+if(NOT WIN32 OR CMAKE_SIZEOF_VOID_P EQUAL 8)
+  port_test(test_update_check SOURCES game/update_check.cpp common/https_get.cpp common/json.cpp)
+  if(WIN32)
+    target_link_libraries(test_update_check PRIVATE winhttp.lib shell32.lib)
+  else()
+    target_link_libraries(test_update_check PRIVATE ${CMAKE_DL_LIBS})
+  endif()
+endif()
+
 # The crash report: its formats, and a child that crashes (Windows' exception filter, the others' signal handler).
 if(WIN32)
   port_test(test_crash_report SOURCES game/crash_report.cpp common/c_str.cpp)
@@ -80,6 +90,7 @@ endif()
 if(NOT Python3_EXECUTABLE)
   find_package(Python3 REQUIRED COMPONENTS Interpreter)
 endif()
+add_test(NAME test_downloads COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_downloads.py")
 add_test(NAME ls3df_boundaries COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/ls3df/tools/check.py")
 add_test(NAME ls3drf_boundaries COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/ls3drf/tools/check.py")
 

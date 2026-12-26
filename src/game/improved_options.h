@@ -89,6 +89,8 @@
 //                        ; in 1.12 (default 1: he can, as before a patch of the original took it out)
 //   SkipIntro=1          ; this machine's: the game starts in the main menu, without the three logos and the intro film
 //                        ; (default 0: played; the menu's FILMS has the intro either way)
+//   UpdateCheck=0        ; this machine's, not in the 32-bit build: the game does not ask the Internet for a newer version
+//                        ; when it starts (default 1: it does, game/update_check.h)
 #pragma once
 
 namespace improved {
@@ -130,6 +132,8 @@ bool Compass();
 bool ClimbVehicles();
 // The game starts in the main menu, without the logos and the intro (SkipIntro). Asked once, at the start: not cached.
 bool SkipIntro();
+// The game looks for a newer version when it starts (UpdateCheck). Asked once, at the start: not cached.
+bool UpdateCheck();
 bool MenuBars();
 // The most frames a second (FrameLimit).
 int FrameLimit();

@@ -70,6 +70,9 @@ function(hd2_executable target file_name)
     target_link_options(${target} PRIVATE ${link})
     target_link_libraries(${target} PRIVATE kernel32.lib advapi32.lib gdi32.lib imagehlp.lib mpr.lib ole32.lib
                           oleaut32.lib user32.lib winmm.lib wsock32.lib shell32.lib)
+    if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+      target_link_libraries(${target} PRIVATE winhttp.lib)          # the update check (common/https_get.cpp)
+    endif()
   else()
     # The engine and rw_data are found beside the executable, as the DLLs are on Windows.
     set_target_properties(${target} PROPERTIES BUILD_WITH_INSTALL_RPATH ON
