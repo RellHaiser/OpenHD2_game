@@ -109,10 +109,10 @@ each has to be an object of its own. Then:
 2. Reduce to the budget; join, name and set the origins as in step 2.
 3. Bake the texture ([Textures](#textures)).
 4. Make the lower levels, closed simple shapes without holes. Which way depends on the model:
-   - **Made in Sculta:** write them in the model's own script, as solid shapes with fewer details for each level. Reducing the detailed mesh does not work
-     well: its edges are split and its walls thin, and it falls into shards.
-   - **A short weapon from elsewhere:** Hullyeah's `voxel_remesh` and `decimate` ([Hullyeah](#hullyeah)).
-   - **A long gun, or one of many separate pieces:** Decimate alone stops early (the MG 34 at 867 triangles, for a target of 190). Join the pieces into one
+   - **Made in Sculta:** best written in the model's own script, as solid shapes with fewer details for each level. Decimating the detailed mesh as it is
+     does not work: its edges are split and its walls thin, and it falls into shards.
+   - **Quickest, for any model:** Hullyeah's `weld`, `voxel_remesh` and `decimate` in one command ([Hullyeah](#hullyeah)).
+   - **In Blender, a long gun or one of many separate pieces:** Decimate alone stops early (the MG 34 at 867 triangles, for a target of 190). Join the pieces into one
      closed shape first (Blender's Remesh, voxels of 5 mm) and decimate that. Thin sheet, such as a drum's shell, is torn by it: take its convex
      hull. A round barrel jacket is best made anew, as a turned shape of 12 sides.
 
@@ -216,46 +216,55 @@ uses that one as long as its size fits, without looking at the dates. A changed 
 ## Hullyeah
 
 [Hullyeah](https://github.com/wrong-nebula/hullyeah) is a command-line tool that inspects, repairs and reduces meshes (`.glb`, `.obj`, `.stl`). It is not needed,
-but quick. What follows was compared with the source of 0.4.0. Get the Windows archive from its releases, check it against `SHA256SUMS-native.txt`, and
-keep the program out of this repository. **Run the `eval` commands in Git Bash:** Windows PowerShell 5.1 takes the inner quotation marks away.
+but quick. What follows was run with 0.4.0 on the MG 34 (1.2 m), its drum and the original game's Colt. Get the Windows archive from its releases and check it
+against `SHA256SUMS-native.txt`, or build it (`cargo build --release`, into `target/release`), and keep the program out of this repository. Run the
+commands in Git Bash. The single ones work in PowerShell too, but 5.1 takes the inner quotation marks away, so there a file name must have no spaces.
 
 **Inspect** a model before anything else is done with it:
 
 ```bash
 hullyeah inspect --unit m gun.glb
-hullyeah eval -e 'm = load("gun.glb") | audit(gap_tol=0.004, crease=45) | assert(watertight) | assert(floating_parts == 0)'
+hullyeah eval -e 'm = load("gun.glb") | weld(eps=1e-5, preserve_parts=true) | audit(gap_tol=0.004, crease=45) | assert(watertight) | assert(floating_parts == 0)'
 ```
 
-`WT=ok`, `NM=0` and `B=0` are a closed mesh without fins and open edges, `floating_parts` finds a pin or sight that touches nothing, and the size in metres shows
-a wrong scale. A failed `assert` ends with exit code 3. `assert(within_intersections == 0)` is only for a part that should be one solid: a gun joined from
+**`weld` comes first:** a `.glb` holds every hard edge split, so without it even a sound model has thousands of open edges, and `inspect`, which does not
+weld, always shows `WT=open`. Take only its size and list of parts.
+
+In what `eval` prints, `WT=ok`, `NM=0` and `B=0` are a closed mesh without fins and open edges, `floating_parts` finds a pin or sight that
+touches nothing, and the size in metres shows a wrong scale. A failed `assert` ends with exit code 3. `assert(within_intersections == 0)` is only for a part that should be one solid: a gun joined from
 overlapping pieces fails it, which does no harm in the game.
 
-**Pictures** without Blender: `--render clay.png` (four views and the texture layout), `--zebra zebra.png` (curvature and contact shadows).
+**Pictures** without Blender, from `eval`: `--render clay.png` (three views and the texture layout), `--zebra zebra.png` (curvature and contact shadows).
 
-**Lower levels** of a short weapon from Blender or a scan:
+**Lower levels**, each straight from the detailed model:
 
 ```bash
-hullyeah eval -e '
-  m = load("pistol.glb")
-    | weld(eps=1e-4)
-    | repair_non_manifold()
-    | fix_normals()
-    | voxel_remesh(res=96, smooth=1, project=true)
-    | decimate(tris=2000)
-    | uv_pack(angle=45, margin=0.01)
-' --glb lod0.glb
-
-hullyeah eval -e 'm = load("lod0.glb") | decimate(tris=800) | uv_pack(angle=45, margin=0.01)' --glb lod1.glb
-hullyeah eval -e 'm = load("lod0.glb") | decimate(tris=280) | uv_pack(angle=45, margin=0.01)' --glb lod2.glb
-hullyeah eval -e 'm = load("lod0.glb") | decimate(tris=120) | uv_pack(angle=45, margin=0.01)' --glb lod3.glb
+for level in 0:2000 1:800 2:280 3:120; do
+  hullyeah eval -e "
+    m = load(\"gun.glb\")
+      | weld(eps=1e-4)
+      | repair_non_manifold()
+      | fix_normals()
+      | voxel_remesh(res=160, smooth=1, project=true)
+      | decimate(tris=${level#*:})
+      | uv_pack(angle=45, margin=0.01)
+  " --glb lod${level%:*}.glb --render lod${level%:*}.png
+done
 ```
 
+All three models came out closed, in one piece and with the triangles asked for, or near it (the drum stopped at 280). They were judged from
+pictures: none has been in the game yet.
+
+- **Do not make a level from the file of another.** The `.glb` is written in the model's original parts and with split texture seams, so `decimate` finds open
+  edges everywhere: the MG 34 fell into 606 pieces at 800 triangles. A `weld` in between does not mend it, and `lod()` has the same fault (a stock of 3 triangles).
+- **A level comes out as several objects**, one for each original part. Join them in Blender.
+- **There are more vertices than the triangles suggest,** because of the seams: 2,000 triangles have 2,300 to 3,400 vertices, 800 have 1,000 to 1,600.
 - **`voxel_remesh` and `decimate` drop the texture coordinates.** Without `uv_pack` after them a level has none. Every level then has a layout of its own, so
   arrange all of them in the carried model's one texture and bake it anew.
-- **`res` is the number of voxels along the longest side**, 160 at most. A pistol of 22 cm gets voxels of 2.3 mm from 96, but a rifle of 1.1 m gets 11 mm, and 7 mm
-  from 160: sights and trigger guard are gone. For long guns use Blender's Remesh, as in step 3.
-- **Do not `decimate` a model from Sculta as it is.** It is split at every hard edge and hollow inside, and every split edge counts as an open border:
-  thin walls fall into shards. Make its levels in its own script.
+- **`res` is the number of voxels along the longest side**, 160 at most. A pistol of 22 cm gets voxels of 2.3 mm from 96; the MG 34 of 1.2 m gets 7.6 mm from 160,
+  and still has its sights and trigger guard at 800 triangles. They are gone at 120.
+- **For the nearest level of a detailed gun, leave `voxel_remesh` out.** Welded and decimated to 2,000 triangles, the MG 34 is crisper and keeps the jacket's
+  holes. Below about 1,500 this breaks: the pieces stay separate, and at 800 the receiver was gone.
 - `simplify_planar(angle=2.0, tol=1e-4)` takes needless triangles out of flat faces first.
 
 ## Frame names: carried weapons
@@ -469,6 +478,6 @@ Begin with the meshes on a donor (A1), before any table is changed: if that look
 
 - Tried so far: 17,900 vertices with textures of 512×512 (both MG 34s) in the original game, and about 11,000 with 2048×2048 (Readher's pistols) in OpenHD2.
   Nothing between 18,000 and the limit of 30,000 has been tried.
-- The commands for Hullyeah's lower levels were put together from its source and have not been run in this form.
+- Hullyeah's lower levels were made for three models, but none has been textured and seen in the game.
 - There is no tool here that writes `items.sav` or `FpvAnims.sav`, nor one that takes an animation from Blender (`hd2_5ds.py` writes one from a script's keys).
 - `weapon_check.py` cannot read models with skinned meshes, sectors or occluders (243 of the game's 5,214, no carried weapon among them).
