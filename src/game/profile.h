@@ -486,6 +486,10 @@ void ScanProfiles(void (*callback)(const char *name, intptr_t context), intptr_t
 // Loads text\<language>\*.txt but dialogs.txt (a __thiscall method of the player profile in
 // the original, which does not use `this`).
 void LoadGameTexts(const char *language);               // 0x006b13b0
+#if LS3D_PORTABLE && !defined(HD2_DEDICATED)
+// (Port) The languages: the folders of Text with the game's texts (TEXTY.txt), english first, the others by name.
+std::vector<std::string> InstalledLanguages();
+#endif
 
 // ---------------------------------------------------------------------------
 // The play mode (C_GameProfile +0x28, vtable 0x008159f4; 0x14 bytes)
@@ -520,7 +524,8 @@ public:
     C_GameProfile(const C_GameProfile &) = delete;
     C_GameProfile &operator=(const C_GameProfile &) = delete;
 
-    // The text language: the registry's "language" value (english when there is none);
+    // The text language: the registry's "language" value (english when there is none; the portable builds:
+    // settings.ini's, or an installed one when the game has not its texts);
     // also decides whether the menus use the unicode font (Japanese, Russian, or a
     // Text\<language>\FontConfig.hxml).
     virtual C_str GetLanguage();                        // 0x00 0x006b6ad0
