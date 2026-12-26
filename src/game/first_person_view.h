@@ -8,6 +8,7 @@
 #pragma once
 
 #include <cstdint>
+#include <map>
 #include <vector>
 
 #include "common/c_str.h"
@@ -73,10 +74,13 @@ struct S_FpvAnim {                                      // 0x30 bytes
     int ratios[4] = {};                                 // +0x20 1..100
 };
 
+// ... of all its events.
+struct S_FpvItemAnims {
+    S_FpvAnim events[FPV_EVENT_COUNT];
+};
+
 class alignas(16) C_FirstPersonView {                   // 0x4C370 bytes
 public:
-    static constexpr int MAX_ITEM_TYPES = 500;
-
     C_FirstPersonView();                                // 0x00490740
     ~C_FirstPersonView();                               // 0x004908b0
     C_FirstPersonView(const C_FirstPersonView &) = delete;
@@ -173,7 +177,8 @@ private:
     int m_event = 0;                                    // +0x94 the animation playing (E_FpvEvent, -1 none)
     int m_nextEvent = 0;                                // +0x98
     float m_swayPhase = 0.0f;                           // +0x9C
-    S_FpvAnim m_anims[MAX_ITEM_TYPES][FPV_EVENT_COUNT]; // +0xA0
+    // By item type, those the file has animations for. (The original: S_FpvAnim [500][FPV_EVENT_COUNT].)
+    std::map<int, S_FpvItemAnims> m_anims;              // +0xA0
     float m_flashTime = -1.0f;                          // +0x4C360 ms the muzzle flash stays (-1: none)
     I3D_frame *m_flash = nullptr;                       // +0x4C364 the model's "flash"
     // (1.12-improved, [Graphics] SightsTilt; past the original's fields) how far the weapon is tilted: 0 - 1 (whole).

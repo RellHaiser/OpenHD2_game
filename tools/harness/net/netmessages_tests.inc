@@ -302,6 +302,18 @@ void TestSoldierState()
     CHECK(u.backpackContents.size() == 1 && SameItem(u.backpackContents[0], {30, 31, 32}) && SameItem(u.head, t.head));
     // A negative type read back as a short.
     CHECK(u.uniform.uid == -4 && u.backpack.typeId == -8);
+    // The highest type there can be (game/compat_112.h) and none, in every place.
+    S_SoldierState high;
+    high.hands = high.longGun = {1, 0x7FFF, 1};
+    high.belt = {{2, 0x7FFF, 1}, {3, 500, 1}};
+    high.backpackContents = {{4, 0x7FFF, 1}};
+    high.head = high.uniform = high.backpack = {-1, -1, 0};
+    C_NetMessage sent;
+    NetWriteSoldierState(&sent, high, true);
+    S_SoldierState got;
+    T_Reader r4(sent);
+    NetReadSoldierState(&r4.msg, got, true);
+    CHECK(r4.Left() == 0 && SameItems(got, high) && got.hands.typeId == 32767 && got.head.typeId == -1);
 }
 
 // ---- the game messages' streams -------------------------------------------------------------------------------------

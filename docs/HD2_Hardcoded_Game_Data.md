@@ -75,7 +75,7 @@ Knowing what is already loaded shows where new fields fit most naturally.
 
 | File | Loaded in | Holds |
 |------|-----------|-------|
-| `Tables\items.sav` | `src/game/items_module.cpp`, `src/game/item_defs.cpp` | Item definitions: 500 slots, components for weapon, scope, uniform, medkit, backpack and headgear. Also behaviour, carry mode, attachment, team. |
+| `Tables\items.sav` | `src/game/items_module.cpp`, `src/game/item_defs.cpp` | Item definitions: 500 slots (the item types after them, up to 32767, are only in `items.toml`), components for weapon, scope, uniform, medkit, backpack and headgear. Also behaviour, carry mode, attachment, team. |
 | `Tables\anim.sav` | `src/game/human_anim_tables.cpp:255` | Animation slots (name, flags, time). **The meaning of each slot ID is still in code** (§11). |
 | `Tables\FpvAnims.sav` | `src/game/first_person_view.cpp` | First-person animations |
 | `Tables\morph.sav`, `manmorph.def`, `Vertanim.def` | `src/game/human_morph.cpp:118`, … | Facial and vertex animation |

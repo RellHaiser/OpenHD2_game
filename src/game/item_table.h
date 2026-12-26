@@ -11,8 +11,10 @@
 #include "game/item_defs.h"
 
 // Tables\items.sav: 500 slots; a slot is an int (0 = empty) or 508 bytes (the int, the
-// record type, the definition's 500-byte stream).
+// record type, the definition's 500-byte stream). What follows them is no items (the original's
+// tool filled the file up). The item types after these are only in items.toml.
 constexpr int ITEMS_TABLE_SIZE = 0x3D860;
+constexpr int ITEMS_TABLE_SLOTS = 500;
 constexpr int ITEM_SLOT_SIZE = 508;
 constexpr int ITEM_RECORD_HEADER = 8;
 constexpr int ITEM_RECORD_STREAM = 500;
@@ -24,7 +26,8 @@ struct S_ItemRecord {
     S_ItemRules rules;
 };
 
-using ItemTable = std::vector<S_ItemRecord>;            // by item type, MAX_ITEM_TYPES of them
+// By item type: ITEMS_TABLE_SLOTS of them, or as many as the highest type of items.toml needs.
+using ItemTable = std::vector<S_ItemRecord>;
 
 // items.sav's records, without any rules of the port's.
 ItemTable ReadItemTable(const uint8_t *data, size_t size);
@@ -32,7 +35,8 @@ ItemTable ReadItemTable(const uint8_t *data, size_t size);
 // Takes what items.toml does not have, and values that are not what they should be, out of a file's `layer`; each is said
 // in `problems`.
 void CheckItemLayer(toml_file::S_Value &layer, std::vector<std::string> &problems);
-// Changes `table` by the files' values together (checked). What does not fit an item is said and left out.
+// Changes `table` by the files' values together (checked), and makes it longer for the types it is too short for. What does
+// not fit an item is said and left out.
 void ApplyItemLayers(ItemTable &table, const toml_file::S_Value &values, std::vector<std::string> &problems);
 
 // A number for all that must be the same on the machines of a network game.

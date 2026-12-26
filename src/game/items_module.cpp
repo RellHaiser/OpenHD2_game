@@ -218,10 +218,10 @@ void C_ItemsModule::Done()
 #ifndef HD2_DEDICATED   // no surface marks on the server
     SurfaceMarks_Free();
 #endif
-    for (C_ItemDef *&def : m_items) {
+    for (C_ItemDef *def : m_items)
         delete def;
-        def = nullptr;
-    }
+    m_items.clear();
+    m_itemTypes.clear();
     // (The original's loop forgets only every other instance; the rest stay listed.)
     for (size_t i = 0; i < m_instances.size(); ++i) {
         m_instances[i] = m_instances.back();
@@ -349,7 +349,7 @@ void C_ItemsModule::EnsureItemsLoaded()
 
 C_ItemDef *C_ItemsModule::GetItemDef(int typeId) const
 {
-    return typeId >= 0 && typeId < MAX_ITEM_TYPES ? m_items[typeId] : nullptr;
+    return typeId >= 0 && typeId < GetItemTypeEnd() ? m_items[static_cast<size_t>(typeId)] : nullptr;
 }
 
 bool ReadGameItemTable(ItemTable &table, std::vector<std::string> &problems)
@@ -378,23 +378,24 @@ void C_ItemsModule::LoadItemsTable()
         return;
     }
     data_tables::Report(problems);
-    for (int id = 0; id < MAX_ITEM_TYPES; ++id) {
-        const S_ItemRecord &record = table[static_cast<size_t>(id)];
-        C_ItemDef *def;
+    m_items.assign(table.size(), nullptr);
+    for (size_t type = 0; type < table.size(); ++type) {
+        const S_ItemRecord &record = table[type];
         if (!record.present)
-            def = nullptr;
-        else if (record.type == ITEM_AMMO)
+            continue;
+        const int id = static_cast<int>(type);
+        C_ItemDef *def;
+        if (record.type == ITEM_AMMO)
             def = new C_AmmoItemDef(id);
         else if (record.type == ITEM_ANIMATED)
             def = new C_AnimatedItemDef(id);
         else
             def = new C_StaticItemDef(id);
-        m_items[id] = def;
-        if (def) {
-            int size = ITEM_RECORD_STREAM;
-            def->SetRules(record.rules);
-            def->Load(&size, record.stream.data());
-        }
+        m_items[type] = def;
+        m_itemTypes.push_back(id);
+        int size = ITEM_RECORD_STREAM;
+        def->SetRules(record.rules);
+        def->Load(&size, record.stream.data());
     }
 }
 
@@ -415,7 +416,7 @@ std::vector<bool> ReadItemTypes()
 
 C_Item *C_ItemsModule::NewItem(int typeId) const
 {
-    const C_ItemDef *def = m_items[typeId];
+    const C_ItemDef *def = m_items[static_cast<size_t>(typeId)];
     C_Item *item;
     if (def->GetRecordType() == ITEM_ANIMATED)
         item = new C_WeaponItem;                        // 0x007dd9c0
@@ -507,7 +508,7 @@ C_Item *C_ItemsModule::GiveItem(int typeId, int unused, C_Actor *actor, int /*un
 {
     if (!IsLocalGame() || !actor || !GetItemDef(typeId) || unused != 0)
         return nullptr;
-    const C_ItemDef *def = m_items[typeId];
+    const C_ItemDef *def = m_items[static_cast<size_t>(typeId)];
     int container = ITEM_CONTAINER_HEAD;
     switch (def->GetComponentKind()) {
     case ICK_PROJECTILE_WEAPON:

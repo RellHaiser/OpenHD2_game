@@ -44,7 +44,7 @@ recoil = 0.5
 [components.mine]               # every item with the component
 trigger_radius = 0.2
 
-[items.61]                      # one item, by its number in items.sav
+[items.61]                      # one item, by its number
 holster_slot = 7
 weight = 0.5                    # a value of items.sav
 
@@ -143,17 +143,18 @@ An item has `record`, its kind of entry, `components`, at most two, and these va
 The `unknown_` keys are values whose meaning is not known, by their offset in the original's class. The list the program and the converter
 are made from, with every value's place in `items.sav`, is [`src/game/item_fields.inc`](../src/game/item_fields.inc).
 
-**A new item** needs a free number (up to 499) and its `record`. Values that are not given start at 0 or at the default in
-`item_fields.inc`:
+**A new item** needs a free number, from 0 to 32767, and its `record`. `items.sav` has only the numbers up to 499: the items after them are in
+`items.toml` alone. A page of the equipment menus has room for 255 items; `errors.log` says when there are more. Values that are
+not given start at 0 or at the default in `item_fields.inc`:
 
 ```toml
-[items.400]
+[items.1000]
 record = "animated"
 components = ["firearm", "scope"]
 behaviour = "rifle"
 model = "w_myrifle"
 
-[items.400.firearm]
+[items.1000.firearm]
 damage = 90.0
 ```
 

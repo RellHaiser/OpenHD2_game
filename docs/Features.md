@@ -178,8 +178,10 @@ are the same for every profile.
   join it. On such a PC it could be open on an IPv6 address alone, and nobody could join.
 - **Submersibles, dogs, trains and attacking planes in multiplayer:** they work for every player, also one who joins later. In the
   original they stand still or miss their collision and menus on the other players' machines, and a dog on a map crashes their game.
-- **Ammo of mounted guns in multiplayer:** a stationary weapon or a vehicle's gun can use ammo with any item ID, 0 to 499. In the
+- **Ammo of mounted guns in multiplayer:** a stationary weapon or a vehicle's gun can use ammo with any item ID. In the
   original it has to be below 256, or the other players cannot reload the gun. The 1.12-compatible build keeps that limit.
+- **More items for mods:** item IDs go up to 32767. The original has 500, 0 to 499, which are the slots of its `items.sav`; the others are
+  written in [`items.toml`](Data_Tables.md#itemstoml). The 1.12-compatible build has the original's 500.
 - **The radio for artillery attack** (item 244) works in multiplayer. In the original the other players' games crash when a strike ends, and only
   one of its shells does damage. A map offers it with `<ITEM item_id="244" item_num="1"/>` in its `ALLOWEDITEMS` in `mpmaplist.txt`.
   With this radio and the one for air raids (item 243) everyone near the caller now hears what is said

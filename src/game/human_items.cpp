@@ -298,7 +298,7 @@ C_Item *C_Human::FindItem(int typeId, int *container) const
 
 C_Item *C_Human::FindItemOfKind(bool (*isType)(int typeId), int *container) const
 {
-    for (int typeId = 0; typeId < MAX_ITEM_TYPES; ++typeId) {
+    for (const int typeId : g_itemsModule.GetItemTypes()) {
         if (!isType(typeId))
             continue;
         if (C_Item *item = FindItem(typeId, container))

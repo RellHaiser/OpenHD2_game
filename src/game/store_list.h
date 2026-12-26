@@ -26,7 +26,7 @@ public:
     // A page of the items of inventory group `group` under `parent` (the model's "P_visualstore"
     // dummy gets a dummy `name` with the highlight's copy and the "vi_template" visual; an entry
     // "frame_<type>" per item type of the group, cloned from the template; group 1 the page shown
-    // first). False without the frames.
+    // first). False without the frames. The port leaves out what a page has no room for (255 entries).
     virtual bool BuildPage(S_ControlDesc *parent, I3D_frame *model, C_str name, int group);   // 0x00 0x0067b070 (DS 0x006b6f10)
     virtual ~C_StoreList() = default;                   // 0x04 0x0067f3a0 (0x0067f370; another module's copies (masked bytes equal): 0x006c1d30 (DS 0x00707810), 0x006c1d60 (DS 0x00707850))
 
@@ -62,7 +62,7 @@ public:
     void SetMenu(C_EquipmentMenuBase *menu) { m_menu = menu; }
     // The list's description: the group "P_visualstore" (the screen's next control: the list's
     // indices), its tabs (OnTab; the groups' texts; inactive) and scroll bar (the first page), the
-    // entries (500 more, none yet), a page per group (BuildPage; not the 4th), the highlight
+    // entries (one per item type more, none yet), a page per group (BuildPage; not the 4th), the highlight
     // ("selitem08") unlinked at the origin. The port adds a headgear page after the uniforms' (its
     // tab text 2741, else "HEADGEAR"): every head gear item (behaviour 16) of the stock.
     void BuildDescription(S_ScreenDesc *desc, I3D_frame *model);   // 0x0067aa70

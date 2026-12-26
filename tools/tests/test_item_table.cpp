@@ -93,7 +93,7 @@ toml_file::S_Value Layer(const std::string &text, Problems &problems, const char
     return layer;
 }
 
-ItemTable Empty() { return ItemTable(MAX_ITEM_TYPES); }
+ItemTable Empty() { return ItemTable(ITEMS_TABLE_SLOTS); }
 
 // The built-in items.toml, and `text` over it.
 ItemTable Apply(ItemTable table, const std::string &text, Problems &problems)
@@ -322,14 +322,69 @@ record = "ammo"
     const ItemTable again = ReadItemTable(file.data(), file.size());
     CHECK(again[10].stream == first[10].stream && again[11].present && again[11].type == ITEM_AMMO && !again[12].present);
     for (size_t size = 0; size < file.size(); size += 37)
-        CHECK(ReadItemTable(file.data(), size).size() == static_cast<size_t>(MAX_ITEM_TYPES));
+        CHECK(ReadItemTable(file.data(), size).size() == static_cast<size_t>(ITEMS_TABLE_SLOTS));
+    // What follows its 500 slots is no item, whatever it looks like.
+    const std::vector<uint8_t> slots = file;
+    for (const uint8_t filler : {0xCD, 0x01, 0x00}) {
+        file = slots;
+        file.resize(ITEMS_TABLE_SIZE, filler);
+        CHECK(ItemTableChecksum(ReadItemTable(file.data(), file.size())) == ItemTableChecksum(ReadItemTable(slots.data(), slots.size())));
+    }
+    file = slots;
+    const int32_t more[2] = {1, ITEM_AMMO};
+    file.insert(file.end(), reinterpret_cast<const uint8_t *>(more), reinterpret_cast<const uint8_t *>(more) + sizeof more);
+    file.resize(file.size() + ITEM_RECORD_STREAM);
+    CHECK(ReadItemTable(file.data(), file.size()).size() == static_cast<size_t>(ITEMS_TABLE_SLOTS));
+}
+
+// The item types that items.sav has no slot for.
+void TestHighTypes()
+{
+    const ItemTable slots = Make("[items.499]\nrecord = \"ammo\"\n");
+    CHECK(slots.size() == static_cast<size_t>(ITEMS_TABLE_SLOTS) && slots[499].present);
+    if (HD2_COMPAT_112) {
+        // (The 1.12-compatible build has none.)
+        Problems none;
+        CHECK(Apply(slots, "[items.500]\nrecord = \"ammo\"\n", none).size() == slots.size() && none.size() == 1);
+        return;
+    }
+    const ItemTable table = Make(R"(
+[items.500]
+record = "ammo"
+rounds = 5
+[items.32767]
+record = "animated"
+components = ["firearm"]
+behaviour = "rifle"
+ammo_item = 500
+[items.32767.firearm]
+damage = 90.5
+)");
+    if (!CHECK(table.size() == 32768))
+        return;
+    size_t present = 0;
+    for (const S_ItemRecord &record : table)
+        present += record.present;
+    CHECK(present == 2);
+    const std::unique_ptr<C_ItemDef> ammo = Define(table, 500), rifle = Define(table, 32767);
+    if (!CHECK(ammo && rifle))
+        return;
+    CHECK(ammo->GetAmmoAmount() == 5.0f && ammo->GetRules().holsterSlot == 2);
+    CHECK(rifle->GetAmmoItemId() == 500 && rifle->GetRules().recoil == 0.4f && !rifle->GetRules().automatic);
+    CHECK(static_cast<C_FirearmComp *>(rifle->GetComponent())->GetDamage() == 90.5f);
+    // The players of a game need them alike too; the table's length alone is no difference.
+    Problems problems;
+    CHECK(ItemTableChecksum(Apply(table, "[items.32767.firearm]\ndamage = 91\n", problems)) != ItemTableChecksum(table));
+    CHECK(ItemTableChecksum(Apply(slots, "[items.600]\nweight = 1\n", problems)) == ItemTableChecksum(slots));
+    CHECK(problems.empty());
 }
 
 // Each wrong value is said, with its place, and only it is left out.
 void TestProblems()
 {
+    const std::string past = std::to_string(MAX_ITEM_TYPES), last = std::to_string(MAX_ITEM_TYPES - 1);
     const struct {
-        const char *text, *problem;
+        std::string text, problem;
     } wrong[] = {
         {"[items.10]\nwieght = 1\n", "test.toml, line 2: items.10.wieght is not known"},
         {"[items.10]\nweight = \"heavy\"\n", "test.toml, line 2: items.10.weight has to be a number"},
@@ -340,8 +395,8 @@ void TestProblems()
         {"[items.10]\nteam = \"british\"\n", "test.toml, line 2: items.10.team has to be one of: allied, axis, all, none"},
         {"[items.10]\nmodel = \"a_name_of_20_letters\"\n",
          "test.toml, line 2: items.10.model has to be a text of at most 19 plain characters"},
-        {"[items.500]\nweight = 1\n", "test.toml, line 1: items.500 is not an item type: 0 to 499"},
-        {"[items.010]\nweight = 1\n", "test.toml, line 1: items.010 is not an item type: 0 to 499"},
+        {"[items." + past + "]\nweight = 1\n", "test.toml, line 1: items." + past + " is not an item type: 0 to " + last},
+        {"[items.010]\nweight = 1\n", "test.toml, line 1: items.010 is not an item type: 0 to " + last},
         {"[items]\n10 = 5\n", "test.toml, line 2: items.10 is not a table"},
         {"[items.10]\nstance = \"lying\"\n", "test.toml, line 2: items.10.stance has to be one of: any, still, prone"},
         {"[items.10]\nholster_slot = 14\n", "test.toml, line 2: items.10.holster_slot has to be a whole number from -1 to 13"},
@@ -364,10 +419,10 @@ void TestProblems()
     const ItemTable first = Make("[items.10]\nrecord = \"animated\"\ncomponents = [\"firearm\"]\nbehaviour = \"smg\"\n");
     for (const auto &test : wrong) {
         Problems problems;
-        const ItemTable table = Apply(first, std::string(test.text) + "[items.11]\nrecord = \"ammo\"\n", problems);
+        const ItemTable table = Apply(first, test.text + "[items.11]\nrecord = \"ammo\"\n", problems);
         if (problems.size() != 1 || problems[0] != test.problem) {
             ++g_failed;
-            std::printf("%s-> %s\n", test.text, problems.empty() ? "no problem" : problems[0].c_str());
+            std::printf("%s-> %s\n", test.text.c_str(), problems.empty() ? "no problem" : problems[0].c_str());
         }
         CHECK(table[10].stream == first[10].stream && table[11].present);
     }
@@ -439,11 +494,11 @@ void TestOriginalRules()
                                                  {0xFB, {10, 11, 21}}, {0x35, {13}}, {0x36, {13}}, {0xFD, {3, 20, 22}}};
     for (int behaviour = 0; behaviour <= 22; ++behaviour) {
         std::string text;
-        for (int id = 0; id < MAX_ITEM_TYPES; ++id)
+        for (int id = 0; id < ITEMS_TABLE_SLOTS; ++id)
             text += "[items." + std::to_string(id) + "]\nrecord = \"" + (id % 2 ? "static" : "animated") +
                     "\"\nbehaviour = " + std::to_string(behaviour) + "\n";
         const ItemTable table = Make(text);
-        for (int id = 0; id < MAX_ITEM_TYPES; ++id) {
+        for (int id = 0; id < ITEMS_TABLE_SLOTS; ++id) {
             const auto known = own.find(id);
             if (known != own.end()) {
                 bool given = false;
@@ -473,13 +528,13 @@ void TestOriginalRules()
     }
     std::string text;
     const char *const kinds[] = {"mine", "headgear", "uniform", "backpack", "firearm"};
-    for (int id = 0; id < MAX_ITEM_TYPES; ++id) {
+    for (int id = 0; id < ITEMS_TABLE_SLOTS; ++id) {
         const char *kind = id == 0x79 ? "uniform" : id == 243 || id == 244 ? "backpack" : id == 0x105 ? "firearm"
                            : id == 0x46 || id == 0x47 ? "mine" : kinds[id % 5];
         text += "[items." + std::to_string(id) + "]\nrecord = \"static\"\ncomponents = [\"" + kind + "\"]\n";
     }
     const ItemTable table = Make(text);
-    for (int id = 0; id < MAX_ITEM_TYPES; ++id) {
+    for (int id = 0; id < ITEMS_TABLE_SLOTS; ++id) {
         const S_ItemRules &rules = table[static_cast<size_t>(id)].rules;
         CHECK(rules.mineSinkDepth == (id == 0x46 ? 0.07f : id == 0x47 ? 0.08f : 0.0f));
         CHECK(rules.mineTriggerRadius == (id == 0x47 ? 0.4f : 0.15f));
@@ -500,13 +555,13 @@ void TestSights()
         {18, 0.602f}, {19, 0.918f}, {20, 0.488f}, {21, 0.517f}, {22, 0.517f}, {23, 0.704f}, {24, 0.493f}, {25, 0.544f},
         {26, 0.712f}, {28, 0.970f}, {29, 0.917f}, {31, 0.710f}, {262, 0.668f}, {263, 0.707f}};
     std::string scopes, none;
-    for (int id = 0; id < MAX_ITEM_TYPES; ++id) {
+    for (int id = 0; id < ITEMS_TABLE_SLOTS; ++id) {
         const std::string item = "[items." + std::to_string(id) + "]\nrecord = \"animated\"\ncomponents = [\"firearm\"";
         scopes += item + ", \"scope\"]\n";
         none += item + "]\n";
     }
     const ItemTable table = Make(scopes), without = Make(none);
-    for (int id = 0; id < MAX_ITEM_TYPES; ++id) {
+    for (int id = 0; id < ITEMS_TABLE_SLOTS; ++id) {
         const S_ItemRules &rules = table[static_cast<size_t>(id)].rules;
         const auto known = distances.find(id);
         CHECK(rules.frontSight == (known == distances.end() ? 0.0f : known->second));
@@ -633,7 +688,7 @@ int CompareFiles(int argc, char **argv)
     const ItemTable real = ReadTable(argv[1]);
     const ItemTable ours = Apply(real, "", problems);
     int items = 0, different = 0;
-    for (int id = 0; id < MAX_ITEM_TYPES; ++id) {
+    for (int id = 0; id < ITEMS_TABLE_SLOTS; ++id) {
         const std::unique_ptr<C_ItemDef> def = Define(ours, id);
         if (!def)
             continue;
@@ -649,7 +704,11 @@ int CompareFiles(int argc, char **argv)
         const std::vector<uint8_t> bytes = ReadFile(argv[2]);
         ItemTable made = argc > 3 ? ReadTable(argv[3]) : Empty();
         ApplyItemLayers(made, Layer(std::string(bytes.begin(), bytes.end()), problems, argv[2]), problems);
-        for (int id = 0; id < MAX_ITEM_TYPES; ++id) {
+        if (made.size() != real.size()) {
+            ++different;
+            std::printf("it has items that items.sav has no slot for\n");
+        }
+        for (int id = 0; id < ITEMS_TABLE_SLOTS; ++id) {
             const S_ItemRecord &a = real[static_cast<size_t>(id)], &b = made[static_cast<size_t>(id)];
             if (a.present != b.present || (a.present && (a.type != b.type || !IsSame(Written(real, id), Written(made, id))))) {
                 ++different;
@@ -677,6 +736,7 @@ int main(int argc, char **argv)
     TestEveryValue();
     TestNames();
     TestChanges();
+    TestHighTypes();
     TestProblems();
     TestModels();
     TestOriginalRules();

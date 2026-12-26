@@ -615,7 +615,7 @@ void ApplyRules(int id, S_ItemRecord &record, const S_Value &values, const S_Val
 
 ItemTable ReadItemTable(const uint8_t *data, size_t size)
 {
-    ItemTable table(MAX_ITEM_TYPES);
+    ItemTable table(ITEMS_TABLE_SLOTS);
     size_t at = 0;
     for (S_ItemRecord &record : table) {
         int32_t present, type;
@@ -681,11 +681,17 @@ void CheckItemLayer(S_Value &layer, Problems &problems)
 void ApplyItemLayers(ItemTable &table, const S_Value &values, Problems &problems)
 {
     const S_Value *items = values.Find("items");
+    if (items) {
+        size_t size = table.size();
+        for (const toml_file::S_Entry &entry : items->entries)
+            size = std::max(size, static_cast<size_t>(EntryNumber(entry.key, MAX_ITEM_TYPES) + 1));
+        table.resize(size);
+    }
     std::vector<const S_Value *> own(table.size());
     if (items) {
         for (const toml_file::S_Entry &entry : items->entries) {
             const int id = EntryNumber(entry.key, MAX_ITEM_TYPES);
-            if (id < 0 || static_cast<size_t>(id) >= table.size())
+            if (id < 0)
                 continue;
             const std::string name = "items." + entry.key;
             S_ItemRecord &record = table[static_cast<size_t>(id)];
