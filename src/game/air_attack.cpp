@@ -69,6 +69,9 @@ constexpr float DUST_CAMERA_SQUARE = 3600.0f;           // 60 m (x and z)
 constexpr float PROPELLER_RATE = 0.002f;                // rad a ms
 constexpr float ROLL_RATE = 0.003f;                     // rad a ms (the victory roll)
 constexpr float BANK_RATE = 0.0005f;                    // rad a ms
+// (Port) What its place in a network game must hold.
+constexpr float MAX_PLANE_SPEED = 110.0f;               // m/s (SetTarget: 100)
+constexpr float BEYOND_LEVEL = 1000.0f;                 // m: it leaves its target by 400 and turns there
 constexpr float IDLE_TURN = 0.75f;                      // rad a second
 constexpr float APPROACH_TURN = 0.4f;                   // rad a second
 constexpr float PI = 3.14159274f;
@@ -355,6 +358,8 @@ void C_AirAttack::StartMission(bool server)             // 0x005e4090 (DS 0x0060
     m_roll = 0.0f;
     m_fireTime = 0;
     m_smoke = -1;
+    if (m_state == AIR_ATTACK_SHOT_DOWN)                // (Port: B12's fix would keep last round's plane shot down)
+        m_state = AIR_ATTACK_LEAVING;
     SetTarget(true, nullptr);
     // The blades and the wheels hidden; the flashes off.
     for (const char *name : {"listy", "carriage_l00", "carriage_r00"}) {
@@ -405,6 +410,15 @@ void C_AirAttack::StartMission(bool server)             // 0x005e4090 (DS 0x0060
     m_volume.centerW = center.x;
     g_collisionWorld.AddVolume(&m_volume);
     m_target = nullptr;
+    if (SyncsActors()) {
+        C_ActorPlace::S_Setup setup;
+        setup.maxSpeed = MAX_PLANE_SPEED;
+        setup.maxClimb = MAX_PLANE_SPEED;
+        setup.beyondLevel = BEYOND_LEVEL;
+        setup.extrapolate = true;
+        m_place.Start(GetNetId(), m_position, m_direction, setup);
+        m_netState = GetNetState();
+    }
 #ifndef HD2_DEDICATED   // no sounds on the server
     // The shots' sounds into the cache.
     if (!ISndGetDriver()->IsInitialized())
@@ -424,6 +438,7 @@ void C_AirAttack::StopMission(bool server)              // 0x005e56d0 (DS 0x0060
     if (!m_started)
         return;
     m_started = false;
+    m_place.Stop();
     g_collisionWorld.RemoveVolume(&m_volume);
     if (m_smoke != -1) {
 #ifndef HD2_DEDICATED   // no particles on the server (the id is still cleared)
@@ -470,7 +485,7 @@ void C_AirAttack::StopMission(bool server)              // 0x005e56d0 (DS 0x0060
 
 void C_AirAttack::Hit(E_HitType, float amount, const S_vector &, const S_vector &, C_Actor *, T_ActorArg)   // 0x005e3b80 (DS 0x00602440)
 {
-    if (m_health == 0.0f)
+    if (m_health == 0.0f || (SyncsActors() && !(g_gameRole & GAME_ROLE_SERVER)))
         return;
     m_health = m_health - amount;
     if (!(m_health < 0.0f))
@@ -478,6 +493,15 @@ void C_AirAttack::Hit(E_HitType, float amount, const S_vector &, const S_vector 
     m_health = 0.0f;
     m_state = AIR_ATTACK_SHOT_DOWN;
     SetTarget(false, nullptr);
+    StartSmoke();
+    if (const S_FrameData *data = m_frame->GetData()) {
+        if (data->script)
+            data->script->OnDeath();
+    }
+}
+
+void C_AirAttack::StartSmoke()
+{
     // Smoke from a metre under it, pointing down.
     // (The original's matrix is otherwise uninitialised.)
     S_matrix smoke;
@@ -492,18 +516,208 @@ void C_AirAttack::Hit(E_HitType, float amount, const S_vector &, const S_vector 
 #else
     m_smoke = g_particlesModule.Create(EFFECT_SMOKE, smoke, m_frame, true, false);
 #endif
-    if (const S_FrameData *data = m_frame->GetData()) {
-        if (data->script)
-            data->script->OnDeath();
+}
+
+void C_AirAttack::Vanish()
+{
+    m_gone = true;
+    if (m_smoke != -1) {
+#ifndef HD2_DEDICATED   // no particles on the server (the id is still cleared)
+        g_particlesModule.Finish(m_smoke);
+#endif
+        m_smoke = -1;
     }
+    for (size_t i = m_dusts.size(); i-- > 0;)
+        delete m_dusts[i];
+    m_dusts.clear();
+}
+
+// --- network games (the port's) ------------------------------------------------------------------
+
+namespace {
+constexpr int STATE_BITS = 2;
+constexpr int TARGET_BITS = 2;                          // E_TargetKind
+constexpr int ACTOR_ID_BITS = 10;                       // as an actor message's
+constexpr int FRAME_NAME_SIZE = 0x80;
+enum E_TargetKind {
+    TARGET_NONE = 0,
+    TARGET_ACTOR = 1,
+    TARGET_FRAME = 2,
+};
+
+// Flown by the server, on another machine.
+bool IsRemote()
+{
+    return SyncsActors() && !(g_gameRole & GAME_ROLE_SERVER);
+}
+}  // namespace
+
+bool C_AirAttack::S_NetState::operator==(const S_NetState &other) const
+{
+    return shown == other.shown && state == other.state && idle == other.idle && targetInSight == other.targetInSight &&
+           shotDown == other.shotDown && gone == other.gone && targetActor == other.targetActor && targetFrame == other.targetFrame;
+}
+
+void C_AirAttack::S_NetState::Write(C_BitStream *msg) const
+{
+    msg->WriteBits(shown ? 1 : 0, 1);
+    msg->WriteBits(static_cast<uint32_t>(state), STATE_BITS);
+    msg->WriteBits(idle ? 1 : 0, 1);
+    msg->WriteBits(targetInSight ? 1 : 0, 1);
+    msg->WriteBits(shotDown ? 1 : 0, 1);
+    msg->WriteBits(gone ? 1 : 0, 1);
+    msg->WriteBits(targetActor >= 0 ? TARGET_ACTOR : !targetFrame.empty() ? TARGET_FRAME : TARGET_NONE, TARGET_BITS);
+    if (targetActor >= 0)
+        msg->WriteBits(static_cast<uint32_t>(targetActor), ACTOR_ID_BITS);
+    else if (!targetFrame.empty())
+        msg->WriteString(targetFrame.c_str());
+}
+
+void C_AirAttack::S_NetState::Read(C_BitStream *msg)
+{
+    shown = msg->ReadBits(1) != 0;
+    state = static_cast<int>(msg->ReadBits(STATE_BITS));
+    idle = msg->ReadBits(1) != 0;
+    targetInSight = msg->ReadBits(1) != 0;
+    shotDown = msg->ReadBits(1) != 0;
+    gone = msg->ReadBits(1) != 0;
+    const uint32_t kind = msg->ReadBits(TARGET_BITS);
+    targetActor = kind == TARGET_ACTOR ? static_cast<int>(msg->ReadBits(ACTOR_ID_BITS)) : -1;
+    targetFrame.clear();
+    if (kind == TARGET_FRAME) {
+        char name[FRAME_NAME_SIZE] = {};
+        msg->ReadString(name, sizeof name);
+        targetFrame = name;
+    }
+}
+
+C_AirAttack::S_NetState C_AirAttack::GetNetState() const
+{
+    S_NetState state;
+    state.shown = m_frame->IsOn();
+    state.state = m_state;
+    state.idle = m_idle;
+    state.targetInSight = m_targetInSight;
+    state.shotDown = m_health == 0.0f && m_hitPoints != 0.0f;
+    state.gone = m_gone;
+    if (m_target) {
+        const S_FrameData *data = m_target->GetData();
+        const C_Actor *actor = data ? data->actor : nullptr;
+        if (actor && actor->GetNetId() >= 0 && !actor->IsTemporary())
+            state.targetActor = actor->GetNetId();
+        else if (const char *name = m_target->GetName(); name && std::strlen(name) < FRAME_NAME_SIZE)
+            state.targetFrame = name;
+    }
+    return state;
+}
+
+void C_AirAttack::FindTarget()
+{
+    m_target = nullptr;
+    if (m_netState.targetActor >= 0) {
+        const C_Actor *actor = g_actorsModule.GetActor(m_netState.targetActor);
+        m_target = actor ? actor->GetFrame() : nullptr;
+    } else if (!m_netState.targetFrame.empty()) {
+        m_target = Scene()->FindFrame(m_netState.targetFrame.c_str(), FRAME_MASK_ANY);
+    }
+}
+
+void C_AirAttack::TakeNetState(const S_NetState &state)
+{
+    if (!m_started || !IsRemote())
+        return;
+    m_netState = state;
+    m_frame->SetOn(state.shown);
+    if (state.state == AIR_ATTACK_APPROACHING && m_state != AIR_ATTACK_APPROACHING)
+        ChangeMotor();
+    m_state = state.state;
+    m_idle = state.idle;
+    m_targetInSight = state.targetInSight;
+    if (state.shotDown && m_health != 0.0f) {
+        m_health = 0.0f;
+        StartSmoke();
+    }
+    if (state.gone && !m_gone)
+        Vanish();
+    FindTarget();
+}
+
+void C_AirAttack::OnMessage(C_BitStream *msg)
+{
+    S_NetState state;
+    state.Read(msg);
+    TakeNetState(state);
+}
+
+void C_AirAttack::WriteState(C_BitStream *msg)
+{
+    if (SyncsActors())
+        GetNetState().Write(msg);
+}
+
+void C_AirAttack::ReadState(C_BitStream *msg)
+{
+    if (SyncsActors())
+        OnMessage(msg);
+}
+
+void C_AirAttack::ForgetHuman(const C_Actor *human)
+{
+    if (!m_target || m_target != human->GetFrame())
+        return;
+    m_target = nullptr;
+    m_targetInSight = false;
+    if (!IsRemote())                                    // (a client is told by the server)
+        m_idle = true;
+}
+
+void C_AirAttack::UpdateRemote(int frameTime)
+{
+    if (!m_started)
+        return;
+    UpdateDusts(frameTime);
+    if (m_place.IsOn()) {
+        m_place.Receive(frameTime);
+        m_position = m_place.GetPosition();
+        m_direction = m_place.GetDirection();
+        m_roll = m_place.GetRoll();
+    }
+    if (!m_frame->IsOn() || m_gone)
+        return;
+    if (!m_target)                                      // (a soldier who was not there yet)
+        FindTarget();
+    UpdateEngine(frameTime);
+    if (m_targetInSight && m_target)
+        Fire(frameTime);
+    UpdateEffects(frameTime);
 }
 
 void C_AirAttack::Update(int frameTime)                 // 0x005e5960 (DS 0x00604850)
 {
-    if (g_scriptModule.IsCutsceneRunning())
+    if (IsRemote()) {
+        UpdateRemote(frameTime);
         return;
-    if (!m_frame->IsOn())
+    }
+    const S_vector4 from = m_position;
+    Fly(frameTime);
+    if (!SyncsActors() || !m_started)
         return;
+    const float perSecond = frameTime > 0 ? 1000.0f / static_cast<float>(frameTime) : 0.0f;
+    m_place.Send(m_position, m_direction, m_roll,
+                 S_vector((m_position.x - from.x) * perSecond, (m_position.y - from.y) * perSecond,
+                          (m_position.z - from.z) * perSecond),
+                 frameTime);
+    const S_NetState state = GetNetState();
+    if (state == m_netState)
+        return;
+    m_netState = state;
+    C_BitStream *msg = CreateActorMessage(m_netId, true);
+    state.Write(msg);
+    SendActorMessage(msg);
+}
+
+void C_AirAttack::UpdateDusts(int frameTime)
+{
     for (size_t i = m_dusts.size(); i-- > 0;) {
         if (!m_dusts[i]->Update(frameTime)) {
             delete m_dusts[i];
@@ -511,10 +725,10 @@ void C_AirAttack::Update(int frameTime)                 // 0x005e5960 (DS 0x0060
             m_dusts.pop_back();
         }
     }
-    if (m_gone)
-        return;
-    if (g_sightModule.GetStartDelay() > 2000)
-        return;
+}
+
+void C_AirAttack::UpdateEngine(int frameTime)
+{
     const float t = Time(frameTime);
     // The propeller turns about its z.
     if (m_propeller) {
@@ -527,6 +741,32 @@ void C_AirAttack::Update(int frameTime)                 // 0x005e5960 (DS 0x0060
         if (m_motorSound)
             StartMotor(m_motorSound);
     }
+}
+
+void C_AirAttack::ChangeMotor()
+{
+    if (m_motorSound) {
+        m_motorSound->SetOn(false);
+        m_motorSound->Update();
+    }
+    m_motorSound = m_motorSounds[MsRand() & 3];
+    if (m_motorSound)
+        StartMotor(m_motorSound);
+}
+
+void C_AirAttack::Fly(int frameTime)
+{
+    if (g_scriptModule.IsCutsceneRunning())
+        return;
+    if (!m_frame->IsOn())
+        return;
+    UpdateDusts(frameTime);
+    if (m_gone)
+        return;
+    if (g_sightModule.GetStartDelay() > 2000)
+        return;
+    const float t = Time(frameTime);
+    UpdateEngine(frameTime);
     // The run.
     if (m_idle) {
         SetTurn(IDLE_TURN, 0.0f);
@@ -549,13 +789,7 @@ void C_AirAttack::Update(int frameTime)                 // 0x005e5960 (DS 0x0060
                 m_clearance = 35.0f;
                 m_ceiling = 100.0f;
                 m_rolling = false;
-                if (m_motorSound) {
-                    m_motorSound->SetOn(false);
-                    m_motorSound->Update();
-                }
-                m_motorSound = m_motorSounds[MsRand() & 3];
-                if (m_motorSound)
-                    StartMotor(m_motorSound);
+                ChangeMotor();
             }
             break;
         case AIR_ATTACK_APPROACHING: {
@@ -589,18 +823,8 @@ void C_AirAttack::Update(int frameTime)                 // 0x005e5960 (DS 0x0060
             break;
         case AIR_ATTACK_SHOT_DOWN:
             m_targetInSight = false;
-            if (flat > GONE_SQUARE) {
-                m_gone = true;
-                if (m_smoke != -1) {
-#ifndef HD2_DEDICATED   // no particles on the server (the id is still cleared)
-                    g_particlesModule.Finish(m_smoke);
-#endif
-                    m_smoke = -1;
-                }
-                for (size_t i = m_dusts.size(); i-- > 0;)
-                    delete m_dusts[i];
-                m_dusts.clear();
-            }
+            if (flat > GONE_SQUARE)
+                Vanish();
             break;
         default:
             break;
@@ -689,6 +913,12 @@ void C_AirAttack::Update(int frameTime)                 // 0x005e5960 (DS 0x0060
     m_position.z = step * m_direction.z + m_position.z;
     if (m_roll > PI)
         m_roll = m_roll - TWO_PI;
+    UpdateEffects(frameTime);
+}
+
+void C_AirAttack::UpdateEffects(int frameTime)
+{
+    const float t = Time(frameTime);
     m_frame->SetPos(Vec(m_position));
     m_frame->SetDir(Vec(m_direction), m_roll);
     m_frame->Update();
@@ -740,11 +970,14 @@ void C_AirAttack::Update(int frameTime)                 // 0x005e5960 (DS 0x0060
         g_particlesModule.CreateAt(EFFECT_BULLET, pos, S_vector(0.0f, 1.0f, 0.0f), nullptr, true, false);
 #endif
         BulletHit(pos, Vec(m_bullets[i]->shot));
+#ifndef HD2_DEDICATED   // no sounds on the server
         if ((MsRand() & 3) == 0)
             PlayImpactSound(pos);
+#endif
         delete m_bullets[i];
         m_bullets[i] = m_bullets.back();
         m_bullets.pop_back();
+#ifndef HD2_DEDICATED   // no camera on the server
         if ((MsRand() & 3) == 0) {
             S_vector4 camera;
             GetGame()->GetCameraModule()->GetCameraPos(2, &camera);
@@ -756,6 +989,7 @@ void C_AirAttack::Update(int frameTime)                 // 0x005e5960 (DS 0x0060
                 PlayWhizzSound(S_vector(c + camera.x, b + camera.y, a + camera.z));
             }
         }
+#endif
     }
     // The box: quirk kept, its centre the frame's bound's (in the frame's space, the radius as w).
     const I3D_bound_volume &bound = m_frame->GetBound();
@@ -777,6 +1011,13 @@ void C_AirAttack::Update(int frameTime)                 // 0x005e5960 (DS 0x0060
 
 void C_AirAttack::Tick(int timeDelta)                   // 0x005e71e0
 {
+#ifdef HD2_DEDICATED
+    // (Port: the server has no frames to update, and nobody there to see the dust.)
+    if (SyncsActors()) {
+        Update(timeDelta);
+        return;
+    }
+#endif
     if (g_scriptModule.IsCutsceneRunning() || !m_frame->IsOn())
         return;
     if (m_dustTime != 0) {
@@ -817,7 +1058,7 @@ void C_AirAttack::BulletHit(const S_vector &pos, const S_vector &shot)   // 0x00
     g_collisionWorld.SetIgnoredVolume(nullptr, 0);
     if (!hit)
         return;
-    if (hit->actor && hit->actor->GetType() == ACTOR_HUMAN)
+    if (hit->actor && hit->actor->GetType() == ACTOR_HUMAN && !IsRemote())   // (Port: the server's shots hit)
         hit->actor->Hit(HIT_BULLET, m_damage, hitPos, hitNormal, nullptr, 0);
     // (Then a gun sound starts if none plays.)
     if (!m_gunSound) {

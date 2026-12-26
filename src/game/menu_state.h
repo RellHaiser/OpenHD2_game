@@ -186,6 +186,7 @@ protected:
     int m_unknown28 = 0;                                // +0x28
     bool m_dragging = false;                            // +0x2C
     bool m_keyboardOff = false;                         // +0x2D
+    bool m_updatedOnce = false;                         // (Port) in Update's second OnUpdate of the frame
     I3D_scene *m_scene = nullptr;                       // +0x30
     I3D_camera *m_camera = nullptr;                     // +0x34
     I3D_light *m_light = nullptr;                       // +0x38

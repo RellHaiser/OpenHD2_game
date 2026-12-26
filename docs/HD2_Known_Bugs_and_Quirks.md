@@ -33,7 +33,7 @@ The most urgent problems are in multiplayer: a server the game joins can crash i
 | --- | --- | ---: | ---: | ---: | --- |
 | Network, as a client | C1-C14 | 6 | 8 | 0 | Fix first; wire format unchanged |
 | Network, as a host | N1-N12 (server document) | 6 | 4 | 2 | Fix with the server |
-| Simulation, AI and vehicles | B1-B16 | 1 | 10 | 5 | Fix behind an option |
+| Simulation, AI and vehicles | B1-B17 | 1 | 11 | 5 | Fix behind an option |
 | Interface | U1-U9 | 0 | 5 | 4 | Fix |
 | Saved games, profiles and data | F1-F7 | 0 | 4 | 3 | Fix; keep saves readable both ways |
 | Process and platform | X1-X4 | 0 | 1 | 3 | Fix |
@@ -81,7 +81,9 @@ The game's listen server runs the same `HandleServerCommand` (0x00727bd0) as the
 - **N5, N7:** votes can be forged and passed by one player; the default admin password is a constant.
 - **N8:** the joiner's name is copied with `strcpy` (`net_messages.cpp:455`).
 
-Two differences from the dedicated server: the host's network tick runs at the render frame rate, so a slow frame stalls every client, and hosting a dedicated server from the menu launches `hd2ds_sabresquadron.exe` from the working folder. Hosting with another player joined has not been tested on the port.
+Two differences from the dedicated server: the host's network tick runs at the render frame rate, so a slow frame stalls every client, and hosting a dedicated server from the menu launches `hd2ds_sabresquadron.exe` from the working folder. Hosting a co-op game with two players joined was tested on the port on 2026-12-24.
+
+**Large messages are lost.** The transport (`net_socket.cpp`) sends a message of 500 bytes or more in parts, through one queue for all the players, up to 20 ms apart. Every second all the objects of the mission's start are sent whole in one message, over 1000 bytes on a large map. Its last part then reaches the last players after the next message, and the transport drops it as late. What is sent as differences in between, as the cars' places are, goes on from a wrong place for them. Measured on Sicily2 with two clients: the second got none of 18 such messages. Submersibles, dogs and planes are sent so that it does not matter to them (`actor_net.cpp`).
 
 ## Original bugs still present in the port
 
@@ -107,6 +109,7 @@ Outside the network code, the original's remaining bugs are mostly wrong results
 | B14 | `vehicle_start.cpp:376` | Tyre type 0 never gets its surface-table lookup, so its grip is wrong on every surface. | Low | Medium |
 | B15 | `car_mission.cpp:262` | After a restart a client's car is solid even when the server disallows vehicles. | Low | Low |
 | B16 | `seat_weapon.cpp:1026` | A vehicle weapon's reload starts whatever the item's `Reload` returns. | Low | Medium |
+| B17 | `air_attack.cpp` (`Fly`) | An attacking plane climbs by 2 / the upward part of the normal of what is below or ahead of it. For a wall that is upright but for rounding that is millions, so the plane turns straight up or down, down also through the ground. Seen twice on Sicily2, with a player hosting. | Medium | Low |
 
 Smaller ones of the same kind: `vehicle.cpp:445` multiplies speeds by 3.6 twice, `car_tables.cpp:66` keeps material 255 from the previous map, `submarine.h:63` returns null from `LeaveSeat`, `car_mission.cpp:54` leaks the charge visual, and `geffects.cpp:1494` leaves glass vertex buffers locked.
 
@@ -121,7 +124,7 @@ Smaller ones of the same kind: `vehicle.cpp:445` multiplies speeds by 3.6 twice,
 | U5 | `game_menu.cpp:1037`, `:1267` | The team-change confirmation reads the first soldier of an empty squad, and the substitute-weapon search reads an item definition that can be null. | Medium (latent) |
 | U6 | `equipment_screen.cpp` (13 sites) | The inventory screen reads profile, soldier and item definitions without null checks; only bad data crashes it. | Low |
 | U7 | `interface_map.cpp:910`; `interface_inventory.cpp:1332` | With more than 15 multiplayer zones the map shows none; the right belt's capacity is never drawn. | Low |
-| U8 | `menu_state.cpp:582`; 7 menu files | The menu and its sound are updated twice a frame; seven screens leak when they fail to build. | Low |
+| U8 | `menu_state.cpp:582`; 7 menu files | The menu and its sound are updated twice a frame, and with the menu the network game behind it, which then runs at double speed on that machine (fixed in OpenHD2 1.14, not in the 1.12-compatible version); seven screens leak when they fail to build. | Low |
 | U9 | `font.cpp:42`, `:428`, `:567`; `text_box.cpp:161` | GDI handles are deleted again on a second `Close`; U+FFFD is written as 2 UTF-8 bytes instead of 3. | Low |
 
 ### Saved games, profiles and data files
@@ -183,6 +186,7 @@ By what triggers them: 267 by map or script data, 236 in normal play, 65 by save
 - `ai_controller.cpp:686`, `checkpoint_network.cpp:308`, `script_module_save.cpp:272/425`: a save game with a chunk cut short looped forever or read stale data.
 - `actors_module.cpp` (`C_TemporaryActorsList::WriteState`): a mine placed armed in a mission's `items.dat` has no owner, and a host read its owner's id through null (0x0047842e; the dedicated server's 0x0049533e). Any multiplayer or co-op map with such a mine crashed its host when the map started with players connected, when a player joined or when a round restarted. Single player never sends this state, which is why Africa 2 to 4, Burma 2 and Czech 6 can have them. On the original, a co-op map must leave its mines unarmed (pick-ups).
 - `checkpoint_search.cpp:76`, `mission_loader.cpp:112/219/330/659`: fixed 10,000-point arrays overran on large AI networks, and map object names were used as `printf` formats: custom maps could crash the game.
+- `melee_tracker.cpp` (`Tick`, `Update`, `RestartMission`): a dog on the map crashed every client of a network game at its first tick (0x005d56dd), as only the server makes a dog's controller. `human_combat.cpp` (`IsFriendOf`): a co-op host crashed as it loaded a mission with a dog and an enemy, as the dog was read as a human.
 
 Every site is marked `Fix:` in `src/`; `grep -rn "Fix:" src` lists them all.
 
@@ -209,6 +213,7 @@ These go beyond avoiding a crash. They matter when comparing the port with the o
 | `melee_tracker_ai.cpp:1776`, `melee_tracker_movement.cpp:1599` | Dogs send no uninitialised velocity; the slope-slide path is always off. |
 | `squad_actions.cpp:1340`, `team.cpp:382` | Swapping a uniform with a non-human fails; removing a team member shows the right member. |
 | `common/os_files.cpp:114` | If a directory cannot be entered, nothing is deleted; the original deleted in the current directory instead. |
+| `submarine.cpp`, `melee_tracker*.cpp`, `train.cpp`, `air_attack.cpp` | Submersibles, dogs, trains and attacking planes work on the clients of a network game; the original sends nothing about them ([more](HD2_1.12_Improved_Fixes.md#actors-the-original-left-out-of-network-games)). |
 | `net_session.cpp:266`, `mp_settings.cpp:310` | When hosting: works without DPNSVR on IPv4, and the server description writes the keyword's name instead of garbage. |
 
 ## Port issues and open problems
@@ -286,7 +291,7 @@ Start with multiplayer input: those fixes need no protocol change, because the g
 4. **Fix saved-game state loss (F1-F4)** without changing the save format, so saves stay readable by the original game; add length checks to each subsystem's loader.
 5. **Fix the interface bugs (U1-U5)** and the latent hangs and null reads in the menus.
 6. **Modernize the platform (Q18-Q25, X1-X3, P5-P7).** Real argument parsing, per-user settings, a configurable master server (OpenHD2 has a community one, Q22), no system firewall changes without asking, a high-resolution frame timer (done in OpenHD2, Q21). Pin x87 behaviour with tests before any SSE2 or 64-bit move, then turn on DEP and ASLR.
-7. **Fix simulation bugs behind an option (B1-B16).** Several run on every machine in a multiplayer game (B2, B3, B7, B15), so ship them to clients and servers together or leave them off by default.
+7. **Fix simulation bugs behind an option (B1-B17).** Several run on every machine in a multiplayer game (B2, B3, B7, B15), so ship them to clients and servers together or leave them off by default.
 8. **Leave the quirks (Q1-Q17) as they are** unless a mod asks for a change, then gate it.
 
 Keep every existing `Fix:`, the original's wire format and the save format throughout: original servers, clients and saves must keep working.

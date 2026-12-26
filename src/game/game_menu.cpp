@@ -14,6 +14,7 @@
 #include "common/crt.h"
 
 #include "common/c_str.h"
+#include "game/actor_net.h"
 #include "game/campaign.h"
 #include "game/controls.h"
 #include "game/cursor.h"
@@ -324,7 +325,10 @@ void C_GameMenu::OnUpdate(int timeDelta)
         UpdateNetStatus();
     }
 #ifndef HD2_DEDICATED   // the server has only the server's side
-    if ((g_gameRole & GAME_ROLE_CLIENT_TEST) && m_game)
+    // Fix: once a frame in a network game, which goes on behind the menu. The original updates it with each of
+    // C_MenuState::Update's two calls, so everything this machine moves runs twice as fast while the menu is open: a
+    // host's train or plane did so for every player.
+    if ((g_gameRole & GAME_ROLE_CLIENT_TEST) && m_game && !(m_updatedOnce && SyncsActors()))
         m_game->Update(timeDelta);
 #endif
 }

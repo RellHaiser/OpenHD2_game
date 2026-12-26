@@ -171,7 +171,7 @@ closed or a client reconnected since), and applies the role filters DirectPlay's
 
 ### Tested (2026-12-16, x64 MSVC builds, one Windows 11 machine)
 
-The port's version was the original's 1.12 then. `main` is 1.13 since, which the original refuses: only the 1.12-compatible build can
+The port's version was the original's 1.12 then. `main` is 1.13 and later since, which the original refuses: only the 1.12-compatible build can
 repeat these.
 
 | Server | Client | Result |

@@ -14,6 +14,7 @@
 #include <cstring>
 
 #include "common/chunk.h"
+#include "game/actor_net.h"
 #include "game/actors_module.h"
 #include "game/campaign.h"
 #include "game/collision.h"
@@ -35,6 +36,7 @@
 #include "game/sound_module.h"
 #include "game/sound_table.h"
 #include "game/squad_commander.h"
+#include "game/submarine.h"
 #include "game/team.h"
 #include "game/world.h"
 #include "ls3d/i3d.h"
@@ -380,6 +382,8 @@ void C_PlayerController::Detach()
     C_Actor *vehicle = m_human->m_vehicle;
     if (vehicle && vehicle->GetType() == ACTOR_CAR && (m_human->m_seat == 0 || IsLocalGame()))
         static_cast<C_Car *>(vehicle)->SetInput(0.0f, 0.0f);
+    if (SyncsActors() && vehicle && vehicle->GetType() == ACTOR_SUBMARINE && m_human->m_seat == 0)   // (Port)
+        static_cast<C_Submarine *>(vehicle)->SetControls(0.0f, 0.0f, 0.0f);
     if (!IsLocalGame()) {
         // (The base's Detach is not called: the human's net object stays, without handlers.)
         m_netObject->SetMessageFactory(NetCreateMessage, nullptr);
@@ -422,6 +426,8 @@ void C_PlayerController::OnKilled()
     C_Actor *vehicle = m_human->m_vehicle;
     if (!IsLocalGame() && vehicle && vehicle->GetType() == ACTOR_CAR && vehicle->GetSeatOccupant(0) == m_human)
         static_cast<C_Car *>(vehicle)->GetVehicle()->SetThrottle(0.0f, true);
+    if (SyncsActors() && vehicle && vehicle->GetType() == ACTOR_SUBMARINE && vehicle->GetSeatOccupant(0) == m_human)   // (Port)
+        static_cast<C_Submarine *>(vehicle)->SetControls(0.0f, 0.0f, 0.0f);
     m_holdingBreath = false;
     m_breath = 0;
     m_human->SetActionProgress(0, 0);

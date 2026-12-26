@@ -7,7 +7,9 @@
 
 #include "common/c_str.h"
 #include "common/chunk.h"
+#include "game/compat_112.h"
 #include "game/game.h"
+#include "game/pending.h"
 #include "ls3d/i3d.h"
 
 C_TrackModule g_trackModule;                                 // 0x00867a64 (static init 0x00401040)
@@ -35,6 +37,12 @@ constexpr uint16_t CHUNK_SAVE_PATH_INDEX = 3750;
 constexpr uint16_t CHUNK_SAVE_TRACK = 4000;
 
 constexpr int MAX_NAME_LENGTH = 999;
+
+// (Port) A server without a client's side here (the dedicated server): its trains follow the tracks too (game/train.cpp).
+bool IsServerAlone()
+{
+    return ACTOR_SYNC_114 && !(g_gameRole & GAME_ROLE_CLIENT_TEST);
+}
 
 // Looks a frame up among the scene's model frames first, then all scene frames.
 I3D_frame *FindSceneFrame(const char *name)
@@ -519,6 +527,10 @@ C_TrackPlayer *C_TrackModule::CreatePlayer(const char *trackName, I3D_frame *fra
         }
     }
 
+    // (Port: only the clients move these; the original's server knew no tracks.)
+    if (IsServerAlone())
+        return nullptr;
+
     C_Track *track = FindTrack(trackName);
     // Fix: not on a track without keys (the original's constructor reads the first through null).
     if (!track || track->NumKeys() == 0)
@@ -551,13 +563,13 @@ void C_TrackModule::Update(int timeDelta)
 
 void C_TrackModule::LoadMissionData(bool server)
 {
-    if (!server)
+    if (!server || IsServerAlone())
         LoadTracks();
 }
 
 void C_TrackModule::FreeMissionData(bool server)
 {
-    if (!server)
+    if (!server || IsServerAlone())
         FreeTracks();
 }
 

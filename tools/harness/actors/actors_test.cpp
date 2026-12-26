@@ -493,6 +493,7 @@ void __attribute__((thiscall)) F_ActorReadState(C_Actor *self, C_BitStream *msg)
     Log("actor readstate " + Id(self) + " " + std::to_string(msg->ReadBits(8)));
 }
 bool __attribute__((thiscall)) F_ActorIsActive(const C_Actor *self) { return self->m_activeIndex >= 0; }
+void __attribute__((thiscall)) F_ActorForgetHuman(C_Actor *, const C_Actor *) {}
 
 struct S_FakeCreator : C_ActorCreator {
     int type = 0;
@@ -544,6 +545,7 @@ void InitFakes()
     g_actorVt[VirtualSlot(&C_Actor::WriteState)] = reinterpret_cast<void *>(F_ActorWriteState);
     g_actorVt[VirtualSlot(&C_Actor::ReadState)] = reinterpret_cast<void *>(F_ActorReadState);
     g_actorVt[VirtualSlot(&C_Actor::IsActive)] = reinterpret_cast<void *>(F_ActorIsActive);
+    g_actorVt[VirtualSlot(&C_Actor::ForgetHuman)] = reinterpret_cast<void *>(F_ActorForgetHuman);
     g_defVt[VirtualSlot(&C_ItemDef::GetBehaviour)] = reinterpret_cast<void *>(F_DefBehaviour);
     g_frameVt[0x00 / 4] = reinterpret_cast<void *>(F_Release);
     g_frameVt[0x04 / 4] = reinterpret_cast<void *>(F_GetVisualType);

@@ -17,6 +17,7 @@
 #include <cstdint>
 
 #include "game/actor.h"
+#include "game/actor_net.h"
 #include "game/melee_tracker_ai.h"
 #include "game/melee_tracker_movement.h"
 #include "ls3d/layout.h"
@@ -59,7 +60,16 @@ public:
     ~C_MeleeTracker() override;                                  // 0x005d4cf0 (0x005d4cc0)
 
     // --- C_Actor overrides ------------------------------------------------------------
-    // (OnMessage 0x1C 0x005d4c90 and slot 0x20 0x005d4ca0 are empty, as the base's.)
+    // (Slot 0x20 0x005d4ca0 is empty, as the base's.)
+    // (Port) In a network game a client is told of the animations, the voice, the health and the optimisation; its place goes
+    // through the replication (C_ActorPlace). The original's three are empty: a client had no working dog at all.
+    void OnMessage(C_BitStream *msg) override;          // 0x1C 0x005d4c90
+    void WriteState(C_BitStream *msg) override;         // 0x50
+    void ReadState(C_BitStream *msg) override;          // 0x54
+    void ForgetHuman(const C_Actor *human) override;
+    // (Port) The server's to the clients: the animation started, a bark or the last yelp.
+    void SendAnimation(int id);
+    void SendVoice(bool yelp);
     // The base binding; the tracker's frame must be an animated model.
     bool SetFrame(I3D_frame *frame) override;           // 0x2C 0x005d4d70
     // The mission file's actor properties: a version word (1) and the stats.
@@ -197,12 +207,21 @@ public:
     S_vector4 m_lastPos = {};                           // +0x590 the frame's world position last frame
     int m_lastFrameTime = 0;                            // +0x5A0 ms of that frame
     uint8_t _pad_5a4[12] = {};                          // +0x5A4 -> 0x5B0 (original end)
+    C_ActorPlace m_place;                               // (Port) the server's place, in a network game
+    S_vector4 m_sentPos = {};                           // (Port) the last one sent
 
 private:
     // The per-mission setup of the bound frame: the head override, the look and motion state, the
     // controller, the sight / sound registrations and the players list. Gives up (all of it) when
     // the model lacks one of its bones "b".."y".
     void SetupFrame();                                  // 0x005d4db0
+    // (Port) The server's tick / a client's frame and tick of a dog in a network game.
+    void Simulate(int timeDelta);
+    void SendPlace(int timeDelta);
+    void UpdateRemote(int frameTime);
+    void SendHealth();
+    void LookAround();                                  // (Tick's last part)
+    void StartPlace();
     // Loads the shared animation table (Tables\dog_anim.sav) and the animations; false on failure.
     static bool LoadAnimTable();                        // 0x005d6700
     // Takes the head override off the model and releases it.
