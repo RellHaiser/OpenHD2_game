@@ -226,10 +226,10 @@ def bake(sock, kind="EMIT", n=1):
     return x.reshape(BS, BS, 4)[::-1]
 
 
-pos = bake(geo.outputs["Position"])
-mask = pos[..., 3] > 0.5
-pos = pos[..., [0, 2, 1]]
+pos = bake(geo.outputs["Position"])[..., [0, 2, 1]]
 nrm = bake(geo.outputs["Normal"])[..., [0, 2, 1]]
+# Covered is what has a normal: the alpha is 1 everywhere, as Blender (4.1) clears the image to opaque black.
+mask = np.linalg.norm(nrm, axis=-1) > 0.5
 ids = np.rint(bake(at.outputs["Fac"])[..., 0]).astype(int)
 AO = bake(ao.outputs["AO"], n=5)[..., 0]
 edge = np.zeros(mask.shape, "f4") if G.get("WEIGHTED") else np.clip((1 - bake(dt.outputs["Value"], n=5)[..., 0]) * 4, 0, 1)

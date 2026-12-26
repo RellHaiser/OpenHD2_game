@@ -215,7 +215,8 @@ def graft_fpv(
     """Graft baked FPV meshes (from bake.py .npz) onto a stock w_*FPV.4ds rig.
 
     Every animated part is transformed into its exact .5DS frame-0 rest frame from `clip_base`,
-    so stock animations move every part cleanly with zero offset drift.
+    so stock animations move every part cleanly with zero offset drift. Donor meshes without a new one
+    stay as they are, and are named in a printed line.
     """
     stock_fpv_4ds = Path(stock_fpv_4ds)
     out_4ds = Path(out_4ds)
@@ -233,6 +234,7 @@ def graft_fpv(
     overrides = {k.lower(): v for k, v in (part_overrides or {}).items()}
     dum = {k.lower(): v for k, v in (dummies or {}).items()}
     counts = {}
+    left = []
 
     for fr in rig["frames"]:
         k = fr["name"].lower()
@@ -257,6 +259,10 @@ def graft_fpv(
             counts[fr["name"]] = (len(v), len(f))
         elif k in dum:
             fr["pos"] = tuple(float(c) for c in dum[k])
+        elif fr.get("lods") and k != "flash":
+            left.append(fr["name"])
+    if left:
+        print(f"{out_4ds.name}: still the donor's meshes: {', '.join(left)}")
 
     out_4ds.parent.mkdir(parents=True, exist_ok=True)
     h4.save(rig, str(out_4ds))
@@ -269,11 +275,15 @@ def graft_world(
     tex_name: str,
     out_4ds,
     xform_4x4: np.ndarray,
-    distances=(5.0, 12.0, 25.0, 0.0),
+    distances=(25.0, 144.0, 625.0, 0.0),
     dummies: dict = None,
     root_name: str = None,
 ):
-    """Graft carried LOD meshes [(v, f), ...] onto a stock w_*.4ds world model."""
+    """Graft carried LOD meshes [(v, f), ...] onto a stock w_*.4ds world model.
+
+    `distances` are what the file holds: how far each level is drawn, in metres squared (25 for 5 m).
+    The last is 0, always drawn; with fewer meshes than distances the last mesh gets it.
+    """
     out_4ds = Path(out_4ds)
     rig = h4.load(str(stock_world_4ds))
     rig["materials"][0]["diffuse_map"] = tex_name
@@ -288,6 +298,8 @@ def graft_world(
     root["instance"] = 0
     lods = []
     counts = []
+    assert len(lod_meshes) <= len(distances), "a level without a distance"
+    distances = (*distances[: len(lod_meshes) - 1], distances[-1])
     for (v, f), dist in zip(lod_meshes, distances):
         vt = xform_verts(v, xform_4x4)
         lods.append(_pack_lod(dist, vt, f, 1))
