@@ -516,6 +516,30 @@ bool IsSingleUseLauncherType(int typeId)
     return def && def->IsSingleUseLauncher();
 }
 
+bool IsCompassType(int typeId)
+{
+    const C_ItemDef *def = GetItemDef(typeId);
+    return def && def->GetRules().compass;
+}
+
+bool IsCameraType(int typeId)
+{
+    const C_ItemDef *def = GetItemDef(typeId);
+    return def && def->GetRules().camera;
+}
+
+bool IsAirAttackRadioType(int typeId)
+{
+    const C_ItemDef *def = GetItemDef(typeId);
+    return def && def->GetRules().support == ITEM_SUPPORT_AIR_ATTACK;
+}
+
+bool IsArtilleryRadioType(int typeId)
+{
+    const C_ItemDef *def = GetItemDef(typeId);
+    return def && def->GetRules().support == ITEM_SUPPORT_ARTILLERY;
+}
+
 void C_ItemDef::Save(int *ioSize, void *buffer)
 {
     const bool write = *ioSize != 0;

@@ -143,6 +143,7 @@ def main():
     if macos:
         minimum = finish_macos(folder, machine)
     add_licenses(folder, args.bundle)
+    add_tables(folder)
     with open(os.path.join(folder, "README-port.txt"), "w", newline="\n") as fh:
         if args.server_only:
             fh.write(README_SERVER.format(os=osname, arch=arch))
@@ -213,6 +214,14 @@ def add_licenses(folder, bundle, windows=False, x86=False):
     shutil.copy2(third_party.NOTICES, os.path.join(folder, "THIRD-PARTY-NOTICES.txt"))
 
 
+def add_tables(folder):
+    """The data tables (docs/Data_Tables.md), where the game looks for them. After add_licenses, which knows no folder."""
+    target = os.path.join(folder, "Tables", "OpenHD2")
+    os.makedirs(target)
+    for f in sorted(glob.glob(os.path.join(third_party.ROOT, "data", "tables", "*.toml"))):
+        shutil.copy2(f, target)
+
+
 def windows_arch(binary):
     """The architecture of a Windows executable or DLL: x86, x64, or another one's machine number."""
     with open(binary, "rb") as f:
@@ -243,6 +252,7 @@ def package_windows(build, out, bundle=None):
         for f in dlls:
             shutil.copy2(f, folder)
     add_licenses(folder, bundle, windows=True, x86=arch == "x86")
+    add_tables(folder)
     for name in sorted(os.listdir(folder)):
         if name.lower().endswith((".exe", ".dll")) and windows_arch(os.path.join(folder, name)) != arch:
             sys.exit("package: %s is for %s, not %s" % (name, windows_arch(os.path.join(folder, name)), arch))

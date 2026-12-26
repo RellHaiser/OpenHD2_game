@@ -2359,7 +2359,11 @@ const S_HostRow HOST_ROWS[] = {
     {0x24714000, host_options::KNIFE_TAKEDOWN, "CoopKnifeTakedown", "yn_knife", 24096, "KNIFE TAKEDOWNS"},
     {0x24715000, host_options::CARRY_BODIES, "CarryBodies", "yn_bodies", 24098, "CARRY BODIES"},
     {0x24716000, host_options::DISGUISE, "CoopDisguise", "yn_disguise", 24099, "DISGUISE"},
-    {0x24717000, host_options::CLIMB_VEHICLES, "ClimbVehicles", "yn_climb", 24113, "CLIMB VEHICLES"}};
+    {0x24717000, host_options::CLIMB_VEHICLES, "ClimbVehicles", "yn_climb", 24113, "CLIMB VEHICLES"},
+#if !HD2_COMPAT_112
+    {0x24718000, host_options::CHECK_TABLES, "CheckTables", "yn_tables", 24122, "MATCHING MODS ONLY"},
+#endif
+};
 
 bool HasHostRows()
 {
@@ -3180,7 +3184,17 @@ bool C_MainMenu::OnConnectTick(void *menu, void *, C_Control *control, uint32_t,
         case 6: return fail(TEXT_JOIN_REFUSED_6, TEXT_REFUSED_ESCAPE);
         case NET_JOIN_BAD_VERSION: return fail(TEXT_BAD_VERSION, TEXT_REFUSED_ESCAPE);
         case 8: return fail(TEXT_JOIN_REFUSED_8, TEXT_REFUSED_ESCAPE);
-        default: return true;
+        default:
+            // (Port) Other tables than the server's: which.
+            if (const int tables = OtherTablesOf(g_netGame.GetJoinStatus())) {
+                PostTo(CONNECT_TEXT, CONTROL_MSG_CLEAR, 0);
+                for (const std::string &line : OtherTablesLines(tables))
+                    PostText(CONNECT_TEXT, CONTROL_MSG_ADD_TEXT, static_cast<uint32_t>(g_connectStyle), C_str(line.c_str()));
+                AddConnectLine(TEXT_REFUSED_ESCAPE);
+                self->m_connectWait = CONNECT_WAIT_FAILED;
+                self->m_connectState = CONNECT_STATE_FAILED;
+            }
+            return true;
         }
     case CONNECT_STATE_HOST: {
         S_NetSessionDesc desc;

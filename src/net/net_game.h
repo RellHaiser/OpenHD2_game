@@ -10,6 +10,8 @@
 #include <vector>
 
 #include "common/c_str.h"
+#include "game/compat_112.h"
+#include "game/table_checksums.h"
 #include "net/bitstream.h"
 #include "net/transport.h"
 
@@ -224,14 +226,18 @@ struct S_ServerStatus {
     int alliedScore;                                    // +0x64
 };
 
-// The join request a client sends with DirectPlay's Connect (0x54 bytes).
+// The join request a client sends with DirectPlay's Connect (the original's: 0x54 bytes).
 struct S_JoinRequest {
     char password[0x14];                            // +0x00
     int versionMajor;                               // +0x14
     int versionMinor;                               // +0x18
     int unknown1C;                                  // +0x1C (2)
     char name[0x34];                                // +0x20
+#if !HD2_COMPAT_112
+    S_TableChecksums tables;                        // +0x54 (Port) the client's
+#endif
 };
+static_assert(sizeof(S_JoinRequest) == (HD2_COMPAT_112 ? 0x54 : 0x60), "S_JoinRequest layout");
 
 // A CD-key check over the key socket (0xB8 bytes): the server keeps one for each player asking (C_NetGame +0x55C,
 // a hundred), the client one for itself (+0x4D40). The packets (XORed with 0xA0, a checksum after): the client's
@@ -597,6 +603,18 @@ public:
     // (+0x5064, +0x5068, +0x506C are the limits: g_netMaxPing, g_netMaxFreq, g_netMaxInactivity, 0x009820d4 on.)
     bool m_closePending = false;                    // +0x5070
 
+    // (Port) The tables' checksums of the server while it hosts, whether it refuses players with others, and those it has
+    // refused, to be told on the console: OnConnectRequest may run on a thread of DirectPlay's, so it only looks at these,
+    // the players locked, and UpdateTableCheck does the rest on the game's. (Static, as below.)
+    struct S_RefusedJoin {
+        std::string name;
+        int tables;                                 // those that differ (CompareTables)
+    };
+    inline static S_TableChecksums m_ownTables = {};
+    inline static bool m_checkTables = false;
+    inline static std::vector<S_RefusedJoin> m_refusedJoins;
+    void UpdateTableCheck();
+
     // ---- 1.12-improved: what the server knows of a command's sender ----
     // The sender of the queued message being handled (NET_SENDER_LOCAL: the machine's own).
     // (Static, so C_NetGame keeps the original's size and layout.)
@@ -628,7 +646,14 @@ extern float g_scanMax[3];                          // 0x0097ca40
 enum : int {
     NET_JOIN_CONNECTED = 1, NET_JOIN_JOINING = 2, NET_JOIN_FULL = 3, NET_JOIN_BAD_PASSWORD = 4, NET_JOIN_BAD_CD_KEY = 5,
     NET_JOIN_KEY_IN_USE = 6, NET_JOIN_BAD_VERSION = 7, NET_JOIN_TIMED_OUT = 8,
+    // (Port) Refused for other tables than the server's: this, and which (CompareTables) in the bits below.
+    NET_JOIN_OTHER_TABLES = 0x10,
 };
+// (Port) The tables a join was refused for; 0: it was not.
+inline int OtherTablesOf(int joinStatus)
+{
+    return (joinStatus & ~0x0F) == NET_JOIN_OTHER_TABLES ? joinStatus & 0x0F : 0;
+}
 // The message types the streams carry besides the modules' (5 bits).
 enum : uint32_t {
     NET_MESSAGE_END = 0x13,

@@ -56,11 +56,6 @@ enum : int {
     TEXT_CANCEL = 0x1C6A,
 };
 
-// The item types the command map's capture needs (one of the three), and the camera.
-enum : int {
-    ITEM_CAMERA = 0xE5,
-};
-
 // The farthest the selected soldier may be from the actor, and the distance given to his vehicle
 // or the body he carries (m).
 constexpr float REACH = 1.8f;
@@ -556,7 +551,7 @@ void C_RollMenu::BuildActions()
             break;
         case ACTOR_PHOTO_PLACE: {
             C_Human *member = PlayerTeam()->GetSelectedMember();
-            SetEntry(0, 0x1B6A, member && member->FindItem(ITEM_CAMERA) ? HUMAN_COMMAND_ENTER_VEHICLE : ROLL_DISABLED);
+            SetEntry(0, 0x1B6A, member && member->FindItemOfKind(IsCameraType) ? HUMAN_COMMAND_ENTER_VEHICLE : ROLL_DISABLED);
             break;
         }
         case ACTOR_STATIC_WEAPON: {

@@ -1032,6 +1032,72 @@ void TestServerIndicateConnect()
     address->Release();
 }
 
+// (Port) The tables' checksums: what counts in each, and a player with others refused, told which.
+void TestTableChecks()
+{
+    // (What counts in the items' and the materials': test_item_table, test_material_table.)
+    g_itemsSum = 77;
+    g_materialsSum = 88;
+    g_gameFiles = {{"tables\\tyres.bin", "tyres"}};
+    const S_TableChecksums own = ReadTableChecksums();
+    CHECK(own.sums[CHECKED_ITEMS] == 77 && own.sums[CHECKED_MATERIALS] == 88 && own.sums[CHECKED_TYRES] != 0);
+    CHECK(CompareTables(own, ReadTableChecksums()) == 0);
+    g_materialsSum = 89;
+    CHECK(CompareTables(own, ReadTableChecksums()) == 1 << CHECKED_MATERIALS);
+    g_materialsSum = 88;
+    g_gameFiles["tables\\tyres.bin"] = "tyreS";
+    g_itemsSum = 78;
+    CHECK(CompareTables(own, ReadTableChecksums()) == (1 << CHECKED_ITEMS | 1 << CHECKED_TYRES));
+    g_gameFiles.clear();
+    g_materialsSum = 0;
+    CHECK(ReadTableChecksums().sums[CHECKED_MATERIALS] == 0 && ReadTableChecksums().sums[CHECKED_TYRES] == 0);
+    CHECK(TableNames(5) == "items, tyres" && TableNames(2) == "materials");
+    CHECK((OtherTablesLines(7) == std::vector<std::string>{"  Your mods do not match the", "  server's: items, materials,", "  tyres."}));
+    CHECK((OtherTablesLines(4) == std::vector<std::string>{"  Your mods do not match the", "  server's: tyres."}));
+    CHECK(OtherTablesOf(0x15) == 5 && OtherTablesOf(NET_JOIN_BAD_VERSION) == 0 && OtherTablesOf(NET_JOIN_CONNECTED) == 0);
+
+    // The server: the same tables; others refused after the password, with the tables in the reply and a line on the
+    // console; let in with the option off.
+    C_NetGame &net = MessageNet(GAME_ROLE_SERVER);
+    g_testMp.maxClients = 4;
+    g_testMp.password = C_str("secret");
+    g_testMp.unknown174 = 0;
+    net.m_transport->m_session = 0;
+    net.m_players.push_back(Player(5, "a"));
+    T_Address *address = new T_Address;
+    g_addressHost = L"10.1.2.3";
+    C_NetGame::m_ownTables = own;
+    g_checkTables = true;
+    net.UpdateTableCheck();
+    S_JoinRequest join = JoinRequest("secret", "Moe");
+    join.tables = own;
+    T_Connect c;
+    c.request = &join;
+    c.player = address;
+    CHECK(Server(0xFFFF000E, &c) == 0 && Reply(c) == 1);
+    net.m_players.resize(1);
+    join.tables.sums[CHECKED_ITEMS] = 1;
+    join.tables.sums[CHECKED_TYRES] = 0;
+    CHECK(Server(0xFFFF000E, &c) == -1 && Reply(c) == (NET_JOIN_OTHER_TABLES | 5) && net.m_players.size() == 1);
+    g_log.clear();
+    net.UpdateTableCheck();
+    CHECK(g_log.size() == 1 && Logged("app print Moe refused: other game data than the server's (items, tyres). "
+                                      "\"checktables 0\" lets such players in."));
+    net.UpdateTableCheck();
+    CHECK(g_log.size() == 1);
+    std::strcpy(join.password, "wrong");
+    CHECK(Server(0xFFFF000E, &c) == -1 && Reply(c) == NET_JOIN_BAD_PASSWORD);
+    std::strcpy(join.password, "secret");
+    g_checkTables = false;
+    net.UpdateTableCheck();
+    CHECK(Server(0xFFFF000E, &c) == 0 && Reply(c) == 1);
+    g_checkTables = true;
+    C_NetGame::m_checkTables = false;
+    C_NetGame::m_ownTables = {};
+    g_testMp.password = C_str();
+    address->Release();
+}
+
 void TestServerKeyChecks()
 {
     // (1.12-improved, S9: no CD-key gate.) GameSpy's listing: a player is admitted as on a LAN, whatever key checks
@@ -1227,6 +1293,7 @@ void RunNetMessagesTests()
     TestServerDestroyPlayer();
     TestServerEnumQuery();
     TestServerIndicateConnect();
+    TestTableChecks();
     TestServerKeyChecks();
     TestServerOthers();
     TestMessagesEdges();

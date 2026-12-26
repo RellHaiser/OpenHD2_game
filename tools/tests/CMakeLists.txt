@@ -86,6 +86,19 @@ else()
   target_link_libraries(test_crash_report PRIVATE ${CMAKE_DL_LIBS})
 endif()
 
+# The item table and the holsters, with the files of data/tables. It includes the game's headers, so the game's flags.
+port_test(test_item_table SOURCES common/c_str.cpp common/toml_file.cpp game/holster_table.cpp game/item_defs.cpp game/item_table.cpp)
+target_sources(test_item_table PRIVATE ${data_tables_source})
+set_property(TARGET test_item_table PROPERTY COMPILE_OPTIONS)
+hd2_compile_flags(test_item_table)
+target_compile_definitions(test_item_table PRIVATE LS3D_API= RW_DATA_API=)
+
+# The materials' table, with its file of data/tables.
+port_test(test_material_table SOURCES common/toml_file.cpp game/material_table.cpp)
+target_sources(test_material_table PRIVATE ${data_tables_source})
+set_property(TARGET test_material_table PROPERTY COMPILE_OPTIONS)
+hd2_compile_flags(test_material_table)
+
 # The code of each engine that belongs in a backend stays there.
 if(NOT Python3_EXECUTABLE)
   find_package(Python3 REQUIRED COMPONENTS Interpreter)

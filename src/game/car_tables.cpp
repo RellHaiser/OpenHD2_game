@@ -173,21 +173,9 @@ bool InitCarSurfaces()                                                          
             else if (surface.unknown14 > 0.2f)
                 surface.unknown14 = 0.2f;
             // The hard grounds (roads, rock, concrete, paving): squealing, skid marks.
-            switch (i) {
-            case 0x30:
-            case 0x33:
-            case 0x34:
-            case 0x35:
-            case 0x36:
-            case 0x37:
-            case 0x40:
-            case 0x41:
-            case 0x5F:
-                surface.tyreSqueal = surface.skidMarks = 1;
-                break;
-            default:
-                break;
-            }
+            const S_MaterialRules &rules = GetMaterialRules(static_cast<int>(i));
+            surface.tyreSqueal = rules.tyreSqueal;
+            surface.skidMarks = rules.skidMarks;
             surfaces.push_back(surface);
         }
     }

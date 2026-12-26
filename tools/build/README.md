@@ -29,8 +29,8 @@ cmake --build --preset linux
 - **One file:** `--target CMakeFiles/game.dir/src/game/actor.cpp.o` compiles that file alone, for the game (`.obj` with
   MSVC).
 - **New source files** are found by themselves at the next build.
-- **Installing:** `cmake --install build/linux --prefix DIR --component game` (or `server`) copies the executable and its
-  libraries into an installed game's folder.
+- **Installing:** `cmake --install build/linux --prefix DIR --component game` (or `server`) copies the executable, its
+  libraries and the [data tables](../../docs/Data_Tables.md) (`Tables/OpenHD2`) into an installed game's folder.
 - **The DLLs of SDL3, OpenAL Soft and FFmpeg:** on Windows, when those three folders have them, the build puts them
   beside `LS3DF.dll`, and installing copies them.
 
@@ -65,6 +65,7 @@ This runs the tests that need no game files. Each preset has it, except `windows
 | `test_frame_clock`, `test_frame_steps` | The main loop's clock and frame limit, and what the original does once a frame, at frame rates above 100 |
 | `test_update_check`, `test_downloads` | What the update check makes of the update file (not in 32-bit Windows builds), and the file and tag check themselves |
 | `test_hud_shape` | Where the unstretched HUD's edges are for each shape of screen, and the limits of its size |
+| `test_item_table`, `test_material_table` | The [data tables](../../docs/Data_Tables.md): the built-in files have the original's values, and what changed, wrong and new values do |
 | `test_crash_report` | The crash report's signal handler (not on Windows) |
 | `ls3df_boundaries`, `ls3drf_boundaries` | Each engine's Windows, Direct3D and other system calls stay in their backends (`tools/check.py` of each) |
 

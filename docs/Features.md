@@ -152,6 +152,7 @@ The reverb that some missions of Sabre Squadron have can be heard again too.
 | Uniforms and disguise in co-op | `[Game] CoopDisguise` | On the Create Server screen. Uniforms can be swapped with a tied enemy and disguise the player in co-op too, by the host's setting, on maps that do not lock the enemies' uniforms |
 | Multiplayer compass | `[Game] Compass` | On the Create Server screen. A soldier who carries the compass sees it in multiplayer too, by the host's setting: all of it in co-op, only the needle in the other games. The map has to allow the item (9) in `mpmaplist.txt` |
 | Climb onto vehicles | `[Game] ClimbVehicles` | On by default, on the Create Server screen. A player's soldier can climb onto vehicles, as in the game's first version. In multiplayer the host's setting counts for every player |
+| Matching mods only | `[Game] CheckTables` | On by default, on the Create Server screen. The games you host refuse players whose items, materials or tyres are not yours, and tell them which differ ([more](Data_Tables.md#network-games)). Not in the 1.12-compatible version |
 | Skip intro movies | `[Game] SkipIntro` | The game starts in the main menu, without the logos and the intro. The intro can still be watched from the menu's FILMS |
 | Look for updates | `[Game] UpdateCheck` | On by default, not in the 32-bit Windows version. When the game starts it asks GitHub for the newest version's number. If yours is older, the main menu offers to open the download page. "No" passes that version over. Nothing else is sent, and nothing is downloaded or installed |
 | Simulation fixes | `[Fixes] Simulation` | On by default. Fixes to AI, vehicles, physics and timing ([list](HD2_1.12_Improved_Fixes.md#the-simulation-fixes)). In multiplayer the host's setting counts for every player |
@@ -159,7 +160,7 @@ The reverb that some missions of Sabre Squadron have can be heard again too.
 
 The host's five are the last of the server rules on the Create Server screen, not in the options: they count for the games you
 host, and in somebody else's game the host's count. A server's config can set them with the console commands `knifetakedowns`,
-`carrybodies`, `coopdisguise`, `compass` and `climbvehicles`, each with 0 or 1 ([details](HD2_1.12_Improved_Fixes.md#game-options)), and the
+`carrybodies`, `coopdisguise`, `compass`, `climbvehicles` and `checktables`, each with 0 or 1 ([details](HD2_1.12_Improved_Fixes.md#game-options)), and the
 simulation fixes with `simulationfixes`. The original's server answers each with "Unrecognised command" and runs on
 without them. The [server launcher](../tools/server_launcher/README.md) has boxes for the first four.
 

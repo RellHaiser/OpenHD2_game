@@ -66,9 +66,9 @@ enum E_HitType {
     HIT_BACKSTAB = 11,            // knife from behind (amount -1: kills)
     HIT_SUICIDE = 12,             // (the multiplayer messages call it so)
     HIT_RUN_OVER = 13,            // by a car faster than 2 m/s
-    HIT_9 = 9,                    // ground material 0x5D (movement; amount -1)
+    HIT_SWAMP = 9,                // ground material 0x5D, "Bažina" (movement; amount -1)
     HIT_DROWNING = 10,            // over 30 s under water
-    HIT_FIRE = 15,                // ground material 0x46 (inferred)
+    HIT_COLD_WATER = 15,          // swimming in material 0x46, "Studená voda"
     HIT_SCRIPT_KILL_EX = 14,      // HUMAN_KillEx
 };
 

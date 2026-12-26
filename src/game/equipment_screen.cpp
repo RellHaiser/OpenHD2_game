@@ -97,7 +97,7 @@ constexpr uint32_t ESSENTIALS_TEXT = 0x04900000, ESSENTIALS_TITLE_STYLE = 2, ESS
 constexpr int BEHAVIOUR_KITS = ITEM_BEHAVIOUR_MEDKIT, BEHAVIOUR_GRENADE = ITEM_BEHAVIOUR_THROWN,
               BEHAVIOUR_HEADGEAR = ITEM_BEHAVIOUR_HEADGEAR, BEHAVIOUR_BACKPACK = ITEM_BEHAVIOUR_BACKPACK,
               BEHAVIOUR_20 = ITEM_BEHAVIOUR_RESPAWNING;
-constexpr int KIT_TYPES = 255, GRENADE_TYPES = 100, SPECIAL_ITEM = 9, BARE_HEAD_UNIFORM = 0x79;
+constexpr int KIT_TYPES = 255, GRENADE_TYPES = 100;
 constexpr int RIFLE = 2, SCOPED = 1;
 // (Port) The campaign's presets the kits made of the store's items start from, by turns: a rifleman, a silenced gun's, a
 // machine gunner, a sniper.
@@ -1587,9 +1587,12 @@ void C_EquipmentMenu::Replenish(int soldierIndex, int round, int extra)
     const float firstAid = g_gameProfile.m_humanStore->Get(soldier->profileIndex)->stats[STAT_FIRST_AID];
     upTo(KIT_TYPES, BEHAVIOUR_KITS, static_cast<int>(firstAid * 0.02f * static_cast<float>(round + 1)));
     upTo(GRENADE_TYPES, BEHAVIOUR_GRENADE, maxGrenades);
-    if (stock->Get(SPECIAL_ITEM) > 0 && GetItemDef(SPECIAL_ITEM) && CountOwn(SPECIAL_ITEM, soldierIndex) < 1)
-        DropStoreItem(SPECIAL_ITEM, 1, false);
-    if (soldier->head.typeId == -1 && soldier->uniform.typeId != BARE_HEAD_UNIFORM)
+    for (int type = 0; type < MAX_ITEM_TYPES; ++type) {
+        if (IsCompassType(type) && stock->Get(type) > 0 && CountOwn(type, soldierIndex) < 1)
+            DropStoreItem(type, 1, false);
+    }
+    const C_ItemDef *uniform = GetItemDef(soldier->uniform.typeId);
+    if (soldier->head.typeId == -1 && !(uniform && uniform->GetRules().bareHeaded))
         first(BEHAVIOUR_HEADGEAR, ITEM_FITS_HEAD);
 }
 

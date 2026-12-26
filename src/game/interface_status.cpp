@@ -157,7 +157,20 @@ bool C_Reticle::Init(I3D_scene *scene)
         if (m_reticles[i])
             m_reticles[i]->SetOn(false);
     }
+    m_scene = scene;
+    HideOwn();
     return true;
+}
+
+void C_Reticle::HideOwn()
+{
+    for (int typeId = 0; typeId < MAX_ITEM_TYPES; ++typeId) {
+        const C_ItemDef *def = GetItemDef(typeId);
+        if (!def || def->GetRules().reticle.empty())
+            continue;
+        if (I3D_frame *own = m_scene->FindFrame(def->GetRules().reticle.c_str(), FRAME_MASK_DUMMY))
+            own->SetOn(false);
+    }
 }
 
 void C_Reticle::Done()
@@ -166,6 +179,7 @@ void C_Reticle::Done()
     for (I3D_frame *&reticle : m_reticles)
         reticle = nullptr;
     m_binoculars = nullptr;
+    m_scene = nullptr;
 }
 
 bool C_Reticle::IsMaskShown() const
@@ -174,7 +188,7 @@ bool C_Reticle::IsMaskShown() const
 }
 
 // (Quirk kept: a reticle is only ever switched on here; mode 6 takes them all off.)
-void C_Reticle::SetMode(int mode)
+void C_Reticle::SetMode(int mode, const char *own)
 {
     switch (mode) {
     case 0:
@@ -182,7 +196,10 @@ void C_Reticle::SetMode(int mode)
     case 2:
     case 3:
         m_mask->SetOn(true);
-        m_reticles[mode]->SetOn(true);
+        if (I3D_frame *frame = *own ? m_scene->FindFrame(own, FRAME_MASK_DUMMY) : nullptr)
+            frame->SetOn(true);
+        else
+            m_reticles[mode]->SetOn(true);
         break;
     case 4:
         m_binoculars->SetOn(true);
@@ -192,6 +209,7 @@ void C_Reticle::SetMode(int mode)
         m_binoculars->SetOn(false);
         for (int i = 4; i-- > 0;)
             m_reticles[i]->SetOn(false);
+        HideOwn();
         break;
     default:
         break;

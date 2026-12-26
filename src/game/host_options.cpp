@@ -16,7 +16,7 @@ constexpr int RULE_MARK = 0x4B00;
 constexpr int RULE_BITS = 0xFF;
 
 // Every network game's; the others are co-op's.
-constexpr int EVERY_GAMES = COMPASS | SIMULATION_FIXES | CLIMB_VEHICLES;
+constexpr int EVERY_GAMES = COMPASS | SIMULATION_FIXES | CLIMB_VEHICLES | CHECK_TABLES;
 
 int g_hosts = 0;                    // the options in the last rules read
 int g_set = 0, g_setOn = 0;         // the options the console has set, and those it has set on
@@ -37,6 +37,8 @@ int Settings()
         options |= SIMULATION_FIXES;
     if (improved::ClimbVehicles())
         options |= CLIMB_VEHICLES;
+    if (improved::CheckTables())
+        options |= CHECK_TABLES;
     return options;
 }
 

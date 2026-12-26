@@ -29,6 +29,7 @@
 #include "game/human.h"
 #include "game/items.h"
 #include "game/items_module.h"
+#include "game/materials.h"
 #include "game/particles.h"
 #include "game/pending.h"
 #include "game/resource_cache.h"
@@ -51,7 +52,7 @@ namespace {
 
 constexpr int MAN_ID = 7;
 constexpr const char *TARGET_NAME = "cil";
-constexpr uint32_t SAND = 42u << 24;
+constexpr uint32_t SAND = 42u << 24;                    // (its shots land there: strafeShots)
 constexpr int SMOKE = 0x10, STRIKE = 4;                 // effects
 
 // Each machine's own man and target frame, both at (0, 0, 30).
@@ -446,6 +447,7 @@ void TestHosts()
 
 // ---- fakes
 uint32_t g_gameRole = GAME_ROLE_LOCAL;
+S_MaterialRules g_materialRules[MAX_MATERIALS + 1];
 int g_localPlayerSlot;
 S_NetPlayer *g_netPlayerTable;
 int g_netPlayerCount;
@@ -520,6 +522,7 @@ bool SimulationFixes() { return true; }
 
 int main()
 {
+    g_materialRules[SAND >> 24].strafeShots = true;
     InstallTwoMachines();
     InstallFakeSounds();
     g_sceneVt[I3D_SLOT_INDEX(0x7C, 0x5C)] = reinterpret_cast<void *>(F_SceneFindFrame);

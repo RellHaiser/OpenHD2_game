@@ -87,6 +87,9 @@
 //                        ; sounds, in the other games the needle alone (default 0: as in the original, single player only)
 //   ClimbVehicles=0      ; in single player and every multiplayer game a player's soldier cannot climb onto vehicles, as
 //                        ; in 1.12 (default 1: he can, as before a patch of the original took it out)
+//   CheckTables=0        ; the multiplayer games this machine hosts let players in whose tables (items, materials, tyres)
+//                        ; are not the server's: a mod's, or without the server's mod (default 1: they are refused, and
+//                        ; told which differ). Not in the 1.12-compatible build, where nobody is refused
 //   SkipIntro=1          ; this machine's: the game starts in the main menu, without the three logos and the intro film
 //                        ; (default 0: played; the menu's FILMS has the intro either way)
 //   UpdateCheck=0        ; this machine's, not in the 32-bit build: the game does not ask the Internet for a newer version
@@ -130,6 +133,8 @@ bool CoopDisguise();
 bool Compass();
 // This machine's ClimbVehicles (whether the game that runs has it: host_options::CLIMB_VEHICLES).
 bool ClimbVehicles();
+// This machine's CheckTables (for the games it hosts: host_options::CHECK_TABLES).
+bool CheckTables();
 // The game starts in the main menu, without the logos and the intro (SkipIntro). Asked once, at the start: not cached.
 bool SkipIntro();
 // The game looks for a newer version when it starts (UpdateCheck). Asked once, at the start: not cached.

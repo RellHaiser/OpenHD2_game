@@ -164,7 +164,8 @@ python rw_data/tools/dta_pack.py MyMod Mods/MyMod.dta --key blank
 ```
 
 More in [rw_data's documentation](rw_data/README.md#mods), and in the
-[mission scripting reference](docs/HD2_Mission_Scripting_Language.md) for missions of your own.
+[mission scripting reference](docs/HD2_Mission_Scripting_Language.md) for missions of your own. Values of items, holsters and materials can be
+changed in text files: [data tables](docs/Data_Tables.md).
 
 ### Custom campaigns
 
@@ -219,6 +220,7 @@ The other presets, what each needs, the options, the packages and CI are in [too
 | [`rw_data`](rw_data/README.md) | The game's archives and the `Mods` folder |
 | [`hd2ds_sabresquadron`](hd2ds_sabresquadron/README.md) | What only the dedicated server has; the rest of it is `src` |
 | [`tools`](tools/README.md) | Building, tests, debugging, the server launcher, model tools |
+| [`data`](data) | OpenHD2's own [data tables](docs/Data_Tables.md), built into the programs |
 | [`docs`](docs) | Documentation |
 | [`licenses`](licenses) | Licences of the [third-party code](#licences) in this repository |
 
@@ -238,6 +240,7 @@ Paths under `_re/` in comments and documents are in [HD2_SabreSquadron](https://
 **Working on the code**
 
 - [Known bugs and quirks of the game](docs/HD2_Known_Bugs_and_Quirks.md) and [of the server](docs/HD2DS_Known_Bugs_and_Quirks.md)
+- [Data tables: items, holsters and materials](docs/Data_Tables.md)
 - [Game data that is fixed in the code](docs/HD2_Hardcoded_Game_Data.md)
 - [64-bit and other systems](docs/Cross_Platform_64bit_Plan.md)
 - [Renderers](ls3df/docs/render_device.md), [sound](ls3df/docs/sound_device.md), [video](ls3df/docs/video_device.md) and
@@ -264,6 +267,7 @@ OpenHD2 uses these projects, with thanks to their authors:
 | [FFmpeg](https://ffmpeg.org) | Video | LGPL 2.1 or later |
 | [libogg](https://github.com/xiph/ogg) and [libvorbis](https://github.com/xiph/vorbis) | Music | BSD 3-Clause |
 | [LZ4](https://github.com/lz4/lz4) | Compression in mod archives (`rw_data`, changed) | BSD 2-Clause |
+| [toml++](https://github.com/marzer/tomlplusplus) | Reading the data tables | MIT |
 | [FidelityFX CAS](https://github.com/GPUOpen-Effects/FidelityFX-CAS) | Sharpening (changed) | MIT |
 | [DirectShow base classes](https://github.com/microsoft/Windows-classic-samples) | Video in the 32-bit Windows build (rewritten) | MIT |
 

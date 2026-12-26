@@ -300,6 +300,13 @@ bool ClimbVehicles()
     return Cached(on, seen, [] { return ReadOption("Game", "ClimbVehicles", 1) != 0; });
 }
 
+bool CheckTables()
+{
+    static bool on;
+    static unsigned seen;
+    return Cached(on, seen, [] { return ReadOption("Game", "CheckTables", 1) != 0; });
+}
+
 bool SkipIntro()
 {
     return ReadOption("Game", "SkipIntro", 0) != 0;

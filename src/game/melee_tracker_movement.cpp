@@ -756,8 +756,7 @@ void C_MeleeTrackerMovement::HandleAnimEvents()
             if (event == 0) {
                 // A footstep: the ground material's footstep sound at the meleeTracker's position.
                 S_SoundRequest request;
-                const int footstep =
-                    m_material >= 0 ? reinterpret_cast<const int *>(&g_materials[m_material])[9] : -1;
+                const int footstep = m_material >= 0 ? g_materials[m_material].dogFootstepSound : -1;
                 if (m_material >= 0 && footstep >= 0) {
                     const S_matrix &m = MeleeTrackerMatrix(m_meleeTracker->GetFrame());
                     request.pos = m(3);
@@ -1089,23 +1088,14 @@ void C_MeleeTrackerMovement::Update(int timeDelta)
     ClearNetBit(&framePos.x);
 
     // Deadly / damaging ground materials (server only; the time step read unsigned).
-    if (IsServer() && m_material > 0x45) {
+    // (Port) By the material's rules; the original's numbers: 0x46 cold water, 0x47 fire, 0x48, 0x5A barbed wire, 0x5D swamp.
+    const S_MaterialRules &rules = GetMaterialRules(m_material);
+    if (IsServer() && rules.dogGroundDamage != 0.0f) {
         const double t = static_cast<double>(static_cast<uint32_t>(timeDelta));
-        float amount = 0.0f;
-        E_HitType type = HIT_ENVIRONMENT;
-        bool hit = true;
-        switch (m_material) {
-        case 0x46: amount = static_cast<float>(t * 0.01f); break;
-        case 0x47: amount = static_cast<float>(t * 0.03f); break;
-        case 0x5A: amount = static_cast<float>(t * 0.02f); break;
-        case 0x48: amount = static_cast<float>(t * 0.5f); break;
-        case 0x5D: amount = -1.0f; type = HIT_9; break;
-        default: hit = false; break;
-        }
-        if (hit) {
-            const S_vector zero(0.0f, 0.0f, 0.0f);
-            m_meleeTracker->Hit(type, amount, zero, zero, nullptr, 0);
-        }
+        const float amount = rules.dogGroundDamage < 0.0f ? -1.0f : static_cast<float>(t * rules.dogGroundDamage);
+        const E_HitType type = rules.groundDamageKind == MATERIAL_DAMAGE_SWAMP ? HIT_SWAMP : HIT_ENVIRONMENT;
+        const S_vector zero(0.0f, 0.0f, 0.0f);
+        m_meleeTracker->Hit(type, amount, zero, zero, nullptr, 0);
     }
 
     // The spheres follow the simulated position: the frame is put there for UpdateSpheres (and

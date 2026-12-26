@@ -721,7 +721,7 @@ void C_SquadController::UpdateIdle(int /*timeDelta*/)
                 LowerWeapon();
             return;
         }
-    } else if (BehaviourOf(m_handsItem) == ITEM_BEHAVIOUR_LMG) {
+    } else if (StanceOf(m_handsItem) == ITEM_STANCE_PRONE) {
         return;
     }
     if (m_human->m_role != HUMAN_ROLE_NPC_TEAM_5)

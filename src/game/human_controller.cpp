@@ -69,8 +69,6 @@ enum : int {
     TEXT_HEALED_HIMSELF = 0x2278,                       // %s: the medic
 };
 
-// The photo camera (item type) the photo places need.
-constexpr int ITEM_PHOTO_CAMERA = 0xE5;
 // A fuse of a mine laid on the ground: the ray down from half a metre in front of the body.
 constexpr float MINE_PLACE_DISTANCE = 0.5f;
 constexpr float MINE_PLACE_RAY = 2.0f;
@@ -1039,7 +1037,7 @@ bool C_HumanController::UseActor(const S_HumanCommand &command)
         static_cast<C_Switch *>(actor)->Toggle();
         return true;
     case ACTOR_PHOTO_PLACE: {
-        C_Item *camera = m_human->FindItem(ITEM_PHOTO_CAMERA);
+        C_Item *camera = m_human->FindItemOfKind(IsCameraType);
         if (!camera)
             return false;
         m_interactionTarget = actor;
@@ -1677,13 +1675,12 @@ void C_HumanController::ApplyWeaponControls(int timeDelta, uint32_t fireFlags)
     case ITEM_BEHAVIOUR_SIDEARM:
     case ITEM_BEHAVIOUR_RIFLE:
     case ITEM_BEHAVIOUR_LAUNCHER:
-        // No automatic fire.
-        m_axes[AXIS_FIRE] = 0.0f;
-        break;
     case ITEM_BEHAVIOUR_SMG:
     case ITEM_BEHAVIOUR_LMG:
     case 7:
     case ITEM_BEHAVIOUR_ASSAULT:
+        if (!m_handsItem->GetDef()->GetRules().automatic)
+            m_axes[AXIS_FIRE] = 0.0f;
         break;
     default:
         return;

@@ -249,6 +249,7 @@ bool CoopDisguise() { return g_iniOption; }
 bool Compass() { return g_iniOption; }
 bool SimulationFixes() { return g_iniOption; }
 bool ClimbVehicles() { return g_iniOption; }
+bool CheckTables() { return g_iniOption; }
 }
 #ifdef HD2_DEDICATED
 namespace rpc {
@@ -355,9 +356,9 @@ void TestTokens()
     CHECK(std::strcmp(g_votableCommands[41], "kickplayer") == 0 && *reinterpret_cast<int *>(g_votableCommands[41] + 0x200) == 41);
     CHECK(*reinterpret_cast<int *>(g_votableCommands[14] + 0x200) == 0 && g_votableCommands[14][0] == 0);
 #ifdef HD2_DEDICATED   // (rpctoken too)
-    CHECK(*reinterpret_cast<int *>(g_votableCommands[73] + 0x200) == -1);
+    CHECK(*reinterpret_cast<int *>(g_votableCommands[74] + 0x200) == -1);
 #else
-    CHECK(*reinterpret_cast<int *>(g_votableCommands[72] + 0x200) == -1);
+    CHECK(*reinterpret_cast<int *>(g_votableCommands[73] + 0x200) == -1);
 #endif
     const char *empty = "\"\"";
     CHECK(ReadConsoleToken(&empty, word, &value, g_votableCommands[0]) == 2 && value == 0);   // (the empty entry: id 0)
@@ -448,11 +449,13 @@ void TestHostOptions()
                    {"coopdisguise", host_options::DISGUISE},
                    {"simulationfixes", host_options::SIMULATION_FIXES},
                    {"climbvehicles", host_options::CLIMB_VEHICLES},
+                   {"checktables", host_options::CHECK_TABLES},
                    {"compass", host_options::COMPASS}};
     for (const auto &o : options) {
         const std::string word = o.word;
         const std::string off = "print " + word + "  0|", on = "print " + word + "  1|";
-        const bool live = o.option == host_options::COMPASS || o.option == host_options::CLIMB_VEHICLES;
+        const bool live = o.option == host_options::COMPASS || o.option == host_options::CLIMB_VEHICLES ||
+                          o.option == host_options::CHECK_TABLES;
         const bool every = live || o.option == host_options::SIMULATION_FIXES;
         // Before the session: the setting shown, then the console's before it.
         Reset(GAME_ROLE_LOCAL);
@@ -467,12 +470,12 @@ void TestHostOptions()
         CHECK(!host_options::IsOn(o.option));
         g_gameRole = GAME_ROLE_SERVER;
         CHECK(host_options::IsOn(o.option));
-        // Hosted: only the compass and climbing are still set; the others are shown.
+        // Hosted: only the compass, climbing and the tables' check are still set; the others are shown.
         CHECK(Run((word + " 0").c_str()) && All() == (live ? "send 18 0 0 0 0|" : on));
         CHECK(host_options::IsOn(o.option) == !live);
         g_gameRole = GAME_ROLE_LOCAL;
         CHECK(Run((word + " 1").c_str()));
-        // The other games have the compass, the simulation fixes and climbing alone, on the server and sent to the clients.
+        // The other games have those three and the simulation fixes alone, on the server and sent to the clients.
         g_gameRole = GAME_ROLE_SERVER;
         g_mp.gameType = MP_GAME_DEATHMATCH;
         CHECK(host_options::IsOn(o.option) == every);
@@ -617,15 +620,19 @@ void TestHelp()
     // Four keywords a line after the first five, then the rest.
     Reset(GAME_ROLE_LOCAL);
     CHECK(Run("help"));
+#ifdef HD2_DEDICATED
+    CHECK(g_log.size() == 20 && g_log[0] == "print Console keywords:");
+#else
     CHECK(g_log.size() == 19 && g_log[0] == "print Console keywords:");
+#endif
     CHECK(g_log[1] == "print maxclients pointlimit roundlimit roundcount warmup ");
     CHECK(g_log[2] == "print respawntime allowrespawn friendlyfire autoteambalance ");
     CHECK(g_log[16] == "print gsm adpcm pcm none ");
     CHECK(g_log[17] == "print dumpentity compass knifetakedowns carrybodies ");
 #ifdef HD2_DEDICATED
-    CHECK(g_log.back() == "print coopdisguise simulationfixes climbvehicles rpctoken ");
+    CHECK(g_log.back() == "print rpctoken ");
 #else
-    CHECK(g_log.back() == "print coopdisguise simulationfixes climbvehicles ");
+    CHECK(g_log.back() == "print coopdisguise simulationfixes climbvehicles checktables ");
 #endif
 }
 
