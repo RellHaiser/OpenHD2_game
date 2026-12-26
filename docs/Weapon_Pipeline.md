@@ -18,19 +18,14 @@ that builds them does (`tools/build_*.py`).
 the inventory's picture, on the Degtyarev's rig. It runs in Blender without the add-on. `tools/build_mg34_reload.py` makes its reload.
 `tools/build_mg34_lafette.py` is the example of B2.
 
-Much of the advice on textures, checks and grips comes from Readher's remakes of the Colt M1911A1, the Parabellum P08 and the Tokarev TT-33. The helper scripts
-used for them are in `tools/`:
-
-- `tools/sculta.py` and `tools/shapes.py`: run [Sculta](https://github.com/wrong-nebula/sculta), load its `.glb` parts in game axes with area-weighted corner normals, and inset/triangulate 2D outlines.
-- `tools/bake.py`: headless Blender script that packs UVs (1 FPV level or 3–4 carried levels), bakes Cycles AO/position/normal/part-ID maps, and writes a frame-grouped `.npz`.
-- `tools/paint.py` and `tools/surf.py`: paint a 24-bit diffuse BMP from baked maps with mottled patina, broken edge wear, studio specular, wood grain and stamped markings.
-- `tools/weapon_kit.py` and `tools/hands.py`: sample `.5DS` rest poses, graft baked FPV/world meshes onto donor rigs (`graft_fpv`, `graft_world`), and render offline verification sheets with `FPV_hands.4ds` skinned on the gun.
-
-The steps below also describe what they do, so everything can still be done by hand in Blender or Substance Painter without them.
+Much of the advice on textures, checks and grips comes from Readher's remakes of the Colt M1911A1, the Parabellum P08 and the Tokarev TT-33. The scripts made
+for them are in `tools/` too, and take a weapon from a description in Python to finished models: [With the scripts](#with-the-scripts). The steps below also say
+what they do, so that it can be done by hand.
 
 - [Limits](#limits)
 - [The steps](#the-steps)
 - [Hullyeah](#hullyeah): checks, repairs, lower levels
+- [With the scripts](#with-the-scripts): Readher's tools from the shape to the model
 - [Frame names: carried weapons](#frame-names-carried-weapons), [static and vehicle guns](#frame-names-static-and-vehicle-guns)
 - [Animations](#animations)
 - [Textures](#textures)
@@ -113,12 +108,7 @@ each has to be an object of its own. Then:
 1. Import the `.glb`. Turn it so that the **muzzle points to Blender's +Y** and the top to +Z, and apply rotation and scale. Blender's +Y is
    the game's +Z (forward).
 2. Reduce to the budget; join, name and set the origins as in step 2.
-3. Bake the texture ([Textures](#textures)). With a weapon script, `tools/bake.py` and `tools/paint.py` run headless in one step:
-
-   ```
-   blender -b --factory-startup -P tools/bake.py -- gun.py out_mesh.npz out_maps.npz 2048 fpv
-   python tools/paint.py gun.py out_maps.npz W_GUNFPV.BMP
-   ```
+3. Bake the texture ([Textures](#textures)), or let `tools/bake.py` and `tools/paint.py` do it ([With the scripts](#with-the-scripts)).
 4. Make the lower levels, closed simple shapes without holes. Which way depends on the model:
    - **Made in Sculta:** best written in the model's own script, as solid shapes with fewer details for each level. Decimating the detailed mesh as it is
      does not work: its edges are split and its walls thin, and it falls into shards.
@@ -196,7 +186,8 @@ animation tracks that find no part. An `ERROR` is something the game cannot use.
 game's weapons have a few (the K98 ejects no cases in first person), so compare with the donor's. A model must also come through `hd2_4ds.py` unchanged:
 `h.dumps(h.loads(data)) == data`.
 
-Then look at it. Five pictures find most mistakes before the game does, and a build script should make them each time (`tools/weapon_kit.py`'s `render_view` and `save_sheet` render them offline, with `tools/hands.py` skinning `FPV_hands.4ds` from unpacked game assets via `HD2_MODELS_DIR` and `HD2_MAPS_DIR`):
+Then look at it. Five pictures find most mistakes before the game does, and a build script should make them each time. `render_view` and `save_sheet` in
+`tools/weapon_kit.py` render them without the game, with the hands too ([With the scripts](#with-the-scripts)):
 
 | Picture | What to look for |
 |---|---|
@@ -278,6 +269,79 @@ pictures: none has been in the game yet.
 - **For the nearest level of a detailed gun, leave `voxel_remesh` out.** Welded and decimated to 2,000 triangles, the MG 34 is crisper and keeps the jacket's
   holes. Below about 1,500 this breaks: the pieces stay separate, and at 800 the receiver was gone.
 - `simplify_planar(angle=2.0, tol=1e-4)` takes needless triangles out of flat faces first.
+
+## With the scripts
+
+Readher's scripts need numpy and Pillow (`python -m pip install numpy pillow`; `bake.py` uses Blender's own numpy) and the unpacked game.
+
+| Script | What it does |
+|---|---|
+| `sculta.py`, `shapes.py` | Run [Sculta](https://github.com/wrong-nebula/sculta) (`SCULTA_EXE`) and load its `.glb` in the game's axes; outlines in 2D |
+| `bake.py` | In Blender: lays out the texture, bakes position, normals, parts and occlusion, and writes the meshes, first person (one level) or carried (3 or 4) |
+| `paint.py`, `surf.py` | Paint the texture from what was baked: blued and bare steel, walnut, wear, scratches, stamps |
+| `weapon_kit.py` | Puts the meshes on the donor's rig (`graft_fpv`, `graft_world`), renders the check pictures (`render_view`, `save_sheet`), runs Hullyeah (`HULLYEAH_EXE`) |
+| `hands.py` | The first-person hands for those pictures |
+
+A weapon is a Python file, which `bake.py` and `paint.py` both read. It works in metres and in the game's axes (+X right, +Y up, +Z to the muzzle):
+
+```python
+WORLD_LODS = 4                                  # carried levels, 3 without it
+
+def build(level):                               # -1 is first person, 0 to 3 the carried levels
+    n = {-1: 24, 0: 12, 1: 8, 2: 6, 3: 4}[level]
+    parts = [cyl('barrel', .0555, -.02, .10, .0065, n=n),
+             slab('grip', [(-.075, -.065), (-.035, -.065), (-.015, .045), (-.062, .045)], .024),
+             slab('slide', [(-.075, .045), (.092, .045), (.092, .066), (-.075, .066)], .023)]
+    if level < 2:
+        parts.append(slab('mag', [(-.072, -.072), (-.036, -.072), (-.022, .02), (-.058, .02)], .016))
+    return parts
+
+def as_built(points, normals):                  # moves the meshes, if they are not built where the donor's are
+    return points, normals
+
+FRAMES = {'fpv': (as_built, {'fpv_weapon': None, 'gunlock': ['slide'], 'magazine': ['mag']}),
+          'world': (as_built, {'gun': None})}   # the frame and its parts; None: all others
+
+def paint(pos, nrm, ids, names, AO, edge, noise):
+    import surf
+    wood = ids == names.index('grip')
+    edge_distance = .0014 * (1 - edge)          # metres
+    colour = surf.metal(np.full((len(pos), 3), 52.0), pos, nrm, AO, edge_distance, noise, ~wood)
+    colour[wood] = surf.walnut(pos, nrm, AO, edge_distance, noise, (0, 1, .2), (0, .05), 5)[wood]
+    return colour
+```
+
+`cyl`, `slab`, `box`, `tube`, `loft`, `Part` and `np` are there without an import. The frames' names are the donor's **in lower case**. Then:
+
+```bash
+blender -b --factory-startup -P tools/bake.py -- gun.py f_mesh.npz f_maps.npz 2048 fpv
+blender -b --factory-startup -P tools/bake.py -- gun.py w_mesh.npz w_maps.npz 1024 world
+python tools/paint.py gun.py f_maps.npz W_XFPV.BMP
+python tools/paint.py gun.py w_maps.npz W_X.BMP
+```
+
+And in a build script, here on the Colt's rig:
+
+```python
+import sys
+sys.path.insert(0, 'tools')
+import numpy as np
+import weapon_kit as kit
+
+models = 'C:/HD2_Unpacked/MODELS'               # or the variable HD2_MODELS_DIR; HD2_MAPS_DIR for the hands' textures
+kit.graft_fpv(models + '/w_coltfpv.4ds', 'f_mesh.npz', 'W_XFPV.BMP', 'w_xFPV.4ds', '#FPVColtShot')
+mesh = np.load('w_mesh.npz')
+levels = [(mesh['v|gun|%d' % k], mesh['f|gun|%d' % k]) for k in range(4)]
+kit.graft_world(models + '/w_colt.4ds', levels, 'W_X.BMP', 'w_x.4ds', np.eye(4), root_name='w_x')
+kit.save_sheet([kit.render_view('w_xFPV.4ds', 'W_XFPV.BMP'),
+                kit.render_view('w_xFPV.4ds', 'W_XFPV.BMP', yaw=0, clip_base='#FPVColtShot', with_hands=True, models_dir=models)], 'check.png')
+```
+
+- **`graft_fpv` names the donor's meshes that stay in the gun**, such as the Colt's `pojistka`. Give them a part of the new gun or empty them.
+- `graft_world` takes the levels' distances squared, as the file holds them: 25, 144, 625 and 0 for 5, 12 and 25 m.
+- `dummies` moves `blsdum`, `cardum`, `RW` and the others; what is not given stays where the donor has it.
+- With `WEIGHTED = True` the normals are weighted by face area, as [Sculta's models](#3-prepare-it-in-blender) need them, and `edge` is empty: take the distances from `surf.edges`.
+- The result still goes through `weapon_check.py`.
 
 ## Frame names: carried weapons
 
@@ -415,8 +479,8 @@ at 2048).
 
 ### What to paint in
 
-Bake ambient occlusion, position, normals and the parts' numbers from the detailed model, and build the colour from them. `tools/bake.py`, `tools/paint.py` and `tools/surf.py` do it by
-script. In Substance Painter or Blender make the usual material and bake its light into the colour (a soft light from above, one from the side, strong
+Bake ambient occlusion, position, normals and the parts' numbers from the detailed model, and build the colour from them. `tools/bake.py`, `tools/paint.py`
+and `tools/surf.py` do it by script. In Substance Painter or Blender make the usual material and bake its light into the colour (a soft light from above, one from the side, strong
 occlusion, a little less colour). A model that comes with a base colour and a normal map uses both here: the colour times the occlusion, and the normal
 map's detail through the baked light. Sharpen a little after scaling down. Keep the colours weak, only wood may stay warm. The numbers in brackets are
 colours from 0 to 255.
@@ -452,14 +516,20 @@ record and its ammunition's, and change the model names, picture, text, weight, 
 
 - **Behaviour** (2 pistol, 3 submachine gun, 4 rifle, 5 machine gun (fires only when prone), 6 launcher, 8 mounted, 9 thrown, 12 assault rifle) and **carry mode**
   (1 submachine gun, 2 pistol, 3 rifle, 4 machine gun, 5 launcher) choose the body's animations. Recoil, bursts and how soldiers of the
-  computer use it are fixed for each behaviour in the code ([Hardcoded game data](HD2_Hardcoded_Game_Data.md)).
+  computer use it go by the behaviour. In OpenHD2 an item can have a recoil of its own, and its own rules for automatic fire and stance, in `items.toml` (below).
 - **Ammunition** is an item of its own. Use an existing one if the calibre is there.
 - **A mounted gun's item** (behaviour 8) has no models; its model is the gun or vehicle. The barrel's `itemid` points to it.
 - **The number.** An item is its slot's number, in missions, saved games and on the network: never renumber one, and everyone in a game needs
   the same table. **Ammunition for a mounted gun should be below 256**, as should anything kept in a vehicle's or a static gun's store: the
   original game and the 1.12-compatible build have 8 bits for it in network games, so there the other players could not reload the gun.
   OpenHD2 itself takes any number since 1.14. A carried weapon's number may be up to 499.
-- Some rules go by number: the first-person sights' tilt (`FRONT_SIGHTS`), the holster and `giveitem`. A new item gets the default.
+- Some rules go by number: the first-person sights' tilt (`FRONT_SIGHTS`), `giveitem` and, in the original, the holster. A new item gets the default.
+
+### `Tables\OpenHD2\items.toml`
+
+OpenHD2 (not the original game, nor the 1.12-compatible build) also reads items from a text file, over `items.sav`: [Data tables](Data_Tables.md). A new weapon can be
+written there without touching `items.sav`, with its own `holster_slot`, `recoil` and `stance`, and `tools/tables/convert_items.py` shows a donor's values in this
+form. `FpvAnims.sav` is needed all the same. For the original game the item has to be in `items.sav`.
 
 ### `Tables\FpvAnims.sav`
 
@@ -491,5 +561,8 @@ Begin with the meshes on a donor (A1), before any table is changed: if that look
 - Tried so far: 17,900 vertices with textures of 512×512 (both MG 34s) in the original game, and about 11,000 with 2048×2048 (Readher's pistols) in OpenHD2.
   Nothing between 18,000 and the limit of 30,000 has been tried.
 - Hullyeah's lower levels were made for three models, but none has been textured and seen in the game.
+- Readher's scripts were run from the shape to the checked models with a simple trial pistol, in Blender 4.1. How the three pistols were built with them is not in
+  this repository.
+- A new weapon in `items.toml` has not been tried yet.
 - There is no tool here that writes `items.sav` or `FpvAnims.sav`, nor one that takes an animation from Blender (`hd2_5ds.py` writes one from a script's keys).
 - `weapon_check.py` cannot read models with skinned meshes, sectors or occluders (243 of the game's 5,214, no carried weapon among them).
