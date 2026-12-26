@@ -177,6 +177,10 @@ are the same for every profile.
   original they stand still or miss their collision and menus on the other players' machines, and a dog on a map crashes their game.
 - **Ammo of mounted guns in multiplayer:** a stationary weapon or a vehicle's gun can use ammo with any item ID, 0 to 499. In the
   original it has to be below 256, or the other players cannot reload the gun. The 1.12-compatible build keeps that limit.
+- **The radio for artillery attack** (item 244) works in multiplayer. In the original the other players' games crash when a strike ends, and only
+  one of its shells does damage. A map offers it with `<ITEM item_id="244" item_num="1"/>` in its `ALLOWEDITEMS` in `mpmaplist.txt`.
+  With this radio and the one for air raids (item 243) everyone near the caller now hears what is said
+  ([more](HD2_1.12_Improved_Fixes.md#the-radios-for-fire-support)).
 - **Version 1.14:** a server takes only players of its own version, so OpenHD2 does not play with the original, 1.12, or with its
   own 1.13. The
   [1.12-compatible build](https://github.com/RellHaiser/OpenHD2_game/blob/1.12-compatible/docs/1.12_Compatible_Build.md) plays with

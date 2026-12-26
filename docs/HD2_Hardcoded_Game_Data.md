@@ -416,7 +416,7 @@ Per-car tuning already comes from the mission's parameter block (`src/game/car.c
 - **Air attack** (`src/game/air_attack.cpp:46-70, 353-408`): 25 tuning constants, frame names, `motor%d.wav`/`kul_d%d.wav`. These sound patterns are duplicated in `src/game/junkers88.cpp:1806-1813`.
 - **Heavy fire support**:
   - Air kind defaults duplicated: `src/game/heavy_fire_support.cpp:151-155` and `src/game/heavy_fire_support.h:43-47`.
-  - Artillery fully hardcoded: 7000 ms, 20 blasts, 20 m, 1000 damage (`src/game/heavy_fire_support.h:119-124`).
+  - Artillery fully hardcoded: 7000 ms, 20 shells, 20 m (10 m after the first), 1000 damage (`C_ArtilleryStrike` in `src/game/heavy_fire_support.h`, `SHELL_RANGE` in `src/game/heavy_fire_support.cpp`).
   - Speech files `90005600`… (`src/game/heavy_fire_support.cpp:38-44`).
   - → Put artillery in `airsupport.tbl`.
 - **Doors, physics objects, barrels, ladders**:
