@@ -50,7 +50,7 @@ bool IsBetter(const S_Fit &fit, const S_Fit &than);
 // other humans. `late`: as the server asks, only at the chest's height.
 bool IsBlocked(const S_vector &from, const S_vector &victim, bool late = false);
 
-// A knife, not the empty hands (an item of the same kind).
+// A knife, not the empty hands (an item of the same behaviour, with takedown = false in items.toml).
 bool IsKnife(const C_Item *item);
 // The attacker is free for it: on its feet or crouching, alone and out of the water, no ladder, seat or work going on.
 bool CanAttack(const C_Human *attacker);

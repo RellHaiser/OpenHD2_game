@@ -68,6 +68,7 @@ Under `[behaviours.<name>]` or `[items.<number>]`:
 | `stance` | `any`, `still`, `prone` | `any` | How it is fired: `still` not moving and not lying, `prone` lying and not moving |
 | `reach` | 0 to 100 | 1.2 | How far a blow reaches, in metres |
 | `backstab_reach` | 0 to 100 | 0.5 | The same for the stab in the back, with `KnifeTakedown=0` |
+| `takedown` | true, false | true | An item of the behaviour `melee`: the takedown from behind (`KnifeTakedown`) is done with it. The empty hands have false |
 
 Without a `holster_slot`, ammunition is worn by its `pouch` (0 in slot 2, 1 in slot 3), other items up to number 238 in slot 5, and the items
 after that nowhere. That is the original's rule.
@@ -93,11 +94,18 @@ Under `[components.<component>]` or `[items.<number>.<component>]`:
 | `mine` | `sink_depth` | -1 to 1 | 0 | How deep it is laid, in metres |
 | `firearm` | `flare` | true, false | false | It fires signal flares |
 | `scope` | `reticle` | a frame's name | by `aim_mode` | The reticle on the screen, a frame of the HUD's scene |
+| `scope` | `front_sight` | 0 to 10 | 0 | Iron sights: how far the tip of the front one is from the eye, aimed, in metres. See below |
+| `scope` | `sight_tilt` | 0 to 9 | 3 | How far the weapon tilts about that tip, in degrees |
 | `uniform` | `bare_headed` | true, false | false | No headgear is chosen for it |
 | `backpack` | `support` | `none`, `air_attack`, `artillery` | `none` | What a radio calls |
 | `headgear` | `helmet_pass_chance` | 0 to 1 | 0.3 | A helmet: the chance that a bullet goes through |
 | `headgear` | `helmet_pass_damage` | 0 to 100 | 5.0 | The bullet's damage then, times this |
 | `headgear` | `helmet_stop_damage` | 0 to 100 | 0.2 | The damage of one that does not, times this |
+
+**The aimed weapon's tilt** (`SightsTilt`) needs a weapon's `front_sight`: without one it does not tilt. To find it for a mod's weapon, turn
+the option on, aim, and look at the tip of the front sight while the weapon tilts. It has to keep still. If it rises, the value is too small,
+and if it drops, too large. The original's weapons have 0.49 to 0.97. Where a mod has another weapon at one of their numbers, that weapon needs a
+value of its own, or 0.
 
 ### The values of items.sav
 

@@ -101,6 +101,12 @@ constexpr S_Rule Number(E_Place place, E_Part part, const char *key, float S_Ite
 {
     return {place, part, key, member, nullptr, nullptr, nullptr, NAMES_NONE, smallest, largest, USE_RULE};
 }
+// (One that only shows, so not in the checksum.)
+constexpr S_Rule LookNumber(E_Place place, E_Part part, const char *key, float S_ItemRules::*member, float smallest,
+                            float largest)
+{
+    return {place, part, key, member, nullptr, nullptr, nullptr, NAMES_NONE, smallest, largest, USE_LOOK};
+}
 constexpr S_Rule Choice(E_Place place, E_Part part, const char *key, int S_ItemRules::*member, E_Names names)
 {
     return {place, part, key, nullptr, member, nullptr, nullptr, names, 0.0f, 0.0f, USE_RULE};
@@ -119,6 +125,7 @@ const S_Rule RULES[] = {
     Choice(PLACE_HANDLING, PART_HEAD, "stance", &S_ItemRules::stance, NAMES_STANCES),
     Number(PLACE_HANDLING, PART_HEAD, "reach", &S_ItemRules::reach, 0.0f, 100.0f),
     Number(PLACE_HANDLING, PART_HEAD, "backstab_reach", &S_ItemRules::backstabReach, 0.0f, 100.0f),
+    Flag(PLACE_HANDLING, PART_HEAD, "takedown", &S_ItemRules::takedown),
     Flag(PLACE_ITEM, PART_HEAD, "compass", &S_ItemRules::compass),
     Flag(PLACE_ITEM, PART_HEAD, "camera", &S_ItemRules::camera),
     Flag(PLACE_ITEM, PART_HEAD, "equip_in_hands", &S_ItemRules::equipInHands),
@@ -131,6 +138,8 @@ const S_Rule RULES[] = {
     Flag(PLACE_COMPONENT, PART_FIREARM, "flare", &S_ItemRules::flare),
     {PLACE_COMPONENT, PART_SCOPE, "reticle", nullptr, nullptr, nullptr, &S_ItemRules::reticle, NAMES_NONE, 0.0f, 0.0f,
      USE_LOOK},
+    LookNumber(PLACE_COMPONENT, PART_SCOPE, "front_sight", &S_ItemRules::frontSight, 0.0f, 10.0f),
+    LookNumber(PLACE_COMPONENT, PART_SCOPE, "sight_tilt", &S_ItemRules::sightTilt, 0.0f, 9.0f),
     Flag(PLACE_COMPONENT, PART_UNIFORM, "bare_headed", &S_ItemRules::bareHeaded),
     Choice(PLACE_COMPONENT, PART_BACKPACK, "support", &S_ItemRules::support, NAMES_SUPPORTS),
     Number(PLACE_COMPONENT, PART_HEADGEAR, "helmet_pass_chance", &S_ItemRules::helmetPassChance, 0.0f, 1.0f),
@@ -513,7 +522,7 @@ bool ApplyKind(S_ItemRecord &record, const S_Value &item, const std::string &nam
     if (!record.present && !type) {
         // (Our own file changes items that a mod's items.sav may be without; one that is to be new says what it is.)
         if (present || components)
-            Say(problems, item, name, "is a new item and has no \"record\"");
+            Say(problems, present ? *present : *components, name, "is a new item and has no \"record\"");
         return false;
     }
     if (record.present && !type && !components)
@@ -546,7 +555,7 @@ void ApplyValues(S_ItemRecord &record, const S_Value &item, const std::string &n
                     WriteField(record.stream, offset, *field, value.value);
                 // (The port's values alone are not said: our own file has them for items that a mod may have changed.)
                 if (field && offset < 0) {
-                    Say(problems, entry.value, name, "has no component " + key);
+                    Say(problems, value.value, name, "has no component " + key);
                     break;
                 }
             }

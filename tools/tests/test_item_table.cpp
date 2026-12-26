@@ -305,6 +305,7 @@ record = "ammo"
     CHECK(ItemTableChecksum(Apply(first, "[items.10.firearm]\ndamage = 31\n", problems)) != sum);
     CHECK(ItemTableChecksum(Apply(first, "[items.10]\nrecoil = 0.31\n", problems)) != sum);
     CHECK(ItemTableChecksum(Apply(first, "[behaviours.smg]\nautomatic = false\n", problems)) != sum);
+    CHECK(ItemTableChecksum(Apply(first, "[items.10]\ntakedown = false\n", problems)) != sum);
     CHECK(ItemTableChecksum(Apply(first, "[items.12]\nrecord = \"ammo\"\n", problems)) != sum);
     CHECK(ItemTableChecksum(changed) != sum);
     ItemTable garbage = first;
@@ -345,15 +346,19 @@ void TestProblems()
         {"[items.10]\nstance = \"lying\"\n", "test.toml, line 2: items.10.stance has to be one of: any, still, prone"},
         {"[items.10]\nholster_slot = 14\n", "test.toml, line 2: items.10.holster_slot has to be a whole number from -1 to 13"},
         {"[items.10.firearm]\nsupport = \"artillery\"\n", "test.toml, line 2: items.10.firearm.support is not known"},
-        {"[items.10.mine]\ndamage = 5\n", "test.toml, line 1: items.10 has no component mine"},
+        {"[items.10.mine]\ndamage = 5\n", "test.toml, line 2: items.10 has no component mine"},
         {"[items.10]\nrounds = 5\n", "test.toml, line 2: items.10.rounds is not a value of an item whose record is animated"},
-        {"[items.20]\npresent = true\n", "test.toml, line 1: items.20 is a new item and has no \"record\""},
+        // (Our own file has a value for it too: the wrong one's place counts.)
+        {"[items.20]\npresent = true\n", "test.toml, line 2: items.20 is a new item and has no \"record\""},
+        {"[items.21]\ncomponents = [\"scope\"]\n", "test.toml, line 2: items.21 is a new item and has no \"record\""},
         {"[items.10]\ncomponents = [\"scope\", \"scope\"]\n",
          "test.toml, line 2: items.10.components has to be at most two different components, as [\"firearm\", \"scope\"]"},
         {"[behaviours.pistol]\nrecoil = 1\n", "test.toml, line 1: behaviours.pistol is not known"},
         {"[behaviours.smg]\ncompass = true\n", "test.toml, line 2: behaviours.smg.compass is not known here"},
         {"[components.mine]\ntrigger_radius = 0\n",
          "test.toml, line 2: components.mine.trigger_radius has to be a number from 0.01 to 50"},
+        {"[components.scope]\nsight_tilt = 10\n",
+         "test.toml, line 2: components.scope.sight_tilt has to be a number from 0 to 9"},
         {"[item.10]\nweight = 1\n", "test.toml, line 1: item is not known"},
     };
     const ItemTable first = Make("[items.10]\nrecord = \"animated\"\ncomponents = [\"firearm\"]\nbehaviour = \"smg\"\n");
@@ -457,7 +462,7 @@ void TestOriginalRules()
             const float recoil = behaviour == 2 ? 0.8f : behaviour == 3 ? 0.3f : behaviour == 4 || behaviour == 5 ? 0.4f
                                  : behaviour == 12 ? 0.5f : 1.0f;
             CHECK(rules.recoil == recoil && rules.recoilThroughReticle == (behaviour == 4 ? 1.0f : -1.0f));
-            CHECK(rules.reach == 1.2f && rules.backstabReach == 0.5f);
+            CHECK(rules.reach == 1.2f && rules.backstabReach == 0.5f && rules.takedown == (id != 0x41));
             CHECK(rules.compass == (id == 9) && rules.camera == (id == 0xE5) && rules.equipInHands == (id != 0x105));
         }
     }
@@ -485,6 +490,36 @@ void TestOriginalRules()
         CHECK(rules.bareHeaded == (id == 0x79) && rules.flare == (id == 261) && rules.reticle.empty());
         CHECK(rules.support == (id == 243 ? ITEM_SUPPORT_AIR_ATTACK : id == 244 ? ITEM_SUPPORT_ARTILLERY : ITEM_SUPPORT_NONE));
     }
+}
+
+// The front sights: how far each weapon's is, and no other item's.
+void TestSights()
+{
+    const std::map<int, float> distances = {
+        {4, 0.797f}, {6, 0.699f}, {7, 0.642f}, {8, 0.714f}, {10, 0.782f}, {11, 0.627f}, {12, 0.784f}, {14, 0.702f},
+        {18, 0.602f}, {19, 0.918f}, {20, 0.488f}, {21, 0.517f}, {22, 0.517f}, {23, 0.704f}, {24, 0.493f}, {25, 0.544f},
+        {26, 0.712f}, {28, 0.970f}, {29, 0.917f}, {31, 0.710f}, {262, 0.668f}, {263, 0.707f}};
+    std::string scopes, none;
+    for (int id = 0; id < MAX_ITEM_TYPES; ++id) {
+        const std::string item = "[items." + std::to_string(id) + "]\nrecord = \"animated\"\ncomponents = [\"firearm\"";
+        scopes += item + ", \"scope\"]\n";
+        none += item + "]\n";
+    }
+    const ItemTable table = Make(scopes), without = Make(none);
+    for (int id = 0; id < MAX_ITEM_TYPES; ++id) {
+        const S_ItemRules &rules = table[static_cast<size_t>(id)].rules;
+        const auto known = distances.find(id);
+        CHECK(rules.frontSight == (known == distances.end() ? 0.0f : known->second));
+        CHECK(rules.sightTilt == (id == 22 ? 2.0f : 3.0f));
+        CHECK(without[static_cast<size_t>(id)].rules.frontSight == 0.0f);
+    }
+    // A mod's weapon, and one of ours that another file takes the tilt from. Neither counts when a player joins.
+    Problems problems;
+    const ItemTable changed = Apply(table, "[items.300.scope]\nfront_sight = 0.65\nsight_tilt = 2.5\n[items.4.scope]\nfront_sight = 0\n",
+                                    problems);
+    CHECK(problems.empty() && changed[300].rules.frontSight == 0.65f && changed[300].rules.sightTilt == 2.5f);
+    CHECK(changed[4].rules.frontSight == 0.0f && changed[6].rules.frontSight == 0.699f);
+    CHECK(ItemTableChecksum(changed) == ItemTableChecksum(table));
 }
 
 // --- the holsters ---------------------------------------------------------------------------------
@@ -645,6 +680,7 @@ int main(int argc, char **argv)
     TestProblems();
     TestModels();
     TestOriginalRules();
+    TestSights();
     TestHolsters();
     std::printf(g_failed ? "%d failed\n" : "all right\n", g_failed);
     return g_failed != 0;
