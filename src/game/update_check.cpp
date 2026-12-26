@@ -27,7 +27,8 @@ namespace update_check {
 
 namespace {
 
-constexpr char HOST[] = "rellhaiser.github.io", FILE_PATH[] = "/OpenHD2_game/updates.json";
+// (An address of our own, which can be pointed elsewhere: a released game asks this one for ever.)
+constexpr char HOST[] = "updates.openhd2.org", FILE_PATH[] = "/updates.json";
 // (The tag follows. Never an address out of the file: whoever could change that could send the players anywhere.)
 constexpr char PAGE[] = "https://github.com/RellHaiser/OpenHD2_game/releases/tag/";
 constexpr int FORMAT = 1;

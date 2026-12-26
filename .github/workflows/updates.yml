@@ -5,7 +5,8 @@
 # (Actions, Updates, Run workflow). Such a run is always main's, whatever the release's tag: GitHub Pages takes nothing from
 # a tag, and the 1.12-compatible branch does not need this file.
 #
-# Once by hand: the repository's Settings, Pages, Source: GitHub Actions.
+# Once by hand: the repository's Settings, Pages, Source: GitHub Actions, and the custom domain updates.openhd2.org, whose
+# CNAME record points to rellhaiser.github.io. Released games ask that address for ever: keep it, wherever it points.
 name: Updates
 
 on:
