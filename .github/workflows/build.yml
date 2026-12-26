@@ -121,8 +121,9 @@ jobs:
       - name: Tests
         if: ${{ !cancelled() }}
         run: ctest --preset ${{ matrix.preset }}
-      # The Windows releases, Clang's: the game, the dedicated server, LS3DF.dll, LS3DRF.dll and rw_data.dll with their
-      # PDBs, and the DLLs LS3DF loads (SDL3, OpenAL Soft, FFmpeg, x64's vorbisfile.dll) with their licences.
+      # The Windows releases, Clang's: the game, the dedicated server, LS3DF.dll, LS3DRF.dll and rw_data.dll, their PDBs
+      # (x64's in an archive of their own), and the DLLs LS3DF loads (SDL3, OpenAL Soft, FFmpeg, x64's vorbisfile.dll) with
+      # their licences.
       - name: FFmpeg's DLLs (and x64's Vorbis)
         if: ${{ matrix.package }}
         uses: actions/download-artifact@v4

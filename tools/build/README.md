@@ -146,7 +146,8 @@ python tools/build/package.py build/linux
 
 It makes `build/linux/package/OpenHD2-linux-x64.tar.gz`, or `OpenHD2-windows-x86.7z` from
 `build/windows-x86-clang` and `OpenHD2-windows-x64.7z` from `build/windows-x64-clang`. Each has the game and the
-dedicated server.
+dedicated server. The 64-bit Windows build's `.pdb` files, for the function names in a crash report, go into
+`OpenHD2-windows-x64-symbols.7z`; the 32-bit package has them in it.
 `--bundle DIR` adds the libraries that `linux_bundle.sh` or `windows_bundle.py` gathered (SDL3, FFmpeg, and OpenAL Soft
 on Windows). Windows x64 needs it: the game's `vorbisfile.dll` is 32-bit, so its bundle has a 64-bit one.
 
@@ -186,7 +187,7 @@ python tools/build/third_party.py sources OpenHD2-third-party-sources.tar.gz
 | `package.py` | Makes the packages. |
 | `linux_bundle.sh`, `macos_bundle.sh`, `windows_bundle.py`, `ffmpeg_windows.sh`, `vorbis_win64.sh` | Gather or build the libraries a package brings along. |
 | `third_party.py` | The licences a package needs, and the archive of the LGPL libraries' sources. |
-| `downloads.py` | Fills the download table of the main README from the published releases, and makes the update file, `updates.json`. |
+| `downloads.py` | Fills the download table and the symbols' link of the main README from the published releases, and makes the update file, `updates.json`. |
 | `check_tag.py` | Checks that a release's tag has the version of its code. |
 | `engine_headers.sh` | Downloads the headers of SDL3, OpenAL Soft and FFmpeg. |
 | `compare_builds.py` | Compares two builds of a binary. |
@@ -202,7 +203,7 @@ jobs needs game files.
 |---|---|---|---|
 | Windows x86 Clang (required) | `windows-x86-clang` | the tests | `OpenHD2-windows-x86.7z` |
 | Windows x86 MSVC, the reference (required) | `windows-x86` | the tests | (`test-windows-x86-msvc`, not released) |
-| Windows x64 Clang | `windows-x64-clang` | the tests, the engine layouts | `OpenHD2-windows-x64.7z` |
+| Windows x64 Clang | `windows-x64-clang` | the tests, the engine layouts | `OpenHD2-windows-x64.7z`, `OpenHD2-windows-x64-symbols.7z` |
 | Ubuntu Clang, x86_64 and arm64 | `linux` | the tests | `OpenHD2-linux-<arch>.tar.gz` |
 | FreeBSD x86_64 Clang, in a VM | `freebsd` | the same | `OpenHD2-server-freebsd-x64.tar.gz` |
 | Third-party sources (required) | – | – | `OpenHD2-third-party-sources.tar.gz` |
@@ -212,7 +213,7 @@ Only the two Windows x86 jobs and the sources must pass for a release: another o
 - `macos.yml` builds, tests and packages the `macos-arm64` and `macos-x64` presets, on `main` and by hand (Actions, macOS,
   Run workflow), and `release.yml` runs it for a tag. Its packages are the artifacts `OpenHD2-macos-arm64` and
   `OpenHD2-macos-x64`. Pull requests do not run it, and a release goes out without them if need be: GitHub often has no Mac free.
-- `downloads.yml` fills the README's download table ([`downloads.py`](downloads.py)) when a release is published, and commits
+- `downloads.yml` fills the README's download table and its link to the symbols ([`downloads.py`](downloads.py)) when a release is published, and commits
   that to `main`. The 1.12-compatible build has columns of its own: its releases have a tag on that branch that
   starts with `v1.12.` (`v1.12.1`) or ends in `-1.12`. The numbers are in [`game_version.h`](../../src/game/game_version.h).
 - `updates.yml` then publishes `updates.json` on GitHub Pages, for the game's [update check](../../src/game/update_check.h). It

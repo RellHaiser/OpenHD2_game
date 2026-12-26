@@ -1,4 +1,4 @@
-"""The update file that tools/build/downloads.py makes, and tools/build/check_tag.py's answers. ctest runs it."""
+"""The update file and the symbols' links that tools/build/downloads.py makes, and tools/build/check_tag.py's answers. ctest runs it."""
 import os
 import sys
 
@@ -18,7 +18,7 @@ def check(what, got, expected):
 
 def release(tag, day, draft=False, prerelease=False, packages=("windows-x64.7z", "linux-x64.tar.gz")):
     return {"tag_name": tag, "published_at": "2027-01-%02dT00:00:00Z" % day, "draft": draft, "prerelease": prerelease,
-            "assets": [{"name": "OpenHD2-%s-%s" % (tag, p)} for p in packages] + [{"name": "SHA256SUMS.txt"}]}
+            "assets": [{"name": "OpenHD2-%s-%s" % (tag, p), "browser_download_url": "%s/%s" % (tag, p)} for p in packages] + [{"name": "SHA256SUMS.txt"}]}
 
 
 def main():
@@ -33,6 +33,17 @@ def main():
           {"version": "1.12.10", "tag": "v1.12.10", "packages": ["windows-x64"]})
     check("the format", made["format"], 1)
     check("no releases", downloads.updates([]), {"format": 1, "releases": {}})
+
+    with_symbols = ("windows-x64.7z", "windows-x64-symbols.7z")
+    check("the symbols are no package", downloads.updates([release("v1.14", 5, packages=with_symbols[1:])])["releases"]["full"]["packages"], [])
+    check("the package's link is not the symbols'", "v1.14/windows-x64.7z" in downloads.cell(
+        dict(release("v1.14", 5), assets=[{"name": "OpenHD2-v1.14-" + p, "browser_download_url": "v1.14/" + p, "size": 1}
+                                          for p in reversed(with_symbols)]), "windows-x64.7z"), True)
+    check("the symbols' link", downloads.symbols([release("v1.14", 5, packages=with_symbols), release("v1.12.3", 6)]),
+          "[v1.14](v1.14/windows-x64-symbols.7z)")
+    check("  of both builds", downloads.symbols([release("v1.14", 5, packages=with_symbols), release("v1.12.3", 6, packages=with_symbols)]),
+          "[v1.14](v1.14/windows-x64-symbols.7z), [v1.12.3 (1.12-compatible)](v1.12.3/windows-x64-symbols.7z)")
+    check("  without any", downloads.symbols([release("v1.13.1", 5)]), "in the package itself, up to v1.13.1")
 
     check("v1.13", downloads.version_of("v1.13"), (1, 13, 0))
     for tag in ("1.13", "v1", "v1.13-rc1", "v1.13.1.2", "v2026-12-17-1.12"):

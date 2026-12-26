@@ -1,12 +1,12 @@
-"""Fills the README's download table from the repository's GitHub releases: the newest release, and the newest one of the
-1.12-compatible build (a tag that starts with v1.12. or ends in -1.12, on the 1.12-compatible branch). downloads.yml runs
-it when a release is published.
+"""Fills the README's download table, and its link to the .pdb files, from the repository's GitHub releases: the newest
+release, and the newest one of the 1.12-compatible build (a tag that starts with v1.12. or ends in -1.12, on the
+1.12-compatible branch). downloads.yml runs it when a release is published.
 
 Usage: python tools/build/downloads.py [--repo OWNER/NAME] [--releases FILE] [--readme FILE]
        python tools/build/downloads.py --updates FILE [--repo OWNER/NAME] [--releases FILE]
 
 --releases takes the releases from a JSON file (the API's list) instead of asking GitHub with gh. Drafts do not count, and
-a pre-release only while there is no other. What is between the README's downloads markers is replaced.
+a pre-release only while there is no other. What is between the README's downloads and symbols markers is replaced.
 
 --updates writes the update file instead, updates.json, which the game asks for a newer version when it starts
 (src/game/update_check.h; updates.yml publishes it): the highest version of each build that is neither a draft nor a
@@ -22,6 +22,8 @@ import subprocess
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 BEGIN = "<!-- downloads: made by tools/build/downloads.py, do not edit -->"
 END = "<!-- /downloads -->"
+SYMBOLS_BEGIN, SYMBOLS_END = "<!-- symbols: made by tools/build/downloads.py, do not edit -->", "<!-- /symbols -->"
+SYMBOLS = "windows-x64-symbols.7z"
 PREFIX_112, SUFFIX_112 = "v1.12.", "-1.12"
 BADGE = '<img alt="%s" src="https://img.shields.io/badge/%s-%s?style=flat-square%s">'
 # The table's rows: (system, its badge's colour and logo, a note, the end of its package's name for x64, for arm64).
@@ -109,6 +111,23 @@ def downloads(releases, repo):
                     "([which ones](%s/blob/1.12-compatible/docs/1.12_Compatible_Build.md))." % url, ""]
 
 
+def symbols(releases):
+    """The README's words between the symbols markers: where the .pdb files of the newest releases are."""
+    links = []
+    for release, name in ((newest(releases, False), "%s"), (newest(releases, True), "%s (1.12-compatible)")):
+        links += ["[%s](%s)" % (name % release["tag_name"].removesuffix(SUFFIX_112), a["browser_download_url"])
+                  for a in (release["assets"] if release else []) if a["name"].endswith(SYMBOLS)]
+    return ", ".join(links) or "in the package itself, up to v1.13.1"
+
+
+def between(text, begin, end, made):
+    """`text` with what is between its two markers replaced by `made`."""
+    new, count = re.subn("%s.*?%s" % (re.escape(begin), re.escape(end)), lambda _: begin + made + end, text, flags=re.S)
+    if count != 1:
+        raise SystemExit("downloads: the README has %d pairs of the markers %s, not one" % (count, begin))
+    return new
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY") or "RellHaiser/OpenHD2_game")
@@ -131,10 +150,8 @@ def main():
     with open(args.readme, encoding="utf-8", newline="") as fh:
         text = fh.read()
     end = "\r\n" if "\r\n" in text else "\n"
-    made = end.join([BEGIN, ""] + downloads(releases, args.repo) + [END])
-    new, count = re.subn("%s.*?%s" % (re.escape(BEGIN), re.escape(END)), lambda _: made, text, flags=re.S)
-    if count != 1:
-        raise SystemExit("downloads: %s has %d pairs of downloads markers, not one" % (args.readme, count))
+    new = between(text, BEGIN, END, end.join(["", ""] + downloads(releases, args.repo) + [""]))
+    new = between(new, SYMBOLS_BEGIN, SYMBOLS_END, symbols(releases))
     if new != text:
         with open(args.readme, "w", encoding="utf-8", newline="") as fh:
             fh.write(new)

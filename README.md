@@ -128,6 +128,9 @@ The **1.12-compatible** build is for playing with the original game: on original
   the download page if yours is older. LOOK FOR UPDATES in the game options turns it off. (Not in the 32-bit Windows version.)
 - **After a crash,** `OpenHD2.RPT` beside the executable says where it was. Please attach it to an
   [issue](https://github.com/RellHaiser/OpenHD2_game/issues). The next crash overwrites it.
+- **A more useful crash report (Windows x64):** if you can make the crash happen again, first put the `.pdb` files of your version beside
+  `OpenHD2.exe`. The report then names the functions it was in. You don't need them to play.
+  Download: <!-- symbols: made by tools/build/downloads.py, do not edit -->in the package itself, up to v1.13.1<!-- /symbols -->.
 
 </details>
 
