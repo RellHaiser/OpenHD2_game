@@ -176,6 +176,10 @@ are the same for every profile.
   (`AlwaysTextInput=1` under `[Platform]` in `settings.ini` brings that back; it is not in the menu.)
 - **Cutscenes** show on screens wider than 16:9. In the original only the subtitles do.
 - **Bug fixes:** crashes, hangs and network faults of the original ([list](HD2_1.12_Improved_Fixes.md#fixes-that-are-always-on)).
+- **The radio for artillery attack** (item 244) works in multiplayer. In the original the other players' games crash when a strike ends, and only
+  one of its shells does damage. A map offers it with `<ITEM item_id="244" item_num="1"/>` in its `ALLOWEDITEMS` in `mpmaplist.txt`.
+  With this radio and the one for air raids (item 243) everyone near the caller now hears what is said
+  ([more](HD2_1.12_Improved_Fixes.md#the-radios-for-fire-support)).
 - **Version 1.13:** a server takes only players of its own version, so OpenHD2 and the original, 1.12, do not play together. The
   [1.12-compatible build](https://github.com/RellHaiser/OpenHD2_game/blob/1.12-compatible/docs/1.12_Compatible_Build.md) plays with
   the original, and not with this one.

@@ -10,6 +10,7 @@
 #include "game/actor.h"
 #include "game/actors_module.h"
 #include "game/collision.h"
+#include "game/compat_112.h"
 #include "game/controller_internal.h"
 #include "game/game.h"
 #include "game/game_internal.h"
@@ -17,6 +18,7 @@
 #include "game/particles.h"
 #include "game/pending.h"
 #include "game/resource_cache.h"
+#include "game/shots.h"
 #include "game/sound_module.h"
 #include "game/sound_table.h"
 #include "game/world.h"
@@ -50,6 +52,14 @@ constexpr int EFFECT_BLAST_1 = 0x30;
 constexpr int EFFECT_BLAST_2 = 0x31;
 constexpr int SOUND_GROUP_BLAST = 3;                    // SOUND_CHAPTER_EXPLOSION
 
+// (Port) The range of an artillery shell after the first (m): a bomb's (S_AirSupportKind).
+constexpr float SHELL_RANGE = 10.0f;
+
+// (Port) The 1.12-compatible build's server does not send its clients an artillery strike: an original client crashes when
+// one ends. (It clears the flag of the client's team, 2, past the module: the low byte of g_vertexAnimModule's vtable
+// pointer, 0x0089b474.) It sends each shell as an explosion instead, which every client shows; the radio messages are left out.
+constexpr bool SHELLS_AS_EXPLOSIONS = HD2_COMPAT_112 != 0;
+
 uint32_t FloatBits(float value)
 {
     uint32_t bits;
@@ -65,9 +75,9 @@ float BitsFloat(uint32_t bits)
 }
 
 // The ground 500 m below `from`.
-bool FindGround(const S_vector &from, S_vector *hit)
+S_CollisionVolume *FindGround(const S_vector &from, S_vector *hit)
 {
-    return CollisionRayTest(from, S_vector(0.0f, -500.0f, 0.0f), hit, nullptr, 0xFFFFFFFF, 0) != nullptr;
+    return CollisionRayTest(from, S_vector(0.0f, -500.0f, 0.0f), hit, nullptr, 0xFFFFFFFF, 0);
 }
 
 // One of the blasts: an explosion effect and its sound on the ground below `from`.
@@ -127,13 +137,28 @@ C_Human *ReadCaller(uint32_t id)
     return static_cast<C_Human *>(actor);
 }
 
-// The caller's id in the strike messages. (The original's test is reversed: it sends -1 for
-// a caller and reads the id through null without one; kept for a caller, Fix: -1 without.)
+// The caller's id in the strike messages. (Fix: the original's test is reversed. It sends -1 for a caller, so no client
+// plays his radio messages, and reads the id through null without one.)
 uint32_t CallerId(const C_Human *caller)
 {
-    (void)caller;
-    return 0xFFFFFFFF;
+    return caller ? static_cast<uint32_t>(caller->GetNetId()) : 0xFFFFFFFF;
 }
+
+// (Port) Random numbers (0..0x7FFF) that a strike's server and clients have alike: from the target's bits.
+class C_TargetRandom {
+public:
+    explicit C_TargetRandom(const S_vector4 &target) : m_state(FloatBits(target.x) * 31u + FloatBits(target.z)) {}
+    int Next()
+    {
+        m_state = m_state * 214013u + 2531011u;
+        return static_cast<int>((m_state >> 16) & 0x7FFF);
+    }
+    // -0.5 .. 0.5
+    float Spread() { return static_cast<float>(Next()) / 32767.0f - 0.5f; }
+
+private:
+    uint32_t m_state;
+};
 
 } // namespace
 
@@ -356,6 +381,14 @@ bool C_AirStrike::Update(int timeDelta)                 // 0x00471170 (DS 0x0048
 C_ArtilleryStrike::C_ArtilleryStrike(const S_vector4 &target, int team, C_Human *caller)   // 0x004719f0 (DS 0x0048d490)
     : m_target(target), m_team(team), m_caller(caller)
 {
+    m_shells[0] = {target.x, target.z, 0};
+    C_TargetRandom random(target);
+    for (int i = 1; i < SHELL_COUNT; ++i) {
+        S_Shell &shell = m_shells[i];
+        shell.x = target.x + random.Spread() * m_range;
+        shell.z = target.z + random.Spread() * m_range;
+        shell.time = m_shells[i - 1].time + random.Next() % SHELL_GAP;
+    }
 #ifndef HD2_DEDICATED   // no sounds on the server
     // The caller's radio: the request (by the request file's name; the game is asked for but
     // not used).
@@ -379,9 +412,28 @@ bool C_ArtilleryStrike::TickServer(int timeDelta)       // 0x00471b30
     return IsClient() ? true : Update(timeDelta);
 }
 
+void C_ArtilleryStrike::HitGround(const S_Shell &shell, float range)
+{
+    const S_vector from(shell.x, m_target.y, shell.z);
+    // (On every side: the explosion decides itself what it does where.)
+    Strike(from, range, m_damage, m_caller);
+    if (SHELLS_AS_EXPLOSIONS && IsServer()) {
+        S_vector hit;
+        if (const S_CollisionVolume *ground = FindGround(from, &hit)) {
+            // (The clients look the material up unchecked.)
+            const int material = GetVolumeMaterial(*ground);
+            SendExplosionEffect(hit, static_cast<uint32_t>(material) < g_materialCount ? material : 0);
+        }
+        return;
+    }
+#ifndef HD2_DEDICATED   // no blasts on the server
+    if (IsClient())
+        Blast(from, 0);
+#endif
+}
+
 bool C_ArtilleryStrike::Update(int timeDelta)           // 0x00471b50 (DS 0x0048d580)
 {
-    const int64_t before = m_time;
     m_time -= timeDelta;
 
     // The radio: the shells' arrival when the request is over.
@@ -406,35 +458,12 @@ bool C_ArtilleryStrike::Update(int timeDelta)           // 0x00471b50 (DS 0x0048
         }
     }
 
-    // The shells hit (on every side: the explosion decides itself what it does where; a
-    // timer that lands on 0 hits twice: kept).
-    if (m_time <= 0 && before >= 0) {
-        const S_vector target = XYZ(m_target);
-#ifndef HD2_DEDICATED   // no blasts on the server
-        if (IsClient()) {
-            m_blastTimer = 0;
-            m_blastsLeft = m_blastCount;
-        }
-#endif
-        Strike(target, m_range, m_damage, m_caller);
+    // The shells.
+    while (m_nextShell < SHELL_COUNT && m_time <= -m_shells[m_nextShell].time) {
+        HitGround(m_shells[m_nextShell], m_nextShell == 0 ? m_range : SHELL_RANGE);
+        ++m_nextShell;
     }
-
-#ifndef HD2_DEDICATED   // no blasts on the server
-    // The clients' blasts around the point, 0..1000 ms apart.
-    if (m_blastsLeft != 0 && IsClient()) {
-        m_blastTimer -= timeDelta;
-        if (m_blastTimer < 0) {
-            const int r = MsRand();
-            const float half = m_range * 0.5f;
-            m_blastTimer += r % 1000;
-            m_blastsLeft--;
-            const float dz = half - RandFloat() * m_range;
-            const float x = (half - RandFloat() * m_range) + m_target.x;
-            Blast(S_vector(x, m_target.y, dz + m_target.z), 0);
-        }
-    }
-#endif
-    return m_time >= -7000;
+    return m_time >= -7000 || m_nextShell < SHELL_COUNT;
 }
 
 // ------------------------------------------------------------------------------- the module
@@ -556,6 +585,8 @@ int C_HeavyFireSupport::RequestArtillery(const S_ArtilleryRequest &request)   //
     m_artillery.push_back(new C_ArtilleryStrike(target, request.team, request.caller));
     if (busy)
         *busy = true;
+    if (SHELLS_AS_EXPLOSIONS)
+        return REQUEST_SENT;
     C_BitStream *msg = g_netGame.CreateMessage(MODULE_HEAVY_FIRE_SUPPORT, NET_DELIVERY_RELIABLE);
     msg->WriteBits(MESSAGE_ARTILLERY, 1);
     msg->WriteBits(FloatBits(target.x), 32);
@@ -624,6 +655,12 @@ void C_HeavyFireSupport::StopMission(bool /*server*/)   // 0x00472270
     for (size_t i = m_artillery.size(); i-- > 0;)
         delete m_artillery[i];
     m_artillery.clear();
+}
+
+void C_HeavyFireSupport::RestartMission(bool server)
+{
+    StopMission(server);
+    StartMission(server);
 }
 
 bool C_HeavyFireSupport::OnMessage(C_BitStream *msg)    // 0x00472590

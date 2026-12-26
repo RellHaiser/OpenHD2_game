@@ -176,6 +176,7 @@ By what triggers them: 267 by map or script data, 236 in normal play, 65 by save
 - `car_net.cpp:543`, `car.h:82`, `car.h:340`, `car_net.cpp:305-335`, `car_seats.cpp:49/344`: car, wheel, part and seat-weapon messages indexed past their tables (out-of-bounds writes).
 - `module.cpp:54`: a message's module id was not range-checked; the call went through the globals after the module table (seen as a crash under Wine).
 - `heavy_fire_support.cpp:123/645`, `controller_messages.cpp:396`: air-strike and inventory-check messages indexed past tables or read null definitions.
+- `heavy_fire_support.cpp` (`RemoveArtillery`): the end of an artillery strike (item 244, 14 s after the call) crashed every client of a network game. The "under way" flags are indexed by the team, 2 on a client, which is one past them: the low byte of `g_vertexAnimModule`'s vtable pointer (0x0089b474, written at 0x00472405).
 - `interface.cpp:1529`, `interface_signals.cpp:921`: the radar and the signals target kept a human who had been deleted (a player who left) and read freed memory.
 - `game_menu.cpp:303`, `game_app.cpp:278`: the in-game menu freed its stock pointers twice; the app restarted a state it had just deleted.
 - `interface.cpp:524`, `interface_command.cpp:1182/1207`: squads of more than six wrote past the HUD's panel and line buffers every frame on the command map.
