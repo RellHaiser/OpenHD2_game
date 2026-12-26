@@ -1,7 +1,7 @@
 // A small JSON reader and writer: see json.h.
-#ifdef HD2_DEDICATED
-
 #include "common/json.h"
+
+#if defined(HD2_DEDICATED) || LS3D_PORTABLE
 
 #include <cerrno>
 #include <cmath>
@@ -520,4 +520,4 @@ bool IsUtf8(const char *text, size_t length)
 
 }  // namespace json
 
-#endif  // HD2_DEDICATED
+#endif  // HD2_DEDICATED, LS3D_PORTABLE
