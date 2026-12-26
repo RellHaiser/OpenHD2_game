@@ -14,6 +14,7 @@
 
 #include "game/actors_module.h"                         // g_actorsModule
 #include "game/car_internal.h"
+#include "game/compat_112.h"                            // STORE_ITEM_TYPE_BITS
 #include "game/host_options.h"
 #include "game/human.h"
 #include "game/human_movement.h"                        // C_HumanLighting
@@ -364,7 +365,7 @@ void C_Car::WriteStore(C_BitStream *msg)                // 0x004de150
     for (int i = 0; i < store->GetUsedSlotCount(); ++i) {
         for (const C_Item *item : store->GetSlots()[i]) {
             msg->WriteBits(static_cast<uint32_t>(item->GetUid()), 16);
-            msg->WriteBits(static_cast<uint32_t>(item->GetTypeId()), 8);
+            msg->WriteBits(static_cast<uint32_t>(item->GetTypeId()), STORE_ITEM_TYPE_BITS);
         }
     }
     msg->WriteBits(0xFFFF, 16);
@@ -373,7 +374,7 @@ void C_Car::WriteStore(C_BitStream *msg)                // 0x004de150
 void C_Car::ReadStore(C_BitStream *msg, bool add)       // 0x004de1f0
 {
     for (uint32_t uid = msg->ReadBits(16); uid != 0xFFFF && msg->IsValid(); uid = msg->ReadBits(16)) {
-        const int typeId = static_cast<int>(msg->ReadBits(8));
+        const int typeId = static_cast<int>(msg->ReadBits(STORE_ITEM_TYPE_BITS));
         if (!add)
             continue;
         C_Item *item = g_itemsModule.CreateItem(typeId, 0, nullptr, static_cast<int>(uid));

@@ -307,7 +307,8 @@ public:
     }
 
     C_SeatWeaponAmmoMessage() : C_NetObjectMessage(SEAT_WEAPON_MSG_AMMO) {}
-    // The type (3 bits), the uid (16, read back sign-extended), the item's type (8).
+    // The type (3 bits), the uid (16, read back sign-extended), the item's type
+    // (STORE_ITEM_TYPE_BITS; the original's 8).
     void Write(C_BitStream *stream) override;           // 0x004c16d0
     void Read(C_BitStream *stream) override;            // 0x004c1730
 
