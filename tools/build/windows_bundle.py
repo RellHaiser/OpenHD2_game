@@ -2,6 +2,8 @@
 SDL3.dll and soft_oal.dll from SDL's and OpenAL Soft's own Windows releases, at engine_headers.sh's versions, the FFmpeg
 DLLs ffmpeg_windows.sh built and, for x64, the vorbisfile.dll vorbis_win64.sh built (x86 uses the game's own).
 
+It needs the network: for SDL3 and OpenAL Soft themselves, and for the source releases of all three, whose licences it takes.
+
 Usage: python tools/build/windows_bundle.py [--arch x86|x64] --ffmpeg DIR [--vorbis DIR] OUT
 
     OUT gets SDL3.dll, soft_oal.dll, FFmpeg's five DLLs and x64's vorbisfile.dll, and licenses/ with each one's licence,

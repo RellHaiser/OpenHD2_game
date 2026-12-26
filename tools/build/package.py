@@ -13,10 +13,10 @@ Windows (the releases are build/windows-x86-clang's and build/windows-x64-clang'
 
     The game (OpenHD2.exe), the server (OpenHD2DS.exe), LS3DF.dll, LS3DRF.dll and rw_data.dll (the original's exports
     and ordinals, and the Mods folder: these three replace the game's), in OpenHD2-windows-<arch>.7z (.zip without
-    7-Zip). Their PDBs are in an archive of their own for x64, OpenHD2-windows-x64-symbols, and in x86's package. --bundle DIR adds DIR's *.dll and its licenses folder: the DLLs LS3DF's optional backends load
-    (SDL3, OpenAL Soft, FFmpeg; see windows_bundle.py). x86 uses the game's own binkw32.dll and vorbisfile.dll, which
-    are 32-bit: x64 needs its bundle, whose vorbisfile.dll LS3DF.dll links to. Every file must be for the package's
-    architecture.
+    7-Zip). Their PDBs are in an archive of their own for x64, OpenHD2-windows-x64-symbols, and in x86's package.
+    --bundle DIR adds DIR's *.dll and its licenses folder: the DLLs LS3DF's optional backends load (SDL3, OpenAL Soft,
+    FFmpeg; see windows_bundle.py). x86 uses the game's own binkw32.dll and vorbisfile.dll, which are 32-bit: x64 needs
+    its bundle, whose vorbisfile.dll LS3DF.dll links to. Every file must be for the package's architecture.
 
 Other systems:
 
