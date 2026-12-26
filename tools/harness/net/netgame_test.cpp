@@ -226,8 +226,8 @@ C_GameTexts g_texts;
 C_str C_GameTexts::Get(int id) const
 {
     // (The tables' message: data/texts/english.txt.)
-    static const char *const TABLE_TEXTS[] = {"Your mods do not match the server's: %s.", "items", "materials", "tyres"};
-    if (id >= 24118 && id <= 24121)
+    static const char *const TABLE_TEXTS[] = {"Your mods do not match the server's: %s.", "items", "materials", "tyres", nullptr, "rules"};
+    if (id >= 24118 && id <= 24123 && id != 24122)
         return C_str(TABLE_TEXTS[id - 24118]);
     char text[16];
     std::snprintf(text, sizeof text, "T%X", id);
@@ -302,7 +302,7 @@ void C_GameApp::PrintMessage(const char *text) { Log("app print %s", text); }
 
 // The tables' check: this machine's tables, and the host's option.
 std::map<std::string, std::string> g_gameFiles;
-uint32_t g_itemsSum, g_materialsSum;
+uint32_t g_itemsSum, g_materialsSum, g_rulesSum;
 bool g_checkTables = true;
 bool data_tables::ReadGameFile(const std::string &path, std::string &content)
 {
@@ -312,6 +312,7 @@ bool data_tables::ReadGameFile(const std::string &path, std::string &content)
 }
 bool ReadGameItemTable(ItemTable &, std::vector<std::string> &) { return g_itemsSum != 0; }
 uint32_t ItemTableChecksum(const ItemTable &) { return g_itemsSum; }
+uint32_t game_tables::Checksum() { return g_rulesSum; }
 bool ReadGameMaterialTable(S_MaterialTable &, std::vector<std::string> &) { return g_materialsSum != 0; }
 uint32_t MaterialTableChecksum(const S_MaterialTable &) { return g_materialsSum; }
 bool host_options::GetOwn(E_HostOption option) { return option == CHECK_TABLES && g_checkTables; }

@@ -34,9 +34,6 @@ constexpr float NEEDLE_MAX_SPEED = 0.35f;
 constexpr int SOUND_MARK_TIME = 500;
 constexpr float SOUND_MARK_FADE = 0.002f;
 
-// The radar is off at this difficulty.
-constexpr int DIFFICULTY_NO_RADAR = 4;
-
 // The step's wobble: how fast it decays (per ms) and how many steps are skipped between kicks.
 float s_wobbleDecay = 0.0f;                             // 0x0089bc5c (Init sets 1)
 float s_unused89bc58 = 0.0f;                            // 0x0089bc58 (Init clears it; nothing reads it)
@@ -215,8 +212,7 @@ void C_Radar::Add(C_Human *human)
 {
     if (!human || !IsLocalGame())
         return;
-    // (The original also tests for difficulty 3 first.)
-    if (g_gameProfile.GetDifficulty() == DIFFICULTY_NO_RADAR)
+    if (!g_gameProfile.GetDifficultyRules().radar)
         return;
     if (!m_ally || !m_enemy)
         return;

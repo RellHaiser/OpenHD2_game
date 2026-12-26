@@ -15,8 +15,8 @@ checked again against the source. The silenced-weapon result was also checked ag
 **What it leaves out.** File-format and chunk layouts, struct offsets, network protocol framing, the GameSpy
 cipher, archive keys and pure engine plumbing. Those are not game data.
 
-**What has moved since.** The rows marked **Done** are in OpenHD2's own [data tables](Data_Tables.md), `items.toml`,
-`holsters.toml` and `materials.toml`, with the original's values. The places in the code that these rows name are those of the commit above.
+**What has moved since.** The rows marked **Done** are in OpenHD2's own [data tables](Data_Tables.md), the files of
+`data/tables`, with the original's values. The places in the code that these rows name are those of the commit above.
 What OpenHD2's own features have added since is in [section 26](#26-what-openhd2-added).
 
 ---
@@ -62,9 +62,9 @@ These are the most useful items, ordered by value for effort.
 | 2 | **Holster sets**: uniform model names, nation and set index (`src/game/equipment_frames.cpp:27-110`), plus the per-model joint exceptions (`:154-177`) | A new uniform model gets no holsters unless it is in the list | **Done:** `holsters.toml`, keyed by model name |
 | 3 | **`GetHolsterSlot`**: item IDs mapped to holster slots (`src/game/human_equipment.cpp:952-993`) | Adding a grenade, mine or medkit type means editing this switch | **Done:** `holster_slot` in `items.toml` |
 | 4 | **Single-use item IDs** (Panzerfaust 0x26, aqualung 0xE7, camera 0xE5, radios 0xF3/0xF4, compass 9, signal pistol 0x105) | The same ID is defined in 3 to 5 files each | **Done** (§3) |
-| 5 | **Mission-name prefix matching** (`src/game/human_movement.cpp:205-228`) for cold weather, camouflage set and climate | New missions can't opt in | Per-mission properties file |
-| 6 | **Difficulty rules** scattered over about 12 files | No single place to tune or add a level | A `difficulty` table |
-| 7 | **AI weapon tables** (ranges, burst lengths, preference orders) keyed by weapon behaviour | All rifles behave alike whatever their item data | An AI section per behaviour or per item |
+| 5 | **Mission-name prefix matching** (`src/game/human_movement.cpp:205-228`) for cold weather, camouflage set and climate | New missions can't opt in | **Done:** `missions.toml`, by the folder's name |
+| 6 | **Difficulty rules** scattered over about 12 files | No single place to tune or add a level | **Done:** `difficulty.toml` |
+| 7 | **AI weapon tables** (ranges, burst lengths, preference orders) keyed by weapon behaviour | All rifles behave alike whatever their item data | **Done** but for the preference orders: `enemy` and `squad` of a behaviour, a carry mode or an item in `items.toml` |
 | 8 | **Three different sets of multiplayer defaults** | They disagree today | One MP rules file with default, min and max per rule |
 
 ---
@@ -120,9 +120,9 @@ kind needs code changes.
 | 0x3B (59) | Wire cutter | `src/game/squad_commander.cpp:53`. Elsewhere the code finds it by behaviour 19 (`src/game/human_items.cpp:354`), so it is inconsistent. | Use behaviour 19 everywhere |
 | 0xE5 (229) | Camera | `src/game/human_controller.cpp:67`, `src/game/interface_rollmenu.cpp:58`, `src/game/interface_signals.cpp:87`, `src/game/human_equipment.cpp:139` | **Done:** `camera` |
 | 0xE7 (231) | Aqualung | `src/game/item_defs.cpp:37` (+ part names `mask`, `finL`, `finR`, `tank`), `src/game/human_items.cpp:37`, `src/game/equipment_screen.cpp:67`, `src/game/human_movement_base.cpp:71` | `C_BackpackComp::m_subtype == 2` (already in data) |
-| 0xF3 (243), 0xF4 (244) | Radio (air attack), radio (artillery) | `src/game/player_controller.cpp:91-93` (range 500, height 60), `src/game/interface_signals.cpp:88-89` | **Done:** `support`. The range and the height are still in the code |
+| 0xF3 (243), 0xF4 (244) | Radio (air attack), radio (artillery) | `src/game/player_controller.cpp:91-93` (range 500, height 60), `src/game/interface_signals.cpp:88-89` | **Done:** `support`, and the height in `fire_support.toml`. The range is still in the code |
 | 9 | Compass | `src/game/interface.cpp:85` (HUD compass), `src/game/equipment_screen.cpp:99` (auto-equip) | **Done:** `compass` |
-| 0x105 (261) | Signal pistol | `src/game/shots.cpp:45` (flare shots: model `m_w_flare`, scale 0.5, half speed, effect 23), `src/game/equipment_panel.cpp:43` | **Done:** `flare`, `equip_in_hands`. What a flare looks like is still in the code |
+| 0x105 (261) | Signal pistol | `src/game/shots.cpp:45` (flare shots: model `m_w_flare`, scale 0.5, half speed, effect 23), `src/game/equipment_panel.cpp:43` | **Done:** `flare`, `equip_in_hands`, and the effect in `effects.toml`. The model, its scale and speed are still in the code |
 | 0x79 (121) | Uniform EN06 ("bare-head uniform") | `src/game/equipment_screen.cpp:99` | **Done:** `bare_headed` |
 | `< 0xEF`, 0xFB, 0xFD | ID ranges | `GetHolsterSlot` treats every ID below 0xEF as holster slot 5 | **Done:** `holster_slot`. The rule is still that of items without one |
 | 54 names | `GIVEN_ITEMS` console table | `src/net/net_console_vars.cpp:76-86` (`giveitem` cheat) | A script/console name per item def |
@@ -162,14 +162,16 @@ same.
   - `GetMinDistance` and `GetMaxDistance`, e.g. maximum for rifle 250, LMG 300.
   - A partly overlapping squad copy: `src/game/squad_combat.cpp:1047-1056` (squared ranges).
   - `C_FirearmComp` already has `m_idealRange` and `m_damageFalloff`.
+  - → **Done:** `fight_range`, `fire_range`, `attack_range` and the rest of `enemy` and `squad` in `items.toml`.
 - **Burst and pause lengths**:
   - Enemy: `src/game/enemy_controller.cpp:49-56`, 4 rows by behaviour.
   - Squad: `src/game/squad_combat.cpp:39-48` `BURST_TABLES[4]`, by carry mode, **with different numbers**.
   - Squad defaults: `src/game/squad_combat.cpp:790-822` `GetBurstDefaults`.
   - Default AI burst 100..400 ms: `src/game/ai_combat.cpp:351-356`.
+  - → **Done** but for the last: `burst`, `pause`, `stop_time`, `walk_time`.
 - **Squad weapon preference order** (`src/game/squad_combat.cpp:1158-1215` `BuildWeaponPrefs`): 7 hand-written lists of 10 `PREF_*` classes for indoors, no target, and near/middle/far against humans or vehicles. Distance bands are in `IsWeaponSuitable` (`:1322-1361`) and check intervals at `:1150-1156`, `:1317`. → A preferences file keyed by situation.
 - **Covering fire**: behaviours that cannot give covering fire (`src/game/squad_combat.cpp:839-848, 872-880`).
-- **Recoil** (`src/game/player_weapons.cpp:478-528` `ApplyRecoil`): sidearm 0.8, SMG 0.3, rifle 0.4 (none through a reticle scope), LMG 0.4, assault 0.5. Aimed ×0.5, difficulty scaling. → **Done:** `recoil`, `recoil_through_reticle`; the aimed and difficulty factors are still in the code.
+- **Recoil** (`src/game/player_weapons.cpp:478-528` `ApplyRecoil`): sidearm 0.8, SMG 0.3, rifle 0.4 (none through a reticle scope), LMG 0.4, assault 0.5. Aimed ×0.5, difficulty scaling. → **Done:** `recoil`, `recoil_through_reticle`, and the difficulty's in `difficulty.toml`; the aimed factor is still in the code.
 - **Fire rules** (`src/game/player_weapons.cpp`):
   - No automatic fire for sidearm, rifle or launcher (`:252-253`).
   - LMG only when lying still (`:63, 258, 576, 621-649`, and again at `src/game/squad_combat.cpp:630`).
@@ -224,7 +226,7 @@ same.
   - Saves limited at 3, none at 4 (`src/game/game_internal.h:49-52`, `src/game/game.cpp:416`, `src/game/game_save.cpp:77, 257`, `src/game/game_menu.cpp:48`).
   - No radar at 4 (`src/game/interface_compass.cpp:36`), no healing at 4 (`src/game/team.cpp:723`), no cheats at 4 (`src/net/net_console_vars.cpp:34`).
   - Defaults in `src/game/player_profile.cpp:54-57` and `src/game/profile.cpp:43`.
-  - → **One difficulty table**, a row per level: damage taken and dealt, enemy stat scales, AI spread, recoil, saves, radar, healing, cheats.
+  - → **Done** but for the defaults: `difficulty.toml`, a table for each level.
 - **Falls, breathing, bleeding**:
   - Falls: safe height 3 m, 240 hp/m, water 6 m (`src/game/human_locomotion.cpp:1361-1407`).
   - Breathing: gasp after 7.5 s, drowning after 30 s at 0.08 hp/ms (`src/game/human_movement_base.cpp:1329-1363`).
@@ -292,7 +294,7 @@ behaviour.
 | Where | Rule |
 |-------|------|
 | `src/game/human_movement.cpp:205-228` | Mission name prefixes. **Cold** (breath vapour): `Arcti`, `Norwa`, `Prole`, `Arden`, `Co_Ar`. **Variant 1**: `Bre`, `Co_Bre`, `Norway`, `Sicily1`, `Co_Sicily1`. **Variant 2**: `Prole`, `Bur`, `Co_Bu`, `Cze`, `Sicily2`, `Co_Sicily2`. **Climate / footprint brightness**: `Arctic1` 0.32/0.45, `Arctic3` 0.26/0.45, `Africa4` 1.0/0.45. Used by breath (`src/game/human_idle.cpp:225`), footprints (`src/game/human_movement_base.cpp:1137`) and face camouflage (`src/game/human_stains.cpp:579-586`). |
-| `src/game/vehicle_effects.cpp:169` | No wheel dust or skid particles in campaign mission 8 |
+| `src/game/vehicle_effects.cpp:169` | No wheel dust or skid particles in campaign mission 8 (`Africa4`) |
 | `src/game/campaign.cpp` (`C_Campaign::IsSoloMission`) | Campaign 0 missions 2 and 15 are one-soldier missions |
 | `src/game/squad_menu.cpp:340, 775` | Campaign 0's first operation shows the selection screen |
 | `src/game/squad_menu.cpp:19-28` | `g_operationMedalSoldiers[8][10]`: roster entries given the Defence Medal per operation |
@@ -304,18 +306,17 @@ behaviour.
 | `src/game/operation_end.cpp:26-41` | `g_operationEnds[20]`: background frame and history text per campaign × operation |
 | `src/game/debriefing.cpp:202-289` | Medal rules apply to campaign 0 only, some by operation number |
 
-→ Per-mission properties (cold, camouflage set, climate, footprint brightness, no wheel effects, solo, no
-equipment screen, hidden from the single-mission list) in the mission folder or the campaign `.gdt`.
-Per-operation data (medal soldiers, end screen) in the `.gdt`.
+→ **Done** for all of these but the multiplayer mission's ID and the order of the single mission's screens: what goes by the folder's name is in
+`missions.toml`, what goes by a number in `campaigns.toml`. The last mission of each campaign is counted from the campaign's file.
 
 **Two campaigns are assumed in places.** Any number of them loads, from `.gdt` files and from folders
 (`Campaigns\<folder>\campaign.xml`: [Custom_Campaigns.md](Custom_Campaigns.md), `src/game/campaign_pack.cpp`), and the menu's mission lists count through all of them
 (`C_Campaign::GetFirstMissionIndex`, `FindMissionIndex`). Those after the second have two buttons and screens of their own
-(`DescribeCustomScreen` in `src/game/main_menu.cpp`). The end screens, the solo missions, the cold and the camouflage
+(`DescribeCustomScreen` in `src/game/main_menu.cpp`). What `campaigns.toml` says, the cold and the camouflage
 of the table above, and the recommended and required equipment (`miss_itm.def`: 30 missions for each of four campaigns) are the
 game's own two campaigns' only; a folder's campaign has them in its file (`S_PackMission`, `S_PackOperation`).
-Still not in it: the medals given to certain soldiers for an operation (`src/game/squad_menu.cpp`), the climate and the footprints
-(by the folder's name), and a mission without the wheels' effects.
+Still not in it: the medals of an operation and of certain soldiers. The light on soldiers and footprints and a mission without the wheels'
+effects are in `missions.toml` for a custom campaign too, by the mission's folder.
 
 **Saved games of a custom campaign** (the third file on) go by its key, not its place: `gamedata02` for `Gamedata02.gdt`,
 the `id` for a folder's.
@@ -399,7 +400,7 @@ Per-car tuning already comes from the mission's parameter block (`src/game/car.c
 - **Companion models**:
   - `DM<model>` damage model and `C<model>` wreck (`src/game/car_parts.cpp:62-108`, `src/game/car_mission.cpp:186`).
   - Camera dummies `camera3RD*`/`cameraFPV*` repeated in 5 files (`src/game/car_seats.cpp:23-24`, `src/game/submarine.cpp:48-49`, `src/game/car_mission.cpp:172`, `src/game/junkers88.cpp:751`, `src/game/camera_module.cpp:1854-1880`).
-- **Sounds** (`src/game/vehicle_sounds.cpp:169-690`, `src/game/vehicle.cpp:534-545`): the rim sound `PNEU_PUNC.WAV` and its curves, and several fixed ranges and timings that are not in the parameter block.
+- **Sounds** (`src/game/vehicle_sounds.cpp:169-690`, `src/game/vehicle.cpp:534-545`): the rim sound `PNEU_PUNC.WAV` and its curves (**Done:** `vehicles.toml`), and several fixed ranges and timings that are not in the parameter block.
 - **Damage and collision** (`src/game/car_callbacks.cpp:158-313`, `src/game/car_hits.cpp:249-454`, `src/game/car_net.cpp:621-658`): occupant damage factors, run-over threshold, wreck blast 5 m / 1000, charge fuse 15 s, debris.
 - **Rules**:
   - Respawn 38 s and fuel 1000 (`src/game/car_mission.cpp:96, 116`).
@@ -413,7 +414,7 @@ Per-car tuning already comes from the mission's parameter block (`src/game/car.c
   - Rigid-body presets (`src/game/rigid_body.cpp:22-312`, `src/game/rigid_body_step.cpp:21-38`); debris life (`src/game/debris.cpp:9-11`).
 - **Camera** (`src/game/camera_module.cpp`):
   - Turn speeds, FOVs, distances and free-look limits per actor type (`:171-1640`).
-  - Only part of this is in `gamecam.set`. → Extend `gamecam.set` with per-vehicle-type entries.
+  - Only part of this is in `gamecam.set`. → **Done** for the turn speeds, the free look in vehicles, the weapon's field of view and the shaking: `cameras.toml`, which can change the views of `gamecam.set` too. What differs by the type of the vehicle is still in the code.
 - **Whole hardcoded vehicle types**:
   - Submarine (`src/game/submarine.cpp:35-60, 191-253`).
   - Bike (`src/game/bike.cpp:31-49, 231-293`).
@@ -432,7 +433,7 @@ Per-car tuning already comes from the mission's parameter block (`src/game/car.c
   - Air kind defaults duplicated: `src/game/heavy_fire_support.cpp:151-155` and `src/game/heavy_fire_support.h:43-47`.
   - Artillery fully hardcoded: 7000 ms, 20 shells, 20 m (10 m after the first), 1000 damage (`C_ArtilleryStrike` in `src/game/heavy_fire_support.h`, `SHELL_RANGE` in `src/game/heavy_fire_support.cpp`).
   - Speech files `90005600`… (`src/game/heavy_fire_support.cpp:38-44`).
-  - → Put artillery in `airsupport.tbl`.
+  - → **Done** but for the speech: `fire_support.toml`, also for `airsupport.tbl`'s kinds.
 - **Doors, physics objects, barrels, ladders**:
   - Door auto-close and handle frames (`src/game/door.cpp:53-66, 627-628`).
   - Frame property keywords `phobj`, `sightstop`, `tree`, `break<model>` with default `plotdira` (`src/game/physics.cpp:849-879`).
@@ -465,7 +466,7 @@ Code refers to `effects.def` and `effects_car.def` entries by index.
   - Flare sparks 23 (`src/game/shots.cpp:47`).
 - **Limits**: 500 quads and 500 particles (`src/game/particles.cpp:57-58`).
 
-→ Named aliases in `effects.def` (e.g. `explosion_large`) that code looks up by name.
+→ **Done** for the effects: `effects.toml` has a name for each, and the list of those that run while paused. The limits are still in the code.
 
 ---
 
@@ -476,7 +477,7 @@ Code refers to `effects.def` and `effects_car.def` entries by index.
   - Rank texts: `src/game/profile_roster.cpp:14-25`, `src/game/game_menu.cpp:174-176`, `src/game/interface_info.cpp:54-55`, `src/game/game_app.cpp:39`.
   - Debriefing frames: medals `DSO`…`BURMA_STAR`, ranks `rank_private`…`rank_major` (`src/game/debriefing_screens.cpp:200-208`).
   - Medal frames also at `src/game/squad_menu.cpp:507-520`.
-- **Medal award rules** (`src/game/debriefing.cpp:186-289`): by operation number, XP thresholds (>14999, >11999, >10999, >9999, >8999) and two unidentified profile counters. Campaign 0 only. → A medals file of conditions.
+- **Medal award rules** (`src/game/debriefing.cpp:186-289`): by operation number, XP thresholds (>14999, >11999, >10999, >9999, >8999) and two unidentified profile counters. Campaign 0 only. → **Done** for the operations: `medals`, `without_medals` and `medal_soldiers` in `campaigns.toml`. The thresholds are still in the code.
 - **Roster progress** (`src/game/debriefing.cpp:313-400`): stat cap 100, random share 60-140% for the first 30 soldiers. `ROSTER_LIMIT` 30 is defined separately in `src/game/debriefing.cpp:36` and `src/game/squad_menu.cpp:43`.
 - **Stats and skills**:
   - Default soldier stats `{800,80,80,80,80,80,50,30,20,50,0,80}`, duplicated: `src/game/profile_squad.cpp:37`, `src/game/game_menu.cpp:106`. Spawn point has its own copy (`src/game/spawn_point.cpp:56-58`).
@@ -594,7 +595,7 @@ natural first step before any loading from files.
 | Reticle aim-mode limit 4 | 7 files (§5) |
 | Weapon-stats display (tan 40°) | `src/game/controls.cpp`, `src/game/game_menu.cpp`, `src/game/interface_inventory.cpp` |
 | Substitute scoring | `src/game/equipment_screen.cpp`, `src/game/game_menu.cpp` (different weights) |
-| Burst tables | `src/game/enemy_controller.cpp`, `src/game/squad_combat.cpp` (different values) |
+| Burst tables | **Done:** `items.toml`, still with different values. Were `src/game/enemy_controller.cpp`, `src/game/squad_combat.cpp` |
 | Morale thresholds | `src/game/enemy_controller.cpp` (`>=`), `src/game/sniper_controller.cpp` (`>`) |
 | Squad sentence IDs | `src/game/squad_internal.h`, `src/game/player_controller.cpp` |
 | Hit drop rules (helmet, gun) | `src/game/ai_senses.cpp:624-649`, `src/game/player_controller.cpp:982-995` |
@@ -609,9 +610,9 @@ natural first step before any loading from files.
 | Default soldier stats | `src/game/profile_squad.cpp:37`, `src/game/game_menu.cpp:106`, `src/game/spawn_point.cpp:56` |
 | Default human model `NA01` | `src/game/spawn_point.cpp:45`, `src/game/geffects.cpp:1395` |
 | Gravity / fall cut-off | `src/game/physics.cpp`, `src/game/physics_box.cpp`, `src/game/junkers88.cpp`, `src/game/vehicle_update.cpp`, `src/game/rigid_body.cpp` |
-| Explosion effect triple | `src/game/car_callbacks.cpp`, `src/game/heavy_fire_support.cpp`, `src/game/shots.cpp` |
+| Explosion effect triple | **Done:** `effects.toml`. Was in `src/game/car_callbacks.cpp`, `src/game/heavy_fire_support.cpp`, `src/game/shots.cpp` |
 | Camera dummy names | 5 files (§13) |
-| Air-support defaults | `src/game/heavy_fire_support.cpp`, `src/game/heavy_fire_support.h` |
+| Air-support defaults | **Done:** `fire_support.toml`. Were in `src/game/heavy_fire_support.cpp`, `src/game/heavy_fire_support.h` |
 | MP defaults, port 11001, game-type names | §18 |
 | Music credits cue 37 | `src/game/video_state.cpp`, `src/game/menu_state.cpp` |
 | `HumanStore.def` path | 6 files |
@@ -649,7 +650,8 @@ own inconsistencies; confirm against the exe before "fixing" any of them.
    Other existing fields would change the game if read. For example, the melee ideal ranges (2, 0.7) are not the
    fixed 1.2 m reach, and headgear protection (350, 100, 10) has no stated mapping to the helmet rule.
 3. **Add sidecar files instead of changing the shipped formats.** For example: an `items_ext` file keyed by item ID (holster slot, disposable, recoil, AI ranges); `holsters`; `mission_props`; `difficulty`; `mp_rules`. The original executable and existing tools keep working on the stock tables. The port reads the sidecar if it exists, and **its built-in defaults equal today's hardcoded values**, so a missing file plays exactly as now. That keeps the port's parity with the original testable.
-   **Started** with the items, the holsters and the materials: [Data_Tables.md](Data_Tables.md) has the format, and how to add a table.
+   **Done** for the items, the holsters, the materials, the missions and campaigns, the difficulty, fire support, effects, cameras and the rim sound:
+   [Data_Tables.md](Data_Tables.md) has the format, and how to add a table. §25.4 says what is left.
 4. **Key by name, not index.** Where data refers to models, effects, sound groups or animation slots, prefer names (`explosion_large`, `ANIM_STAND`) to indices, so new entries can be inserted without renumbering.
 5. **Leave in code:**
    - Script opcode and function tables (§21).
@@ -686,7 +688,8 @@ behaviour; which headgear counts as a helmet (headgear type 0).
 ### 25.2 Existing data could drive it, but the game would change
 
 **Done** for the items: reach, helmets and recoil are values of their own in `items.toml`, at the original's numbers, so nothing
-changes. **Done** in the same way for the materials, in `materials.toml`. The AI's ranges and bursts are still in the code.
+changes. **Done** in the same way for the materials, in `materials.toml`, and
+for the AI's ranges and bursts, in `items.toml`.
 
 | Hardcoded value | Existing field | Why it is not the same |
 |-----------------|----------------|------------------------|
@@ -698,8 +701,9 @@ changes. **Done** in the same way for the materials, in `materials.toml`. The AI
 
 ### 25.3 Needs new fields in an existing file
 
-Nothing stored separates these cases. **Done** for all of `items.sav`'s below, in `items.toml`, and of `hdmaterials.def`'s, in
-`materials.toml`. The other files' are still in the code.
+Nothing stored separates these cases. **Done** for all below: `items.sav`'s in `items.toml`, `hdmaterials.def`'s in
+`materials.toml`, `effects.def`'s in `effects.toml`, the campaigns' in `campaigns.toml` and `missions.toml`, the others in `cameras.toml`,
+`fire_support.toml` and `vehicles.toml`. Still in the code is what the camera does by the type of the vehicle.
 
 - **`items.sav`**:
   - **Holster slot.** The German (61) and Japanese (63) grenades get slots 7 and 8; the British ones (60, 62) get 6. Only an accidental mix of team and fuse time tells them apart. The same goes for the clam bomb and magnetic mine (slot 10) vs the explosives bag (slot 11) vs dynamite and mines (slot 9), and for the two medkits (12, 13).
@@ -718,7 +722,7 @@ Nothing stored separates these cases. **Done** for all of `items.sav`'s below, i
 - **Campaign `.gdt`**:
   - Per-mission flags: solo, no equipment screen, hidden from single missions, no wheel effects.
   - Per-operation medal soldiers and end screens.
-  - The last mission of each campaign.
+  - The last mission of each campaign. (No field was needed: it is counted.)
 - **`gamecam.set`, `airsupport.tbl` and the vehicle parameter block**: per-vehicle camera entries, artillery, the rim sound and its curves.
 
 ### 25.4 Needs new files
@@ -726,9 +730,9 @@ Nothing stored separates these cases. **Done** for all of `items.sav`'s below, i
 No table holds anything like these:
 
 - **Holster sets per uniform model. Done:** `holsters.toml`. Nation and set index are not in the uniform defs; their team is only allied, axis or all.
-- **Per-mission climate, cold weather and camouflage set.** No field is known; whether something like "the scene uses snow materials" could stand in has not been checked.
-- Difficulty rules.
-- AI perception, morale and tuning; squad weapon preferences; formations.
+- **Per-mission climate, cold weather and camouflage set. Done:** `missions.toml`. No field is known; whether something like "the scene uses snow materials" could stand in has not been checked.
+- **Difficulty rules. Done:** `difficulty.toml`.
+- AI perception, morale and tuning; squad weapon preferences; formations. Still in the code, as all that follows.
 - **Human tuning:** body-zone damage, movement speeds, stamina, interaction times, progression, ranks and medals.
 - Multiplayer rules and the master server.
 - Menu layouts and text styles; key-binding and option defaults; music cues and movies.
@@ -759,9 +763,9 @@ Most are the tuning of one feature. They matter when the original's value they f
 |------|--------------|-----------|
 | **Reach of co-op actions**: 3.5 m, 1.8 m up or down, written three times (`LATE_REACH` and `LATE_HEIGHT` in `carry_bodies.h`, `prisoners.h`, `coop_disguise.h`). It is the action menu's 1.8 m (`REACH`, `interface_rollmenu.cpp`) and the delay's share | [14](https://github.com/RellHaiser/OpenHD2_game/pull/14), [17](https://github.com/RellHaiser/OpenHD2_game/pull/17), [18](https://github.com/RellHaiser/OpenHD2_game/pull/18) | Interactions (§7). Merge the three first |
 | **Knife takedown**: reach 1.4 m, height 0.6 m, angles (cosine 0.8), and the server's allowance (`knife_takedown.h`) | [13](https://github.com/RellHaiser/OpenHD2_game/pull/13) | Melee rules (§5) |
-| **Compass in network games** (`net_compass.cpp`): sight factor 1.4 and cosine 0.5, no radar at difficulty 4, and when a deafened soldier hears a sound (251 ms, 0.7). All repeat single player's: `PLAYER_SIGHT_FACTOR` (`player_controller.cpp`), `DIFFICULTY_NO_RADAR` (`interface_compass.cpp`), `human_senses.cpp` | [30](https://github.com/RellHaiser/OpenHD2_game/pull/30) | Difficulty (§7) and perception (§8) |
+| **Compass in network games** (`net_compass.cpp`): sight factor 1.4 and cosine 0.5, and when a deafened soldier hears a sound (251 ms, 0.7). All repeat single player's: `PLAYER_SIGHT_FACTOR` (`player_controller.cpp`), `human_senses.cpp`. The radar of a difficulty level is **done**: `radar` in `difficulty.toml` | [30](https://github.com/RellHaiser/OpenHD2_game/pull/30) | Perception (§8) |
 | **Limits on what the server sends of others' movement**: planes 110 m/s and 1000 m beyond the level (`air_attack.cpp`), dogs 12 m/s and a walk at most 1.4 times as fast (`melee_tracker.cpp`) | [65](https://github.com/RellHaiser/OpenHD2_game/pull/65) | Aircraft (§14) and dogs (§8): a faster one needs a higher limit |
-| **Artillery**: 20 shells, at most 650 ms apart, the later ones within 10 m (`heavy_fire_support.h` and `.cpp`) | [85](https://github.com/RellHaiser/OpenHD2_game/pull/85) | Fire support (§14, §25.3) |
+| **Artillery**: 20 shells, at most 650 ms apart, the later ones within 10 m. **Done:** `fire_support.toml` | [85](https://github.com/RellHaiser/OpenHD2_game/pull/85) | Fire support (§14, §25.3) |
 | **Rooms' reverb and sounds behind walls**: air absorption, the bunkers' reverb, longest decay 5 s (`room_acoustics.cpp`); a door 0.5, ways round 1.5 m and 0.8 (`sound_blocking.cpp`); 800 Hz and half the level (`audio_openal.cpp` of the engine). The walls' `sound_absorption` is in `materials.toml` | [7](https://github.com/RellHaiser/OpenHD2_game/pull/7) | Sound (§19) |
 | **Custom campaigns**: the presets the soldiers' kits start from (`STORE_KITS`, `equipment_screen.cpp`), the end photo's place (`operation_end.cpp`). The campaigns themselves are data (`campaign.xml`) | [15](https://github.com/RellHaiser/OpenHD2_game/pull/15) | Campaigns (§16) |
 | **HUD shape and size**: names and corners of the HUD model's frames (`interface.cpp`) | [40](https://github.com/RellHaiser/OpenHD2_game/pull/40), [44](https://github.com/RellHaiser/OpenHD2_game/pull/44) | Frame names (§11, §17) |

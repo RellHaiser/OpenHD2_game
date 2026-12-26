@@ -11,6 +11,7 @@
 #include "game/actors_module.h"
 #include "game/frame_box_volume.h"
 #include "game/game.h"
+#include "game/game_tables.h"
 #include "game/host_options.h"
 #include "game/human.h"
 #include "game/particles.h"                             // g_particlesModule
@@ -46,9 +47,6 @@ constexpr uint16_t PROP_EMPTY = 1;
 constexpr uint16_t PROP_HIT_POINTS = 2;
 constexpr uint16_t PROP_DAMAGE = 4;
 
-constexpr int EFFECT_SMOKE = 0x10;                      // shot down
-constexpr int EFFECT_BULLET = 4;                        // a shot landing
-constexpr int EFFECT_DUST = 0x3B;
 constexpr int SHOT_INTERVAL = 25;                       // ms
 constexpr int FLASH_TIME = 100;                         // ms
 constexpr int DUST_INTERVAL = 3000;                     // ms
@@ -244,7 +242,7 @@ C_AirAttack::S_Dust::S_Dust(const S_vector4 &pos, const S_vector4 &d)   // 0x005
 #ifdef HD2_DEDICATED   // no particles on the server
     particle = -1;
 #else
-    particle = g_particlesModule.CreateAt(EFFECT_DUST, Vec(pos), S_vector(0.0f, 0.0f, -1.0f), frame, true, true);
+    particle = g_particlesModule.CreateAt(game_tables::Effects().planeDust, Vec(pos), S_vector(0.0f, 0.0f, -1.0f), frame, true, true);
 #endif
     time = DUST_TIME;
     dir = {d.x, 0.0f, d.z, d.w};
@@ -511,7 +509,7 @@ void C_AirAttack::StartSmoke()
 #ifdef HD2_DEDICATED   // the server creates no particles (the id is -1)
     m_smoke = -1;
 #else
-    m_smoke = g_particlesModule.Create(EFFECT_SMOKE, smoke, m_frame, true, false);
+    m_smoke = g_particlesModule.Create(game_tables::Effects().planeSmoke, smoke, m_frame, true, false);
 #endif
 }
 
@@ -964,7 +962,7 @@ void C_AirAttack::UpdateEffects(int frameTime)
             continue;
         const S_vector pos = Vec(m_bullets[i]->pos);
 #ifndef HD2_DEDICATED   // no particles on the server
-        g_particlesModule.CreateAt(EFFECT_BULLET, pos, S_vector(0.0f, 1.0f, 0.0f), nullptr, true, false);
+        g_particlesModule.CreateAt(game_tables::Effects().planeShot, pos, S_vector(0.0f, 1.0f, 0.0f), nullptr, true, false);
 #endif
         BulletHit(pos, Vec(m_bullets[i]->shot));
 #ifndef HD2_DEDICATED   // no sounds on the server

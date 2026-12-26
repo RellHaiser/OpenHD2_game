@@ -15,6 +15,7 @@
 #include "game/actor.h"
 #include "game/collision.h"
 #include "game/game.h"
+#include "game/game_tables.h"
 #include "game/item_defs.h"
 #include "game/items.h"
 #include "game/particles.h"
@@ -88,10 +89,7 @@ void NormalizeIn(S_vector &v, E_SumOrder order)
 constexpr float PI = 3.14159274f;
 constexpr float TWO_PI = 6.28318548f;
 
-// Particle effect of a burning flare.
-constexpr int EFFECT_FLARE_SPARKS = 23;
-// Explosion effects of SendExplosionMessage() on the clients (one at random).
-const int g_messageExplosionEffects[3] = {43, 48, 49};   // 0x00839024
+// The sound of SendExplosionMessage() on the clients.
 constexpr int MESSAGE_EXPLOSION_SOUND = 30;
 // Sound group (chapter 4) of a bullet passing the listener.
 constexpr int SOUND_GROUP_NEAR_MISS = 11;
@@ -468,7 +466,7 @@ void C_BulletShot::Update(int timeDelta)
 #ifdef HD2_DEDICATED   // the server creates no particles (the id stays -1)
                     m_flareSparks = -1;
 #else
-                    m_flareSparks = g_particlesModule.Create(EFFECT_FLARE_SPARKS, m_visual->GetMatrix(), m_visual, true,
+                    m_flareSparks = g_particlesModule.Create(game_tables::Effects().flare, m_visual->GetMatrix(), m_visual, true,
                                                              true);
 #endif
                 }
@@ -986,13 +984,12 @@ bool C_ProjectileShot::Tick(int timeDelta)
                 if (shooter->GetVehicle() == actor)
                     continue;
                 if (IsServer()) {
-                    // A direct hit; in single player on difficulty 1 the player's shots count four times.
+                    // A direct hit; in single player the difficulty changes the damage of the player's.
                     const S_vector at = hit.pos - dir * 0.1f;
-                    if (IsLocalGame() && g_gameProfile.GetDifficulty() == 1 && shooter->GetRole() == HUMAN_ROLE_PLAYER &&
-                        m_visual)
-                        actor->Hit(HIT_PROJECTILE, directDamage * 4.0f, at, dir, m_shooter, 0);
-                    else
-                        actor->Hit(HIT_PROJECTILE, directDamage, at, dir, m_shooter, 0);
+                    float damage = directDamage;
+                    if (IsLocalGame() && shooter->GetRole() == HUMAN_ROLE_PLAYER && m_visual)
+                        damage *= g_gameProfile.GetDifficultyRules().vehicleDamage;
+                    actor->Hit(HIT_PROJECTILE, damage, at, dir, m_shooter, 0);
                 }
                 material = static_cast<C_Car *>(actor)->GetHitMaterial(m_pos, step);
                 if (material == MATERIAL_NONE) {
@@ -2054,7 +2051,7 @@ bool C_ShotManager::OnMessage(C_BitStream *msg)
         S_vector pos;
         static_cast<C_NetMessage *>(msg)->ReadPosition(pos);
         const int material = static_cast<int>(msg->ReadBits(8));
-        PlayExplosion(pos, S_vector(0.0f, 1.0f, 0.0f), g_messageExplosionEffects[MsRand() % 3], material,
+        PlayExplosion(pos, S_vector(0.0f, 1.0f, 0.0f), game_tables::Effects().explosions[MsRand() % 3], material,
                       MESSAGE_EXPLOSION_SOUND);
     }
     return true;

@@ -30,7 +30,7 @@ enum : int {
     TEXT_GAME_SAVED = 0x7F9,
     TEXT_GAME_LOADED = 0x7FA,
     TEXT_SAVE_DISABLED = 0x19C7,                    // quick saving is not allowed at this difficulty
-    TEXT_SAVES_LEFT = 0x2536,                       // "%d" saves left (difficulty 3)
+    TEXT_SAVES_LEFT = 0x2536,                       // "%d" saves left (S_Difficulty::saves)
     TEXT_MISSION_COMPLETED = 0x1CE8,
     TEXT_MISSION_FAILED = 0x1CE9,
     TEXT_WARMUP = 0x1CEA,
@@ -44,12 +44,6 @@ enum : int {
     TEXT_SESSION_CLOSING = 0x22A6,                  // OnSessionClosing() reasons 1, 0, 3, 2
     TEXT_CONNECTION_PROBLEM = 0x92B,
     TEXT_SPECTATING = 0x4F57,
-};
-
-// C_GameProfile::GetDifficulty() levels that limit saving.
-enum : int {
-    DIFFICULTY_LIMITED_SAVES = 3,                   // 3 quick saves per mission
-    DIFFICULTY_NO_SAVES = 4,
 };
 
 // Input actions the game reads from the frame's `pressed` values (C_Controls).

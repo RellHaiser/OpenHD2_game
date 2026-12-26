@@ -15,6 +15,7 @@
 #include "game/compat_112.h"
 #include "game/collision.h"
 #include "game/game.h"
+#include "game/game_tables.h"
 #include "game/human.h"
 #include "game/human_body.h"
 #include "game/human_controller.h"
@@ -58,11 +59,6 @@ bool IsLoweredState(int workMode, int anim, int seatKind)
 {
     return workMode == 2 || workMode == 3 || anim == 0x9F || anim == 0x9E || anim == 0x9B || anim == 0x6F ||
            anim == 0x22 || seatKind > 0;
-}
-
-bool StartsWith(const C_str &text, const char *prefix)
-{
-    return _strnicmp(text, prefix, std::strlen(prefix)) == 0;
 }
 
 // Microseconds of the performance counter (the update profiling).
@@ -210,16 +206,11 @@ void C_HumanMovement::Init()
         if (!IsLocalGame() && !g_gameProfile.IsCooperativeGame())
             I3DGetDriver()->SetState(DRIVER_STATE_2B, 0);
         const C_str &mission = GetGame()->GetMissionName();
-        g_coldMission = StartsWith(mission, "Arcti") || StartsWith(mission, "Norwa") || StartsWith(mission, "Prole") ||
-                        StartsWith(mission, "Arden") || StartsWith(mission, "Co_Ar");
-        if (StartsWith(mission, "Bre") || StartsWith(mission, "Co_Bre") || StartsWith(mission, "Norway") ||
-            StartsWith(mission, "Sicily1") || StartsWith(mission, "Co_Sicily1"))
-            g_missionVariant = 1;
-        else if (StartsWith(mission, "Prole") || StartsWith(mission, "Bur") || StartsWith(mission, "Co_Bu") ||
-                 StartsWith(mission, "Cze") || StartsWith(mission, "Sicily2") || StartsWith(mission, "Co_Sicily2"))
-            g_missionVariant = 2;
-        else
-            g_missionVariant = 0;
+        const game_tables::S_MissionLook look = game_tables::MissionLook(mission);
+        g_coldMission = look.cold;
+        g_missionVariant = look.camouflage;
+        g_missionClimate = look.soldierLight;
+        g_footprintBrightness = look.footprintLight;
 #ifndef HD2_DEDICATED   // no campaigns on the server
         // (A folder's campaign can say it: its missions' folders have names of their own.)
         const S_PackMission *pack = IsLocalGame() ? g_campaign->GetCurrentPackMission() : nullptr;
@@ -230,19 +221,6 @@ void C_HumanMovement::Init()
                 g_missionVariant = pack->camouflage;
         }
 #endif
-        if (StartsWith(mission, "Arctic1")) {
-            g_missionClimate = 0.32f;
-            g_footprintBrightness = 0.45f;
-        } else if (StartsWith(mission, "Arctic3")) {
-            g_missionClimate = 0.26f;
-            g_footprintBrightness = 0.45f;
-        } else if (StartsWith(mission, "Africa4")) {
-            g_missionClimate = 1.0f;
-            g_footprintBrightness = 0.45f;
-        } else {
-            g_missionClimate = 0.0f;
-            g_footprintBrightness = 1.0f;
-        }
     }
     ++g_humansInMission;
 

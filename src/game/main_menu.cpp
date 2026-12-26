@@ -1114,8 +1114,9 @@ void C_MainMenu::DescribeSingleList(S_ScreenDesc *desc, I3D_frame *group, I3D_fr
             continue;
         const int missions = campaign->CountMissions(c);
         const int first = campaign->GetFirstMissionIndex(c);
-        // (The first campaign's first mission is not among them.)
-        for (int m = c == 0 ? 1 : 0; m < missions; ++m) {
+        for (int m = 0; m < missions; ++m) {
+            if (!campaign->GetMissionRules(c, m).singleMission)
+                continue;
             const int index = m + first;
             const C_fstr name("SMMission%02d", index);
             CloneFrame(name, group, missionTemplate);
@@ -1428,9 +1429,10 @@ void C_MainMenu::ShowSingleMissions()
             m_progress = g_gameProfile.GetPlayerProfile()->GetBestProgress(c);
         const int missions = campaign->CountMissions(c);
         const int first = campaign->GetFirstMissionIndex(c);
-        // (The first campaign's first mission is not among them.)
-        for (int m = c == 0 ? 1 : 0; m < missions && m <= m_progress; ++m)
-            PostTo(SINGLE_LIST, CONTROL_MSG_ITEM_COUNTED, LineId(SINGLE_LIST, m + first));
+        for (int m = 0; m < missions && m <= m_progress; ++m) {
+            if (campaign->GetMissionRules(c, m).singleMission)
+                PostTo(SINGLE_LIST, CONTROL_MSG_ITEM_COUNTED, LineId(SINGLE_LIST, m + first));
+        }
     }
 }
 

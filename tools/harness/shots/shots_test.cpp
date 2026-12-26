@@ -273,6 +273,26 @@ void C_ParticlesModule::ToggleEmission(int id, int on) { g_particleLog.push_back
 C_PlayerOptions *C_GameProfile::GetDetailSettings() { return reinterpret_cast<C_PlayerOptions *>(g_soundModuleBytes); }
 bool C_PlayerOptions::IsEnabled(int option) const { return option == DETAIL_DECALS && g_decalsOn; }
 int C_GameProfile::GetDifficulty() const { return g_difficulty; }
+// (difficulty.toml's)
+const game_tables::S_Difficulty &game_tables::Difficulty(int level)
+{
+    static S_Difficulty rules;
+    rules.vehicleDamage = level == 1 ? 4.0f : 1.0f;
+    return rules;
+}
+// (effects.toml's)
+const game_tables::S_Effects &game_tables::Effects()
+{
+    static const S_Effects effects = [] {
+        S_Effects original;
+        original.explosions[0] = 43;
+        original.explosions[1] = 48;
+        original.explosions[2] = 49;
+        original.flare = 23;
+        return original;
+    }();
+    return effects;
+}
 C_Human *C_Team::GetActivePlayer() const { return g_activePlayer; }
 namespace {
 std::vector<std::string> g_teamLog;

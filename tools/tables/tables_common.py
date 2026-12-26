@@ -5,6 +5,8 @@ import struct
 import tomllib
 from pathlib import Path
 
+CHUNK_HEADER = 6                                        # its id and its size, which counts the header too
+
 
 def number_text(data):
     """The shortest text that is the same 32-bit float again."""
@@ -18,13 +20,28 @@ def note_text(text, encoding):
     return json.dumps(text.decode(encoding, "backslashreplace"), ensure_ascii=False).replace("\x7f", "\\u007F")
 
 
-def arguments(original, name):
+def chunks(data, where, problems):
+    """The chunks of the original's tables (src/common/chunk.h) that follow each other in `data`: [(id, content)]."""
+    found = []
+    at = 0
+    while at < len(data):
+        identity, size = struct.unpack_from("<HI", data, at) if at + CHUNK_HEADER <= len(data) else (0, 0)
+        if size < CHUNK_HEADER or at + size > len(data):
+            problems.append(f"{where} ends within a chunk: its last {len(data) - at} bytes are left out")
+            break
+        found.append((identity, data[at + CHUNK_HEADER:at + size]))
+        at += size
+    return found
+
+
+def arguments(original, name, has_names=True):
     """The command line: `original` is the table's file, `name` the TOML file's and what it has ("items")."""
     parser = argparse.ArgumentParser(description=f"Translate Tables\\{original} into {name}.toml.")
     parser.add_argument("table", type=Path, help=f"the {original}")
     parser.add_argument("output", type=Path, help=f"the {name}.toml to write")
     parser.add_argument("--base", type=Path, help=f"write only what is different from this {original}")
-    parser.add_argument("--encoding", default="cp1250", help=f"the code page of the {name}' names (cp1250)")
+    if has_names:
+        parser.add_argument("--encoding", default="cp1250", help="the code page of the names in it (cp1250)")
     parser.add_argument("--force", action="store_true", help="write over an existing file")
     args = parser.parse_args()
     if args.output.exists() and not args.force:

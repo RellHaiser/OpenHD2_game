@@ -730,8 +730,7 @@ void C_Team::NotifyGrenadeThrown(const S_vector &pos, const S_vector &dir, C_Act
 
 void C_Team::HealMembers()                              // 0x0045f020
 {
-    // (Not at the hardest difficulty.)
-    if (!IsLocalGame() || g_gameProfile.GetDifficulty() == DIFFICULTY_NO_SAVES)
+    if (!IsLocalGame() || !g_gameProfile.GetDifficultyRules().healing)
         return;
     for (int i = GetMemberCount(); i-- > 0;) {
         C_Human *member = GetMember(i);

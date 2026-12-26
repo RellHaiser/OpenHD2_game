@@ -166,7 +166,7 @@ bool C_Vehicle::UpdateEngineSmoke()                                            /
 
 void C_Vehicle::UpdateWheelEffects()                                           // 0x00508350
 {
-    if (GetGame()->GetCampaignMissionNumber() == 8)       // (none in the campaign's mission 8)
+    if (!GetGame()->HasWheelEffects())
         return;
     if (!(m_unknownF6C & VEHICLE_SIM_EFFECTS) || !m_unknown2292) {
         for (int i = m_wheelCount; i-- > 0;) {

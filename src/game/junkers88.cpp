@@ -12,6 +12,7 @@
 #include "game/actors_module.h"
 #include "game/frame_box_volume.h"
 #include "game/game.h"
+#include "game/game_tables.h"
 #include "game/human.h"
 #include "game/human_controller.h"                      // HUMAN_CONTROLLER_PLAYER
 #include "game/human_movement.h"                        // AngleBetween2D
@@ -59,9 +60,6 @@ constexpr uint16_t PROP_FIGHTER_DAMAGE = 300;
 constexpr uint16_t PROP_UNKNOWN_400 = 400;
 constexpr uint16_t PROP_UNKNOWN_500 = 500;
 
-constexpr int EFFECT_SMOKE = 0x10;
-constexpr int EFFECT_CRASH_A = 0x67;                    // a plane hitting the ground
-constexpr int EFFECT_CRASH_B = 0x68;
 // GEffects SetHierarchyOn: the sounds and the models.
 constexpr uint32_t SOUNDS_AND_MODELS = 0x88;
 constexpr int JUNKERS_CUTSCENE = 31;                    // shot down
@@ -528,7 +526,7 @@ void C_Junkers88::EngineFire(bool right, bool sounds)   // 0x005f6ca0 (DS 0x0061
     I3D_sound *explosion = right ? m_sounds[4] : m_sounds[5];
     if (frame) {
 #ifndef HD2_DEDICATED   // the server makes no smoke
-        g_particlesModule.CreateAt(EFFECT_SMOKE, frame->GetWorldPos(), S_vector(0.0f, 0.0f, -1.0f), frame, true, false);
+        g_particlesModule.CreateAt(game_tables::Effects().planeSmoke, frame->GetWorldPos(), S_vector(0.0f, 0.0f, -1.0f), frame, true, false);
 #else   // (but still brings the propeller's matrix up to date)
         (void)frame->GetWorldPos();
 #endif
@@ -1902,8 +1900,8 @@ bool C_Junkers88::S_Fighter::Update(int frameTime)      // 0x005f3a70 (DS 0x0061
         }
         if (!fall.Update()) {
 #ifndef HD2_DEDICATED   // the server shows no crash
-            g_particlesModule.CreateAt(EFFECT_CRASH_A, Vec(fall.pos), S_vector(0.0f, 1.0f, 0.0f), nullptr, true, false);
-            g_particlesModule.CreateAt(EFFECT_CRASH_B, Vec(fall.pos), S_vector(0.0f, 1.0f, 0.0f), nullptr, true, false);
+            g_particlesModule.CreateAt(game_tables::Effects().planeCrash, Vec(fall.pos), S_vector(0.0f, 1.0f, 0.0f), nullptr, true, false);
+            g_particlesModule.CreateAt(game_tables::Effects().planeCrashFire, Vec(fall.pos), S_vector(0.0f, 1.0f, 0.0f), nullptr, true, false);
 #endif
             return false;
         }
@@ -1982,7 +1980,7 @@ void C_Junkers88::S_Fighter::ShootDown()                // 0x005f3510 (DS 0x0061
             (void)wings[i]->GetWorldPos();
             smoke[i] = -1;
 #else
-            smoke[i] = g_particlesModule.CreateAt(EFFECT_SMOKE, wings[i]->GetWorldPos(), S_vector(0.0f, 0.0f, -1.0f),
+            smoke[i] = g_particlesModule.CreateAt(game_tables::Effects().planeSmoke, wings[i]->GetWorldPos(), S_vector(0.0f, 0.0f, -1.0f),
                                                   wings[i], true, false);
 #endif
         }
@@ -2128,8 +2126,8 @@ void C_Junkers88::Update(int frameTime)                 // 0x005f7710 (DS 0x0061
         return;
     // On the ground: the crash, the camera slowing.
 #ifndef HD2_DEDICATED   // the server shows no crash
-    g_particlesModule.CreateAt(EFFECT_CRASH_A, Vec(m_fall.pos), S_vector(0.0f, 1.0f, 0.0f), nullptr, true, false);
-    g_particlesModule.CreateAt(EFFECT_CRASH_B, Vec(m_fall.pos), S_vector(0.0f, 1.0f, 0.0f), nullptr, true, false);
+    g_particlesModule.CreateAt(game_tables::Effects().planeCrash, Vec(m_fall.pos), S_vector(0.0f, 1.0f, 0.0f), nullptr, true, false);
+    g_particlesModule.CreateAt(game_tables::Effects().planeCrashFire, Vec(m_fall.pos), S_vector(0.0f, 1.0f, 0.0f), nullptr, true, false);
 #endif
     PlayTableSound(this, 6, 5, {0.0f, 0.0f, 0.0f, 0.0f}, Scene()->GetActiveCamera(), 4);
     static_cast<I3D_model *>(m_frame)->SetAnimation(nullptr, 1, 1.0f, 0);

@@ -56,9 +56,6 @@ constexpr float BINOCULARS_JITTER = 0.01f;
 constexpr int SCOPE_AIM_MODE_IRON_SIGHTS = 5;
 constexpr int SCOPE_RETICLE_MODES = 4;
 constexpr float RECOIL_VIEW_SCALE = 0.2f;
-constexpr int DIFFICULTY_NO_RECOIL_CHEAT = 4;           // the "heal" cheat's recoil stays on this difficulty
-constexpr int DIFFICULTY_EASY = 1;
-constexpr int DIFFICULTY_MEDIUM = 2;
 
 // The moving flags that lower a raised LMG (anything but lying still).
 constexpr uint32_t MOVE_NOT_LYING_STILL = 0xFE;
@@ -523,8 +520,8 @@ void C_PlayerController::ApplySpread(S_vector &dir)
 
 void C_PlayerController::ApplyRecoil(S_vector4 &view)
 {
-    // Single player: the "heal" console command turns it off (but on difficulty 4).
-    if (IsLocalGame() && GetCheatValue(CHEAT_SNIPER) != 0 && g_gameProfile.GetDifficulty() != DIFFICULTY_NO_RECOIL_CHEAT)
+    // Single player: the "heal" console command turns it off (where the difficulty has cheats).
+    if (IsLocalGame() && GetCheatValue(CHEAT_SNIPER) != 0 && g_gameProfile.GetDifficultyRules().cheats)
         return;
     float recoil = GetAimBonus();
     if (recoil == 0.0f)
@@ -540,13 +537,8 @@ void C_PlayerController::ApplyRecoil(S_vector4 &view)
     if (IsClient() && GetGame()->GetFirstPersonView()->IsAimViewOn())
         recoil *= 0.5f;
     recoil = ((1.0f - static_cast<float>(m_human->GetStaminaPercent()) * 0.01f) + 1.0f) * recoil;
-    if (IsLocalGame()) {
-        const int difficulty = g_gameProfile.GetDifficulty();
-        if (difficulty == DIFFICULTY_EASY)
-            recoil *= 0.3f;
-        else if (difficulty == DIFFICULTY_MEDIUM)
-            recoil *= 0.8f;
-    }
+    if (IsLocalGame())
+        recoil *= g_gameProfile.GetDifficultyRules().recoil;
     view.x = ((RandFloat() - 0.5f) * recoil) * RECOIL_VIEW_SCALE + view.x;
     view.y = ((RandFloat() * recoil) * RECOIL_VIEW_SCALE) + view.y;
     view.z = ((RandFloat() - 0.5f) * recoil) * RECOIL_VIEW_SCALE + view.z;

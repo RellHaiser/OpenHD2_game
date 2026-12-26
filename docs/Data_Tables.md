@@ -8,6 +8,13 @@ every value of the original table they belong to.
 | Items | [`data/tables/items.toml`](../data/tables/items.toml) | `Tables\items.sav` | How weapons are handled, what mines, helmets and radios do, where items are worn. It can give any value of `items.sav` too |
 | Holsters | [`data/tables/holsters.toml`](../data/tables/holsters.toml) | none | The pouches and holsters on every soldier's model |
 | Materials | [`data/tables/materials.toml`](../data/tables/materials.toml) | `Tables\hdmaterials.def` | What surfaces do: water, minefields, deadly ground, borders, footprints, dust, the sound of rooms. It can give any value of `hdmaterials.def` too |
+| Difficulty | [`data/tables/difficulty.toml`](../data/tables/difficulty.toml) | none | What the four difficulty levels change |
+| Missions | [`data/tables/missions.toml`](../data/tables/missions.toml) | none | Cold, face paint, light and dust, by the mission's folder |
+| Campaigns | [`data/tables/campaigns.toml`](../data/tables/campaigns.toml) | none | What is special about the missions and operations of the game's campaigns: medals, end screens, missions for one soldier |
+| Fire support | [`data/tables/fire_support.toml`](../data/tables/fire_support.toml) | `Tables\airsupport.tbl`, which the game reads but does not have | The air attacks and the artillery that a radio calls |
+| Effects | [`data/tables/effects.toml`](../data/tables/effects.toml) | none | Which effects of `Tables\effects.def` the game itself starts |
+| Cameras | [`data/tables/cameras.toml`](../data/tables/cameras.toml) | `Tables\gamecam.set` | How the camera turns and shakes. It can give any value of `gamecam.set` too |
+| Vehicles | [`data/tables/vehicles.toml`](../data/tables/vehicles.toml) | none | The sound of a wheel without its tyre |
 
 The files in this repository have only what the original tables have not. They never have the game's own data: see
 [Converting an original table](#converting-an-original-table).
@@ -51,13 +58,16 @@ weight = 0.5                    # a value of items.sav
 [items.70.mine]                 # one item's component
 triggered_by = "humans"
 explosion_radius = 6.0          # a value of items.sav
+
+[carry_modes.smg.squad]         # every item that is carried so: here, how the player's squad fires it
+burst = [380, 95]
 ```
 
-An item's own value goes before its component's and its behaviour's.
+An item's own value goes before its component's, that before its carry mode's, and that before its behaviour's.
 
 ### OpenHD2's values
 
-Under `[behaviours.<name>]` or `[items.<number>]`:
+Under `[behaviours.<name>]`, `[carry_modes.<name>]` or `[items.<number>]`:
 
 | Key | Value | Without it | What it does |
 |---|---|---|---|
@@ -102,6 +112,23 @@ Under `[components.<component>]` or `[items.<number>.<component>]`:
 | `headgear` | `helmet_pass_damage` | 0 to 100 | 5.0 | The bullet's damage then, times this |
 | `headgear` | `helmet_stop_damage` | 0 to 100 | 0.2 | The damage of one that does not, times this |
 
+**How the computer's soldiers fight** with a weapon in their hands is under `[behaviours.<name>.enemy]` for the enemies and
+`[behaviours.<name>.squad]` for the player's squad. `[carry_modes.<name>.enemy]` or `.squad` and `[items.<number>.enemy]` or `.squad` can
+have the same. Distances are in metres, from 0 to 10000, times in milliseconds:
+
+| Whose | Key | Value | Without it | What it does |
+|---|---|---|---|---|
+| `enemy` | `fight_range` | two distances | `[0, 2]` | Nearer than the first he falls back, farther than the second he comes closer |
+| `enemy` | `fire_range` | two distances | `[0, 0]` | He fires only at targets between the two |
+| `enemy` | `fires_walking` | true, false | false | Also while he walks |
+| `enemy` | `lies_down` | true, false | true | He may lie down to fire |
+| `squad` | `attack_range` | a distance | 25 | How near the order to attack takes him |
+| `squad` | `stop_time`, `walk_time` | two times | `[1500, 2500]` | On the way he halts to fire and walks on, each for a time between the two |
+| `squad` | `crouches` | true, false | true | He may crouch to fire |
+| `squad` | `lies_down` | true, false | true | He lies down to fire a weapon with the `stance` `prone` |
+| both | `burst`, `pause` | two times | as his orders say | How long he fires, and how long he pauses then: near and far |
+| both | `burst_range`, `pause_range` | two distances | `[5, 50]` | What near and far are for `burst` and `pause`. In between the time changes evenly with the square of the distance |
+
 **The aimed weapon's tilt** (`SightsTilt`) needs a weapon's `front_sight`: without one it does not tilt. To find it for a mod's weapon, turn
 the option on, aim, and look at the tip of the front sight while the weapon tilts. It has to keep still. If it rises, the value is too small,
 and if it drops, too large. The original's weapons have 0.49 to 0.97. Where a mod has another weapon at one of their numbers, that weapon needs a
@@ -133,7 +160,7 @@ An item has `record`, its kind of entry, `components`, at most two, and these va
 |---|---|
 | `team` | `allied`, `axis`, `all`, `none` |
 | `carry_mode` | `fixed`, `smg`, `sidearm`, `rifle`, `lmg`, `launcher`, `equipment` |
-| `behaviour` | `melee`, `sidearm`, `smg`, `rifle`, `lmg`, `launcher`, `fixed`, `thrown`, `mine`, `sticky_charge`, `assault`, `medkit`, `binoculars`, `uniform`, `headgear`, `backpack`, `compass_camera`, `wire_cutter`, `respawning`, `mission_explosive`, `key` |
+| `behaviour` | `melee`, `unknown_1`, `sidearm`, `smg`, `rifle`, `lmg`, `launcher`, `unknown_7`, `fixed`, `thrown`, `mine`, `sticky_charge`, `assault`, `medkit`, `binoculars`, `uniform`, `headgear`, `backpack`, `compass_camera`, `wire_cutter`, `respawning`, `mission_explosive`, `key` |
 | `attachment` | `none`, `scope`, `silencer` |
 | `aim_mode` | `arisaka`, `k98`, `springfield`, `lee_enfield`, `binoculars`, `iron_sights`, `none` |
 | `disguise_side` | `allied`, `axis`, `neutral` |
@@ -237,6 +264,152 @@ penetration_cost = 90
 body_bounce = 0.25
 ```
 
+## difficulty.toml
+
+`[levels.1]` is the easiest level, `[levels.4]` the hardest. Cooperative games have the server's level, other network games the third.
+
+| Key | Value | Without it | What it does |
+|---|---|---|---|
+| `enemy_health` | 0.01 to 100 | 1.0 | An enemy's health, times this |
+| `enemy_morale` | 0 to 100 | 1.0 | His morale, times this |
+| `enemy_skills` | 0 to 100 | 1.0 | His shooting, stealth and other skills, times this |
+| `enemy_experts` | true, false | false | All of his skills are 100 |
+| `enemy_spread` | 0 to 100 | 1.0 | How far his shots scatter, times this |
+| `damage_taken` | 0 to 100 | 1.0 | A bullet's damage to the player and the squad, times this |
+| `damage_dealt` | 0 to 100 | 1.0 | A bullet's damage from the player to others, times this |
+| `helmet_headshots` | true, false | true | A bullet that goes through a player's helmet does the damage of one into the head |
+| `radar` | true, false | true | The compass shows the soldiers near |
+
+These count in single player alone:
+
+| Key | Value | Without it | What it does |
+|---|---|---|---|
+| `recoil` | 0 to 100 | 1.0 | The recoil of the player's weapon, times this |
+| `vehicle_damage` | 0 to 100 | 1.0 | The damage of the player's rocket or grenade that hits a vehicle, times this |
+| `steady_view` | true, false | false | A hit moves the player's view little |
+| `saves` | -1 to 1000 | -1 | How often a mission can be saved: 0 never, -1 always |
+| `healing` | true, false | true | The squad is healed where a mission's script does it |
+| `cheats` | true, false | true | The console's cheats work |
+
+## missions.toml
+
+```toml
+[missions."Arcti*"]             # every folder of Missions whose name begins with Arcti
+cold = true
+
+[missions.Africa4]              # this one alone
+wheel_effects = false
+```
+
+Capital and small letters are the same. Of several names that a folder fits, the longer one counts, and its whole name before all others, value
+by value. A custom campaign's file can say `cold` and `camouflage` of its missions, which goes before this one.
+
+| Key | Value | Without it | What it does |
+|---|---|---|---|
+| `cold` | true, false | false | The soldiers' breath is seen |
+| `camouflage` | 0 to 2 | 0 | The paint on the faces of the player's soldiers: 0 none, or one of two kinds |
+| `soldier_light` | 0 to 1 | 0 | How far soldiers in the dark are lit up, for levels with snow |
+| `footprint_light` | 0 to 1 | 1.0 | The brightest a footprint gets |
+| `wheel_effects` | true, false | true | Wheels raise dust. In network games they always do |
+
+## campaigns.toml
+
+`[campaigns.0]` is the campaign of `GameData\Gamedata00.gdt`, `[campaigns.1]` that of `Gamedata01.gdt`, Sabre Squadron's. Missions and
+operations go by their place in it, the first is 0. The campaigns after these two, also those in a folder of `Campaigns`, are not in this file:
+[Custom_Campaigns.md](Custom_Campaigns.md) says what theirs can have.
+
+Under `[campaigns.<number>.missions.<number>]`:
+
+| Key | Value | Without it | What it does |
+|---|---|---|---|
+| `solo` | true, false | false | One soldier goes |
+| `saves` | true, false | true | It can be saved |
+| `medals` | true, false | true | It brings medals |
+| `single_mission` | true, false | true | It is in the list of the missions to play on their own |
+| `equipment_screen` | true, false | true | The soldiers are equipped when it is played on its own |
+
+Under `[campaigns.<number>.operations.<number>]`:
+
+| Key | Value | Without it | What it does |
+|---|---|---|---|
+| `selection_screen` | true, false | false | The squad is chosen on the selection screen |
+| `medal_soldiers` | places in `Tables\HumanStore.def`, from 0 | none | These soldiers have the Defence Medal when it begins |
+| `medals` | medals | none | Who survives a mission of it gets the first of these that he does not have yet |
+| `without_medals` | medals | none | Nobody gets these in it, whatever he has done |
+| `end_screen` | a model's name | the first operation's | The screen after its last mission |
+| `end_text` | a number in the text files | the first operation's | The text on it |
+
+The medals, and what brings them where an operation does not. The points are the experience of one mission:
+
+| Number | Medal | For |
+|---|---|---|
+| 0 | Distinguished Service Order | 10000 points |
+| 1 | Distinguished Conduct Medal | 9000 points |
+| 2 | Military Medal | 11000 points |
+| 3 | General Service Medal, Africa | An operation alone, and with it a rank: the fewer missions, the higher |
+| 4 | General Service Medal | Missions and rank |
+| 5 | War Medal | Missions and rank |
+| 6 | Defence Medal | `medal_soldiers` alone |
+| 7 | Military Cross | 12000 points |
+| 8 | Victoria Cross | 15000 points, one living and one dead soldier at a time |
+| 9 | France and Germany Star | An operation alone |
+| 10 | Africa Star | An operation alone |
+| 11 | Burma Star | An operation alone |
+
+## fire_support.toml
+
+`[air_attack]` and `[artillery]` have the two kinds of support, `[planes.default]` the planes and `[planes.0]` to `[planes.15]` what is different
+about one of the 16 kinds. The level says which kind a team has; in single player 0 are the Axis' and 1 the Allies'. A mod's
+`Tables\airsupport.tbl` goes before `[planes.default]`, and `[planes.<number>]` before that.
+
+| Where | Key | Value | What it is |
+|---|---|---|---|
+| `air_attack` | `height` | 1 to 400 | How far above the target the planes fly, in metres |
+| `air_attack` | `arrival` | 1000 to 19000 | How long until they are over the target, in milliseconds |
+| `air_attack` | `aftermath` | 0 to 60000 | How long from then until the team can call the next attack |
+| `planes` | `model` | a model's name | Their model |
+| `planes` | `speed` | 1 to 1000 | In metres a second |
+| `planes` | `sound` | 0 to 10000 | Their engine: its group in the sound table's chapter of vehicles |
+| `planes` | `bombs` | 0 to 100 | How many blasts are seen for each plane |
+| `planes` | `damage` | 0 to 1000000 | Of the one explosion that counts |
+| `planes` | `range` | 0 to 1000 | Its range in metres. The blasts are seen within it |
+| `artillery` | `height` | 1 to 500 | The height in the level that the shells fall from |
+| `artillery` | `arrival` | 0 to 19000 | How long until the first one hits, in milliseconds |
+| `artillery` | `aftermath` | 0 to 60000 | How long from then until the team can call the next strike |
+| `artillery` | `shells` | 1 to 200 | How many |
+| `artillery` | `gap` | 1 to 10000 | A shell follows the one before it after less than this, in milliseconds |
+| `artillery` | `spread` | 0 to 1000 | How far to each side of the target all but the first one hit, in metres |
+| `artillery` | `damage` | 0 to 1000000 | Of each explosion |
+| `artillery` | `first_range`, `range` | 0 to 1000 | The range of the first one's explosion and of the others', in metres |
+
+The last shell has to hit within 20 seconds after the call. With an `arrival` and a `gap` that are too long for all `shells`, fewer fall, and
+`errors.log` says how many.
+
+## effects.toml
+
+`[effects]` has the effects that the game starts by itself, by their place in `Tables\effects.def`, the first is 0, and -1 for none. The built-in
+file says what each is. `explosions` are three of which one is taken by chance, `while_paused` any number that go on while the game is
+paused. The effects of weapons are in `items.toml`, those of surfaces in `materials.toml`.
+
+## cameras.toml
+
+`[camera]` has how the camera turns and shakes; the built-in file says what each value is. `[views.0]` to `[views.10]` change the views of
+`gamecam.set`:
+
+| Key | Value | What it is |
+|---|---|---|
+| `distance` | -1000 to 1000 | How far the camera is behind its target, in metres |
+| `radius` | 0 to 1000 | How far it stays off walls and water |
+| `flags` | a sum | 1 it keeps its direction (with 8), 2 the mouse pitches it with a soldier of the squad selected too, 8 its direction is its own, 128 it stays off walls |
+| `max_pitch`, `min_pitch` | -4 to 4 | The highest and the lowest view, in radians |
+| `speed` | 0 to 1000 | How fast the distance changes, in metres a second |
+| `unknown_04`, `unknown_08` | -1000 to 1000 | Not known, by their offset in the record |
+
+## vehicles.toml
+
+`[rim_sound]` has the sound of a wheel whose tyre is gone; the built-in file says what each value is. A vehicle's own values are in its
+mission.
+
 ## Converting an original table
 
 Each table has a script in [`tools/tables`](../tools/tables) (Python 3.11) that translates the unpacked original:
@@ -245,6 +418,8 @@ Each table has a script in [`tools/tables`](../tools/tables) (Python 3.11) that 
 python tools/tables/convert_items.py items.sav items.toml                    # every value of every item
 python tools/tables/convert_items.py items.sav items.toml --base stock.sav   # only what differs from another table
 python tools/tables/convert_materials.py hdmaterials.def materials.toml      # every value of every material; --base too
+python tools/tables/convert_cameras.py gamecam.set cameras.toml              # every value of every view; --base too
+python tools/tables/convert_air_support.py airsupport.tbl fire_support.toml  # every value of every kind of planes; --base too
 ```
 
 - Without `--base` the file has the whole table. With it, it has what a mod changes, compared with the table it was made from.
@@ -262,6 +437,7 @@ each of these when it joins, and the server refuses a player with others and say
 | items | `Tables\items.sav` and `items.toml` | What changes the play, not names, texts, models, pictures, sounds, effects and holster slots |
 | materials | `Tables\hdmaterials.def` and `materials.toml` | What changes the play, not names, sounds, effects, marks, dust and footprints |
 | tyres | `Tables\tyres.bin` | The whole file |
+| rules | `difficulty.toml`, `Tables\airsupport.tbl` and `fire_support.toml` | Of the difficulty what counts in network games, of the fire support all but models, sounds and the number of blasts |
 
 - It is the host's to decide: `[Game] CheckTables=0`, **MATCHING MODS ONLY** on the Create Server screen, or the server command `checktables 0`
   lets everybody in. It is on by default.
@@ -278,10 +454,14 @@ each of these when it joins, and the server refuses a player with others and say
   item for `GetDef()->GetRules()`.
 - `src/game/material_table.h` does the same with `materials.toml` and `hdmaterials.def`'s records, at the start of each mission. The code asks
   `GetMaterialRules(number)` (`src/game/materials.h`).
+- `src/game/game_tables.h` has the other tables, each as a struct of its values: `game_tables::Difficulty(level)`, `Effects()`,
+  `MissionLook(folder)`. `game_tables.cpp` lists their keys with the smallest and largest value. A table is read when it is asked for the
+  first time.
+- `src/game/table_fields.h` checks and applies such a list. A new value is a member of the struct, a line of the list and one of the file.
 - `src/game/table_check.h` has what the checks of the layers have in common.
 - `src/game/table_checksums.h` has the checksums. A table that changes what machines compute belongs there.
-- `test_item_table` and `test_material_table` (ctest) check all of it without game files. With files, they compare a table with a converted
-  one:
+- `test_item_table`, `test_material_table` and `test_game_tables` (ctest) check all of it without game files, also that the built-in values
+  are the original's. With files, the first two compare a table with a converted one:
 
 ```bash
 test_item_table items.sav items.toml [stock.sav]

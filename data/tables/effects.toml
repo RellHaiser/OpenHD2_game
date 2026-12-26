@@ -1,0 +1,25 @@
+# OpenHD2: the effects of Tables\effects.def that the game itself starts, by their place in that file, the first is 0. (Weapons'
+# effects are in items.sav, surfaces' in hdmaterials.def.) -1 is none.
+#
+# The game reads what is built into the program, which is this file, and then Tables\OpenHD2\effects.toml. The later one
+# counts, value by value: that file may be this one with changes, or have the changed values alone. What is wrong in a file is
+# in Tables\OpenHD2\errors.log.
+
+[effects]
+explosions = [43, 48, 49]       # one of them by chance: fire support, minefields, explosions of a mission's script
+rain_drop = 44                  # a drop on the ground or somebody
+rain_ring = 45                  # and on water
+splash = 45                     # something falls into water
+step_dust = 42                  # other players' steps on sand
+breath = 17                     # in cold missions
+breath_moving = 76
+cigarette = 33                  # a smoker's puff
+wreck_fire = 96                 # a wrecked vehicle whose model does not say others
+wreck_smoke = 95
+plane_smoke = 16                # a plane that is shot down
+plane_crash = 103               # it hits the ground
+plane_crash_fire = 104
+plane_shot = 4                  # an attacking plane's shot hits the ground
+plane_dust = 59                 # the dust under it
+flare = 23                      # a burning flare
+while_paused = [44, 45]         # these go on while the game is paused

@@ -15,6 +15,7 @@
 #include <string>
 #include <vector>
 
+#include "game/burst_times.h"
 #include "game/data_tables.h"
 #include "game/holster_table.h"
 #include "game/items_module.h"
@@ -415,6 +416,15 @@ void TestProblems()
         {"[components.scope]\nsight_tilt = 10\n",
          "test.toml, line 2: components.scope.sight_tilt has to be a number from 0 to 9"},
         {"[item.10]\nweight = 1\n", "test.toml, line 1: item is not known"},
+        {"[items.10.enemy]\nfire_range = [5]\n",
+         "test.toml, line 2: items.10.enemy.fire_range has to be two numbers from 0 to 10000, the second larger, as [1, 2]"},
+        {"[items.10.enemy]\nfight_range = [5, 5]\n",
+         "test.toml, line 2: items.10.enemy.fight_range has to be two numbers from 0 to 10000, the second larger, as [1, 2]"},
+        {"[behaviours.smg.squad]\nburst = [5, 0.5]\n",
+         "test.toml, line 2: behaviours.smg.squad.burst has to be two whole numbers from 0 to 60000, as [1, 2]"},
+        {"[behaviours.smg.enemy]\nattack_range = 5\n", "test.toml, line 2: behaviours.smg.enemy.attack_range is not known here"},
+        {"[carry_modes.smg]\nsquad = 5\n", "test.toml, line 2: carry_modes.smg.squad is not a table"},
+        {"[carry_modes.shoulder]\nrecoil = 1\n", "test.toml, line 1: carry_modes.shoulder is not known"},
     };
     const ItemTable first = Make("[items.10]\nrecord = \"animated\"\ncomponents = [\"firearm\"]\nbehaviour = \"smg\"\n");
     for (const auto &test : wrong) {
@@ -545,6 +555,133 @@ void TestOriginalRules()
         CHECK(rules.bareHeaded == (id == 0x79) && rules.flare == (id == 261) && rules.reticle.empty());
         CHECK(rules.support == (id == 243 ? ITEM_SUPPORT_AIR_ATTACK : id == 244 ? ITEM_SUPPORT_ARTILLERY : ITEM_SUPPORT_NONE));
     }
+}
+
+// The enemies' and the squad's tables of bursts as the original has them: the burst far / near, the squared distances of
+// near and far, the pause near / far, their squared distances.
+struct S_OriginalBursts {
+    int burstFar, burstNear, burstNear2, burstFar2;
+    int pauseNear, pauseFar, pauseNear2, pauseFar2;
+};
+
+// SetBurstTimes as the original has it.
+S_BurstTimes OriginalTimes(const S_OriginalBursts &t, float distance2)
+{
+    S_BurstTimes times = {-1, -1, -1, -1};
+    if (t.burstFar == 0)                                // (no table)
+        return times;
+    if (distance2 <= static_cast<float>(t.burstNear2)) {
+        times.burst = t.burstNear;
+    } else if (static_cast<float>(t.burstFar2) <= distance2) {
+        times.burst = t.burstFar;
+    } else {
+        const float x = (distance2 - static_cast<float>(t.burstNear2)) / static_cast<float>(t.burstFar2 - t.burstNear2);
+        times.burst = static_cast<int>((1.0f - x) * static_cast<float>(t.burstNear - t.burstFar) + static_cast<float>(t.burstFar));
+    }
+    times.burstSpread = static_cast<int>(static_cast<float>(times.burst) * 0.1f);
+    if (distance2 <= static_cast<float>(t.pauseNear2)) {
+        times.pause = t.pauseNear;
+    } else if (static_cast<float>(t.pauseFar2) <= distance2) {
+        times.pause = t.pauseFar;
+    } else {
+        const float x = (distance2 - static_cast<float>(t.pauseNear2)) / static_cast<float>(t.pauseFar2 - t.pauseNear2);
+        times.pause = static_cast<int>(x * static_cast<float>(t.pauseFar - t.pauseNear) + static_cast<float>(t.pauseNear));
+    }
+    times.pauseSpread = static_cast<int>(static_cast<float>(times.pause) * 0.1f);
+    return times;
+}
+
+bool IsSameTimes(const S_BurstTimes &first, const S_BurstTimes &second)
+{
+    return first.burst == second.burst && first.burstSpread == second.burstSpread && first.pause == second.pause &&
+           first.pauseSpread == second.pauseSpread;
+}
+
+// How the computer's soldiers fight: by the behaviour, the squad's bursts by how the weapon is carried.
+void TestSoldiers()
+{
+    const S_OriginalBursts none = {}, smg = {95, 380, 25, 2500, 580, 1480, 25, 2500},
+                           sidearm = {50, 110, 25, 625, 480, 1000, 25, 400}, rifle = {93, 280, 25, 2500, 480, 1780, 100, 10000},
+                           heavy = {380, 480, 100, 10000, 1400, 2520, 100, 10000};
+    const S_OriginalBursts squad[7] = {none, {95, 380, 25, 2500, 480, 1000, 1, 2500}, {50, 380, 25, 625, 480, 1000, 1, 900},
+                                       {93, 380, 25, 4900, 480, 2000, 100, 10000}, {380, 580, 100, 10000, 1200, 2000, 1, 10000},
+                                       none, none};
+    std::string text;
+    for (int id = 0; id < 23 * 7; ++id)
+        text += "[items." + std::to_string(id) + "]\nrecord = \"" + (id % 2 ? "static" : "animated") + "\"\nbehaviour = " +
+                std::to_string(id / 7) + "\ncarry_mode = " + std::to_string(id % 7) + "\n";
+    const ItemTable table = Make(text);
+    for (int id = 0; id < 23 * 7; ++id) {
+        const S_ItemRules &rules = table[static_cast<size_t>(id)].rules;
+        const int behaviour = id / 7;
+        // C_EnemyController::GetWeaponRange, GetMinDistance, GetMaxDistance, CanFireMoving, CanFireLying.
+        float nearest = 0.0f, farthest = 2.0f, least = 0.0f, most = 0.0f;
+        switch (behaviour) {
+        case 2: nearest = 5.0f; farthest = 20.0f; most = 30.0f; break;
+        case 3: nearest = 6.0f; farthest = 30.0f; most = 70.0f; break;
+        case 4: nearest = 10.0f; farthest = 60.0f; most = 250.0f; break;
+        case 5: nearest = 15.0f; farthest = 70.0f; most = 300.0f; break;
+        case 6: nearest = 8.0f; farthest = 35.0f; least = 4.0f; most = 50.0f; break;
+        case 7: nearest = 5.0f; farthest = 15.0f; least = 3.0f; most = 25.0f; break;
+        case 9: nearest = 12.0f; farthest = 45.0f; least = 12.0f; most = 45.0f; break;
+        case 12: nearest = 10.0f; farthest = 70.0f; least = 5.0f; most = 300.0f; break;
+        case 0: most = 2.0f; break;
+        default: break;
+        }
+        CHECK(rules.enemyFightRange[0] == nearest && rules.enemyFightRange[1] == farthest);
+        CHECK(rules.enemyFireRange[0] == least);
+        // (Behaviours nobody fires with have none: a farthest of 0 is never reached.)
+        CHECK(rules.enemyFireRange[1] == most);
+        CHECK(rules.enemyFiresWalking == (behaviour == 0 || behaviour == 2 || behaviour == 3 || behaviour == 7 || behaviour == 9));
+        const bool standsOnly = behaviour == 0 || behaviour == 6 || behaviour == 7 || behaviour == 9;
+        CHECK(rules.enemyLiesDown == (!standsOnly && behaviour != 2));
+        // C_SquadController::PickCombatTarget, GetBurstDefaults, HasClearLine, CanFireAt.
+        const float range2 = behaviour < 2 ? 1.44f : behaviour == 2 ? 225.0f : behaviour == 3 ? 1600.0f
+                             : behaviour == 4 || behaviour == 12 ? 22500.0f : behaviour == 5 ? 4900.0f : behaviour == 6 ? 2500.0f
+                             : behaviour == 9 ? 400.0f : 625.0f;
+        // (volatile: rounded to a float as the original's number is, not kept with the precision of the x87.)
+        const volatile float squared = rules.squadAttackRange * rules.squadAttackRange;
+        CHECK(squared == range2);
+        int stopMin = 1500, stopSpread = 1000, walkMin = 1500, walkSpread = 1000;
+        if (behaviour == 3 || behaviour == 12) {
+            stopMin = stopSpread = walkMin = 1000;
+            walkSpread = 1500;
+        } else if (behaviour == 4) {
+            stopMin = 2500;
+            stopSpread = walkSpread = 500;
+        } else if (behaviour == 5) {
+            stopMin = 4500;
+            stopSpread = walkMin = walkSpread = 2000;
+        }
+        CHECK(rules.squadStopTime[0] == stopMin && rules.squadStopTime[1] == stopMin + stopSpread);
+        CHECK(rules.squadWalkTime[0] == walkMin && rules.squadWalkTime[1] == walkMin + walkSpread);
+        CHECK(rules.squadCrouches == !standsOnly && rules.squadLiesDown == (!standsOnly && behaviour != 2));
+        // Both SetBurstTimes, over all distances up to 120 m.
+        const S_OriginalBursts &own = behaviour == 2 ? sidearm : behaviour == 3 ? smg : behaviour == 4 ? rifle
+                                      : behaviour == 5 || behaviour == 12 ? heavy : none;
+        bool same = true;
+        for (float distance = 0.0f; distance < 120.0f; distance += 0.03125f) {
+            const float distance2 = distance * distance;
+            same = same && IsSameTimes(BurstTimesAt(distance2, rules.enemyBurst, rules.enemyBurstRange, rules.enemyPause, rules.enemyPauseRange),
+                                       OriginalTimes(own, distance2)) &&
+                   IsSameTimes(BurstTimesAt(distance2, rules.squadBurst, rules.squadBurstRange, rules.squadPause, rules.squadPauseRange),
+                               OriginalTimes(squad[id % 7], distance2));
+        }
+        if (!CHECK(same))
+            std::printf("  behaviour %d, carry mode %d\n", behaviour, id % 7);
+    }
+    // An item of its own, and what goes before what.
+    Problems problems;
+    const std::string rifles = "[items.4]\nrecord = \"animated\"\nbehaviour = \"rifle\"\ncarry_mode = \"rifle\"\n"
+                               "[items.5]\nrecord = \"animated\"\nbehaviour = \"rifle\"\ncarry_mode = \"rifle\"\n";
+    const ItemTable first = Make(rifles);
+    const ItemTable changed = Apply(first, "[behaviours.rifle.squad]\nattack_range = 100\nburst = [1, 2]\n"
+                                           "[items.4.squad]\nattack_range = 90\n[items.4.enemy]\nfire_range = [1, 2.5]\n", problems);
+    CHECK(problems.empty() && changed[4].rules.squadAttackRange == 90.0f && changed[5].rules.squadAttackRange == 100.0f);
+    CHECK(changed[4].rules.squadBurst[0] == 380 && changed[4].rules.enemyFireRange[1] == 2.5f && changed[5].rules.enemyFireRange[1] == 250.0f);
+    CHECK(ItemTableChecksum(changed) != ItemTableChecksum(first));
+    CHECK(ItemTableChecksum(Apply(first, "[items.4.squad]\nwalk_time = [1500, 2001]\n", problems)) != ItemTableChecksum(first));
+    CHECK(ItemTableChecksum(Apply(first, "[items.4.squad]\nwalk_time = [1500, 2000]\n", problems)) == ItemTableChecksum(first));
 }
 
 // The front sights: how far each weapon's is, and no other item's.
@@ -740,6 +877,7 @@ int main(int argc, char **argv)
     TestProblems();
     TestModels();
     TestOriginalRules();
+    TestSoldiers();
     TestSights();
     TestHolsters();
     std::printf(g_failed ? "%d failed\n" : "all right\n", g_failed);

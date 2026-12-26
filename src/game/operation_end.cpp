@@ -7,6 +7,7 @@
 #include "game/campaign.h"
 #include "game/campaign_pack.h"
 #include "game/controls.h"
+#include "game/game_tables.h"
 #include "game/pending.h"
 #include "game/profile.h"
 #include "game/screen.h"
@@ -18,11 +19,10 @@ namespace {
 // The texts: "CAMPAIGN COMPLETED", the operations' histories (17750 ..), "Press space to continue ...".
 constexpr uint32_t TEXT_COMPLETED = 0x45BA, TEXT_PRESS_SPACE = 0x7F8;
 constexpr uint32_t COLOUR = 0xFF000000;
-constexpr uint32_t TITLE_STYLE = 0xA, BIG_TITLE_STYLE = 0x59, BAR_STYLE = 0xD, HISTORY_STYLE = 3;
+constexpr uint32_t TITLE_STYLE = 0x59, BAR_STYLE = 0xD, HISTORY_STYLE = 3;
 constexpr int CONTROL_LABEL = 0x12, CONTROL_TEXT = 0x13;
 // The keys (DirectInput's codes).
 constexpr int KEY_ESCAPE = 1, KEY_SPACE = 0x39;
-constexpr int ROWS_PER_CAMPAIGN = 10, OPERATIONS = 8;
 #ifndef HD2_DEDICATED   // no pictures on the server
 // The photo on the first row's screen (the same on all; the screen is 1 wide, 0.75 high) and the depth over it, under the
 // texts' -0.002; the menus' pictures' texture mode (controls.cpp's).
@@ -44,53 +44,30 @@ const S_PackOperation *PackOperation()
 
 }   // namespace
 
-// 0x00841670 (the unused rows zero).
-static const S_OperationEnd g_operationEnds[2 * ROWS_PER_CAMPAIGN] = {
-    {"f_s_tutorial", COLOUR, true, TEXT_COMPLETED, 17760, -1},
-    {"f_s_arctic", COLOUR, true, TEXT_COMPLETED, 17750, -1},
-    {"f_s_africa", COLOUR, true, TEXT_COMPLETED, 17751, -1},
-    {"f_s_norway", COLOUR, true, TEXT_COMPLETED, 17752, -1},
-    {"f_s_burma", COLOUR, true, TEXT_COMPLETED, 17753, -1},
-    {"f_s_alps", COLOUR, true, TEXT_COMPLETED, 17754, -1},
-    {"f_s_norman", COLOUR, true, TEXT_COMPLETED, 17755, -1},
-    {"", COLOUR, true, 0xFFFFFFFF, 0xFFFFFFFF, -1},
-    {},
-    {},
-    {"f_s_LaRochel", COLOUR, true, TEXT_COMPLETED, 17756, -1},
-    {"f_s_libye", COLOUR, true, TEXT_COMPLETED, 17757, -1},
-    {"f_s_sicily", COLOUR, true, TEXT_COMPLETED, 17758, -1},
-    {"f_s_burgundy", COLOUR, true, TEXT_COMPLETED, 17759, -1},
-};
-
-const S_OperationEnd *C_OperationEndMenu::GetOperationEnd()
+S_OperationEnd C_OperationEndMenu::GetOperationEnd()
 {
     C_Campaign *campaign = g_gameProfile.m_campaign;
-    const int current = campaign->GetCurrentIndex();
-    if (current == 0 || current == 1) {
-        const int operation = campaign->GetOperationIndex(current);
-        if (operation >= 0 && operation < OPERATIONS)
-            return &g_operationEnds[operation + current * ROWS_PER_CAMPAIGN];
-    }
+    const game_tables::S_CampaignOperation &own = campaign->GetOperationRules();
+    const game_tables::S_CampaignOperation &rules = own.endModel.empty() ? game_tables::CampaignOperation(0, 0) : own;
+    S_OperationEnd end = {rules.endModel, static_cast<uint32_t>(rules.endText)};
     // (Port) Not the tutorial's history: the campaign's own.
+    const int current = campaign->GetCurrentIndex();
     if (!campaign->GetKey(current).IsEmpty()) {
-        static S_OperationEnd custom;
-        custom = g_operationEnds[0];
         const S_PackOperation *operation = PackOperation();
-        custom.historyText = static_cast<uint32_t>(operation && operation->endText >= 0
-                                                       ? operation->endText
-                                                       : campaign->GetOperationId(current, campaign->GetOperationIndex(current)));
-        return &custom;
+        end.historyText = static_cast<uint32_t>(operation && operation->endText >= 0
+                                                    ? operation->endText
+                                                    : campaign->GetOperationId(current, campaign->GetOperationIndex(current)));
     }
-    return &g_operationEnds[0];
+    return end;
 }
 
 bool C_OperationEndMenu::BuildScreens()
 {
-    const char *file = GetModelFile();
-    if (!file)
+    const std::string file = GetOperationEnd().model;   // (0x0068c0c0)
+    if (file.empty())
         return false;
     S_MenuDesc menu;
-    menu.AddScreen("Campaign_debrief", file);
+    menu.AddScreen("Campaign_debrief", file.c_str());
     for (S_ScreenDesc *desc : menu.screens) {
         I3D_frame *model = LoadModel(desc->name.c_str(), desc->file.c_str());
         if (!model)
@@ -114,18 +91,16 @@ bool C_OperationEndMenu::DescribeScreen(S_ScreenDesc *desc, I3D_frame *model)
 {
     if (model->FindChildFrame("title", FRAME_MASK_VISUAL)) {
         S_ControlDesc *title = desc->AddControl(CONTROL_TEXT, "title");
-        const S_OperationEnd *end = GetOperationEnd();
-        AddDescMessage(title, 0, CONTROL_MSG_SET_TEXT_ID, end->bigTitle ? BIG_TITLE_STYLE : TITLE_STYLE,
-                       end->titleText);
-        AddDescMessage(title, 0, CONTROL_MSG_SET_COLOUR, GetOperationEnd()->colour);
+        AddDescMessage(title, 0, CONTROL_MSG_SET_TEXT_ID, TITLE_STYLE, TEXT_COMPLETED);
+        AddDescMessage(title, 0, CONTROL_MSG_SET_COLOUR, COLOUR);
     }
     if (model->FindChildFrame("textbar", FRAME_MASK_VISUAL))
         AddDescMessage(desc->AddControl(CONTROL_TEXT, "textbar"), 0, CONTROL_MSG_SET_TEXT_ID, BAR_STYLE,
                        TEXT_PRESS_SPACE);
     if (model->FindChildFrame("text01", FRAME_MASK_VISUAL)) {
         S_ControlDesc *history = desc->AddControl(CONTROL_LABEL, "text01");
-        AddDescMessage(history, 0, CONTROL_MSG_SET_TEXT_ID, HISTORY_STYLE, GetOperationEnd()->historyText);
-        AddDescMessage(history, 0, CONTROL_MSG_SET_COLOUR, GetOperationEnd()->colour);
+        AddDescMessage(history, 0, CONTROL_MSG_SET_TEXT_ID, HISTORY_STYLE, GetOperationEnd().historyText);
+        AddDescMessage(history, 0, CONTROL_MSG_SET_COLOUR, COLOUR);
     }
     return true;
 }

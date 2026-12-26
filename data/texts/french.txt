@@ -108,3 +108,4 @@
 24120    "matériaux"
 24121    "pneus"
 24122    "MODS IDENTIQUES"
+24123    "règles"

@@ -66,6 +66,162 @@ holster_slot = -1
 [behaviours.binoculars]
 holster_slot = 4
 
+# --- how the computer's soldiers fight ------------------------------------------------------------
+# What enemies ("enemy") and the player's squad ("squad") do with the weapon in their hands. An item can have its own, under
+# [items.<number>.enemy] and [items.<number>.squad]. Distances are in metres, times in milliseconds.
+#
+# enemy.fight_range    nearer than the first they fall back, farther than the second they come closer
+# enemy.fire_range     they fire only at targets between the two
+# enemy.fires_walking  also while they walk
+# enemy.lies_down      they may lie down to fire
+# squad.attack_range   how near the order to attack takes them
+# squad.stop_time      a halt to fire on the way takes from the first to the second
+# squad.walk_time      and the walk to the next one
+# squad.crouches       they may crouch to fire
+# squad.lies_down      they lie down to fire, with a weapon whose stance is "prone"
+# burst, pause         how long they fire and how long they pause: at the first distance of burst_range or pause_range and
+#                      nearer, and at the second and farther. In between it changes evenly with the square of the distance.
+#                      Without them the soldier fires as his orders say
+
+[behaviours.melee.enemy]
+fire_range = [0, 2]
+fires_walking = true
+lies_down = false
+
+[behaviours.melee.squad]
+attack_range = 1.2
+crouches = false
+lies_down = false
+
+[behaviours.unknown_1.squad]    # (no item of the game has this behaviour, nor unknown_7)
+attack_range = 1.2
+
+[behaviours.sidearm.enemy]
+fight_range = [5, 20]
+fire_range = [0, 30]
+fires_walking = true
+lies_down = false
+burst = [110, 50]
+burst_range = [5, 25]
+pause = [480, 1000]
+pause_range = [5, 20]
+
+[behaviours.sidearm.squad]
+attack_range = 15
+lies_down = false
+
+[behaviours.smg.enemy]
+fight_range = [6, 30]
+fire_range = [0, 70]
+fires_walking = true
+burst = [380, 95]
+burst_range = [5, 50]
+pause = [580, 1480]
+pause_range = [5, 50]
+
+[behaviours.smg.squad]
+attack_range = 40
+stop_time = [1000, 2000]
+walk_time = [1000, 2500]
+
+[behaviours.rifle.enemy]
+fight_range = [10, 60]
+fire_range = [0, 250]
+burst = [280, 93]
+burst_range = [5, 50]
+pause = [480, 1780]
+pause_range = [10, 100]
+
+[behaviours.rifle.squad]
+attack_range = 150
+stop_time = [2500, 3000]
+walk_time = [1500, 2000]
+
+[behaviours.lmg.enemy]
+fight_range = [15, 70]
+fire_range = [0, 300]
+burst = [480, 380]
+burst_range = [10, 100]
+pause = [1400, 2520]
+pause_range = [10, 100]
+
+[behaviours.lmg.squad]
+attack_range = 70
+stop_time = [4500, 6500]
+walk_time = [2000, 4000]
+
+[behaviours.launcher.enemy]
+fight_range = [8, 35]
+fire_range = [4, 50]
+lies_down = false
+
+[behaviours.launcher.squad]
+attack_range = 50
+crouches = false
+lies_down = false
+
+[behaviours.unknown_7.enemy]
+fight_range = [5, 15]
+fire_range = [3, 25]
+fires_walking = true
+lies_down = false
+
+[behaviours.unknown_7.squad]
+crouches = false
+lies_down = false
+
+[behaviours.thrown.enemy]
+fight_range = [12, 45]
+fire_range = [12, 45]
+fires_walking = true
+lies_down = false
+
+[behaviours.thrown.squad]
+attack_range = 20
+crouches = false
+lies_down = false
+
+[behaviours.assault.enemy]
+fight_range = [10, 70]
+fire_range = [5, 300]
+burst = [480, 380]
+burst_range = [10, 100]
+pause = [1400, 2520]
+pause_range = [10, 100]
+
+[behaviours.assault.squad]
+attack_range = 150
+stop_time = [1000, 2000]
+walk_time = [1000, 2500]
+
+# The squad's bursts go by how the weapon is carried. [carry_modes.<name>] can have all that [behaviours.<name>] can, and its
+# values go before those.
+
+[carry_modes.smg.squad]
+burst = [380, 95]
+burst_range = [5, 50]
+pause = [480, 1000]
+pause_range = [1, 50]
+
+[carry_modes.sidearm.squad]
+burst = [380, 50]
+burst_range = [5, 25]
+pause = [480, 1000]
+pause_range = [1, 30]
+
+[carry_modes.rifle.squad]
+burst = [380, 93]
+burst_range = [5, 70]
+pause = [480, 2000]
+pause_range = [10, 100]
+
+[carry_modes.lmg.squad]
+burst = [580, 380]
+burst_range = [10, 100]
+pause = [1200, 2000]
+pause_range = [1, 100]
+
+
 # An item that no holster_slot is given for, neither here nor below: ammunition is worn by its pouch (0 is slot 2, 1 is
 # slot 3), everything else up to item 238 in slot 5, and the items after that nowhere.
 

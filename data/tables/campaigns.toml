@@ -1,0 +1,122 @@
+# OpenHD2: what is special about the operations and missions of the game's campaigns. A campaign's number is that of its file
+# GameData\Gamedata00.gdt, Gamedata01.gdt and so on, an operation's and a mission's their place in it, the first is 0.
+# (A custom campaign in a folder of Campaigns says such things in its own file.)
+#
+# The game reads what is built into the program, which is this file, and then Tables\OpenHD2\campaigns.toml. The later one
+# counts, value by value: that file may be this one with changes, or have the changed values alone. docs/Data_Tables.md
+# describes every value. What is wrong in a file is in Tables\OpenHD2\errors.log.
+#
+# Missions:
+# solo              one soldier goes
+# saves             it can be saved
+# medals            it brings medals
+# single_mission    it is in the list of the missions to play on their own
+# equipment_screen  the soldiers are equipped when it is played on its own
+# Operations:
+# selection_screen  the squad is chosen on the selection screen
+# medal_soldiers    the soldiers who have the Defence Medal when it begins, by their place in Tables\HumanStore.def
+# medals            who survives a mission of it gets the first of these that he does not have yet: 3 the General Service
+#                   Medal of Africa, which also needs a rank, 9 the France and Germany Star, 10 the Africa Star, 11 the Burma
+#                   Star. docs/Data_Tables.md has the others
+# without_medals    nobody gets these in it, whatever he has done
+# end_screen        the model of the screen after its last mission
+# end_text          the text on it, by its number in the text files
+
+# --- Hidden & Dangerous 2
+
+# The tutorial
+[campaigns.0.missions.0]
+saves = false
+medals = false
+single_mission = false
+
+# Arctic2
+[campaigns.0.missions.2]
+solo = true
+
+# Africa6
+[campaigns.0.missions.10]
+equipment_screen = false
+
+# Alps2
+[campaigns.0.missions.15]
+solo = true
+
+# The tutorial
+[campaigns.0.operations.0]
+selection_screen = true
+end_screen = "f_s_tutorial"
+end_text = 17760
+
+# Arctic
+[campaigns.0.operations.1]
+end_screen = "f_s_arctic"
+end_text = 17750
+
+# Africa
+[campaigns.0.operations.2]
+medal_soldiers = [7, 9, 11, 16, 17]
+medals = [10, 3]
+without_medals = [4]
+end_screen = "f_s_africa"
+end_text = 17751
+
+# Norway
+[campaigns.0.operations.3]
+medal_soldiers = [2, 5, 8, 12, 19, 22]
+end_screen = "f_s_norway"
+end_text = 17752
+
+# Burma
+[campaigns.0.operations.4]
+medal_soldiers = [4, 10, 23, 24, 28, 29]
+medals = [11]
+end_screen = "f_s_burma"
+end_text = 17753
+
+# Alps
+[campaigns.0.operations.5]
+medal_soldiers = [3, 6, 13, 21, 25]
+medals = [9]
+end_screen = "f_s_alps"
+end_text = 17754
+
+# Normandy
+[campaigns.0.operations.6]
+medal_soldiers = [14, 15, 18, 20]
+medals = [9]
+end_screen = "f_s_norman"
+end_text = 17755
+
+# Czechoslovakia
+[campaigns.0.operations.7]
+medal_soldiers = [0, 1, 26, 27]
+
+# --- Sabre Squadron
+
+# Brest
+[campaigns.1.missions.0]
+medals = false
+
+# Brest
+[campaigns.1.operations.0]
+end_screen = "f_s_LaRochel"
+end_text = 17756
+
+# Libya
+[campaigns.1.operations.1]
+end_screen = "f_s_libye"
+end_text = 17757
+
+# Sicily (its soldiers with medals are those of the other campaign's third operation, as in the original)
+[campaigns.1.operations.2]
+medal_soldiers = [7, 9, 11, 16, 17]
+without_medals = [4]
+end_screen = "f_s_sicily"
+end_text = 17758
+
+# Burgundy (the other campaign's fourth's)
+[campaigns.1.operations.3]
+medal_soldiers = [2, 5, 8, 12, 19, 22]
+end_screen = "f_s_burgundy"
+end_text = 17759

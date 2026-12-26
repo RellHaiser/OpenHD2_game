@@ -1,4 +1,5 @@
 // C_Vehicle: the parameter block (original 0x004ed270 ApplyParams, 0x004f2000 GetParams).
+#include "game/game_tables.h"
 #include "game/host_options.h"
 #include "game/vehicle.h"
 
@@ -534,18 +535,17 @@ bool C_Vehicle::ApplyParams(S_VehicleParams &p, uint8_t flags)                //
         return false;
     for (int i = 0; i < 4; ++i)
         m_unknownF10[i] = p.unknown11B8[5 + i];
-    m_unknownC20[0] = 0.55f;
-    m_unknownC20[1] = 1.3f;
-    m_unknownC20[2] = m_topSpeed * 0.01f;
-    m_unknownC20[3] = m_topSpeed * 0.6f;
-    m_unknownC20[4] = m_topSpeed * 0.3f;
-    m_unknownC20[5] = 1.0f;
-    m_unknownF20[0] = 0.55f;
-    m_unknownF20[1] = 1.4f;
-    m_unknownF20[2] = m_topSpeed * 0.01f;
-    m_unknownF20[3] = m_topSpeed * 0.6f;
-    m_unknownF20[4] = m_topSpeed * 0.3f;
-    m_unknownF20[5] = 1.0f;
+    const game_tables::S_RimSound &rim = game_tables::RimSound();
+    for (int i = 0; i < 2; ++i) {
+        m_unknownC20[i] = rim.insidePitch[i];
+        m_unknownF20[i] = rim.outsidePitch[i];
+    }
+    for (float *curve : {m_unknownC20, m_unknownF20}) {
+        curve[2] = m_topSpeed * rim.startSpeed;
+        curve[3] = m_topSpeed * rim.topSpeed;
+        curve[4] = m_topSpeed * rim.fullSpeed;
+        curve[5] = 1.0f;
+    }
     if (p.sounds2[3][0]) {
         float *v = p.unknownFB0;
         if (v[0] < 0.5f || v[0] >= v[1]) {

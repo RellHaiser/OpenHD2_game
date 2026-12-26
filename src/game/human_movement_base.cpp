@@ -19,6 +19,7 @@
 #include "game/carry_bodies.h"
 #include "game/collision.h"
 #include "game/game.h"
+#include "game/game_tables.h"
 #include "game/human.h"
 #include "game/human_body.h"
 #include "game/human_equipment.h"
@@ -70,8 +71,6 @@ constexpr int CARRY_ANIM_NONE = 0x5B;
 constexpr int ACTIVITY_NONE = 0x4B;
 constexpr int ACTIVITY_GASP = 0x4C;                     // a work animation (surfacing)
 constexpr int ACTIVITY_DROWNING = 0x42;
-// Dust raised by the steps of remote humans on sand (particle effect).
-constexpr int PARTICLE_STEP_DUST = 0x2A;
 
 // Number of humans whose base part is initialised.
 int g_movementBases = 0;                                // 0x009832b0
@@ -1158,7 +1157,7 @@ void C_HumanMovement::Footstep(bool left)
         if (roll > 0.85f) {
             const S_vector4 &facing = work->GetUnknown10();
             const S_vector back(-facing.x, -facing.y, -facing.z);
-            g_particlesModule.CreateAt(PARTICLE_STEP_DUST, footPos - dir * 0.3f, back, nullptr, true, false);
+            g_particlesModule.CreateAt(game_tables::Effects().stepDust, footPos - dir * 0.3f, back, nullptr, true, false);
         }
     }
 

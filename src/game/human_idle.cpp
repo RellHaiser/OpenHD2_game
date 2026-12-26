@@ -21,6 +21,7 @@
 #include "common/chunk.h"
 #include "game/actor.h"
 #include "game/game.h"
+#include "game/game_tables.h"
 #include "game/human.h"
 #include "game/human_anim_tables.h"
 #include "game/human_body.h"
@@ -84,10 +85,6 @@ enum : int {
     REMOTE_PHASE_KEEP = 2,                              // kept as done (3) when it took place
     REMOTE_PHASE_DONE = 3,
 };
-
-// Particle effects of the breath vapour (standing; moving: attached to the head).
-constexpr int PARTICLE_BREATH = 0x11;
-constexpr int PARTICLE_BREATH_MOVING = 0x4C;
 
 // The dummies of a human model the scene needs for its special handling.
 const char HUMAN_MODEL_DUMMY_Q[] = "q";                 // 0x00839398
@@ -266,7 +263,9 @@ void C_HumanIdle::Update(int time)
 #else
     const S_vector dir = head->GetWorldDir();
     const S_vector pos = head->GetWorldPos() + dir * 0.15f;
-    g_particlesModule.CreateAt(moving ? PARTICLE_BREATH_MOVING : PARTICLE_BREATH, pos, dir, moving ? head : nullptr, true,
+    // (Moving: attached to the head.)
+    const game_tables::S_Effects &effects = game_tables::Effects();
+    g_particlesModule.CreateAt(moving ? effects.breathMoving : effects.breath, pos, dir, moving ? head : nullptr, true,
                                true);
 #endif
 }

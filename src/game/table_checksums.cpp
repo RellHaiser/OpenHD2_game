@@ -6,14 +6,15 @@
 #include "common/c_str.h"
 #include "common/fnv.h"
 #include "game/data_tables.h"
+#include "game/game_tables.h"
 #include "game/game_texts.h"
 #include "game/items_module.h"
 #include "game/material_table.h"
 
 namespace {
 
-const char *const NAMES[CHECKED_TABLES] = {"items", "materials", "tyres"};
-constexpr int TEXT_OTHER_TABLES = 24118, TEXT_FIRST_TABLE = 24119;
+const char *const NAMES[CHECKED_TABLES] = {"items", "materials", "tyres", "rules"};
+constexpr int TEXT_OTHER_TABLES = 24118, TEXT_NAMES[CHECKED_TABLES] = {24119, 24120, 24121, 24123};
 
 uint32_t Items()
 {
@@ -57,6 +58,7 @@ S_TableChecksums ReadTableChecksums()
     checksums.sums[CHECKED_ITEMS] = Items();
     checksums.sums[CHECKED_MATERIALS] = Materials();
     checksums.sums[CHECKED_TYRES] = Tyres();
+    checksums.sums[CHECKED_RULES] = game_tables::Checksum();
     return checksums;
 }
 
@@ -78,7 +80,7 @@ std::string TableNames(int tables)
 std::vector<std::string> OtherTablesLines(int tables)
 {
     const std::string names = List(tables, [](int table) {
-        return std::string(g_texts.Get(TEXT_FIRST_TABLE + table).c_str());
+        return std::string(g_texts.Get(TEXT_NAMES[table]).c_str());
     });
     std::string text = g_texts.Get(TEXT_OTHER_TABLES).c_str();
     const size_t at = text.find("%s");

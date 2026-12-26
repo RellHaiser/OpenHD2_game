@@ -181,10 +181,16 @@ inline int BehaviourOf(const C_Item *item)
     return item->GetDef()->GetBehaviour();
 }
 
+// (Port) What items.toml says of it.
+inline const S_ItemRules &RulesOf(const C_Item *item)
+{
+    return item->GetDef()->GetRules();
+}
+
 // (Port) How the item is fired: ITEM_STANCE_* (the LMGs only lying still, the launchers only standing still).
 inline int StanceOf(const C_Item *item)
 {
-    return item->GetDef()->GetRules().stance;
+    return RulesOf(item).stance;
 }
 
 // The frame the controls fire from: the weapon's shot dummy, else its model. (Hands items are

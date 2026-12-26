@@ -13,6 +13,7 @@
 #include "game/actor.h"
 #include "game/actors_module.h"
 #include "game/ai_parts.h"
+#include "game/burst_times.h"
 #include "game/checkpoints.h"
 #include "game/controller_internal.h"
 #include "game/enemy_internal.h"
@@ -44,16 +45,6 @@ enum : uint16_t {
 };
 // Positions are saved without w.
 constexpr int SAVED_VECTOR_SIZE = 12;
-// The bursts and pauses by the weapon's behaviour (0x0083c578..0x0083c5f8): the burst far /
-// near, the squared distances of near and far, the pause near / far, their squared distances.
-struct S_BurstTable {
-    int burstFar, burstNear, burstNear2, burstFar2;
-    int pauseNear, pauseFar, pauseNear2, pauseFar2;
-};
-constexpr S_BurstTable BURST_RIFLE = {95, 380, 25, 2500, 580, 1480, 25, 2500};       // behaviour 3
-constexpr S_BurstTable BURST_SIDEARM = {50, 110, 25, 625, 480, 1000, 25, 400};       // behaviour 2
-constexpr S_BurstTable BURST_4 = {93, 280, 25, 2500, 480, 1780, 100, 10000};         // behaviour 4
-constexpr S_BurstTable BURST_5 = {380, 480, 100, 10000, 1400, 2520, 100, 10000};     // behaviours 5, 12
 
 template <class T>
 void ReadIfFits(C_chunk &chunk, T &value)
@@ -950,46 +941,17 @@ bool C_EnemyController::NeedsReload()
 
 void C_EnemyController::SetBurstTimes(C_Actor *target)
 {
-    int burst = -1;
-    int burstSpread = -1;
-    int pause = -1;
-    int pauseSpread = -1;
+    // The bursts longer and the pauses shorter the nearer the target (items.toml; the original's tables by the behaviour:
+    // 0x0083c578..0x0083c5f8).
+    S_BurstTimes times = {-1, -1, -1, -1};
     if (target && m_handsItem) {
-        const S_BurstTable *table = nullptr;
-        switch (BehaviourOf(m_handsItem)) {
-        case ITEM_BEHAVIOUR_SIDEARM: table = &BURST_SIDEARM; break;
-        case ITEM_BEHAVIOUR_SMG: table = &BURST_RIFLE; break;
-        case ITEM_BEHAVIOUR_RIFLE: table = &BURST_4; break;
-        case ITEM_BEHAVIOUR_LMG:
-        case ITEM_BEHAVIOUR_ASSAULT: table = &BURST_5; break;
-        default: break;
-        }
-        if (table && table->burstFar != -1) {
-            const S_vector d = m_human->GetFrame()->GetWorldPos() - target->GetFrame()->GetWorldPos();
-            const float distance2 = d.z * d.z + d.x * d.x + d.y * d.y;
-            const S_BurstTable &t = *table;
-            if (distance2 <= static_cast<float>(t.burstNear2)) {
-                burst = t.burstNear;
-            } else if (static_cast<float>(t.burstFar2) <= distance2) {
-                burst = t.burstFar;
-            } else {
-                const float x = (distance2 - static_cast<float>(t.burstNear2)) / static_cast<float>(t.burstFar2 - t.burstNear2);
-                burst = static_cast<int>((1.0f - x) * static_cast<float>(t.burstNear - t.burstFar) + static_cast<float>(t.burstFar));
-            }
-            burstSpread = static_cast<int>(static_cast<float>(burst) * 0.1f);
-            if (distance2 <= static_cast<float>(t.pauseNear2)) {
-                pause = t.pauseNear;
-            } else if (static_cast<float>(t.pauseFar2) <= distance2) {
-                pause = t.pauseFar;
-            } else {
-                const float x = (distance2 - static_cast<float>(t.pauseNear2)) / static_cast<float>(t.pauseFar2 - t.pauseNear2);
-                pause = static_cast<int>(x * static_cast<float>(t.pauseFar - t.pauseNear) + static_cast<float>(t.pauseNear));
-            }
-            pauseSpread = static_cast<int>(static_cast<float>(pause) * 0.1f);
-        }
+        const S_ItemRules &rules = RulesOf(m_handsItem);
+        const S_vector d = m_human->GetFrame()->GetWorldPos() - target->GetFrame()->GetWorldPos();
+        times = BurstTimesAt(d.z * d.z + d.x * d.x + d.y * d.y, rules.enemyBurst, rules.enemyBurstRange, rules.enemyPause,
+                             rules.enemyPauseRange);
     }
-    m_fireOrder->SetBurstTime(burst, burstSpread);
-    m_fireOrder->SetPauseTime(pause, pauseSpread);
+    m_fireOrder->SetBurstTime(times.burst, times.burstSpread);
+    m_fireOrder->SetPauseTime(times.pause, times.pauseSpread);
 }
 
 bool C_EnemyController::Attack(int /*timeDelta*/)

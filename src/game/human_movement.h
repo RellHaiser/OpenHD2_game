@@ -320,7 +320,7 @@ enum E_AnimEvent : int {
     ANIM_EVENT_PROJECTILE_HAND2 = 15,
     ANIM_EVENT_PROJECTILE_HAND1 = 16,
     ANIM_EVENT_PROJECTILE_WEAPON = 17,
-    ANIM_EVENT_BREATH = 18,                             // a puff at the head
+    ANIM_EVENT_BREATH = 18,                             // a puff at the head (a cigarette's)
     ANIM_EVENT_LADDER_STEP = 19,
     ANIM_EVENT_LIGHT = 20,
     ANIM_EVENT_UNKNOWN21 = 21,

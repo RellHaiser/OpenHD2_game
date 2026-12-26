@@ -266,7 +266,7 @@ void C_Human::Hit(E_HitType hitType, float amount, const S_vector &pos, const S_
     C_Human *attacker = static_cast<C_Human *>(attackerActor);
     if (IsLocalGame()) {
         // "sniper" console command: enemies die from any hit.
-        if (GetCheatValue(CHEAT_HYDROSHOCK) != 0 && g_gameProfile.GetDifficulty() != 4 && m_role == HUMAN_ROLE_ENEMY)
+        if (GetCheatValue(CHEAT_HYDROSHOCK) != 0 && g_gameProfile.GetDifficultyRules().cheats && m_role == HUMAN_ROLE_ENEMY)
             amount = -1.0f;
         if (GetGame()->IsNoTeamDamage() && g_teamManager.GetPlayerTeam()->IsMember(this))
             return;
@@ -304,17 +304,11 @@ void C_Human::Hit(E_HitType hitType, float amount, const S_vector &pos, const S_
     }
 #endif
     if ((IsLocalGame() || g_gameProfile.IsCooperativeGame()) && amount != -1.0f && type == HIT_BULLET) {
-        const int difficulty = g_gameProfile.GetDifficulty();
-        if (m_role == HUMAN_ROLE_PLAYER || m_role == HUMAN_ROLE_NPC_TEAM) {
-            if (difficulty == 1)
-                amount *= 0.2f;
-            else if (difficulty == 2)
-                amount *= 0.4f;
-            else if (difficulty == 4)
-                amount *= 1.2f;
-        } else if (difficulty == 1 && attacker && attacker->m_role == HUMAN_ROLE_PLAYER) {
-            amount *= 1.2f;
-        }
+        const game_tables::S_Difficulty &rules = g_gameProfile.GetDifficultyRules();
+        if (m_role == HUMAN_ROLE_PLAYER || m_role == HUMAN_ROLE_NPC_TEAM)
+            amount *= rules.damageTaken;
+        else if (attacker && attacker->m_role == HUMAN_ROLE_PLAYER)
+            amount *= rules.damageDealt;
     }
 
     int material = GetMaterialId(nullptr);
@@ -356,7 +350,7 @@ void C_Human::Hit(E_HitType hitType, float amount, const S_vector &pos, const S_
         float value;
         if (RandFloat() < helmet.helmetPassChance) {
             if ((IsLocalGame() || g_gameProfile.IsCooperativeGame()) && m_role == HUMAN_ROLE_PLAYER &&
-                g_gameProfile.GetDifficulty() == 1)
+                !g_gameProfile.GetDifficultyRules().helmetHeadshots)
                 value = amount;
             else
                 value = amount * helmet.helmetPassDamage;

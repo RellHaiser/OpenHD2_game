@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "common/c_str.h"
+#include "game/game_tables.h"
 
 class C_chunk;
 
@@ -444,8 +445,17 @@ public:
     // A mission of a folder's campaign as its file has it (null: another campaign's, none); the current one.
     const S_PackMission *GetPackMission(int campaign, int missionNumber);
     const S_PackMission *GetCurrentPackMission() { return GetPackMission(m_current, GetMissionNumber(m_current)); }
-    // One soldier plays the current mission: the first campaign's missions 2 and 15 (a test of both the squad's and the
-    // equipment screen in the original), a folder's campaign's that says so.
+    // (Port) campaigns.toml's of a mission and of an operation; none for a custom campaign's, whose own file has them (its
+    // index changes with the campaigns installed). The current ones.
+    const game_tables::S_CampaignMission &GetMissionRules(int campaign, int missionNumber) const;
+    const game_tables::S_CampaignOperation &GetOperationRules(int campaign, int operation) const;
+    const game_tables::S_CampaignMission &GetMissionRules() { return GetMissionRules(m_current, GetMissionNumber(m_current)); }
+    const game_tables::S_CampaignOperation &GetOperationRules()
+    {
+        return GetOperationRules(m_current, GetOperationIndex(m_current));
+    }
+    // One soldier plays the current mission (a test of the campaign's and the mission's number in both the squad's and the
+    // equipment screen of the original).
     bool IsSoloMission();
     // The index of the custom campaign `key` (-1: not installed, or without missions).
     int FindKey(const char *key);

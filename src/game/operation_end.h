@@ -4,21 +4,18 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 #include "game/menu_state.h"
 
 class I3D_frame;
 struct S_ScreenDesc;
 
-// An operation's end screen (the table 0x00841670: ten rows per campaign, the first two campaigns;
-// the first row the default).
-struct S_OperationEnd {                                 // 0x18 bytes
-    const char *model;                                  // +0x00 the screen's model ("f_s_arctic", ..)
-    uint32_t colour;                                    // +0x04 the texts' (0xFF000000)
-    bool bigTitle;                                      // +0x08 the title's style 0x59 (else 0xA)
-    uint32_t titleText;                                 // +0x0C
-    uint32_t historyText;                               // +0x10
-    int unknown14;                                      // +0x14 (-1; not read)
+// An operation's end screen. (The original has a table at 0x00841670, ten rows per campaign, with a colour and a title that
+// are the same in all.)
+struct S_OperationEnd {
+    std::string model;                                  // the screen's model ("f_s_arctic", ..)
+    uint32_t historyText;
 };
 
 class C_OperationEndMenu : public C_MenuState {   // destructor and deleting destructor: 0x006c2190 (DS 0x00707df0), 0x006c2170 (DS 0x00707dc0)
@@ -37,11 +34,9 @@ public:
     // Escape or Space: the screen cleared, flipped, the state ended (the campaign's next step). True.
     bool OnInput(float *held, float *pressed) override; // 0x44 0x0068c070 (DS 0x006c9a60)
 
-    // The row of the campaign played (the first two campaigns' operations 0 .. 7; else the first).
-    // (Port) A custom campaign's: the first's screen, a folder's text, else the operation's name.
-    static const S_OperationEnd *GetOperationEnd();     // 0x0068c000
-    // The model's file of it (0x0068c0c0, inline).
-    static const char *GetModelFile() { return GetOperationEnd()->model; }
+    // The operation played's (campaigns.toml), without one the first campaign's first operation's.
+    // (Port) A custom campaign's: that screen, a folder's text, else the operation's name.
+    static S_OperationEnd GetOperationEnd();            // 0x0068c000
 
 private:
     // The title (its style, the text, the colour), the bar's "Press space to continue ...", the

@@ -19,6 +19,7 @@
 
 #include "common/chunk.h"
 #include "game/game.h"                                  // GetGame
+#include "game/game_tables.h"
 #include "game/particles.h"                             // g_particlesModule
 #include "game/resource_cache.h"                        // g_modelCache
 #include "game/shots.h"                                 // g_materials
@@ -34,10 +35,6 @@ enum : uint16_t {
     CHUNK_PARTS_ZONE = 0x2711,          // a zone's index, HP
     CHUNK_PARTS_STATE = 0x2712,         // wrecked, the fuse
 };
-
-// The wreck's effects without the "particle" dummy's.
-constexpr int DEFAULT_FIRE_EFFECT = 0x60;
-constexpr int DEFAULT_SMOKE_EFFECT = 0x5F;
 
 // The material of a seat's hit box (flesh, as the humans' bodies).
 constexpr int FLESH_MATERIAL = 0x42;
@@ -101,15 +98,15 @@ void S_CarParts::Gather()                               // 0x004e09d0 (__fastcal
             explosives.push_back(part);
         }
     }
-    // The wreck's effects.
+    // The wreck's effects: the dummy's, else effects.toml's.
     particleFrame = model->FindChildFrame("particle", ENUMF_WILDMASK | FRAME_MASK_DUMMY);
     wreckSound = GetFrameInt(particleFrame, "SID");
     fireEffect = GetFrameInt(particleFrame, "PFIRE");
     smokeEffect = GetFrameInt(particleFrame, "PSMOKE");
     if (fireEffect == -1)
-        fireEffect = DEFAULT_FIRE_EFFECT;
+        fireEffect = game_tables::Effects().wreckFire;
     if (smokeEffect == -1)
-        smokeEffect = DEFAULT_SMOKE_EFFECT;
+        smokeEffect = game_tables::Effects().wreckSmoke;
 }
 
 void S_CarParts::Clear()                                // 0x004e0dc0 (__fastcall)

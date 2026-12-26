@@ -422,57 +422,27 @@ int C_EnemyController::FindCombatPoint()
 
 void C_EnemyController::GetWeaponRange(float *nearest, float *farthest)
 {
-    // The distances (m) to fight at by the weapon in the hands (no weapon: 20..60).
+    // The distances (m) to fight at by the weapon in the hands (items.toml; no weapon: 20..60).
     if (!m_handsItem) {
         *nearest = 20.0f;
         *farthest = 60.0f;
         return;
     }
-    switch (BehaviourOf(m_handsItem)) {
-    case ITEM_BEHAVIOUR_SIDEARM: *nearest = 5.0f; *farthest = 20.0f; return;
-    case ITEM_BEHAVIOUR_SMG: *nearest = 6.0f; *farthest = 30.0f; return;
-    case ITEM_BEHAVIOUR_RIFLE: *nearest = 10.0f; *farthest = 60.0f; return;
-    case ITEM_BEHAVIOUR_LMG: *nearest = 15.0f; *farthest = 70.0f; return;
-    case ITEM_BEHAVIOUR_LAUNCHER: *nearest = 8.0f; *farthest = 35.0f; return;
-    case 7: *nearest = 5.0f; *farthest = 15.0f; return;
-    case ITEM_BEHAVIOUR_THROWN: *nearest = 12.0f; *farthest = 45.0f; return;
-    case ITEM_BEHAVIOUR_ASSAULT: *nearest = 10.0f; *farthest = 70.0f; return;
-    default: *nearest = 0.0f; *farthest = 2.0f; return;
-    }
+    const S_ItemRules &rules = RulesOf(m_handsItem);
+    *nearest = rules.enemyFightRange[0];
+    *farthest = rules.enemyFightRange[1];
 }
 
 float C_EnemyController::GetMinDistance()
 {
     // How near the enemies may come (no weapon: 20 m).
-    if (!m_handsItem)
-        return 20.0f;
-    switch (BehaviourOf(m_handsItem)) {
-    case ITEM_BEHAVIOUR_LAUNCHER: return 4.0f;
-    case 7: return 3.0f;
-    case ITEM_BEHAVIOUR_THROWN: return 12.0f;
-    case ITEM_BEHAVIOUR_ASSAULT: return 5.0f;
-    default: return 0.0f;
-    }
+    return m_handsItem ? RulesOf(m_handsItem).enemyFireRange[0] : 20.0f;
 }
 
 float C_EnemyController::GetMaxDistance()
 {
     // How far the weapon reaches.
-    if (m_handsItem) {
-        switch (BehaviourOf(m_handsItem)) {
-        case ITEM_BEHAVIOUR_MELEE: return 2.0f;
-        case ITEM_BEHAVIOUR_SIDEARM: return 30.0f;
-        case ITEM_BEHAVIOUR_SMG: return 70.0f;
-        case ITEM_BEHAVIOUR_RIFLE: return 250.0f;
-        case ITEM_BEHAVIOUR_LMG:
-        case ITEM_BEHAVIOUR_ASSAULT: return 300.0f;
-        case ITEM_BEHAVIOUR_LAUNCHER: return 50.0f;
-        case 7: return 25.0f;
-        case ITEM_BEHAVIOUR_THROWN: return 45.0f;
-        default: break;
-        }
-    }
-    return 0.0f;
+    return m_handsItem ? RulesOf(m_handsItem).enemyFireRange[1] : 0.0f;
 }
 
 bool C_EnemyController::IsInWeaponRange()
@@ -490,16 +460,7 @@ bool C_EnemyController::CanFireMoving()
     // Fix: the original read the behaviour of no item.
     if (!m_handsItem)
         return false;
-    switch (BehaviourOf(m_handsItem)) {
-    case ITEM_BEHAVIOUR_MELEE:
-    case ITEM_BEHAVIOUR_SIDEARM:
-    case ITEM_BEHAVIOUR_SMG:
-    case 7:
-    case ITEM_BEHAVIOUR_THROWN:
-        return true;
-    default:
-        return false;
-    }
+    return RulesOf(m_handsItem).enemyFiresWalking;
 }
 
 bool C_EnemyController::HasLineTo(const S_vector4 &from)
@@ -528,16 +489,8 @@ bool C_EnemyController::CanFireLying()
         return false;
     if (!m_handsItem)
         return false;
-    switch (BehaviourOf(m_handsItem)) {
-    case ITEM_BEHAVIOUR_MELEE:
-    case ITEM_BEHAVIOUR_SIDEARM:
-    case ITEM_BEHAVIOUR_LAUNCHER:
-    case 7:
-    case ITEM_BEHAVIOUR_THROWN:
+    if (!RulesOf(m_handsItem).enemyLiesDown)
         return false;
-    default:
-        break;
-    }
     if (!m_events->IsAwayFromNearbyActors(XYZ(own)) || !IsOutdoors())
         return false;
     S_vector ahead(dx, 0.0f, dz);

@@ -25,6 +25,7 @@
 #include "game/collision.h"
 #include "game/frame_volume.h"
 #include "game/game.h"
+#include "game/game_tables.h"
 #include "game/host_options.h"
 #include "game/human.h"
 #include "game/items.h"
@@ -448,6 +449,16 @@ void TestHosts()
 // ---- fakes
 uint32_t g_gameRole = GAME_ROLE_LOCAL;
 S_MaterialRules g_materialRules[MAX_MATERIALS + 1];
+const game_tables::S_Effects &game_tables::Effects()
+{
+    static const S_Effects effects = [] {
+        S_Effects original;
+        original.planeSmoke = SMOKE;
+        original.planeShot = STRIKE;
+        return original;
+    }();
+    return effects;
+}
 int g_localPlayerSlot;
 S_NetPlayer *g_netPlayerTable;
 int g_netPlayerCount;

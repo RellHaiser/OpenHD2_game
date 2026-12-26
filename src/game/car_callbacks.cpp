@@ -13,6 +13,7 @@
 #include "game/car_internal.h"
 #include "game/collision.h"
 #include "game/game.h"
+#include "game/game_tables.h"
 #include "game/human.h"
 #include "game/pending.h"                               // GetGEffects
 #include "game/physics.h"
@@ -473,8 +474,7 @@ S_CollisionVolume *__fastcall CarOnWheelGround(void *context, S_CollisionVolume 
     if (IsLocalGame() && GetMaterialRules(material).minefield) {
         const S_vector pos = XYZ(car->m_vehicle.m_wheels[wheel]->unknown050);
         g_shotManager.Explode(car->GetDriver(), pos, 3.0f, 5000.0f, 3);
-        static const int EFFECTS[3] = {0x2B, 0x30, 0x31};
-        const int effect = EFFECTS[MsRand() % 3];
+        const int effect = game_tables::Effects().explosions[MsRand() % 3];
         g_shotManager.PlayExplosion(pos, S_vector(0.0f, 1.0f, 0.0f), effect, material, 3);
     }
     return ground;

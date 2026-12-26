@@ -260,7 +260,8 @@ public:
         m_time = time;
     }
     // The campaign mission's number across the campaigns (-1: not a campaign mission).
-    int GetCampaignMissionNumber() const { return m_campaignMissionNumber; }
+    // (Port) missions.toml's (the original: not in the campaign's mission 8).
+    bool HasWheelEffects() const { return m_wheelEffects; }
 
     // Sends message `type` to each connected player but the local one.
     static void SendToPlayers(int type);            // 0x00699560
@@ -287,7 +288,7 @@ private:
     int GetAttackingTeam() const;
 
     bool m_hasQuickSave = false;                    // +0x0C the current mission has a quick save
-    int m_savesUsed = 0;                            // +0x10 saves made at difficulty 3 (3 allowed)
+    int m_savesUsed = 0;                            // +0x10 saves made, where the difficulty limits them
     bool m_missionLoaded = false;                   // +0x14
     I3D_scene *m_scene = nullptr;                   // +0x18
     int m_mode = GAME_MODE_NORMAL;                  // +0x1C E_GameMode
@@ -339,6 +340,7 @@ private:
     int m_alarmCount = 0;                           // +0xD4
     int m_unknownD8 = 0;                            // +0xD8 (scene chunk 0xB650)
     std::vector<I3D_light *> m_staticLights;        // +0xDC switched off for the mission
+    bool m_wheelEffects = true;                     // (Port)
 };
 
 // One dialogue (0x18 bytes): the files only ever give it one line.

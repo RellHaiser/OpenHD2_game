@@ -9,6 +9,7 @@
 #include "common/color.h"
 #include "common/radix_sort.h"
 #include "game/game.h"
+#include "game/game_tables.h"
 #include "ls3d/i3d.h"
 #include "ls3d/igraph.h"
 
@@ -60,10 +61,6 @@ constexpr int MAX_PARTICLES = 500;
 // Visual render state of the blend mode (I3D_particle_visual::SetRenderState).
 constexpr int VISUAL_STATE_BLEND = 0x13;
 constexpr uint32_t VISUAL_BLEND_CUSTOM = 0x80;
-
-// Effects that keep running while the game is paused.
-constexpr int EFFECT_UNPAUSED_1 = 0x2C;
-constexpr int EFFECT_UNPAUSED_2 = 0x2D;
 
 constexpr float TWO_PI = 6.2831855f;
 
@@ -1205,9 +1202,10 @@ void C_ParticlesModule::Update(int timeDelta)
 
     if (m_lastHandle == -1)
         return;
+    const std::vector<int> &whilePaused = game_tables::Effects().whilePaused;
     for (std::size_t i = 0; i < m_active.size();) {
         S_ActiveEmitter &entry = m_active[i];
-        if (paused && entry.effect != EFFECT_UNPAUSED_1 && entry.effect != EFFECT_UNPAUSED_2) {
+        if (paused && std::find(whilePaused.begin(), whilePaused.end(), entry.effect) == whilePaused.end()) {
             entry.emitter->Draw(timeDelta);
             ++i;
             continue;

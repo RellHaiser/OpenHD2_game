@@ -1,0 +1,19 @@
+# OpenHD2: the camera behind the soldiers and in vehicles.
+#
+# The game reads what is built into the program, which is this file, and then Tables\OpenHD2\cameras.toml. The later one
+# counts, value by value: that file may be this one with changes, or have the changed values alone. What is wrong in a file is
+# in Tables\OpenHD2\errors.log.
+#
+# The distances and limits of the 11 views are in the game's Tables\gamecam.set. [views.0] to [views.10] in this file or
+# in that one can change them: docs/Data_Tables.md lists their values.
+
+[camera]
+look_turn = 0.9424779           # how far a unit of the keys or the stick turns it, in radians
+turn_speed = 16                 # how fast it follows where it should look, in 0.18 degrees a millisecond
+slow_turn_speed = 6             # the same in the view of a vehicle's passenger
+vehicle_yaw = 30                # how far one can look aside in a vehicle, in degrees
+vehicle_pitch = 25              # and up and down
+vehicle_elevation = 30          # and the highest and lowest view there, on a slope too
+weapon_fov = 65                 # the field of view of the weapon in the hands, in degrees
+shake_time = 2000               # how long an explosion near it shakes it, in milliseconds
+cutscene_shake = 2.5            # how much farther away that can be in a cutscene, times

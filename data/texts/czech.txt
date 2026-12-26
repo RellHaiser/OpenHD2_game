@@ -108,3 +108,4 @@
 24120    "materiály"
 24121    "pneumatiky"
 24122    "JEN SHODNÉ MODY"
+24123    "pravidla"

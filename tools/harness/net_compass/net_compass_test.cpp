@@ -81,6 +81,13 @@ const S_vector &C_Human::GetViewDir() const { return g_states[this].view; }
 float C_Human::GetVisibility() const { return g_states[this].visibility; }
 bool C_GameProfile::IsCooperativeGame() const { return g_cooperative; }
 int C_GameProfile::GetDifficulty() const { return g_difficulty; }
+// (difficulty.toml's)
+const game_tables::S_Difficulty &game_tables::Difficulty(int level)
+{
+    static S_Difficulty rules;
+    rules.radar = level != 4;
+    return rules;
+}
 void C_Radar::ShowOnly(const std::vector<C_Human *> &humans) { g_blips = humans; }
 S_CollisionVolume *C_CollisionWorld::RayTest(const S_vector &from, const S_vector &dir, S_vector *, S_vector *, uint32_t,
                                              uint32_t) const

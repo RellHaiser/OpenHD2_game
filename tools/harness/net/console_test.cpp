@@ -234,6 +234,13 @@ C_Human *C_Team::GetActivePlayer() const { return g_activePlayer; }
 void C_Team::HealMembers() { Log("heal"); }
 int g_difficulty;
 int C_GameProfile::GetDifficulty() const { return g_difficulty; }
+// (difficulty.toml's)
+const game_tables::S_Difficulty &game_tables::Difficulty(int level)
+{
+    static S_Difficulty rules;
+    rules.cheats = level != 4;
+    return rules;
+}
 C_Item *C_ItemsModule::GiveItem(int typeId, int, C_Actor *actor, int)
 {
     Log("give %d %d", typeId, actor == g_activePlayer);

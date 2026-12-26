@@ -37,6 +37,9 @@ Most settings are off by default, and off is how the original does it; the table
 - **In one file:** a campaign also works from a `.dta` archive in `Mods`.
 - **Mods:** every `.dta` archive in the `Mods` folder is loaded ahead of the game's files, in an order you can set
   ([how](../rw_data/README.md#mods)). No game file is overwritten.
+- **Tables to change:** text files in `Tables\OpenHD2` have what the original had fixed in its code: how weapons are handled and how the
+  computer's soldiers fight with them, surfaces, the difficulty levels, the campaigns' special missions, fire support, effects and cameras
+  ([reference](Data_Tables.md)).
 
 ## Display
 
@@ -152,7 +155,7 @@ The reverb that some missions of Sabre Squadron have can be heard again too.
 | Uniforms and disguise in co-op | `[Game] CoopDisguise` | On the Create Server screen. Uniforms can be swapped with a tied enemy and disguise the player in co-op too, by the host's setting, on maps that do not lock the enemies' uniforms |
 | Multiplayer compass | `[Game] Compass` | On the Create Server screen. A soldier who carries the compass sees it in multiplayer too, by the host's setting: all of it in co-op, only the needle in the other games. The map has to allow the item (9) in `mpmaplist.txt` |
 | Climb onto vehicles | `[Game] ClimbVehicles` | On by default, on the Create Server screen. A player's soldier can climb onto vehicles, as in the game's first version. In multiplayer the host's setting counts for every player |
-| Matching mods only | `[Game] CheckTables` | On by default, on the Create Server screen. The games you host refuse players whose items, materials or tyres are not yours, and tell them which differ ([more](Data_Tables.md#network-games)). Not in the 1.12-compatible version |
+| Matching mods only | `[Game] CheckTables` | On by default, on the Create Server screen. The games you host refuse players whose items, materials, tyres or rules (difficulty and fire support) are not yours, and tell them which differ ([more](Data_Tables.md#network-games)). Not in the 1.12-compatible version |
 | Skip intro movies | `[Game] SkipIntro` | The game starts in the main menu, without the logos and the intro. The intro can still be watched from the menu's FILMS |
 | Look for updates | `[Game] UpdateCheck` | On by default, not in the 32-bit Windows version. When the game starts it asks GitHub for the newest version's number. If yours is older, the main menu offers to open the download page. "No" passes that version over. Nothing else is sent, and nothing is downloaded or installed |
 | Simulation fixes | `[Fixes] Simulation` | On by default. Fixes to AI, vehicles, physics and timing ([list](HD2_1.12_Improved_Fixes.md#the-simulation-fixes)). In multiplayer the host's setting counts for every player |
