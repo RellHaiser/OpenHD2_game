@@ -85,8 +85,9 @@ def reset():
     return scene
 
 
-def paint_material(a, name):
-    """The source's textures as one lit colour, the way the game's textures are painted."""
+def paint_material(a, name, hidden=True):
+    """The source's textures as one lit colour, the way the game's textures are painted. `hidden`: with their shade of
+    covered places."""
     mat = bpy.data.materials.new(name + '_paint')
     mat.use_nodes = True
     t = mat.node_tree
@@ -115,7 +116,7 @@ def paint_material(a, name):
 
     split = node('ShaderNodeSeparateColor')
     t.links.new(image('ORM', True), split.inputs[0])
-    ao, rough = split.outputs[0], split.outputs[1]
+    ao, rough = split.outputs[0] if hidden else 1.0, split.outputs[1]
     bump = node('ShaderNodeNormalMap')
     t.links.new(image('Normal', True), bump.inputs['Color'])
     xyz = node('ShaderNodeSeparateXYZ')
@@ -138,12 +139,12 @@ def paint_material(a, name):
     return mat
 
 
-def load_source(a, name):
+def load_source(a, name, hidden=True):
     """The glb's meshes in world space, {part: object}, with the painted material."""
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=os.path.join(a.glb, name + '_textured.glb'))
     new = [o for o in bpy.data.objects if o not in before]
-    mat = paint_material(a, name)
+    mat = paint_material(a, name, hidden)
     parts = {}
     for o in new:
         if o.type == 'MESH':
@@ -257,15 +258,15 @@ def shade(o, angle=42):
     apply_modifiers(o)
 
 
-def unwrap(o, margin, scales=None):
-    """A layout of its own. `scales`: {level: size of its islands}, by the face attribute "part"."""
+def unwrap(o, margin, scales=None, angle=66):
+    """A layout of its own, in islands that turn by up to `angle` (more: fewer seams). `scales`: {level: size of its islands}, by the face attribute "part"."""
     for x in bpy.context.selected_objects:
         x.select_set(False)
     o.select_set(True)
     bpy.context.view_layer.objects.active = o
     bpy.ops.object.mode_set(mode='EDIT')
     bpy.ops.mesh.select_all(action='SELECT')
-    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0, area_weight=0.0, correct_aspect=False)
+    bpy.ops.uv.smart_project(angle_limit=math.radians(angle), island_margin=0, area_weight=0.0, correct_aspect=False)
     bpy.ops.uv.select_all(action='SELECT')
     bpy.ops.uv.average_islands_scale()
     if scales:
@@ -691,4 +692,5 @@ def main():
         build_picture(a)
 
 
-main()
+if __name__ == '__main__':
+    main()

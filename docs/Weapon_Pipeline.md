@@ -137,8 +137,8 @@ Then:
   `BUTT` to the grips and the stock, `backlink`.
 - Empty the donor's visuals that have no new mesh (`f['instance'], f['lods'] = 0, []`), or its old parts stay in the gun.
 - For a new carried weapon, name the file and rename the root frame of the carried model to the same name.
-- Do it in a script with the numbers in it, as `tools/build_m1919_sight.py` and `tools/build_halftrack_mg42.py` do, so that the next version
-  of the mesh needs no work by hand.
+- Do it in a script with the numbers in it, as `tools/build_mg34_lafette.py`, `tools/build_m1919_sight.py` and
+  `tools/build_halftrack_mg42.py` do, so that the next version of the mesh needs no work by hand.
 
 ### 5. Check it
 
@@ -224,11 +224,28 @@ Only `fpv_weapon`, its **direct** children and `magazine` are animated: a part b
   header of `tools/build_halftrack_mg42.py` says why. `name7101` is the number of the seat's text, `NO3RD` keeps it in first person.
 - **Properties of the barrel:** the item, the limits in degrees, and the turning speed in degrees a second (`hs` to the sides, `vs` up and
   down). A limit that is left out is no limit.
-- **Files that go with it:** `<model>_fNN_MM.4ds` and `.5DS` (the barrel's animation for a shot), `C<model>` (destroyed), `s<model>` (shadow), and
+- **The item decides the gunner's pose:** the game takes it from the weapon component's projectile type, 0 for the MG 42's gunner, 1 for the
+  Browning's and the Type 97's. With 2, as the tank's MG 34 and all carried weapons have, there is none. So a new gun's item is a copy of the
+  mounted MG 42 (33) or Browning (34) with its own name, picture, sounds and ammunition: `tools/add_mounted_mg34.py`.
+- **First person shows this same model** from `cameraFPV`, so its nearest level is seen as close as a carried weapon's. With the camera on the
+  line of the gun's own sights it needs no `VIEWNN`. In first person a shot goes along the `SHDUM`, so the line of the sights must be parallel to
+  its z axis. The donors' shot animations tip `cameraFPV` up by 2 degrees: with real sights leave that out, or the sights are off the middle of
+  the picture for as long as the gun fires. A shake of half a degree that swings to both sides of the line of the sights is fine (`SHAKE` in
+  `tools/build_mg34_lafette.py`); a burst starts the animation anew every 2.5 frames, so it has to swing back by then. Roll does nothing: the
+  game takes only the direction from that frame.
+- **Nothing nearer than 0.1 m to that camera is drawn**, on a static gun (a carried weapon has its own range, from 0.01 m). A receiver that runs
+  under the eye is cut open there, and with less than about 7 cm between it and the line of the sights the hole is in the picture. The stock MG 42
+  has 9 cm. Where the real sights are lower, put walls inside the receiver at that distance: `closed_inside` in
+  `tools/build_mg34_lafette.py`. `weapon_check.py` looks for such holes.
+- **What does not turn with the gun** goes under other frames: a visual below `HORTNN` only turns to the sides, one below `VERTNN` turns and
+  elevates but stays behind when the barrel recoils. The hands' `LWS` and `RWS` may be there too.
+- **Files that go with it:** `<model>_fNN_MM.5DS` (a shot: the game plays it on the whole model, so it also moves the belt and the camera; the
+  stock `.4ds` of the same name is only what it was made with), `C<model>` (destroyed; the MG 42 has none), `s<model>` (shadow; none either), and
   for a vehicle `DM<model>` (damage zones). A model with a new name needs its own. `tools/build_shadows.py` makes shadows.
 - **Clearance:** `tools/gun_clearance.py` finds the angles at which gun, mount and vehicle touch.
 - **A new gun on a map** needs a mission that places it: an actor in the mission's `actors.bin`. The halftrack script replaces the model name
-  of actors that are there with one of the same length, the easiest way to try a gun.
+  of actors that are there with one of the same length, the easiest way to try a gun. The gun's ammunition is in the mission's `items.dat`,
+  by the actor's name. `tools/add_mounted_mg34.py place` changes both.
 
 ## Animations
 

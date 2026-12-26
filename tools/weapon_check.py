@@ -6,13 +6,16 @@
 The kind is guessed from the frames: "BARREL<seat>_<n>" makes a seat weapon (static gun, vehicle),
 "fpv_weapon" a first-person model, anything else the model a soldier carries.
 --anim lists the animation's tracks that find no frame, and the parts it cannot reach.
+A static gun is also looked at from its cameraFPV, with the game's cut-off at 0.1 m.
 --maps looks for the textures there. Exit code 1 when a model has an ERROR: something the game
 drops, does not find or does not load. A WARN costs an effect, or breaks our own limits.
 """
 import argparse
 import fnmatch
+import math
 import os
 import re
+import struct
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -24,6 +27,11 @@ VERTEX_TARGET = 18000    # what a rifle or submachine gun should stay below
 ITEM_NAME_LENGTH = 19    # items.sav keeps the model names in 20 bytes
 VIS, DUMMY = (h.FRAME_VISUAL,), (h.FRAME_DUMMY,)
 KIND = {h.FRAME_VISUAL: 'a visual', h.FRAME_DUMMY: 'a dummy'}
+
+
+def dot(a, b): return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+def cross(a, b): return a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]
+def turned(v, axes): return [v[0] * axes[0][k] + v[1] * axes[1][k] + v[2] * axes[2][k] for k in range(3)]
 
 
 class Checker:
@@ -178,6 +186,67 @@ class Checker:
                 self.info('seat %s: no visual "VIEW%s" (gunsight)' % (seat, seat))
         if not any(re.match(r'SEAT\d', f['name'] + f['params'], re.I) for f in self.frames):
             self.warn('no "SEAT" frame: nobody can man it')
+        if len(seats) == 1:                              # (a vehicle's gunner sees much more than the gun)
+            for f in self.frames:
+                if f['type'] == h.FRAME_DUMMY and f['name'].lower().startswith('camerafpv'):
+                    self.cut_open(f['name'])
+
+    def cut_open(self, camera):
+        """Whether the seat's camera sees into a part: the game draws nothing nearer than 0.1 m, and no back faces."""
+        near, columns, rows = 0.1, 64, 48
+        half_width = math.tan(math.radians(40))          # 80 degrees on a 4:3 picture
+        half_height = half_width * 0.75
+        place = []                                       # of each frame: its axes and its position in the model
+        for f in self.frames:
+            axes, pos = h5.quat_matrix(f['rot']), f['pos']
+            if f['parent']:
+                above, base = place[f['parent'] - 1]
+                axes, pos = [turned(a, above) for a in axes], [a + b for a, b in zip(turned(pos, above), base)]
+            place.append((axes, pos))
+        look, eye = place[next(i for i, f in enumerate(self.frames) if f['name'] == camera)]
+        # What each ray meets first beyond the cut: its nearest front and its nearest back.
+        front, back = {}, {}
+        for f, (axes, pos) in zip(self.frames, place):
+            if f['type'] != h.FRAME_VISUAL or not f.get('lods') or f['name'].upper().startswith('VIEW'):
+                continue
+            level = f['lods'][0]
+            seen = []
+            for v in struct.iter_unpack('<3f20x', level['vertices']):
+                p = turned([a * b for a, b in zip(v, f['scale'])], axes)
+                p = [a + b - c for a, b, c in zip(p, pos, eye)]
+                seen.append([sum(a * b for a, b in zip(p, axis)) for axis in look])
+            for g in level['groups']:
+                for corners in struct.iter_unpack('<3H', g['faces']):
+                    a, b, c = (seen[n] for n in corners)
+                    if max(a[2], b[2], c[2]) <= near:
+                        continue
+                    x0, x1, y0, y1 = 0, columns, 0, rows
+                    if min(a[2], b[2], c[2]) > near:     # else it may be anywhere in the picture
+                        xs = [(p[0] / p[2] / half_width + 1) * columns / 2 for p in (a, b, c)]
+                        ys = [(p[1] / p[2] / half_height + 1) * rows / 2 for p in (a, b, c)]
+                        x0, x1 = max(0, math.floor(min(xs))), min(columns, math.ceil(max(xs)))
+                        y0, y1 = max(0, math.floor(min(ys))), min(rows, math.ceil(max(ys)))
+                    if x0 >= x1 or y0 >= y1:
+                        continue
+                    # Outside an edge when the ray passes the plane through it and the eye.
+                    sides = cross(a, b), cross(b, c), cross(c, a)
+                    n = cross([q - p for p, q in zip(a, b)], [q - p for p, q in zip(a, c)])
+                    distance = dot(n, a)
+                    for y in range(y0, y1):
+                        for x in range(x0, x1):
+                            ray = (((x + 0.5) * 2 / columns - 1) * half_width, ((y + 0.5) * 2 / rows - 1) * half_height, 1.0)
+                            s = [dot(side, ray) for side in sides]
+                            facing = dot(n, ray)
+                            if not facing or not (min(s) >= 0 or max(s) <= 0):
+                                continue
+                            depth = distance / facing
+                            if depth > near:
+                                hits = front if facing < 0 else back
+                                hits[x, y] = min(depth, hits.get((x, y), depth))
+        inside = sum(depth < front.get(ray, 1e9) - 0.001 for ray, depth in back.items())
+        if inside > columns * rows * 0.004:
+            self.warn('"%s" sees into the model over %.1f %% of the picture: what is nearer than 0.1 m is cut away'
+                      % (camera, 100.0 * inside / (columns * rows)))
 
     # ---- animations ------------------------------------------------------------------------
 
@@ -205,8 +274,32 @@ class Checker:
             self.warn('%s: track "%s" %s' % (name, t, 'differs from "%s" in case only' % same[0] if same else
                                             'moves a frame that is not a direct child of "fpv_weapon"' if deep else
                                             'finds no frame'))
+        self.keys(anim, name, kind)
         self.info('%s: %d frames (%.2f s), moves %s' % (name, anim['frames'], anim['frames'] / 25.0,
                                                       ', '.join(t for t in tracks if t in bound) or 'nothing here'))
+
+
+    def keys(self, anim, name, kind):
+        """Values no weapon has: they put a part, or the camera, out of sight."""
+        rest = {f['name'].lower(): f['pos'] for f in self.frames}
+        for o in anim['objects']:
+            for track, (times, _) in h5.tracks(anim, o).items():
+                up = [t for i, t in enumerate(times) if all(t > u for u in times[:i])]
+                values = [h5.key(anim, o['name'], track, t) for t in up]
+                size = [sum(x * x for x in v) ** 0.5 for v in values]
+                if track == 'rot' and not all(0.98 < x < 1.02 for x in size):
+                    self.error('%s: %s has a rotation that is none' % (name, o['name']))
+                elif track == 'rot' and kind == 'seat' and o['name'].lower().startswith('camerafpv'):
+                    tilt = max(math.degrees(2 * math.acos(min(1.0, abs(v[3]) / x))) for v, x in zip(values, size))
+                    if tilt > 0.75:                      # (a stock gun has a crosshair, not sights to look over)
+                        self.info('%s: %s turns by up to %.1f degrees: the gun\'s own sights would leave the middle of '
+                                  'the picture during a shot' % (name, o['name'], tilt))
+                if track == 'pos' and not all(x < 20 for x in size):
+                    self.error('%s: %s goes %.3g m away' % (name, o['name'], max(size)))
+                elif track == 'pos' and kind == 'seat' and o['name'].lower() in rest:
+                    off = sum((x - y) ** 2 for x, y in zip(values[0], rest[o['name'].lower()])) ** 0.5
+                    if off > 0.02:
+                        self.warn('%s: %s starts %.0f mm from its place in the model' % (name, o['name'], off * 1000))
 
 
 def main():
