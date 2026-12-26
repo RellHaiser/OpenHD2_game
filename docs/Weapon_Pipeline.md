@@ -16,9 +16,15 @@ that builds them does (`tools/build_*.py`).
 
 `tools/build_mg34.py` is a worked example of A1: the MG 34 with its belt drum, from two textured `.glb` files to both models, the textures and
 the inventory's picture, on the Degtyarev's rig. It runs in Blender without the add-on. `tools/build_mg34_reload.py` makes its reload.
+`tools/build_mg34_lafette.py` is the example of B2.
+
+Much of the advice on textures, checks and grips comes from Readher's remakes of the Colt M1911A1, the Parabellum P08 and the Tokarev TT-33. Four of
+the scripts used for them are **not in this repository yet**: `weapon_kit.py` (puts the meshes on the rig), `surf.py` (paints the texture), `bake.py` and
+`sculta.py`. The steps below say what they do, so that it can be done without them.
 
 - [Limits](#limits)
 - [The steps](#the-steps)
+- [Hullyeah](#hullyeah): checks, repairs, lower levels
 - [Frame names: carried weapons](#frame-names-carried-weapons), [static and vehicle guns](#frame-names-static-and-vehicle-guns)
 - [Animations](#animations)
 - [Textures](#textures)
@@ -30,30 +36,37 @@ the inventory's picture, on the Degtyarev's rig. It runs in Blender without the 
 
 | | Limit | Where it comes from |
 |---|---|---|
-| Vertices, nearest level of the whole model | **22,000 at most, 18,000 for a rifle or submachine gun** | Our own rule |
+| Vertices, nearest level of the whole model | **30,000 at most, 18,000 for a pistol or submachine gun** | Our own rule |
 | Vertices in one mesh level | 65,535 | `.4ds`: 16-bit indices |
 | Levels of detail | 10 a mesh | The engine |
 | Materials in one mesh level | 255 | `.4ds` |
 | Model name of a carried item | 19 characters, without `.4ds` | `items.sav` |
+| Texture size | 2048×2048 in first person, 1024×1024 carried, 4096×2048 for a large mounted gun | Our own rule: [Textures](#textures) |
 | Texture maps | Colour, optional opacity, optional environment. **No normal, roughness or metal maps** | `.4ds` materials |
 | Animation | 25 frames a second; rotation, position and scale of whole frames | `.5ds` |
 | Seats of a vehicle | 6 | The game's menu for getting in |
 
 Vertices are counted as the file holds them: a corner with two normals or two texture coordinates is two vertices. A modelling tool's own
-count is often lower, so take the number `tools/weapon_check.py` prints.
+count is lower, often half of it, so take the number `tools/weapon_check.py` prints.
 
-Where the budget goes. The game's own models are far smaller, so the limits above are a generous ceiling and not something to fill:
+**The limit is a ceiling and not something to fill.** Spend vertices on what the player sees in first person: sights, the curves of receiver and slide,
+serrations, hammer or bolt, trigger guard, muzzle, the edges of the grips. Keep what is hidden inside simple.
 
-| Model | The game's own | Suggested |
-|---|---|---|
-| First person (`w_xFPV`), one level | 820 to 2,750 | up to 18,000, 22,000 for a machine gun |
-| Carried (`w_x`), nearest level | 290 to 640 | up to 3,000 |
-| … next levels | about 80 to 180 at 5 to 11 m, then 40 to 115 | 800 at 5 m, 250 at 12 m, 100 beyond 25 m |
-| Static or vehicle gun, nearest level | 1,070 to 2,880 | up to 18,000, used below 1 to 2 m only |
-| … next levels | | 4,000, 1,000, 300 |
+| Model | The game's own | Suggested | Ours |
+|---|---|---|---|
+| First person (`w_xFPV`), one level | 820 to 2,750 vertices | 10,000 to 18,000 for pistols and submachine guns, 18,000 to 30,000 for rifles and machine guns | M1911A1 11,521, P08 10,987, TT-33 10,662, MG 34 17,875 |
+| Carried (`w_x`), up to 5 m and in the equipment screen | 290 to 640 | up to 3,000 vertices | pistols 2,000 to 2,800, MG 34 2,863 |
+| … 5 to 12 m | 80 to 180 | 800 triangles | pistols 720 to 786 |
+| … 12 to 25 m | 40 to 115 | 250 to 300 triangles | pistols 312 to 336 |
+| … beyond 25 m | | 100 to 130 triangles | pistols 104 to 132 |
+| Static or vehicle gun, nearest level | 1,070 to 2,880 vertices | up to 25,000, 30,000 at most | MG 34 on its Lafette 17,942, up to 6 m |
+| … next levels | | about a half, an eighth and a twentieth of it | 8,546 up to 15 m, 2,209 up to 32 m, 774 beyond |
 
-Every soldier in view draws a carried model, while only one first-person model is ever drawn: spend the vertices there. A static gun is its
-own first-person model, so its nearest level may be fine and the next must be much coarser. The suggested numbers are not measured yet.
+Every soldier in view draws a carried model, while only one first-person model is ever drawn: spend the vertices and the texture there. A static gun is
+its own first-person model, so its nearest level may be fine and the next must be coarser.
+
+The file holds a level's distance **squared** (25 for 5 m), and 0 for the last level, which is then always drawn; with
+another number there the part is not drawn beyond it. The add-on takes metres.
 
 ## The steps
 
@@ -69,16 +82,24 @@ python tools/hd2_5ds.py "#FPVK98OReload.5DS"
 ```
 
 `dump4ds.py` prints the parts and dummies to match, `hd2_5ds.py` the parts an animation moves. **List the moving parts before you model:**
-each has to be an object of its own.
+each has to be an object of its own. Then:
+
+- See which of them are visuals and which only dummies: `pojistka` is the slide stop on the Colt, but an empty dummy on the Tokarev.
+- **Measure the room in the hand** before you decide how thick the grip is: `FPV_hands.4ds` in the first frame of the donor's idle animation
+  (`#FPV…Idle1`). The hands close around the narrow grips of 2003, and a true grip of 30 mm lets fingers and thumb come through it
+  ([Animations](#animations)).
+- Lay the donor's outline and the moving parts' places in that frame over a photograph from the side, so that trigger, sights, barrel and magazine line up.
 
 ### 2. Model it
 
-- True scale in metres.
+- True scale in metres. In the game +X is right, +Y up and +Z forward, to the muzzle. Sculta works in millimetres.
 - One object for each part the donor animates, **named exactly as the donor's**, capitals too. Everything that does not move is joined into one
   object, `fpv_weapon` in first person. An object that is a part of its own only in the real weapon costs a draw call and gives nothing.
 - Each moving part's origin where the donor's is (the bolt's axis, the magazine's catch): the animation's keys are for that point.
-- Real holes and thin edges only where the player's eye is, at the sights and the receiver. A cooling jacket's holes belong in the texture's
-  opacity map or painted dark in the carried model.
+- **In the pose of the shot's first frame.** The Colt's and the Tokarev's hammers are cocked there and swing forward on frame 1; the P08's toggle lies flat.
+- Real holes and thin edges where the player's eye is: the notch of the rear sight, the bore with its crown, serrations, the ejection port with the chamber
+  behind it, the magazine well that a reload shows. In the carried model a cooling jacket's holes belong in the texture's opacity map or painted dark.
+- Look at it from six sides without a texture, and let [Hullyeah](#hullyeah) inspect it, before any time goes into the texture.
 - Keep the high-detail model: the levels and the texture are made from it.
 
 ### 3. Prepare it in Blender
@@ -87,11 +108,18 @@ each has to be an object of its own.
    the game's +Z (forward).
 2. Reduce to the budget; join, name and set the origins as in step 2.
 3. Bake the texture ([Textures](#textures)).
-4. Make the lower levels. Decimate alone stops early on a weapon of many separate pieces (the MG 34 at 867 triangles, for a target of 190).
-   Join the pieces into one closed shape first (Remesh, voxels of 5 mm) and decimate that. Thin sheet, such as a drum's shell, is torn by
-   it: take its convex hull. A round barrel jacket is best made anew, as a turned shape of 12 sides. In the `ls3d_tools` add-on a level is a child object marked *LOD*. The
-   *draw distance* is the one up to which **that** level is drawn; the last level has 0.
-5. Mark sharp edges and **split them (Edge Split), and shade everything smooth**: see the note on normals below.
+4. Make the lower levels, closed simple shapes without holes. Which way depends on the model:
+   - **Made in Sculta:** write them in the model's own script, as solid shapes with fewer details for each level. Reducing the detailed mesh does not work
+     well: its edges are split and its walls thin, and it falls into shards.
+   - **A short weapon from elsewhere:** Hullyeah's `voxel_remesh` and `decimate` ([Hullyeah](#hullyeah)).
+   - **A long gun, or one of many separate pieces:** Decimate alone stops early (the MG 34 at 867 triangles, for a target of 190). Join the pieces into one
+     closed shape first (Blender's Remesh, voxels of 5 mm) and decimate that. Thin sheet, such as a drum's shell, is torn by it: take its convex
+     hull. A round barrel jacket is best made anew, as a turned shape of 12 sides.
+
+   In the `ls3d_tools` add-on a level is a child object marked *LOD*. The *draw distance* is the one up to which **that** level is drawn; the last
+   level has 0.
+5. Mark sharp edges (from about 48°) and **split them (Edge Split), and shade everything smooth**, with normals weighted by face area: see the note on
+   normals below.
 6. Give each material a texture in the add-on's panel.
 7. Export with `ls3d_tools` to `.4ds`.
 
@@ -133,9 +161,13 @@ def graft(stock, new, out):
 
 Then:
 
+- **Put the moving parts where the animation has them.** The game sets back only `fpv_weapon` and `magazine`; every other moving part goes where the
+  animation puts it, whatever the model's own rest pose is, and in some of the game's models the two differ. So take each part's place relative to
+  `fpv_weapon` in the first frame of the shot, and move the mesh, made in the gun's own space, by the inverse of it. Then all parts meet as modelled.
 - Move the dummies that no longer fit the new shape: `blsdum` and `flash` to the muzzle, `cardum` to the ejection port, `RW`, `LW` and
   `BUTT` to the grips and the stock, `backlink`.
 - Empty the donor's visuals that have no new mesh (`f['instance'], f['lods'] = 0, []`), or its old parts stay in the gun.
+- Leave the environment map (`MTL_ENVMAP`) off materials whose light is painted in, unless you want the chrome look: it washes out dark steel.
 - For a new carried weapon, name the file and rename the root frame of the carried model to the same name.
 - Do it in a script with the numbers in it, as `tools/build_mg34_lafette.py`, `tools/build_m1919_sight.py` and
   `tools/build_halftrack_mg42.py` do, so that the next version of the mesh needs no work by hand.
@@ -149,7 +181,18 @@ python tools/weapon_check.py w_xFPV.4ds --anim "#FPVK98AimShot.5DS" "#FPVK98ORel
 
 It reports the vertices, missing or misnamed frames, faces and materials that point nowhere, textures that are not there, and the
 animation tracks that find no part. An `ERROR` is something the game cannot use. A `WARN` is an effect that will be missing: some of the
-game's weapons have a few (the K98 ejects no cases in first person), so compare with the donor's. Look at it too, with `render4ds.py`.
+game's weapons have a few (the K98 ejects no cases in first person), so compare with the donor's. A model must also come through `hd2_4ds.py` unchanged:
+`h.dumps(h.loads(data)) == data`.
+
+Then look at it. Five pictures find most mistakes before the game does, and a build script should make them each time:
+
+| Picture | What to look for |
+|---|---|
+| Close-ups from left, right, behind and in front | Seams, serrations, markings, sights, muzzle, texture |
+| In the hands: idle, the last round's shot (slide or bolt back), the middle of the reload | Place of the parts, magazine in the hand, dark insides |
+| The grip close up, from left, right and behind | **No finger or thumb through the grip** |
+| The shot, frames 0, 1, 2 and 3 | The hammer falls forwards, the way of slide, bolt and trigger |
+| All levels of the carried model from the side | The same outline, no holes or shards, a readable texture |
 
 ### 6. Tables, texts, pack, test
 
@@ -169,6 +212,51 @@ A loose file in the game's folders is taken before one in an archive: try it loo
 **Delete the texture's cache after every change.** Beside each loose texture the game writes a cache file (`wi_x_1.565`, `w_x_5.DX1` ...), and it
 uses that one as long as its size fits, without looking at the dates. A changed picture of the same size does not show until
 `<name>_*.565` and `<name>_*.DX*` are gone.
+
+## Hullyeah
+
+[Hullyeah](https://github.com/wrong-nebula/hullyeah) is a command-line tool that inspects, repairs and reduces meshes (`.glb`, `.obj`, `.stl`). It is not needed,
+but quick. What follows was compared with the source of 0.4.0. Get the Windows archive from its releases, check it against `SHA256SUMS-native.txt`, and
+keep the program out of this repository. **Run the `eval` commands in Git Bash:** Windows PowerShell 5.1 takes the inner quotation marks away.
+
+**Inspect** a model before anything else is done with it:
+
+```bash
+hullyeah inspect --unit m gun.glb
+hullyeah eval -e 'm = load("gun.glb") | audit(gap_tol=0.004, crease=45) | assert(watertight) | assert(floating_parts == 0)'
+```
+
+`WT=ok`, `NM=0` and `B=0` are a closed mesh without fins and open edges, `floating_parts` finds a pin or sight that touches nothing, and the size in metres shows
+a wrong scale. A failed `assert` ends with exit code 3. `assert(within_intersections == 0)` is only for a part that should be one solid: a gun joined from
+overlapping pieces fails it, which does no harm in the game.
+
+**Pictures** without Blender: `--render clay.png` (four views and the texture layout), `--zebra zebra.png` (curvature and contact shadows).
+
+**Lower levels** of a short weapon from Blender or a scan:
+
+```bash
+hullyeah eval -e '
+  m = load("pistol.glb")
+    | weld(eps=1e-4)
+    | repair_non_manifold()
+    | fix_normals()
+    | voxel_remesh(res=96, smooth=1, project=true)
+    | decimate(tris=2000)
+    | uv_pack(angle=45, margin=0.01)
+' --glb lod0.glb
+
+hullyeah eval -e 'm = load("lod0.glb") | decimate(tris=800) | uv_pack(angle=45, margin=0.01)' --glb lod1.glb
+hullyeah eval -e 'm = load("lod0.glb") | decimate(tris=280) | uv_pack(angle=45, margin=0.01)' --glb lod2.glb
+hullyeah eval -e 'm = load("lod0.glb") | decimate(tris=120) | uv_pack(angle=45, margin=0.01)' --glb lod3.glb
+```
+
+- **`voxel_remesh` and `decimate` drop the texture coordinates.** Without `uv_pack` after them a level has none. Every level then has a layout of its own, so
+  arrange all of them in the carried model's one texture and bake it anew.
+- **`res` is the number of voxels along the longest side**, 160 at most. A pistol of 22 cm gets voxels of 2.3 mm from 96, but a rifle of 1.1 m gets 11 mm, and 7 mm
+  from 160: sights and trigger guard are gone. For long guns use Blender's Remesh, as in step 3.
+- **Do not `decimate` a model from Sculta as it is.** It is split at every hard edge and hollow inside, and every split edge counts as an open border:
+  thin walls fall into shards. Make its levels in its own script.
+- `simplify_planar(angle=2.0, tol=1e-4)` takes needless triangles out of flat faces first.
 
 ## Frame names: carried weapons
 
@@ -253,7 +341,9 @@ Use the donor's. An entry in `FpvAnims.sav` names a file, so several weapons can
 
 - the parts have the donor's names, origins and place below `fpv_weapon`;
 - the grip and the fore-end are where the donor's are, since the animation also moves the hands (`Bip01 …`). More than a centimetre or two
-  is visible.
+  is visible;
+- **the grip is thin enough for the hand.** Compare it with `FPV_hands.4ds` in the idle pose. Pistol grips that fit are 22.3 mm (P08), 22.6 mm (TT-33) and
+  25.0 mm (M1911A1) wide over the panels, with a slim web for the thumb;
 - **the sights are where the aimed pose looks.** The eye is at the model's origin. Read `fpv_weapon`'s position from the donor's aimed shot
   (the Degtyarev's is 0.056 below the eye) and place the mesh so that the line over the rear notch is that far above its origin, with the front
   post's tip on the same line.
@@ -284,15 +374,47 @@ The game's 45 first-person weapon textures in `Maps.dta` and Sabre Squadron, mea
 | Brightest twentieth | from 0.42 | 0.38 to 0.53 |
 | Colourfulness (largest minus smallest channel) | 0.04 | |
 
-So the game's are **dark, nearly grey, and have their light painted in**: black in the gaps, bright worn edges. A base colour has neither,
-because a modern renderer adds them, and it looks flat and pale here. To make one:
+So the game's are **dark, nearly grey, and have their light painted in**: black in the gaps, bright worn edges. The game has one colour texture and light at
+the vertices, nothing for roughness, metal or relief. A base colour looks flat and pale here, because a modern renderer adds all that. So it has to be
+in the picture.
 
-1. Bake into one picture: base colour × ambient occlusion (strong), plus the edges and worn metal lightened, plus soft light from above. The
-   normal map's detail comes in through this light, since the game cannot use the map.
-2. Lay out **one texture for the weapon**, the same for the first-person and the carried model.
-3. Scale to **512×256 or 512×512**, 1024×512 at most for a machine gun with its mount. Sharpen a little after scaling.
-4. Lower it to a mean of about 0.2, with the darkest parts at 0 and little colour. Wood may stay warm.
-5. Save as BMP, 24-bit or 8-bit with a palette, sides powers of two. An opacity map is a second BMP.
+### Size and tone
+
+| | First person | Carried |
+|---|---|---|
+| Size | 2048×2048, up to 4096×2048 for a large mounted gun | 1024×1024, 512×512 at least: a texture of its own for all four levels, the nearest in the upper two thirds |
+| Mean brightness | 0.12 to 0.20 | 0.17 to 0.22, so that it can be read at a distance |
+| Darkest and brightest | gaps about 0.02, worn steel about 0.75 | the same |
+
+A static gun is one model for both, and its far levels can share a small texture. Small textures are no mistake: the MG 34s have 512×512 for the gun and look right at
+1024×768. At 2048 serrations, checkering, stamps and scratches stay sharp close to the eye.
+
+Save as BMP, 24-bit or 8-bit with a palette, sides powers of two. An opacity map is a second BMP. Leave a gap between the pieces of the layout (0.0025 of its width
+at 2048).
+
+### What to paint in
+
+Bake ambient occlusion, position, normals and the parts' numbers from the detailed model, and build the colour from them. `surf.py` does it by
+script. In Substance Painter or Blender make the usual material and bake its light into the colour (a soft light from above, one from the side, strong
+occlusion, a little less colour). A model that comes with a base colour and a normal map uses both here: the colour times the occlusion, and the normal
+map's detail through the baked light. Sharpen a little after scaling down. Keep the colours weak, only wood may stay warm. The numbers in brackets are
+colours from 0 to 255.
+
+1. **A different finish for each part.** A gun in one grey looks like plastic. Make the frame 6 to 8 lighter or warmer than the slide, so that the seam shows; the
+   small parts darker, or straw-coloured where the real ones are; bolt, chamber and muzzle bright machined steel; the magazine its own blue, with brass at the top.
+2. **Uneven steel.** Noise in several sizes, from broad clouds along the barrel to fine grit and lengthwise machining marks, with warm brown patches of oil
+   (62, 52, 44) and cool rubbed ones.
+3. **Worn edges, broken up.** Along convex edges (from about 22°) a soft rubbed band of 0.1 to 1.4 mm (112, 115, 120), and bright steel on the crest itself
+   (186, 189, 192), through a mask of chips. An even line looks like a cartoon. Add scratches, a hint of rust (96, 62, 40), and dark grime (18, 16, 14) where
+   the occlusion is low.
+4. **Light from above.** Two soft lights, from (−0.28, 0.88, 0.38) and (0.42, 0.80, −0.42) in the gun's own axes, each with a broad and a narrow highlight. Rubbed metal
+   and edges shine (roughness 0.1 to 0.3), dirt and parkerized steel hardly do (0.55 to 0.85), and gaps not at all.
+5. **Small relief as light and shadow.** Checkering, ribs, medallions and stamps: the side to the light 1.4 times as bright, the other half as bright.
+6. **Not too dark inside.** Barrel, magazine, top cartridge and toggle lie inside the gun when the occlusion is baked and come out nearly black, which shows as soon as
+   the slide stays back or the magazine is out. Take at least 0.72 for their occlusion, but leave the bore dark.
+
+Two traps. The light is painted on, so do not lay the left and the right side over the same piece of the texture. And a distance to the nearest edge that is only
+baked up to a reach (1.4 mm) never gets above it: a mask that asks for more is empty.
 
 For the lower levels, bake from the detailed model too, all levels in one texture. A ray that finds nothing takes a wrong colour: put something
 black behind holes that the simple shape has only painted on (the MG 34's cooling jacket).
@@ -332,11 +454,11 @@ The item's name is a text number, in every language. Take one that is free in th
 
 | Look at | What it proves |
 |---|---|
-| Inventory and equipment screen | Item, picture, text, model |
+| Inventory and equipment screen | Item, picture, text, the carried model's nearest level and its texture |
 | In hands: standing, crouched, prone, running; on the back; on the ground | Root name, grips, `BUTT`, `backlink`, levels |
-| First person: draw, aim, fire, last round, reload, jam, put away | Part names, origins, sights |
+| First person: draw, aim, fire, last round, reload, jam, put away | Part names, origins, sights, fingers on the grip, barrel and magazine not black |
 | Third person: fire and reload | `flash`, `blsdum`, `cardum`, magazine |
-| Walk away 5, 15, 40 m | The levels change without a jump |
+| Walk away 5, 12, 25, 40 m | The levels change without a jump |
 | Mounted: get in, both ends of every angle, fire, reload, get out; destroy it | Rig, limits, cameras, companion files |
 | Save and load; a multiplayer game with a second player | Item number, both tables |
 | `OpenHD2.RPT` | Files that were not found |
@@ -345,6 +467,8 @@ Begin with the meshes on a donor (A1), before any table is changed: if that look
 
 ## What is not known yet
 
-- A first-person model of 17,900 vertices (the MG 34) works in the original game. Nothing between that and 22,000 has been tried.
+- Tried so far: 17,900 vertices with textures of 512×512 (both MG 34s) in the original game, and about 11,000 with 2048×2048 (Readher's pistols) in OpenHD2.
+  Nothing between 18,000 and the limit of 30,000 has been tried.
+- The commands for Hullyeah's lower levels were put together from its source and have not been run in this form.
 - There is no tool here that writes `items.sav` or `FpvAnims.sav`, nor one that takes an animation from Blender (`hd2_5ds.py` writes one from a script's keys).
 - `weapon_check.py` cannot read models with skinned meshes, sectors or occluders (243 of the game's 5,214, no carried weapon among them).

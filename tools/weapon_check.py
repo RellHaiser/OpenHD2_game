@@ -1,7 +1,7 @@
 """Checks a weapon's .4ds model against what the game looks for (docs/Weapon_Pipeline.md).
 
     python tools/weapon_check.py MODEL.4ds [MODEL.4ds ...] [--as world|fpv|seat]
-                                 [--anim FILE.5ds ...] [--maps DIR ...] [--max-verts 22000]
+                                 [--anim FILE.5ds ...] [--maps DIR ...] [--max-verts 30000]
 
 The kind is guessed from the frames: "BARREL<seat>_<n>" makes a seat weapon (static gun, vehicle),
 "fpv_weapon" a first-person model, anything else the model a soldier carries.
@@ -22,8 +22,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hd2_4ds as h      # noqa: E402
 import hd2_5ds as h5     # noqa: E402
 
-VERTEX_CAP = 22000       # our own limit for a model's nearest level (the format's: 65,535 a mesh level)
-VERTEX_TARGET = 18000    # what a rifle or submachine gun should stay below
+VERTEX_CAP = 30000       # our own limit for a model's nearest level (the format's: 65,535 a mesh level)
+VERTEX_TARGET = 18000    # what a pistol or submachine gun should stay below
 ITEM_NAME_LENGTH = 19    # items.sav keeps the model names in 20 bytes
 VIS, DUMMY = (h.FRAME_VISUAL,), (h.FRAME_DUMMY,)
 KIND = {h.FRAME_VISUAL: 'a visual', h.FRAME_DUMMY: 'a dummy'}
@@ -99,7 +99,7 @@ class Checker:
         if nearest > cap:
             self.warn(text + ', over the cap of %d' % cap)
         elif nearest > VERTEX_TARGET:
-            self.warn(text + ', over the target of %d for a rifle or submachine gun' % VERTEX_TARGET)
+            self.info(text + ', over the target of %d for a pistol or submachine gun' % VERTEX_TARGET)
         else:
             self.info(text)
         if 0 in used:
