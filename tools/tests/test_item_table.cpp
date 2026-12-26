@@ -409,6 +409,7 @@ void TestOriginalRules()
         const S_ItemRules &rules = table[static_cast<size_t>(id)].rules;
         CHECK(rules.mineSinkDepth == (id == 0x46 ? 0.07f : id == 0x47 ? 0.08f : 0.0f));
         CHECK(rules.mineTriggerRadius == (id == 0x47 ? 0.4f : 0.15f));
+        CHECK(rules.mineStepRadius == 0.5f);
         CHECK(rules.mineTrigger == (id == 0x46 ? ITEM_TRIGGER_HUMANS : id == 0x47 ? ITEM_TRIGGER_VEHICLES : ITEM_TRIGGER_ANY));
         CHECK(rules.helmetPassChance == 0.3f && rules.helmetPassDamage == 5.0f && rules.helmetStopDamage == 0.2f);
         CHECK(rules.bareHeaded == (id == 0x79) && rules.flare == (id == 261) && rules.reticle.empty());

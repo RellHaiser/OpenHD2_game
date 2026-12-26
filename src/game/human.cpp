@@ -1120,12 +1120,24 @@ void C_Human::Tick(int timeDelta)
     if (m_stats[STAT_HEALTH] <= 0)
         return;
     UpdateVelocity(timeDelta);
-    // Stepping on a mine (its trigger volume) while walking or crawling sets it off.
+    // Stepping near a mine while walking or crawling sets it off: the first one within its step_radius (items.toml; the
+    // original has 0.5 m here for all).
     if (GetVelocity().Square() >= 1e-16f && (GetStateFlags() & STATE_TREADING) != 0) {
+        const S_vector pos = m_frame->GetWorldPos();
         std::vector<S_CollisionVolume *> volumes;
-        if (g_collisionWorld.GetVolumesInRadius(m_frame->GetWorldPos(), 0.5f, ~COLLISION_TYPE_MINE, volumes) &&
-            (volumes.front()->type & COLLISION_TYPE_MINE) != 0 && volumes.front()->actor)
-            static_cast<C_Mine *>(volumes.front()->actor)->OnSteppedOn(this, -1);
+        g_collisionWorld.GetVolumesInRadius(pos, C_Mine::GetLargestStepRadius(), ~COLLISION_TYPE_MINE, volumes);
+        for (const S_CollisionVolume *volume : volumes) {
+            if (!(volume->type & COLLISION_TYPE_MINE) || !volume->actor)
+                continue;
+            C_Mine *mine = static_cast<C_Mine *>(volume->actor);
+            const C_ItemDef *def = GetItemDef(mine->GetItemId());
+            const float radius = def ? def->GetRules().mineStepRadius : S_ItemRules().mineStepRadius;
+            const float dx = volume->center.x - pos.x, dz = volume->center.z - pos.z;
+            if (dx * dx + dz * dz <= radius * radius) {
+                mine->OnSteppedOn(this, -1);
+                break;
+            }
+        }
     }
     if (IsLocalGame() && m_role == HUMAN_ROLE_PLAYER)
         TrainSkills(timeDelta);

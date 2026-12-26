@@ -114,7 +114,8 @@ struct S_ItemRules {
     bool equipInHands = true;                           // the equipment screen puts it into the hands
     // The components'.
     int mineTrigger = ITEM_TRIGGER_ANY;
-    float mineTriggerRadius = 0.15f;                    // m
+    float mineTriggerRadius = 0.15f;                    // m: the sphere a wheel has to touch
+    float mineStepRadius = 0.5f;                        // m: how near its middle a human has to step
     float mineSinkDepth = 0.0f;                         // m into the ground
     bool flare = false;                                 // a firearm whose bullets are signal flares
     std::string reticle;                                // a scope's, by its frame's name; empty: the aim mode's
@@ -212,7 +213,7 @@ public:
     void Load(int size, const void *data) override;     // 0x007df370 (DS 0x0081ac70)
 
 private:
-    float m_idealRange = 0.0f;                          // +0x24 (MeleeAttack uses a fixed 1.2 m reach)
+    float m_idealRange = 0.0f;                          // +0x24 (the reach of the knife is S_ItemRules::reach)
 };
 
 class C_MineComp : public C_WeaponComp {                // vtable 0x0081737c

@@ -85,7 +85,8 @@ Under `[components.<component>]` or `[items.<number>.<component>]`:
 | Component | Key | Value | Without it | What it does |
 |---|---|---|---|---|
 | `mine` | `triggered_by` | `any`, `humans`, `vehicles` | `any` | What sets it off |
-| `mine` | `trigger_radius` | 0.01 to 50 | 0.15 | How near, in metres |
+| `mine` | `trigger_radius` | 0.01 to 50 | 0.15 | How near a wheel has to come, in metres |
+| `mine` | `step_radius` | 0.01 to 50 | 0.5 | How near a soldier has to step, in metres |
 | `mine` | `sink_depth` | -1 to 1 | 0 | How deep it is laid, in metres |
 | `firearm` | `flare` | true, false | false | It fires signal flares |
 | `scope` | `reticle` | a frame's name | by `aim_mode` | The reticle on the screen, a frame of the HUD's scene |

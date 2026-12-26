@@ -74,7 +74,8 @@ holster_slot = 4
 
 [components.mine]
 triggered_by = "any"            # or "humans", "vehicles"
-trigger_radius = 0.15           # metres
+trigger_radius = 0.15           # metres: how near a wheel has to come
+step_radius = 0.5               # metres: how near a soldier has to step
 sink_depth = 0.0                # metres into the ground when it is laid
 
 [components.headgear]           # (of helmets: what a bullet does that hits one)

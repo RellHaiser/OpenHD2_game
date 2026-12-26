@@ -2,6 +2,8 @@
 #include "common/crt.h"
 #include "game/mine.h"
 
+#include <algorithm>
+
 #include "common/chunk.h"
 #include "game/actors_module.h"                         // g_temporaryActors, g_actorsModule, temp messages
 #include "game/car.h"
@@ -182,6 +184,7 @@ void C_Mine::Arm()                                      // 0x005febb0
     m_volume.center = S_vector(m_position.x, m_position.y, m_position.z);
     m_volume.centerW = m_position.w;
     m_volume.radius = MineRules(m_itemId).mineTriggerRadius;
+    s_largestStepRadius = std::max(s_largestStepRadius, MineRules(m_itemId).mineStepRadius);
     m_volume.frame = m_frame;
     m_volume.type = COLLISION_TYPE_MINE;
     m_volume.actor = this;
