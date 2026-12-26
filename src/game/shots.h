@@ -447,3 +447,5 @@ void MeleeAttack(C_Actor *attacker, C_Item *weapon, bool backstab, const S_vecto
 // Explosion with area damage at `pos`, also shown on the clients (with `material`'s
 // scorch mark and a random explosion effect).
 void SendExplosionMessage(const S_vector &pos, int material);   // 0x00451900
+// Its part for the clients alone: the message that shows the explosion.
+void SendExplosionEffect(const S_vector &pos, int material);
