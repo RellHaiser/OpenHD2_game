@@ -531,7 +531,8 @@ record and its ammunition's, and change the model names, picture, text, weight, 
   the same table. **Ammunition for a mounted gun should be below 256**, as should anything kept in a vehicle's or a static gun's store: the
   original game and the 1.12-compatible build have 8 bits for it in network games, so there the other players could not reload the gun.
   OpenHD2 itself takes any number since 1.14. A carried weapon's number may be up to 499.
-- Some rules go by number: the first-person sights' tilt (`FRONT_SIGHTS`), `giveitem` and, in the original, the holster. A new item gets the default.
+- Some rules go by number: the names `giveitem` knows and, without a `holster_slot`, the holster. In OpenHD2 the holster and the aimed weapon's tilt are
+  values of the item in `items.toml` (below).
 
 ### `Tables\OpenHD2\items.toml`
 
@@ -540,6 +541,10 @@ written there without touching `items.sav`, with its own `holster_slot`, `recoil
 form. `FpvAnims.sav` is needed all the same. For the original game the item has to be in `items.sav`.
 
 - Set `holster_slot = 5` for a gun with a number after 238, or it does not count for the bag on the soldier's model, as the original's guns do.
+- Give a gun with iron sights its `front_sight`, under `[items.<number>.scope]`: the metres from the eye to the front sight's tip, aimed. Without it the weapon
+  does not tilt with the option "Aimed weapon tilt" (`SightsTilt`). The eye is at the model's origin, so it is the tip's z in the first frame of the
+  aimed shot: 0.768 for the MG 34. [Data tables](Data_Tables.md) says how to check it in the game. **A new gun at the number of one of the original's needs
+  a value of its own**, or it tilts by the old gun's.
 - `test_item_table ITEMS.SAV ITEMS.TOML BASE.SAV` (built with the tests, `tools/tests`) shows which items the file makes the same as the `items.sav` you play with.
 
 ### `Tables\FpvAnims.sav`
