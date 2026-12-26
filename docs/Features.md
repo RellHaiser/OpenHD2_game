@@ -168,6 +168,8 @@ are the same for every profile.
 - **Videos** play through FFmpeg, without Bink's DLL.
 - **Cutscenes** show on screens wider than 16:9. In the original only the subtitles do.
 - **Bug fixes:** crashes, hangs and network faults of the original ([list](HD2_1.12_Improved_Fixes.md#fixes-that-are-always-on)).
+- **Hosting on a PC with IPv6:** a server, or a game hosted from the menus, is open on an IPv4 address, which the other players need to
+  join it. On such a PC it could be open on an IPv6 address alone, and nobody could join.
 - **The radio for artillery attack** (item 244) works in multiplayer. In the original the other players' games crash when a strike ends, and only
   one of its shells does damage. A map offers it with `<ITEM item_id="244" item_num="1"/>` in its `ALLOWEDITEMS` in `mpmaplist.txt`.
   With the radio for air raids (item 243) everyone near the caller now hears what is said; with this one, in this build, only a player who

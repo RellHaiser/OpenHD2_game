@@ -201,6 +201,14 @@ struct DPN_CAPS {                                       // 0x14
     DWORD connectRetries;
     DWORD timeoutUntilKeepAlive;                        // ms
 };
+struct DPN_SERVICE_PROVIDER_INFO {                      // 0x20 (0x30 in 64-bit DirectPlay): a device of EnumServiceProviders
+    DWORD flags;
+    GUID guid;                                          // +0x04
+    const wchar_t *name;                                // +0x14 TCP/IP: "<adapter> - IPv4 - <its address>"
+    void *reserved;
+    DWORD reservedSize;
+};
+static_assert(sizeof(DPN_SERVICE_PROVIDER_INFO) == (sizeof(void *) == 4 ? 0x20 : 0x30), "DPN_SERVICE_PROVIDER_INFO");
 struct DPN_PLAYER_INFO {                                // 0x18
     DWORD size;
     DWORD infoFlags;                                    // 1: the name
