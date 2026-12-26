@@ -13,3 +13,8 @@
 #ifndef HD2_COMPAT_112
 #define HD2_COMPAT_112 1
 #endif
+
+// The bits of an item's type in what is sent about the item store of a vehicle or a static weapon: the whole store
+// (C_Car::WriteStore, C_StaticWeapon::WriteStore) and the ammo added to it (C_SeatWeaponAmmoMessage). The original's 8 cut a
+// type from 256 up, so the clients got another item or none, and could not reload. 16 are what the soldiers' items have.
+constexpr int STORE_ITEM_TYPE_BITS = HD2_COMPAT_112 ? 8 : 16;
