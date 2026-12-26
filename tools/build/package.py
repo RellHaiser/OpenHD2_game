@@ -221,6 +221,24 @@ def windows_arch(binary):
     return {0x14C: "x86", 0x8664: "x64"}.get(machine, "machine 0x%X" % machine)
 
 
+def write_archive(out, stem, folder):
+    """The files of `folder` in OUT/STEM.7z (a .zip without 7-Zip), without the folder itself: they are extracted into the
+    game's folder. Its path."""
+    sevenzip = shutil.which("7z") or shutil.which("7z.exe")
+    if not sevenzip:
+        return shutil.make_archive(os.path.join(out, stem), "zip", folder)
+    archive = os.path.abspath(os.path.join(out, stem + ".7z"))
+    if os.path.exists(archive):
+        os.remove(archive)
+    # (In the folder: 7-Zip keeps the folders of a path like build\x\*.)
+    subprocess.run([sevenzip, "a", "-t7z", "-mx=9", "-bd", archive, "*"], cwd=folder, check=True, stdout=subprocess.DEVNULL)
+    listed = re.findall(r"^Path = (.+)$", output(sevenzip, "l", "-ba", "-slt", archive), re.M)
+    wanted = [os.path.relpath(os.path.join(d, name), folder) for d, folders, names in os.walk(folder) for name in folders + names]
+    if sorted(listed) != sorted(wanted):
+        sys.exit("package: %s has other files than %s: %s" % (archive, folder, sorted(set(listed) ^ set(wanted))[:5]))
+    return archive
+
+
 def package_windows(build, out, bundle=None):
     """The Windows release's files (see the docstring) in a folder and a .7z (a .zip without 7-Zip)."""
     files = built(build, WINDOWS_FILES)
@@ -246,15 +264,7 @@ def package_windows(build, out, bundle=None):
     for name in sorted(os.listdir(folder)):
         if name.lower().endswith((".exe", ".dll")) and windows_arch(os.path.join(folder, name)) != arch:
             sys.exit("package: %s is for %s, not %s" % (name, windows_arch(os.path.join(folder, name)), arch))
-    sevenzip = shutil.which("7z") or shutil.which("7z.exe")
-    if sevenzip:
-        archive = os.path.join(out, stem + ".7z")
-        if os.path.exists(archive):
-            os.remove(archive)
-        subprocess.run([sevenzip, "a", "-t7z", "-mx=9", "-bd", archive, os.path.join(folder, "*")],
-                       check=True, stdout=subprocess.DEVNULL)
-    else:
-        archive = shutil.make_archive(os.path.join(out, stem), "zip", folder)
+    archive = write_archive(out, stem, folder)
     for name in sorted(os.listdir(folder)):
         print("  %s" % name)
     print("package:", archive)
