@@ -99,11 +99,19 @@ target_sources(test_material_table PRIVATE ${data_tables_source})
 set_property(TARGET test_material_table PROPERTY COMPILE_OPTIONS)
 hd2_compile_flags(test_material_table)
 
+# The port's own texts, with the files of data/texts.
+port_test(test_port_texts SOURCES common/c_str.cpp game/game_texts.cpp game/port_texts.cpp)
+target_sources(test_port_texts PRIVATE ${port_texts_source})
+set_property(TARGET test_port_texts PROPERTY COMPILE_OPTIONS)
+hd2_compile_flags(test_port_texts)
+target_compile_definitions(test_port_texts PRIVATE LS3D_API= RW_DATA_API=)
+
 # The code of each engine that belongs in a backend stays there.
 if(NOT Python3_EXECUTABLE)
   find_package(Python3 REQUIRED COMPONENTS Interpreter)
 endif()
 add_test(NAME test_downloads COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_downloads.py")
+add_test(NAME port_texts COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tools/checks/port_texts.py")
 add_test(NAME ls3df_boundaries COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/ls3df/tools/check.py")
 add_test(NAME ls3drf_boundaries COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/ls3drf/tools/check.py")
 

@@ -57,11 +57,11 @@ endif()
 
 # The game's sources.
 file(GLOB_RECURSE game_sources RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" CONFIGURE_DEPENDS src/*.cpp)
-include(cmake/DataTables.cmake)
+include(cmake/BuiltInFiles.cmake)
 
 if(HD2_CLIENT)
   hd2_executable(game OpenHD2 ENGINE ls3df TITLE "HIDDEN & DANGEROUS II" SOURCES ${game_sources}
-                 ${data_tables_source})
+                 ${data_tables_source} ${port_texts_source})
   if(HD2_COVERAGE)
     target_compile_options(game PRIVATE $<IF:$<BOOL:${MSVC}>,/Gh,-finstrument-functions>)
     # (The recorder itself is not instrumented: a library of its own.)

@@ -135,9 +135,8 @@ void C_MainMenu::OfferUpdate()
     dbgPrintf("Update check: %s", note.c_str());
     if (!s_update.version.empty())
         ShowMessage(MESSAGE_BOX_YES_NO,
-                    C_fstr(PortText(TEXT_UPDATE_QUESTION, "Version %s of OpenHD2 is available. This is version %s. Open the "
-                                                          "download page?").c_str(),
-                           s_update.version.c_str(), update_check::OwnVersion().c_str()),
+                    C_fstr(g_texts.Get(TEXT_UPDATE_QUESTION).c_str(), s_update.version.c_str(),
+                           update_check::OwnVersion().c_str()),
                     MAIN_MSG_UPDATE_PAGE, MAIN_MSG_UPDATE_SKIP);
 #endif
 }
@@ -195,10 +194,7 @@ void C_MainMenu::OnMessage(S_ControlMessage *message)
 #if LS3D_PORTABLE && !defined(HD2_DEDICATED)
     case MAIN_MSG_UPDATE_PAGE:
         if (!update_check::OpenPage(s_update))
-            ShowMessage(MESSAGE_BOX_OK,
-                        PortText(TEXT_UPDATE_NO_BROWSER, "The browser could not be opened. The download page is "
-                                                         "github.com/RellHaiser/OpenHD2_game/releases"),
-                        0, 0);
+            ShowMessage(MESSAGE_BOX_OK, g_texts.Get(TEXT_UPDATE_NO_BROWSER), 0, 0);
         return;
     case MAIN_MSG_UPDATE_SKIP:
         if (!settings::Store().Set("Game", "UpdateSkipped", settings::TYPE_TEXT, s_update.version))
@@ -838,7 +834,7 @@ constexpr int TEXT_CUSTOM_CAMPAIGNS = 24101, TEXT_CUSTOM_MISSIONS = 24102, TEXT_
 
 C_str CustomTitle(bool missions)
 {
-    return missions ? PortText(TEXT_CUSTOM_MISSIONS, "CUSTOM MISSIONS") : PortText(TEXT_CUSTOM_CAMPAIGNS, "CUSTOM CAMPAIGNS");
+    return g_texts.Get(missions ? TEXT_CUSTOM_MISSIONS : TEXT_CUSTOM_CAMPAIGNS);
 }
 
 // A button's face (its state "normal*").
@@ -900,10 +896,7 @@ bool C_MainMenu::OnSingleplayerButton(void *, void *, C_Control *control, uint32
             PostTo(SINGLE_TEXT, CONTROL_MSG_ADD_TEXT_ID, STYLE_MODE_HEADING, TEXT_MODE_HEADING);
             PostTo(SINGLE_TEXT, CONTROL_MSG_ADD_TEXT_ID, STYLE_MODE_HEADING, TEXT_EMPTY);
             PostText(SINGLE_TEXT, CONTROL_MSG_ADD_TEXT, STYLE_MODE_TEXT,
-                     missions ? PortText(TEXT_CUSTOM_MISSIONS_MODE, "CUSTOM MISSIONS: Single missions by other authors, and the "
-                                                                    "missions of custom campaigns that you have completed.")
-                              : PortText(TEXT_CUSTOM_CAMPAIGNS_MODE, "CUSTOM CAMPAIGNS: Campaigns by other authors, each in a "
-                                                                     "folder of its own in \"Campaigns\" in the game's folder."));
+                     g_texts.Get(missions ? TEXT_CUSTOM_MISSIONS_MODE : TEXT_CUSTOM_CAMPAIGNS_MODE));
             return true;
         }
         if (notification != CONTROL_NOTIFY_CLICK)
@@ -1545,7 +1538,7 @@ bool C_MainMenu::DescribeCustomScreen(S_ScreenDesc *desc, I3D_frame *model)
     if (missions)
         AddDescMessage(label, 0, CONTROL_MSG_SET_TEXT_ID, STYLE_LABEL, TEXT_MISSIONS_LABEL);
     else
-        AddDescMessage(label, 0, CONTROL_MSG_SET_TEXT, STYLE_LABEL, PortText(TEXT_CAMPAIGN_LIST, "List of campaigns:"));
+        AddDescMessage(label, 0, CONTROL_MSG_SET_TEXT, STYLE_LABEL, g_texts.Get(TEXT_CAMPAIGN_LIST));
     AddText(desc, "text_h&dversion", STYLE_VERSION, TEXT_VERSION);
     return true;
 }
@@ -1603,12 +1596,7 @@ void C_MainMenu::ShowCustomScreen(uint32_t screen)
     if (!lines.empty())
         return;
     PostText(base | MISSIONS_TEXT, CONTROL_MSG_ADD_TEXT, STYLE_MODE_TEXT,
-             missions ? PortText(TEXT_NO_CUSTOM_MISSIONS, "No custom missions are available. Copy their folder into \"Campaigns\" in the "
-                                                          "game's folder and start the game again. The missions of a custom campaign "
-                                                          "appear here once you have completed them.")
-                      : PortText(TEXT_NO_CUSTOM_CAMPAIGNS, "No custom campaigns are installed. Copy a campaign's folder into "
-                                                           "\"Campaigns\" in the game's folder and start the game again. "
-                                                           "Campaigns\\campaigns.log says what was loaded and what was not."));
+             g_texts.Get(missions ? TEXT_NO_CUSTOM_MISSIONS : TEXT_NO_CUSTOM_CAMPAIGNS));
 }
 
 bool C_MainMenu::OnCustomPick(void *menu, void *, C_Control *control, uint32_t, uintptr_t)
@@ -2352,16 +2340,15 @@ struct S_HostRow {
     host_options::E_HostOption option;
     const char *key, *name;
     int textId;
-    const char *english;
 };
 const S_HostRow HOST_ROWS[] = {
-    {0x24713000, host_options::COMPASS, "Compass", "yn_compass", 24109, "COMPASS"},
-    {0x24714000, host_options::KNIFE_TAKEDOWN, "CoopKnifeTakedown", "yn_knife", 24096, "KNIFE TAKEDOWNS"},
-    {0x24715000, host_options::CARRY_BODIES, "CarryBodies", "yn_bodies", 24098, "CARRY BODIES"},
-    {0x24716000, host_options::DISGUISE, "CoopDisguise", "yn_disguise", 24099, "DISGUISE"},
-    {0x24717000, host_options::CLIMB_VEHICLES, "ClimbVehicles", "yn_climb", 24113, "CLIMB VEHICLES"},
+    {0x24713000, host_options::COMPASS, "Compass", "yn_compass", 24109},
+    {0x24714000, host_options::KNIFE_TAKEDOWN, "CoopKnifeTakedown", "yn_knife", 24096},
+    {0x24715000, host_options::CARRY_BODIES, "CarryBodies", "yn_bodies", 24098},
+    {0x24716000, host_options::DISGUISE, "CoopDisguise", "yn_disguise", 24099},
+    {0x24717000, host_options::CLIMB_VEHICLES, "ClimbVehicles", "yn_climb", 24113},
 #if !HD2_COMPAT_112
-    {0x24718000, host_options::CHECK_TABLES, "CheckTables", "yn_tables", 24122, "MATCHING MODS ONLY"},
+    {0x24718000, host_options::CHECK_TABLES, "CheckTables", "yn_tables", 24122},
 #endif
 };
 
@@ -2609,8 +2596,7 @@ bool C_MainMenu::DescribeOptionsPanel(S_ScreenDesc *desc, I3D_frame *model)
     AddDescMessage(port, 0, CONTROL_MSG_ADD_CALLBACK, CONTROL_NOTIFY_0B, self, Callback(&OnServerOptionChanged));
     if (HasHostRows()) {
         for (const S_HostRow &option : HOST_ROWS)
-            AddDescMessage(yesNo(option.name, 0), 0, CONTROL_MSG_SET_TEXT, STYLE_BUTTON,
-                           PortText(option.textId, option.english));
+            AddDescMessage(yesNo(option.name, 0), 0, CONTROL_MSG_SET_TEXT, STYLE_BUTTON, g_texts.Get(option.textId));
     }
     AddDescMessage(list, 0, CONTROL_MSG_REFRESH, 0);
     return true;

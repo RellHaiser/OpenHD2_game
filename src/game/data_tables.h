@@ -27,7 +27,7 @@ toml_file::S_Value Read(const char *name, CheckFunction check, std::vector<std::
 // starts anew.
 void Report(const std::vector<std::string> &problems);
 
-// The file built into the program (data_tables_builtin.cpp, made by cmake/DataTables.cmake); empty for another name.
+// The file built into the program (data_tables_builtin.cpp, made by cmake/BuiltInFiles.cmake); empty for another name.
 std::string BuiltIn(const std::string &name);
 
 }  // namespace data_tables
