@@ -51,7 +51,7 @@ item 2 has both. If both mods had its `weight`, it would be the higher one's.
   what a mod changes. A mod's file can be such a copy too, with a few lines changed. So a mod cannot set a value back to the built-in one over a
   lower mod.
 - **New items have to have numbers of their own.** If two mods have a new item (one with a `record`) of the same number, the higher mod's is used
-  whole and the lower one's not at all. The same goes for a new material, one with a `name`. The numbers up to 499 are those of `items.sav`; from 500 to 32767
+  whole and the lower one's not at all. The same goes for new materials and sounds, those with a `name`. The numbers up to 499 are those of `items.sav`; from 500 to 32767
   there is room, so take some hundreds in a row away from other mods'. **Do not change the numbers later:** saved games, missions and other
   players' games go by them.
 
@@ -91,8 +91,9 @@ The game says when a mod in `needs` is missing or one in `above` is higher. It l
 
 ### From a whole table to a small one
 
-A mod that has a whole `items.sav`, `hdmaterials.def`, `anim.sav`, `dog_anim.sav`, `gamecam.set` or `airsupport.tbl` works as ever, but not together with
-another that has one. The [converters](Data_Tables.md#converting-an-original-table) write what is different between two tables:
+A mod that has a whole `items.sav`, `FpvAnims.sav`, `IngameSounds.def`, `hdmaterials.def`, `anim.sav`, `dog_anim.sav`, `gamecam.set` or
+`airsupport.tbl` works as ever, but not together with another that has the same one. The [converters](Data_Tables.md#converting-an-original-table)
+write what is different between two tables:
 
 ```bash
 python tools/tables/convert_items.py MyMod/items.sav items.toml --base stock/items.sav
@@ -102,8 +103,11 @@ python tools/tables/convert_items.py PistolAiming/items.sav items.toml --base Ne
 Put the result into `Tables\OpenHD2` of the mod, as `items.toml`, and leave the whole table out. Compare with the table that the mod was made from: the
 original's, or the mod's that it is for, which then belongs into `needs` and `above`.
 
-**`FpvAnims.sav` and `IngameSounds.def` have no small form yet.** Of two mods with either, the higher one's is used whole. A mod for another
-mod therefore needs the other's entries in its own copy of them.
+A weapon mod usually has three: `items.sav`, `FpvAnims.sav` (`convert_fpv_animations.py`) and `IngameSounds.def` (`convert_sounds.py`). **Convert all of
+them:** one that stays whole still goes before a lower mod's.
+
+**Sounds keep their numbers when they are converted**, and nearly all weapon mods number theirs right after the original's. Two such mods clash even
+when both are converted. To make them fit, give the sounds of one of them other numbers, in `sounds.toml` and where `items.toml` calls them.
 
 ## What the game says
 
@@ -111,6 +115,7 @@ mod therefore needs the other's entries in its own copy of them.
 |---|---|
 | `Tables\items.sav: the one in A.dta is used, and not that of B.dta` | Both have the whole file. Convert one of them, or leave one out |
 | `Tables\OpenHD2\items.toml in A.dta: items 600 to 612: Tables\OpenHD2\items.toml in B.dta has others of the same number, which are not used` | One of the mods needs other numbers |
+| `Tables\OpenHD2\sounds.toml in A.dta, line 4: weapon_shooting.55 "Welrod" takes the place of "Walther P38"` | A's sound has the number of one in the whole `IngameSounds.def` that is used. One of them needs another number |
 | `Pistol aiming (A.dta) needs the mod "new_weapon_mod", which is not in the Mods folder` | Install it. An older version may have no `mod.toml` and work all the same |
 | `Pistol aiming (A.dta) has to be above New Weapon Mod (B.dta): put it on an earlier line of Mods\load_order.txt` | Do so |
 | `Tables\OpenHD2\items.toml in A.dta, line 12: ...` | A [mistake in the file](Data_Tables.md#mistakes-in-a-file); the rest of it counts |

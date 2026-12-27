@@ -77,11 +77,11 @@ Knowing what is already loaded shows where new fields fit most naturally.
 |------|-----------|-------|
 | `Tables\items.sav` | `src/game/items_module.cpp`, `src/game/item_defs.cpp` | Item definitions: 500 slots (the item types after them, up to 32767, are only in `items.toml`), components for weapon, scope, uniform, medkit, backpack and headgear. Also behaviour, carry mode, attachment, team. |
 | `Tables\anim.sav` | `src/game/human_anim_tables.cpp:255` | Animation slots (name, flags, time). **The meaning of each slot ID is still in code** (§11). |
-| `Tables\FpvAnims.sav` | `src/game/first_person_view.cpp` | First-person animations |
+| `Tables\FpvAnims.sav` | `src/game/fpv_anim_table.cpp` | First-person animations (`fpv_animations.toml` changes them) |
 | `Tables\morph.sav`, `manmorph.def`, `Vertanim.def` | `src/game/human_morph.cpp:118`, … | Facial and vertex animation |
 | `Tables\dog_anim.sav` | `src/game/melee_tracker.cpp:1038` | Dog animations (the dog's tuning is not in it) |
 | `Tables\speech.set`, `dabing\*.dat` | `src/game/human_speech.cpp:23`, `src/game/speech_slots.cpp:130-142` | Speech sets: sentence to samples |
-| `Tables\IngameSounds.def` | `src/game/sound_table.cpp:220` | Sound groups by chapter |
+| `Tables\IngameSounds.def` | `src/game/sound_table.cpp` | Sound groups by chapter, and the lengths of the spoken lines (`sounds.toml` changes them) |
 | `Tables\hdmaterials.def` | `src/game/material_table.cpp` | Materials, including car-surface fields |
 | `Tables\effects.def`, `effects_car.def` | `src/game/particles.cpp:1116`, `src/game/speech_slots.cpp:522` | Particle effects (referenced from code by index, §15) |
 | `Tables\tyres.bin` | `src/game/car_tables.cpp:83` | Tyres |

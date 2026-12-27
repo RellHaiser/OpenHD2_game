@@ -57,21 +57,21 @@ std::string NumbersText(const std::vector<std::string> &keys)
     return text;
 }
 
-// Takes the new entries of the lower layers (`below`) out that `layer` has as new ones too.
-void ReplaceNewEntries(toml_file::S_Value &below, const toml_file::S_Value &layer, const std::string &file,
-                       const S_NewEntries &newEntries, std::vector<std::string> &problems)
+// Takes the new entries of the lower layers (`below`) out of a section that `layer` has as new ones too.
+void ReplaceNewEntries(toml_file::S_Value &below, const toml_file::S_Value &layer, const std::string &file, const char *section,
+                       const char *key, std::vector<std::string> &problems)
 {
-    toml_file::S_Value *lower = newEntries.section ? below.Find(newEntries.section) : nullptr;
-    const toml_file::S_Value *upper = newEntries.section ? layer.Find(newEntries.section) : nullptr;
+    toml_file::S_Value *lower = below.Find(section);
+    const toml_file::S_Value *upper = layer.Find(section);
     if (!lower || !upper)
         return;
     std::vector<std::pair<std::string, std::vector<std::string>>> replaced;     // the lower files and their entries' keys
     std::vector<toml_file::S_Entry> left;
     for (toml_file::S_Entry &entry : lower->entries) {
         const toml_file::S_Value *other = upper->Find(entry.key);
-        const toml_file::S_Value *made = entry.value.Find(newEntries.key), *present = entry.value.Find("present");
+        const toml_file::S_Value *made = entry.value.Find(key), *present = entry.value.Find("present");
         const bool gone = present && !present->flag;
-        if (!other || !other->Find(newEntries.key) || (!made && !gone)) {
+        if (!other || !other->Find(key) || (!made && !gone)) {
             left.push_back(std::move(entry));
             continue;
         }
@@ -87,7 +87,7 @@ void ReplaceNewEntries(toml_file::S_Value &below, const toml_file::S_Value &laye
     }
     lower->entries.swap(left);
     for (const auto &entries : replaced) {
-        problems.push_back(file + ": " + newEntries.section + " " + NumbersText(entries.second) + ": " + entries.first +
+        problems.push_back(file + ": " + section + " " + NumbersText(entries.second) + ": " + entries.first +
                            " has others of the same number, which are not used");
     }
 }
@@ -118,7 +118,7 @@ bool ReadGameFile(const std::string &path, std::string &content)
     return read;
 }
 
-toml_file::S_Value Read(const char *name, CheckFunction check, std::vector<std::string> &problems, S_NewEntries newEntries)
+toml_file::S_Value Read(const char *name, CheckFunction check, std::vector<std::string> &problems, const S_NewEntries &newEntries)
 {
     toml_file::S_Value table = ReadLayer(BuiltIn(name), std::string("the built-in ") + name + ".toml", check, problems);
     if (HD2_COMPAT_112)
@@ -130,7 +130,8 @@ toml_file::S_Value Read(const char *name, CheckFunction check, std::vector<std::
         const std::string file = FileText(path, *copy);
         toml_file::S_Value layer = ReadLayer(copy->content, file, check, problems);
         toml_file::RemoveSame(layer, table);
-        ReplaceNewEntries(changes, layer, file, newEntries, problems);
+        for (const char *section : newEntries.sections)
+            ReplaceNewEntries(changes, layer, file, section, newEntries.key, problems);
         toml_file::Merge(changes, std::move(layer));
     }
     toml_file::Merge(table, std::move(changes));

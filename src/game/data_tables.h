@@ -30,16 +30,17 @@ std::string FileText(const std::string &path, const S_FileCopy &copy);
 // A file of the game's folder or an archive, whole; false when there is none.
 bool ReadGameFile(const std::string &path, std::string &content);
 
-// The table `section` of a file has entries that can be new, the number of the mod's choice, and `key` is what a new one has
-// to have ("items", "record"). Two mods can have chosen the same: the higher one's is used whole, since values of both
+// The tables `sections` of a file have entries that can be new, the number of the mod's choice, and `key` is what a new one
+// has to have ({"items"}, "record"). Two mods can have chosen the same: the higher one's is used whole, since values of both
 // together would be neither, and it is said.
 struct S_NewEntries {
-    const char *section = nullptr;
+    std::vector<const char *> sections;
     const char *key = nullptr;
 };
 
 // The table `name` ("items"): its layers, each checked, together. What is wrong is added to `problems`.
-toml_file::S_Value Read(const char *name, CheckFunction check, std::vector<std::string> &problems, S_NewEntries newEntries = {});
+toml_file::S_Value Read(const char *name, CheckFunction check, std::vector<std::string> &problems,
+                        const S_NewEntries &newEntries = {});
 
 // Says the problems, each once: in the engine's log and in Tables\OpenHD2\errors.log, which the first problem of a run
 // starts anew.

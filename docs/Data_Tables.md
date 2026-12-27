@@ -21,6 +21,8 @@ every value of the original table they belong to.
 | AI | [`data/tables/ai.toml`](../data/tables/ai.toml) | none | How the computer's soldiers see, hear, search, aim and fight, and when they give up; how the dogs do |
 | Supply boxes | [`data/tables/supplies.toml`](../data/tables/supplies.toml) | none | The boxes that a plane drops: what they hold, how they fall, their models, animations and sounds |
 | Animations | [`data/tables/animations.toml`](../data/tables/animations.toml) | `Tables\anim.sav` and `Tables\dog_anim.sav` | How soldiers and dogs die, how soldiers take hits and reload, what they do while they wait, the soldier in the menus. It can change every slot of the two tables too |
+| First-person animations | [`data/tables/fpv_animations.toml`](../data/tables/fpv_animations.toml) | `Tables\FpvAnims.sav` | Nothing of its own: it can give each item its animations in the player's hands |
+| Sounds | [`data/tables/sounds.toml`](../data/tables/sounds.toml) | `Tables\IngameSounds.def` | Nothing of its own: it can add sounds and change every one, and has the lengths of the spoken lines |
 | Squad | [`data/tables/squad.toml`](../data/tables/squad.toml) | none | How the player's squad sees, chooses weapons, heals, follows, speaks and carries out orders in single player |
 | Formations | [`data/tables/formations.toml`](../data/tables/formations.toml) | none | The places of soldiers who walk together, and how far apart the squad's are |
 | Multiplayer | [`data/tables/multiplayer.toml`](../data/tables/multiplayer.toml) | none | The rules a network game starts with, and how far its host can change them; rounds, points and ranks; the master server |
@@ -45,7 +47,7 @@ The game reads these sources. A later one goes before an earlier one, value by v
 - **A file needs only what it changes.** Everything else keeps the value from before. A missing file changes nothing.
 - **What is the same as in the built-in file is no change.** So the copy in the game's folder does not undo what a mod changes, and a copy with one
   line changed changes that one value.
-- **A new item or material of two mods with the same number** is the higher mod's alone; values of both would make neither.
+- **A new item, material or sound of two mods with the same number** is the higher mod's alone; values of both would make neither.
 - **Archives that go before the loose files** (`+` or `prefer_archives` in `Mods\load_order.txt`) do so here too.
 - **The 1.12-compatible build** reads only the first two. It plays with original clients and servers, which have nothing else.
 
@@ -657,7 +659,88 @@ file = "!mybark"
 - `[seat_weapons]` have `file` alone, `[dogs]` have `file` and `blend`.
 - **A slot that was empty** begins at its start, with 200 ms and the weight 1, where the file does not say otherwise.
 - What a name is for is fixed in the code, but for the lists above: a file cannot add an animation, or let soldiers do something else at a
-  time. First-person animations are in `Tables\FpvAnims.sav`.
+  time. First-person animations have a table of their own:
+
+## fpv_animations.toml
+
+What the player's own hands and weapon do on the screen. The original's table is `Tables\FpvAnims.sav`; the built-in file changes nothing in it.
+**A new weapon needs an entry,** or its hands do not move.
+
+```toml
+[items.600]                               # its number in items.toml
+like = 12                                 # everything that item 12 has
+reload = "#FPVMyGunReload.I3D"            # but this
+aim_in = ""                               # and no animation here
+
+[items.601]
+idle = ["#FPVOtherIdle1.I3D", "#FPVOtherIdle1a.I3D"]                                                # one of them by chance
+fire = [{file = "#FPVOtherShot.I3D", up_to = 70}, {file = "#FPVOtherShot2.I3D", up_to = 100}]       # 70 and 30 of 100 times
+```
+
+| Key | When it is played |
+|---|---|
+| `like` | (An item's number: its animations are used where this one has none of its own) |
+| `idle`, `idle_empty` | Nothing is done, with a loaded and with an empty weapon |
+| `fire`, `fire_last` | A shot, and that with the last round. `fire` is also the throw of a grenade |
+| `aim_fire`, `aim_fire_last` | The same through the sights |
+| `reload` | |
+| `jammed` | The trigger of an empty weapon |
+| `draw`, `put_away`, `put_away_empty` | The item is taken into the hands and put away. The game never plays the last |
+| `aim_in`, `aim_out` | The sights or the scope are raised and lowered |
+
+- **The files** are in the folder `Models`, with the ending `.5ds`. Their names here end in `.I3D`, as in the original's table. There can be 4 for
+  one key.
+- **`like` goes by what the other item has in the end.** If another mod gives item 12 a new `reload`, item 600 has it too, unless it has its own.
+- **How long an animation takes counts.** The player cannot use the weapon until `reload`, `draw`, `put_away`, `aim_in` and `aim_out` are over.
+- A key replaces all files that the item had for it.
+
+## sounds.toml
+
+The original's table is `Tables\IngameSounds.def`; the built-in file changes nothing in it. A sound has a chapter and a number. Everything else calls it
+by the number: `shot_sound = 600` in `items.toml` is `[weapon_shooting.600]`.
+
+```toml
+[weapon_shooting.600]
+name = "My gun"                            # a new sound has to have it
+files = ["mygun_a.wav", "mygun_b.wav"]     # one of them by chance
+near = 5
+far = 100
+
+[weapon_shooting.0]                        # one that is there already: only what is different
+volume = [1.0, 0.8]
+
+[speech_lengths]
+90100001 = 2350
+```
+
+| Key | Value | What it does |
+|---|---|---|
+| `name` | a text | For people. A new sound has to have it. If the sound of that number has another name, this one takes its place, and nothing of the old one stays |
+| `files` | a list | In the folder `Sounds`; `[]` is silence |
+| `near`, `far` | m | The sound is as loud as it can be up to `near` and not heard from `far` on. The computer's soldiers hear it as far too |
+| `volume` | 1 is as in the file | |
+| `always_audible` | `true` or `false` | It is heard everywhere, and from no direction |
+| `chance`, `unknown_10`, `unknown_18` | numbers | In the original's table; the game does not use them, and plays each file as often as the others. `chance` grows from file to file up to 100, as `[50, 100]` |
+
+- **A number for each file:** `near`, `far`, `volume` and the last three can be a list. Its last number counts for the files after it.
+- **New files in the place of old ones** keep the old ones' numbers. A new sound has `near` 0, `far` 20 and `volume` 1 where the file does not say otherwise.
+
+| Chapter | Its sounds | Called by |
+|---|---|---|
+| `weapon_shooting` | Shots, throws, blows | `shot_sound` and `last_shot_sound` of items |
+| `weapon_manipulation` | Reloading, bolts, drawing a weapon | `reload_sound`, `bolt_sound` and `armed_sound` of items |
+| `explosion` | Explosions | `explosion_sound` of items; missions |
+| `falling_hit` | Shells and other things that fall | `shell_sound` of items |
+| `bullet_hit` | Bullets that hit something | `hit_sound` and `alternate_hit_sound` of materials |
+| `puppet_movement` | Steps, falling bodies | `footstep_sound` and `dog_footstep_sound` of materials |
+| `music` | The menus' and the debriefing's music | [`music.toml`](#musictoml) |
+| `object_manipulation`, `version`, `vehicle_not_car`, `speech`, `interface`, `action` | Doors and switches, objects that break, planes and submarines, signals, the menu, animals and others | The missions, animations and the code |
+| `weapon_shooting_dist` | None | |
+
+- **Numbers:** the original has 0 to 54 in `weapon_shooting` and 0 to 84 in `weapon_manipulation`, and most weapon mods go on right after them. Take
+  some from 500 up, away from other mods'. The highest is 32767.
+- **`[speech_lengths]`** has how long the spoken lines of the missions take, in ms, by their numbers: the scripts wait for that long. A line that is not in
+  it takes 2 seconds.
 
 ## music.toml
 
@@ -735,6 +818,8 @@ python tools/tables/convert_materials.py hdmaterials.def materials.toml      # e
 python tools/tables/convert_cameras.py gamecam.set cameras.toml              # every value of every view; --base too
 python tools/tables/convert_air_support.py airsupport.tbl fire_support.toml  # every value of every kind of planes; --base too
 python tools/tables/convert_animations.py anim.sav animations.toml           # every slot that has an animation; dog_anim.sav and --base too
+python tools/tables/convert_fpv_animations.py FpvAnims.sav fpv_animations.toml  # every item that has animations; --base too
+python tools/tables/convert_sounds.py IngameSounds.def sounds.toml           # every sound and spoken line; --base too
 ```
 
 - Without `--base` the file has the whole table. With it, it has what a mod changes, compared with the table it was made from.
@@ -757,6 +842,8 @@ each of these when it joins, and the server refuses a player with others and say
 
 - `multiplayer.toml` is not among them: the players get the server's rules when they join, and the server counts the points.
 - `supplies.toml` is not among them either: the server says what is in a box and where it is. With other times a client only sees it fall otherwise.
+- Nor are `fpv_animations.toml` and `sounds.toml`, as the original's tables: what a player sees and hears is his own. The server's `far` says how
+  far the computer's soldiers hear.
 - It is the host's to decide: `[Game] CheckTables=0`, **MATCHING MODS ONLY** on the Create Server screen, or the server command `checktables 0`
   lets everybody in. It is on by default.
 - The server's console names the players it refused, and the tables.
@@ -782,6 +869,8 @@ each of these when it joins, and the server refuses a player with others and say
   games, `src/game/media_tables.h` `media_tables::Music()` and `Films()`, and `src/game/menu_tables.h` the keys, options and text styles.
 - `src/game/anim_table.h` has the animations, and changes the records of `anim.sav` and `dog_anim.sav` after they are read. The code and the files
   have the animations' numbers and names from one list, `src/game/human_anim_ids.inc`.
+- `src/game/fpv_anim_table.h` reads `FpvAnims.sav` and takes `fpv_animations.toml` over, at the start of each mission. `src/game/sound_changes.h` does
+  it with `sounds.toml`, after `C_SoundTable` has read its file.
 - **No constructor of a global object may ask for a table:** it runs before the game's folder and archives can be read, and a table is read
   once.
 - `src/game/table_fields.h` checks and applies such a list. A new value is a member of the struct, a line of the list and one of the file.
@@ -789,12 +878,14 @@ each of these when it joins, and the server refuses a player with others and say
 - `src/game/table_check.h` has what the checks of the layers have in common.
 - `src/game/table_checksums.h` has the checksums. A table that changes what machines compute belongs there.
 - `test_item_table`, `test_material_table`, `test_game_tables`, `test_soldier_tables`, `test_combat_tables`, `test_mp_table`, `test_anim_table`,
-  `test_media_tables` and `test_menu_tables` (ctest) check all of it without game files, also that the built-in values are the original's.
+  `test_fpv_animations`, `test_sounds`, `test_media_tables` and `test_menu_tables` (ctest) check all of it without game files, also that the built-in values are the original's.
   `test_table_layers` has several mods' files over each other, and their descriptions.
-  With files, three compare a table with a converted one:
+  With files, five compare a table with a converted one:
 
 ```bash
 test_item_table items.sav items.toml [stock.sav]
 test_material_table hdmaterials.def materials.toml [stock.def]
 test_anim_table anim.sav animations.toml
+test_fpv_animations FpvAnims.sav fpv_animations.toml [stock.sav]
+test_sounds IngameSounds.def sounds.toml [stock.def]
 ```

@@ -1,0 +1,28 @@
+# OpenHD2: changes of the first-person animations, Tables\FpvAnims.sav: what the player's own hands and weapon do on the screen.
+#
+# The game reads that table, and then every Tables\OpenHD2\fpv_animations.toml, of the mods and of the game's folder. A later one
+# counts, value by value. What is wrong in a file is in Tables\OpenHD2\errors.log.
+#
+# This one changes nothing. A new weapon needs an entry, by its number in items.toml:
+#
+#   [items.600]
+#   like = 12                                  # all that item 12 has, also what other files change of it
+#   reload = "#FPVMyGunReload.I3D"             # and then what is different
+#
+# "" is no animation. More than one, 4 at most, are played by chance, all alike or each up to a number of 100:
+#
+#   idle = ["#FPVMyGunIdle1.I3D", "#FPVMyGunIdle1a.I3D"]
+#   idle = [{file = "#FPVMyGunIdle1.I3D", up_to = 70}, {file = "#FPVMyGunIdle1a.I3D", up_to = 100}]
+#
+# What can have one:
+#
+#   idle, idle_empty                 nothing is done, with a loaded and with an empty weapon
+#   fire, fire_last                  a shot, and the last round; fire: a grenade's throw too
+#   aim_fire, aim_fire_last          the same through the sights
+#   reload
+#   jammed                           the trigger of an empty weapon
+#   draw, put_away, put_away_empty   (the game does not play the last)
+#   aim_in, aim_out                  the sights or the scope are raised and lowered
+#
+# The files are in the folder Models, as "#FPVMyGunReload.5ds". How long one takes counts: until reload, draw and put_away are
+# over, and the sights are raised or lowered, the player cannot use the weapon.

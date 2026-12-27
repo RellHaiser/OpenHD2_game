@@ -59,7 +59,7 @@ void CheckLayer(S_Value &layer, Problems &problems)
 }
 
 // The table with these files of the mods and the game's folder.
-S_Value Read(const char *name, const std::vector<S_FileCopy> &files, Problems &problems, data_tables::S_NewEntries newEntries = {})
+S_Value Read(const char *name, const std::vector<S_FileCopy> &files, Problems &problems, const data_tables::S_NewEntries &newEntries = {})
 {
     g_files = {{std::string("Tables\\OpenHD2\\") + name + ".toml", files}};
     problems.clear();
@@ -142,7 +142,7 @@ void TestLayers()
 
 void TestNewEntries()
 {
-    const data_tables::S_NewEntries items = {"items", "record"};
+    const data_tables::S_NewEntries items = {{"items"}, "record"};
     Problems problems;
     const auto item = [](int number, const char *values) { return "[items." + std::to_string(number) + "]\n" + values + "\n"; };
     // The same number chosen twice: the upper mod's whole. A change of the lower mod's new item, and one that only the lower
@@ -169,6 +169,12 @@ void TestNewEntries()
     CHECK(problems.empty() && At(table, "items.600.w") == 1);
     table = Read("squad", {Mod("Up.dta", item(5, "record = 'a'\nw = 1")), Mod("Low.dta", item(5, "present = false"))}, problems, items);
     CHECK(problems.empty() && At(table, "items.5.w") == 1 && !table.Find("items")->Find("5")->Find("present"));
+    // More than one section: each by itself.
+    const std::string sounds = "[shots.90]\nname = 'a'\nx = 1\n[steps.90]\nname = 'a'\nx = 1\n[steps.91]\nname = 'a'\nx = 1\n";
+    table = Read("squad", {Mod("Up.dta", "[steps.90]\nname = 'b'\n[steps.91]\nw = 2"), Mod("Low.dta", sounds)}, problems,
+                 {{"shots", "steps", "hits"}, "name"});
+    CHECK(At(table, "shots.90.x") == 1 && At(table, "steps.90.x") == -1 && At(table, "steps.91.x") == 1 && At(table, "steps.91.w") == 2);
+    CHECK(problems.size() == 1 && Said(problems, "in Up.dta: steps 90: ", "in Low.dta has"));
     // A table without such entries: value by value.
     table = Read("squad", {Mod("Up.dta", item(600, "record = 'b'\nw = 2")), Mod("Low.dta", lower)}, problems);
     CHECK(problems.empty() && At(table, "items.600.w") == 2 && At(table, "items.600.x") == 1);
