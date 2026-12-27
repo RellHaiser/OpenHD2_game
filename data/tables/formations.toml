@@ -1,0 +1,110 @@
+# OpenHD2: the places of soldiers who walk together, the squad's and the others'.
+#
+# The game reads what is built into the program, which is this file, and then Tables\OpenHD2\formations.toml. The later one
+# counts, value by value: that file may be this one with changes, or have the changed values alone. What is wrong in a file is
+# in Tables\OpenHD2\errors.log.
+#
+# In a network game every player needs the server's values (the server's option "checktables").
+
+[rules]
+apart = 1.2     # metres: two are no nearer to each other
+
+# A formation's six places, the first the leader's: metres to his right and before him (negative: to his left, behind him), and the
+# direction to face there, to the right and ahead.
+
+# A row to the left of the leader. (An order for the squad, as the next.)
+[formations.0]
+place_1 = [0, 0, 0, 1]
+place_2 = [-1, 0, 0, 1]
+place_3 = [-2, 0, 0, 1]
+place_4 = [-3, 0, 0, 1]
+place_5 = [-4, 0, 0, 1]
+place_6 = [-5, 0, 0, 1]
+
+# One behind the other.
+[formations.1]
+place_1 = [0, 0, 0, 1]
+place_2 = [0, -1, 0, 1]
+place_3 = [0, -2, 0, 1]
+place_4 = [0, -3, 0, 1]
+place_5 = [0, -4, 0, 1]
+place_6 = [0, -5, 0, 1]
+
+[formations.2]
+place_1 = [0, 0, 0, 1]
+place_2 = [1, 0, 0, 1]
+place_3 = [0, -1, 0, 1]
+place_4 = [1, -1, 0, 1]
+place_5 = [0, -2, 0, 1]
+place_6 = [1, -2, 0, 1]
+
+# Those who follow a leader.
+[formations.3]
+place_1 = [0, 0, 0, 1]
+place_2 = [-1, -1, -0.5, 1]
+place_3 = [1, -1, 0.5, 1]
+place_4 = [-2, -2, -1, 1]
+place_5 = [-1, -2.5, 1, 1]
+place_6 = [1, -2.5, 0, 1]
+
+[formations.4]
+place_1 = [0, 0, 0, 1]
+place_2 = [-1, -1, 0, 1]
+place_3 = [0, -1, 0, 1]
+place_4 = [1, -1, 0, 1]
+place_5 = [-1, -2, 0, 1]
+place_6 = [1, -2, 0, 1]
+
+# A line.
+[formations.5]
+place_1 = [0, 0, 0, 1]
+place_2 = [1, 0, 0, 1]
+place_3 = [2, 0, 0, 1]
+place_4 = [3, 0, 0, 1]
+place_5 = [4, 0, 0, 1]
+place_6 = [5, 0, 0, 1]
+
+# A column.
+[formations.6]
+place_1 = [0, 0, 0, 1]
+place_2 = [0, -1, 0, 1]
+place_3 = [0, -2, 0, 1]
+place_4 = [0, -3, 0, 1]
+place_5 = [0, -4, 0, 1]
+place_6 = [0, -5, 0, 1]
+
+# Two beside each other.
+[formations.7]
+place_1 = [0, 0, 0, 1]
+place_2 = [1, 0, 0, 1]
+place_3 = [0, -1, 0, 1]
+place_4 = [1, -1, 0, 1]
+place_5 = [0, -2, 0, 1]
+place_6 = [1, -2, 0, 1]
+
+# Three beside each other.
+[formations.8]
+place_1 = [0, 0, 0, 1]
+place_2 = [1, 0, 0, 1]
+place_3 = [2, 0, 0, 1]
+place_4 = [0, -1, 0, 1]
+place_5 = [1, -1, 0, 1]
+place_6 = [2, -1, 0, 1]
+
+# An arrow, the leader in front.
+[formations.9]
+place_1 = [0, 0, 0, 1]
+place_2 = [-1, -1, -0.5, 1]
+place_3 = [1, -1, 0.5, 1]
+place_4 = [-2, -2, -1, 1]
+place_5 = [2, -2, 1, 1]
+place_6 = [-3, -3, 0, 1]
+
+# The same turned round, the leader last.
+[formations.10]
+place_1 = [0, 0, 0, 1]
+place_2 = [-1, 1, -0.5, 1]
+place_3 = [1, 1, 0.5, 1]
+place_4 = [-2, 2, -1, 1]
+place_5 = [2, 2, 1, 1]
+place_6 = [-3, 3, 0, 1]

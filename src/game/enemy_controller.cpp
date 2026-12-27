@@ -24,6 +24,7 @@
 #include "game/item_defs.h"
 #include "game/items.h"
 #include "game/pending.h"
+#include "game/soldier_tables.h"
 #include "game/prisoners.h"
 #include "game/soldier.h"
 #include "ls3d/i3d.h"
@@ -88,9 +89,9 @@ void C_EnemyController::Attach(C_Human *human, C_HumanController *previous)
     m_target = nullptr;
     m_unknown154 = false;
     m_alertTime = 0;
-    m_grenadeTime = static_cast<int>(static_cast<float>(MsRand()) * (1.0f / 32767.0f) * 8000.0f);
+    m_grenadeTime = static_cast<int>(static_cast<float>(MsRand()) * (1.0f / 32767.0f) * soldier_tables::Ai().grenades.firstWait);
     m_gunCheckTime = 0;
-    m_moraleCheckTime = 5000;
+    m_moraleCheckTime = soldier_tables::Ai().morale.time;
     m_unarmedTime = 0;
     m_surrenderTime = -1;
     m_enemySeenTime = 0;
@@ -125,26 +126,27 @@ void C_EnemyController::Attach(C_Human *human, C_HumanController *previous)
     const S_FrameData *data = m_human->GetFrame()->GetData();
     if (!data || !data->script || !data->script->HasOnAlarmDone())
         m_enemyFlags |= FLAG_NO_ALARM_DONE;
-    if (m_human->GetStat(STAT_MORALE) >= 90)
+    if (m_human->GetStat(STAT_MORALE) >= soldier_tables::Ai().morale.brave)
         m_enemyFlags |= FLAG_BRAVE;
-    else if (m_human->GetStat(STAT_MORALE) >= 75)
+    else if (m_human->GetStat(STAT_MORALE) >= soldier_tables::Ai().morale.steady)
         m_enemyFlags |= FLAG_STEADY;
     LookAround(0);
 }
 
 bool C_EnemyController::SetupAggressive()
 {
-    m_alertRange = 100000;
-    m_alertTime = 10000;
+    m_alertRange = soldier_tables::Ai().aggressive.alertRange;
+    m_alertTime = soldier_tables::Ai().aggressive.alertTime;
     return true;
 }
 
 bool C_EnemyController::SetupDefensive()
 {
-    // A post of 20..30 m; alert within half the sight range (at least 50 m).
-    m_homeRadius = static_cast<float>(MsRand()) * (1.0f / 32767.0f) * 10.0f + 20.0f;
-    const float range = static_cast<float>(m_human->GetStat(STAT_SIGHT_RANGE)) * 0.5f;
-    m_alertRange = static_cast<int>(range > 50.0f ? range : 50.0f);
+    // A post of 20..30 m; alert within half the sight range (at least 50 m): ai.toml.
+    const soldier_tables::S_Post &rules = soldier_tables::Ai().defensive;
+    m_homeRadius = static_cast<float>(MsRand()) * (1.0f / 32767.0f) * rules.post.more + rules.post.least;
+    const float range = static_cast<float>(m_human->GetStat(STAT_SIGHT_RANGE)) * rules.alertSight;
+    m_alertRange = static_cast<int>(range > rules.alertLeast ? range : rules.alertLeast);
     m_alertTime = 0;
     if (m_homeCheckpoint < 0)
         m_homeCheckpoint = m_checkpoints->FindNearest(m_human->GetFrame()->GetWorldPos(), 5.0f, -1.0f);
@@ -156,10 +158,11 @@ bool C_EnemyController::SetupDefensive()
 
 bool C_EnemyController::SetupZombie()
 {
-    // A post of 7..12 m; alert within a third of the sight range (at least 25 m).
-    m_homeRadius = static_cast<float>(MsRand()) * (1.0f / 32767.0f) * 5.0f + 7.0f;
-    const float range = static_cast<float>(m_human->GetStat(STAT_SIGHT_RANGE)) * 0.33333334f;
-    m_alertRange = static_cast<int>(range > 25.0f ? range : 25.0f);
+    // A post of 7..12 m; alert within a third of the sight range (at least 25 m): ai.toml.
+    const soldier_tables::S_Post &rules = soldier_tables::Ai().passive;
+    m_homeRadius = static_cast<float>(MsRand()) * (1.0f / 32767.0f) * rules.post.more + rules.post.least;
+    const float range = static_cast<float>(m_human->GetStat(STAT_SIGHT_RANGE)) * rules.alertSight;
+    m_alertRange = static_cast<int>(range > rules.alertLeast ? range : rules.alertLeast);
     m_alertTime = 0;
     if (m_homeCheckpoint < 0)
         m_homeCheckpoint = m_checkpoints->FindNearest(m_human->GetFrame()->GetWorldPos(), 5.0f, -1.0f);
@@ -351,11 +354,11 @@ void C_EnemyController::UpdateTimers(int timeDelta)
         m_unarmedTime += timeDelta;
     else
         m_unarmedTime = 0;
-    // Every 5 s the morale rises by 2 and falls by the enemies in view.
+    // Every 5 s the morale rises by 2 (ai.toml) and falls by the enemies in view.
     m_moraleCheckTime -= timeDelta;
     if (m_moraleCheckTime < 1) {
-        m_moraleCheckTime = 5000;
-        ChangeMorale(m_events->GetMoraleGain() - static_cast<int>(m_human->m_seenEnemies.size()));
+        m_moraleCheckTime = soldier_tables::Ai().morale.time;
+        ChangeMorale(soldier_tables::Ai().morale.gain - static_cast<int>(m_human->m_seenEnemies.size()));
     }
     if (!SeesEnemies())
         m_enemySeenTime = 0;
@@ -384,10 +387,11 @@ void C_EnemyController::CheckThreat()
         if (!faced)
             return;
     }
+    const S_Span &defensive = soldier_tables::Ai().defensive.alertTime, &passive = soldier_tables::Ai().passive.alertTime;
     if (m_moveFlags & MOVE_AI_DEFENSIVE)
-        m_alertTime = static_cast<int>(static_cast<float>(MsRand()) * (1.0f / 32767.0f) * 5000.0f + 7000.0f);
+        m_alertTime = static_cast<int>(static_cast<float>(MsRand()) * (1.0f / 32767.0f) * defensive.more + defensive.least);
     if (m_moveFlags & MOVE_AI_ZOMBIE)
-        m_alertTime = static_cast<int>(static_cast<float>(MsRand()) * (1.0f / 32767.0f) * 4000.0f + 5000.0f);
+        m_alertTime = static_cast<int>(static_cast<float>(MsRand()) * (1.0f / 32767.0f) * passive.more + passive.least);
 }
 
 // ------------------------------------------------------------------------- events
@@ -417,16 +421,17 @@ S_HumanEvent *C_EnemyController::HandleCommonEvent(S_HumanEvent *event)
 {
     // The morale goes with what happens; most events are tracked as stimuli. (The speech
     // sentences 0x76 / 0x79 / 0x7A are said by humans that did not surrender.)
+    const soldier_tables::S_Morale &morale = soldier_tables::Ai().morale;   // (ai.toml)
     switch (event->type) {
     case AI_EVENT_BODY_SEEN:
     case AI_EVENT_BODY_HEARD:
-        ChangeMorale(-5);
+        ChangeMorale(morale.body);
         return event;
     case AI_EVENT_ENEMY_LOST:
         m_events->AddStimulus(30000, event, false);
         return nullptr;
     case AI_EVENT_KILLED_ENEMY:
-        ChangeMorale(10);
+        ChangeMorale(morale.killedEnemy);
         if (!IsSurrendered())
             Say(0x76, 8000, 1, false);
         return event;
@@ -442,14 +447,14 @@ S_HumanEvent *C_EnemyController::HandleCommonEvent(S_HumanEvent *event)
         return nullptr;
     case AI_EVENT_SHOT_AT:
     case AI_EVENT_LOUD_SOUND:
-        ChangeMorale(-2);
+        ChangeMorale(morale.shotAt);
         m_events->AddStimulus(10000, event, false);
         if (!IsSurrendered())
             Say(0x7A, 5000, 1, false);
         return nullptr;
     case AI_EVENT_HIT_5:
         ExtendBurst(static_cast<uint32_t>(static_cast<int>(static_cast<float>(MsRand()) * (1.0f / 32767.0f) * 300.0f + 100.0f)));
-        ChangeMorale(-15);
+        ChangeMorale(morale.hit);
         m_events->AddStimulus(10000, event, false);
         return nullptr;
     default:
@@ -474,7 +479,7 @@ void C_EnemyController::UpdateMode()
         return;
     }
     // Hurt: no longer aggressive.
-    if ((m_moveFlags & MOVE_AI_AGGRESSIVE) && m_human->GetHealthPercent() < 50) {
+    if ((m_moveFlags & MOVE_AI_AGGRESSIVE) && m_human->GetHealthPercent() < soldier_tables::Ai().aggressive.leastHealth) {
         m_moveFlags = (m_moveFlags & ~MOVE_AI_AGGRESSIVE) | MOVE_AI_DEFENSIVE;
         ReleaseTask();
         SetupDefensive();
@@ -485,7 +490,7 @@ void C_EnemyController::SetAIMode(int mode)
 {
     switch (mode) {
     case MOVE_AI_AGGRESSIVE:
-        if (!(m_moveFlags & MOVE_AI_AGGRESSIVE) && m_human->GetMoveSpeedClass() != 3 && m_human->GetHealthPercent() > 49) {
+        if (!(m_moveFlags & MOVE_AI_AGGRESSIVE) && m_human->GetMoveSpeedClass() != 3 && m_human->GetHealthPercent() >= soldier_tables::Ai().aggressive.leastHealth) {
             m_moveFlags = (m_moveFlags & ~(MOVE_AI_DEFENSIVE | MOVE_AI_ZOMBIE)) | MOVE_AI_AGGRESSIVE;
             SetupAggressive();
         }
@@ -555,7 +560,7 @@ S_AITask *C_EnemyController::UpdateTask(int timeDelta)
     switch (m_task->type) {
     case 5:
         // Broken: brave enough again with a weapon at hand, the human stands up and fights.
-        if (m_human->GetStat(STAT_MORALE) > 40 && DrawWeapon()) {
+        if (m_human->GetStat(STAT_MORALE) > soldier_tables::Ai().morale.recovered && DrawWeapon()) {
             m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_WORK_ANIMATION, WORK_ANIMATION_END_ACTIVITY));
             if ((g_gameRole & GAME_ROLE_LOCAL) != GAME_ROLE_LOCAL)
                 SendMessage23(false);
@@ -585,7 +590,7 @@ S_AITask *C_EnemyController::UpdateTask(int timeDelta)
             break;
         }
         // Low morale or no weapon to fight with: broken.
-        if (m_human->GetStat(STAT_MORALE) >= 20 || (m_enemyFlags & FLAG_BRAVE)) {
+        if (m_human->GetStat(STAT_MORALE) >= soldier_tables::Ai().morale.broken || (m_enemyFlags & FLAG_BRAVE)) {
             if (m_handsItem)
                 break;
             if (HasWeapon() && m_unarmedTime < 1000) {
@@ -913,19 +918,20 @@ void C_EnemyController::UpdateFiring(int timeDelta)
 int C_EnemyController::GetFireWait()
 {
     // Near (6..10 m): none; up to 15..20 m: 0.3..0.8 s; farther: 0.7..1.8 s walking, else
-    // 20..60 ms a metre.
+    // 20..60 ms a metre (ai.toml).
     if (!m_target)
         return 0;
+    const soldier_tables::S_FireWait &rules = soldier_tables::Ai().fireWait;
     const float distance = GetDistanceTo(m_target);
-    if (!(static_cast<float>(MsRand()) * (1.0f / 32767.0f) * 4.0f + 6.0f <= distance))
+    if (!(static_cast<float>(MsRand()) * (1.0f / 32767.0f) * rules.nearRange.more + rules.nearRange.least <= distance))
         return 0;
-    if (!(static_cast<float>(MsRand()) * (1.0f / 32767.0f) * 5.0f + 15.0f <= distance))
-        return static_cast<int>(static_cast<float>(MsRand()) * (1.0f / 32767.0f) * 500.0f + 300.0f);
+    if (!(static_cast<float>(MsRand()) * (1.0f / 32767.0f) * rules.middleRange.more + rules.middleRange.least <= distance))
+        return static_cast<int>(static_cast<float>(MsRand()) * (1.0f / 32767.0f) * rules.middleWait.more + rules.middleWait.least);
     if (m_move->flags & S_AIMoveOrder::FLAG_ROUTE)
-        return static_cast<int>(static_cast<float>(MsRand()) * (1.0f / 32767.0f) * 1100.0f + 700.0f);
-    const float low = distance * 20.0f;
+        return static_cast<int>(static_cast<float>(MsRand()) * (1.0f / 32767.0f) * rules.walkingWait.more + rules.walkingWait.least);
+    const float low = distance * rules.farWait[0];
     const float r = static_cast<float>(MsRand()) * (1.0f / 32767.0f);
-    return static_cast<int>(r * (distance * 60.0f - low) + low);
+    return static_cast<int>(r * (distance * rules.farWait[1] - low) + low);
 }
 
 bool C_EnemyController::NeedsReload()
@@ -984,12 +990,14 @@ bool C_EnemyController::Attack(int /*timeDelta*/)
 
 bool C_EnemyController::PlanGrenade()
 {
+    const soldier_tables::S_GrenadeRules &rules = soldier_tables::Ai().grenades;   // (ai.toml)
     C_Item *grenade = m_human->FindBeltItem(ITEM_BEHAVIOUR_THROWN);
-    if (!grenade || m_grenadeTime < 10000 || m_alertTime == 0 || !C_AIController::PlanGrenade())
+    if (!grenade || m_grenadeTime < rules.wait || m_alertTime == 0 || !C_AIController::PlanGrenade())
         return false;
     // Not more often than every 40 s divided by the enemies in view.
     const int count = static_cast<int>(m_human->m_seenEnemies.size());
-    if (count != 0 && static_cast<float>(m_grenadeTime) < 40.0f / static_cast<float>(count) * 1000.0f)
+    const float alone = static_cast<float>(rules.waitAlone) / 1000.0f;
+    if (count != 0 && static_cast<float>(m_grenadeTime) < alone / static_cast<float>(count) * 1000.0f)
         return false;
     // Where the enemies 10..50 m away will be when it lands.
     C_ItemComponent *component = grenade->GetDef()->GetComponent();
@@ -1002,7 +1010,7 @@ bool C_EnemyController::PlanGrenade()
         const float dy = own.y - p.y;
         const float dz = own.z - p.z;
         const float distance2 = dx * dx + dy * dy + dz * dz;
-        if (distance2 > 2500.0f || distance2 < 100.0f)
+        if (distance2 > rules.farthest * rules.farthest || distance2 < rules.nearest * rules.nearest)
             continue;
         points.push_back(p);
     }
@@ -1036,7 +1044,7 @@ bool C_EnemyController::PlanGrenade()
                 farthest2 = distance2;
             }
         }
-        if (farthest2 <= 100.0f) {
+        if (farthest2 <= rules.group * rules.group) {
             m_fire.throwPos = middle;
             return true;
         }

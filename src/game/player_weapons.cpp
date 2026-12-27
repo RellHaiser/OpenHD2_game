@@ -20,6 +20,7 @@
 #include "game/pending.h"
 #include "game/player_internal.h"
 #include "game/profile.h"
+#include "game/soldier_tables.h"
 #include "game/world.h"
 #include "ls3d/i3d.h"
 
@@ -368,7 +369,7 @@ void C_PlayerController::Takedown(C_Human *victim)
 {
     // (As MeleeStrike's backstab.)
     C_WeaponItem *knife = static_cast<C_WeaponItem *>(m_human->GetHandsItem());
-    m_human->SetDisguise(DISGUISE_LOSS_ACTION);
+    m_human->SetDisguise(soldier_tables::Soldiers().disguise.action);
     S_HumanCommand command;
     command.category = HUMAN_COMMAND_VEHICLE;
     command.type = HUMAN_COMMAND_BACKSTAB;
@@ -410,7 +411,7 @@ void C_PlayerController::MeleeStrike()
             if (victim->GetStance() == 0) {
                 const S_vector &facing = victim->GetFacingDir();
                 if ((dir.z * facing.z + dir.y * facing.y) + dir.x * facing.x > BACKSTAB_COS) {
-                    m_human->SetDisguise(DISGUISE_LOSS_ACTION);
+                    m_human->SetDisguise(soldier_tables::Soldiers().disguise.action);
                     S_HumanCommand command;
                     command.category = HUMAN_COMMAND_VEHICLE;
                     command.type = HUMAN_COMMAND_BACKSTAB;

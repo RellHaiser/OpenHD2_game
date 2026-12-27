@@ -20,6 +20,7 @@
 #include "game/human_movement.h"
 #include "game/pending.h"
 #include "game/profile.h"
+#include "game/soldier_tables.h"
 #include "ls3d/i3d.h"
 
 namespace crowd {
@@ -412,7 +413,7 @@ float PointRate(C_Human *owner)
     int speedClass = owner->GetMoveSpeedClass();
     if (speedClass < 0)
         speedClass = 1;
-    return WALK_SPEED_SCALE * g_moveSpeeds[0][speedClass + owner->GetStance() * 6];
+    return WALK_SPEED_SCALE * soldier_tables::MoveSpeed(soldier_tables::MOVE_WAY_FORWARD, speedClass, owner->GetStance());
 }
 
 // The next waypoint within reach of this move is skipped to (0x005653c0).

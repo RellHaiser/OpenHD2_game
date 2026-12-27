@@ -13,6 +13,7 @@
 #include "game/human_internal.h"
 #include "game/interface.h"
 #include "game/profile.h"
+#include "game/soldier_tables.h"
 #include "game/sound_module.h"
 #include "game/sound_table.h"
 #include "game/world.h"
@@ -22,17 +23,11 @@ namespace net_compass {
 
 namespace {
 
-// Single player's: the reach is the target's visibility times this (player_controller.cpp), 60 degrees to each side.
-constexpr float SIGHT_FACTOR = 1.4f;
-constexpr float SIGHT_COS = 0.5f;
 // What a look passes: single player's (sight.cpp's SIGHT_RAY_TYPES and SIGHT_RAY_FLAGS), and the humans' own volumes.
 constexpr uint32_t PASSED_TYPES = 0x2CC100 | 0x10000;
 constexpr uint32_t PASSED_FLAGS = 0x100000;
 // The heights looked at, over the body's middle (m): itself, the head's.
 constexpr float LOOKED_AT[] = {0.0f, 0.5f};
-// A soldier who has just made noise himself may miss quieter sounds for so long (ms; C_Human::OnSoundHeard).
-constexpr int DEAFENED_TIME = 251;
-constexpr float DEAFENED_INTENSITY = 0.7f;
 
 bool IsAwake(const C_Human *human)
 {
@@ -62,11 +57,13 @@ bool IsInView(const C_Human *watcher, const C_Human *enemy, float viewDistance)
         return false;
     const S_vector way = BodyPlace(enemy) - BodyPlace(watcher);
     const float distance = std::sqrt(way.x * way.x + way.y * way.y + way.z * way.z);
-    if (!(distance <= std::min(enemy->GetVisibility() * SIGHT_FACTOR, viewDistance)))
+    // (Single player's: C_PlayerController::TestSightOfHuman.)
+    const soldier_tables::S_Sight &sight = soldier_tables::Ai().sight;
+    if (!(distance <= std::min(enemy->GetVisibility() * sight.playerRange, viewDistance)))
         return false;
     const S_vector &view = watcher->GetViewDir();
     const float level = std::sqrt((way.x * way.x + way.z * way.z) * (view.x * view.x + view.z * view.z));
-    return way.x * view.x + way.z * view.z >= SIGHT_COS * level;
+    return way.x * view.x + way.z * view.z >= sight.playerCosine * level;
 }
 
 bool IsInSight(const C_Human *watcher, const C_Human *enemy)
@@ -87,7 +84,9 @@ bool Marks(const C_Human *listener, const S_HeardSound &sound)
 {
     if (sound.source == listener || !IsAwake(listener))
         return false;
-    if (listener->GetController()->GetQuietTime() < DEAFENED_TIME && sound.intensity < RandFloat() * DEAFENED_INTENSITY)
+    // (A soldier who has just made noise himself may miss quieter sounds: C_Human::OnSoundHeard.)
+    const soldier_tables::S_Hearing &hearing = soldier_tables::Ai().hearing;
+    if (listener->GetController()->GetQuietTime() <= hearing.deafenedTime && sound.intensity < RandFloat() * hearing.deafenedShare)
         return false;
     // (In a network game only humans can be asked.)
     const bool friendly = sound.source && sound.source->GetType() == ACTOR_HUMAN && listener->IsFriendOf(sound.source);

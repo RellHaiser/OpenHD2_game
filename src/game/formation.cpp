@@ -13,14 +13,12 @@
 #include "game/human.h"
 #include "game/human_controller.h"
 #include "game/submarine.h"
+#include "game/soldier_tables.h"
 #include "game/team.h"
 #include "ls3d/i3d.h"
 
-#include "game/formation_tables.inc"
-
 namespace formation {
 
-const float SLOT_APART = 1.2f;
 // (Fix, issue #25: a leader slower than 0.1 m/s across the ground stands; see IsFormationLeaderStill.)
 const float LEADER_STILL_SPEED2 = 0.01f;
 
@@ -265,11 +263,13 @@ void C_FormationShape::SetType(E_FormationType type)
     // Types 11..21 read past the original's table, where its static initializers' rows lie: these types' rows.
     static const int PAST_TABLE[11] = {6, 10, 9, 8, 7, 5, 4, 3, 2, 1, 0};
     const int table = m_type > 10 && m_type <= 21 ? PAST_TABLE[m_type - 11] : m_type;
+    static_assert(SLOT_COUNT == soldier_tables::FORMATION_PLACES);
+    const soldier_tables::S_Formation &formation = soldier_tables::Formations().types[table];   // (formations.toml)
     for (int i = SLOT_COUNT - 1; i >= 0; --i) {
-        const float *const row = FORMATION_TABLE[table][i];
+        const float (&row)[4] = formation.places[i];
         S_FormationSlot &slot = m_slots[i];
-        slot.basePos = {row[0], row[1], row[2], 0.0f};
-        const S_vector dir = Unit(S_vector(row[3], row[4], row[5]));
+        slot.basePos = {row[0], 0.0f, row[1], 0.0f};
+        const S_vector dir = Unit(S_vector(row[2], 0.0f, row[3]));
         slot.baseDir = {dir.x, dir.y, dir.z, 0.0f};
     }
     ApplyMatrix();
@@ -529,11 +529,12 @@ void C_FormationShape::KeepApart()
                     continue;
                 const S_vector off = Sub(Xyz(slot.target), Xyz(other.target));
                 const float sq = Sq(off, SUM_ZYX);
-                if (LengthOfSq(sq) < SLOT_APART) {
+                const float apart = soldier_tables::Formations().rules.apart;
+                if (LengthOfSq(sq) < apart) {
                     const S_vector dir = Unit(off, SUM_ZYX);
-                    slot.target.x = dir.x * SLOT_APART + other.target.x;
-                    slot.target.y = dir.y * SLOT_APART + other.target.y;
-                    slot.target.z = dir.z * SLOT_APART + other.target.z;
+                    slot.target.x = dir.x * apart + other.target.x;
+                    slot.target.y = dir.y * apart + other.target.y;
+                    slot.target.z = dir.z * apart + other.target.z;
                     slot.dirty = true;
                     slot.pushedAside = true;
                     break;
@@ -871,10 +872,11 @@ void C_FormationShape::FollowLeader()
         const S_vector was = Xyz(slot.target);
         const float wasFar = LengthOfSq(Sq(Sub(was, leaderPos), SUM_ZYX));
         slot.pushedAside = false;
-        if (wasFar < SLOT_APART && slot.member) {
+        const float apart = soldier_tables::Formations().rules.apart;
+        if (wasFar < apart && slot.member) {
             const S_vector ahead(dir.x * 0.001f + leaderPos.x, dir.y * 0.001f + leaderPos.y, dir.z * 0.001f + leaderPos.z);
             if (LengthOfSq(Sq(Sub(was, ahead), SUM_ZYX)) < wasFar)
-                PushAside(i, SLOT_APART);
+                PushAside(i, apart);
         }
         if (m_changed) {
             SetXyz(slot.target, place);

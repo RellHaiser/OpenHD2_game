@@ -13,6 +13,7 @@
 #include "game/human.h"
 #include "game/human_controller.h"
 #include "game/pending.h"
+#include "game/soldier_tables.h"
 #include "game/squad_commander.h"
 #include "game/world.h"
 #include "ls3d/i3d.h"
@@ -39,8 +40,6 @@ enum : uint16_t {
 // Single player: a member is in a restricted area.
 constexpr int TEXT_SQUAD_RESTRICTED_AREA = 0x1CEF;
 
-// Squad members within this distance (squared, m) of a human react to it.
-constexpr float RELEASE_DISTANCE2 = 30.0f * 30.0f;
 
 // The vehicle seat `human` sits in hides it (cars, submarines, static weapons, the Junkers).
 bool IsHiddenInSeat(const C_Human *human)
@@ -757,7 +756,9 @@ void C_Team::ReleaseHoldingMembers(const C_Human *human)   // 0x0045f110
         default:
             continue;
         }
-        if (Distance2(human, member) < RELEASE_DISTANCE2)
+        // (Within 30 m: squad.toml.)
+        const float range = soldier_tables::Squad().following.releaseRange;
+        if (Distance2(human, member) < range * range)
             squad->SetCombatOrder(order);
     }
 }

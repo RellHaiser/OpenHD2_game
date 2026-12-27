@@ -19,6 +19,7 @@
 #include "game/item_defs.h"
 #include "game/pending.h"
 #include "game/shots.h"
+#include "game/soldier_tables.h"
 #include "game/sound_module.h"
 #include "game/surface_marks.h"
 #include "game/world.h"
@@ -314,33 +315,35 @@ void C_Human::Hit(E_HitType hitType, float amount, const S_vector &pos, const S_
     int material = GetMaterialId(nullptr);
     int damage;
     uint32_t flags;
+    // (soldiers.toml. The arms' and the legs' numbers are doubles, as in the original.)
+    const soldier_tables::S_Hits &rules = soldier_tables::Soldiers().hits;
     switch (zone) {
     case HIT_ZONE_BODY:
-        damage = static_cast<int>(amount);
+        damage = static_cast<int>(amount * rules.body);
         flags = HIT_FLAG_BODY;
         break;
     case HIT_ZONE_HEAD:
-        damage = static_cast<int>(amount * 5.0f);
+        damage = static_cast<int>(amount * rules.head);
         flags = HIT_FLAG_HEAD;
         break;
     case HIT_ZONE_LEFT_ARM_UPPER:
     case HIT_ZONE_LEFT_ARM_LOWER:
-        damage = static_cast<int>(amount * 0.2);
+        damage = static_cast<int>(amount * rules.arms);
         flags = HIT_FLAG_LEFT_ARM;
         break;
     case HIT_ZONE_RIGHT_ARM_UPPER:
     case HIT_ZONE_RIGHT_ARM_LOWER:
-        damage = static_cast<int>(amount * 0.2);
+        damage = static_cast<int>(amount * rules.arms);
         flags = HIT_FLAG_RIGHT_ARM;
         break;
     case HIT_ZONE_LEFT_LEG_UPPER:
     case HIT_ZONE_LEFT_LEG_LOWER:
-        damage = static_cast<int>(amount * 0.33);
+        damage = static_cast<int>(amount * rules.legs);
         flags = HIT_FLAG_LEFT_LEG;
         break;
     case HIT_ZONE_RIGHT_LEG_UPPER:
     case HIT_ZONE_RIGHT_LEG_LOWER:
-        damage = static_cast<int>(amount * 0.33);
+        damage = static_cast<int>(amount * rules.legs);
         flags = HIT_FLAG_RIGHT_LEG;
         break;
     case HIT_ZONE_HELMET: {
@@ -391,9 +394,9 @@ void C_Human::Hit(E_HitType hitType, float amount, const S_vector &pos, const S_
         m_stats[STAT_HEALTH] = 0;
     else
         m_stats[STAT_HEALTH] -= damage;
-    // Three leg hits cripple everybody but the players.
-    if (m_role != HUMAN_ROLE_PLAYER && (flags & HIT_FLAG_LEGS) != 0 && m_legHits < 3) {
-        if (++m_legHits == 3)
+    // Three leg hits (soldiers.toml) cripple everybody but the players.
+    if (m_role != HUMAN_ROLE_PLAYER && (flags & HIT_FLAG_LEGS) != 0 && m_legHits < rules.cripplingLegHits) {
+        if (++m_legHits == rules.cripplingLegHits)
             m_body.Cripple();
     }
     if (m_stats[STAT_HEALTH] <= 0) {
@@ -578,24 +581,27 @@ void C_Human::OnKilledHuman(C_Human *victim, int type)
     if (!IsLocalGame())
         return;
     if (m_role == HUMAN_ROLE_PLAYER) {
+        // (soldiers.toml)
+        const soldier_tables::S_Experience &points = soldier_tables::Soldiers().experience;
+        const soldier_tables::S_Training &training = soldier_tables::Soldiers().training;
         int experience;
         if (!IsHostileTo(victim) || victim->IsUnconscious()) {
-            experience = -1000;
+            experience = points.friendKill;
         } else if (victim->IsSurrendered()) {
-            experience = -500;
+            experience = points.surrenderedKill;
         } else {
             if (type == HIT_BULLET)
-                AddShooting(0.04f);
+                AddShooting(training.shootingKill);
             if (victim->m_controller->GetType() == HUMAN_CONTROLLER_AI) {
-                AddStealth(0.03f);
-                experience = 300;
+                AddStealth(training.stealthGuard);
+                experience = points.guardKill;
             } else if (victim->HasSeenEnemy(this) ||
-                       static_cast<float>(victim->m_controller->GetQuietTime()) <= 60000.0f) {
-                experience = 100;
+                       static_cast<float>(victim->m_controller->GetQuietTime()) <= points.unnoticedTime) {
+                experience = points.kill;
             } else {
                 // Killed without being noticed.
-                AddStealth(0.02f);
-                experience = 300;
+                AddStealth(training.stealthUnnoticed);
+                experience = points.unnoticedKill;
             }
         }
         AddExperience(experience);
@@ -629,7 +635,7 @@ void C_Human::OnKilledHuman(C_Human *victim, int type)
 void C_Human::KnockOut(C_Human *by)
 {
     m_controller->OnKnockedOut();
-    by->AddExperience(500);
+    by->AddExperience(soldier_tables::Soldiers().experience.knockOut);
     if (m_sightId != -1)
         g_sightModule.SetObserverState(m_sightId, SIGHT_OBSERVER_OFF);
     if (m_sightTargetId != -1)
@@ -650,7 +656,7 @@ bool C_Human::OnCollisionEx(C_Actor *other, const S_vector *pos, T_ActorArg a3, 
             // The car's crew loses its disguise.
             for (int seat = other->GetSeatCount(); seat-- > 0;) {
                 if (C_Actor *occupant = other->GetSeatOccupant(seat))
-                    static_cast<C_Human *>(occupant)->SetDisguise(-30.0f);
+                    static_cast<C_Human *>(occupant)->SetDisguise(soldier_tables::Soldiers().disguise.runOver);
             }
         }
         Hit(static_cast<E_HitType>(HIT_RUN_OVER), -1.0f, *pos, reinterpret_cast<const S_vector &>(m_direction),
@@ -968,47 +974,35 @@ float C_Human::GetVisibility() const
 {
     if (!m_controller)
         return -1.0f;
+    const soldier_tables::S_Visibility &rules = soldier_tables::Ai().visibility;   // (ai.toml)
     if (m_stats[STAT_HEALTH] <= 0)
-        return m_body.GetVisibilityFactor() * 50.0f;
+        return m_body.GetVisibilityFactor() * rules.body;
     const uint32_t flags = m_controller->GetMoveFlags();
     // Recently alarmed humans stand out (the player's soldiers for a shorter time).
     C_TeamBase *team = (!IsLocalGame() && g_gameProfile.IsCooperativeGame() && IsServer())
                            ? static_cast<C_TeamBase *>(g_teamManager.GetCoopTeam())
                            : static_cast<C_TeamBase *>(g_teamManager.GetPlayerTeam());
-    const float alertWindow = team->IsMember(this) ? 7000.0f : 8000.0f;
+    const float alertWindow = team->IsMember(this) ? rules.noisyTimeSquad : rules.noisyTime;
     float alerted = 0.0f;
     if (static_cast<float>(m_controller->GetQuietTime()) <= alertWindow)
-        alerted = (flags & MOVE_STANDING) ? 450.0f : (flags & MOVE_CROUCHING) ? 380.0f : 300.0f;
+        alerted = (flags & MOVE_STANDING) ? rules.noisyStanding : (flags & MOVE_CROUCHING) ? rules.noisyCrouching : rules.noisyLying;
     float visibility;
     if (m_vehicle || (flags & MOVE_STANDING))
-        visibility = 100.0f;
+        visibility = rules.standing;
     else
-        visibility = (flags & MOVE_CROUCHING) ? 70.0f : 50.0f;
-    if (m_role == HUMAN_ROLE_ENEMY && visibility < 30.0f)
-        visibility = 30.0f;
+        visibility = (flags & MOVE_CROUCHING) ? rules.crouching : rules.lying;
+    if (m_role == HUMAN_ROLE_ENEMY && visibility < rules.enemyLeast)
+        visibility = rules.enemyLeast;
     if (flags & MOVE_MOVING_MASK) {
         // Faster paces are more visible.
-        if (flags & MOVE_PACE_1) {
-            visibility *= 1.05f;
-            if (visibility < 2.0f)
-                visibility = 2.0f;
-        } else if (flags & MOVE_PACE_2) {
-            visibility *= 1.2f;
-            if (visibility < 4.0f)
-                visibility = 4.0f;
-        } else if (flags & MOVE_PACE_3) {
-            visibility *= 1.3f;
-            if (visibility < 5.0f)
-                visibility = 5.0f;
-        } else if (flags & MOVE_PACE_4) {
-            visibility *= 1.6f;
-            if (visibility < 10.0f)
-                visibility = 10.0f;
-        } else {
-            visibility *= 1.8f;
-            if (visibility < 15.0f)
-                visibility = 15.0f;
-        }
+        const float (&pace)[2] = (flags & MOVE_PACE_1)   ? rules.slow
+                                 : (flags & MOVE_PACE_2) ? rules.guard
+                                 : (flags & MOVE_PACE_3) ? rules.walk
+                                 : (flags & MOVE_PACE_4) ? rules.run
+                                                         : rules.sprint;
+        visibility *= pace[0];
+        if (visibility < pace[1])
+            visibility = pace[1];
     }
     if (alerted > visibility)
         visibility = alerted;
@@ -1018,7 +1012,7 @@ float C_Human::GetVisibility() const
     if ((flags & (MOVE_LYING | MOVE_CROUCHING)) && ground) {
         float cover = GetGEffects()->GetGroundCover(reinterpret_cast<const uint8_t *>(ground)[3]);
         if (cover != 1.0f && (flags & MOVE_CROUCHING))
-            cover = (1.0f - cover) * 0.5f + cover;
+            cover = (1.0f - cover) * rules.crouchingCover + cover;
         return cover * visibility;
     }
     return visibility;

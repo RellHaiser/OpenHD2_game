@@ -35,6 +35,7 @@
 #include "game/knife_takedown.h"
 #include "game/player_internal.h"
 #include "game/profile.h"
+#include "game/soldier_tables.h"
 #include "game/world.h"
 #include "ls3d/i3d.h"
 #undef private
@@ -202,6 +203,11 @@ int C_GameProfile::GetDifficulty() const { return 0; }
 const game_tables::S_Difficulty &game_tables::Difficulty(int)
 {
     static const S_Difficulty NONE;
+    return NONE;
+}
+const soldier_tables::S_Soldiers &soldier_tables::Soldiers()
+{
+    static const S_Soldiers NONE;
     return NONE;
 }
 bool C_GameProfile::IsCooperativeGame() const { return g_cooperative; }

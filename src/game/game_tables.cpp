@@ -11,6 +11,7 @@
 #include "game/actors_module.h"
 #include "game/camera_module.h"
 #include "game/data_tables.h"
+#include "game/soldier_tables.h"
 #include "game/table_check.h"
 #include "game/table_fields.h"
 
@@ -210,31 +211,6 @@ const Fields<S_RimSound> &RimSoundFields()
 }
 
 // --- the files' checks -----------------------------------------------------------------------------
-
-// The file's tables: `check(table, name)` for those it knows, which says what is wrong; false for others.
-template <class F> void CheckTables(S_Value &layer, Problems &problems, F check)
-{
-    Keep(layer, [&](const std::string &key, S_Value &value) {
-        if (check(key, value))
-            return value.kind == toml_file::TABLE;
-        Say(problems, value, key, "is not known");
-        return false;
-    });
-}
-
-// A table of numbered ones, from `first` up to `limit`, each with `fields`.
-template <class T>
-void CheckNumbered(S_Value &table, const std::string &name, int first, int limit, const Fields<T> &fields, Problems &problems)
-{
-    if (!IsTable(table, name, problems))
-        return;
-    Keep(table, [&](const std::string &key, S_Value &value) {
-        if (EntryNumber(key, limit) >= first)
-            return Check(value, name + "." + key, fields, problems);
-        Say(problems, value, name + "." + key, "is not known");
-        return false;
-    });
-}
 
 constexpr int LEVELS = 4, CAMPAIGNS = 100, CAMPAIGN_ENTRIES = 1000;
 const char *const EVERY_KIND = "default";
@@ -517,29 +493,6 @@ void ReadVehicles(S_RimSound &rim, Problems &problems)
     Apply(rim, values.Find("rim_sound"), RimSoundFields());
 }
 
-// A table, read once.
-template <class T, void (*READ)(T &, Problems &)> class C_Table {
-public:
-    static const T &Get()
-    {
-        if (!Place()) {
-            auto table = std::make_unique<T>();
-            Problems problems;
-            READ(*table, problems);
-            data_tables::Report(problems);
-            Place() = std::move(table);
-        }
-        return *Place();
-    }
-    static void Forget() { Place().reset(); }
-
-private:
-    static std::unique_ptr<T> &Place()
-    {
-        static std::unique_ptr<T> table;
-        return table;
-    }
-};
 using DifficultyTable = C_Table<std::map<int, S_Difficulty>, &ReadDifficulty>;
 using MissionTable = C_Table<std::vector<S_MissionPattern>, &ReadMissions>;
 using CampaignTable = C_Table<std::map<int, S_CampaignTable>, &ReadCampaigns>;
@@ -610,6 +563,7 @@ uint32_t Checksum()
     for (const S_Planes &kind : support.planes)
         AddTo(sum, kind, PlanesFields());
     AddTo(sum, support.artillery, ArtilleryFields());
+    soldier_tables::AddTo(sum);
     return sum.Get();
 }
 
@@ -622,6 +576,7 @@ void Forget()
     EffectTable::Forget();
     CameraTable::Forget();
     VehicleTable::Forget();
+    soldier_tables::Forget();
 }
 
 }  // namespace game_tables

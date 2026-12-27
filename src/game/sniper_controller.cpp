@@ -18,6 +18,7 @@
 #include "game/human_movement.h"
 #include "game/items.h"
 #include "game/pending.h"
+#include "game/soldier_tables.h"
 #include "game/soldier.h"
 #include "ls3d/i3d.h"
 #include "script/script.h"
@@ -93,9 +94,10 @@ void C_SniperController::Attach(C_Human *human, C_HumanController *previous)
         const S_FrameData *data = m_human->GetFrame()->GetData();
         if (!data || !data->script || !data->script->HasOnAlarmDone())
             m_sniperFlags |= FLAG_NO_ALARM_DONE;
-        if (m_human->m_initialStats[STAT_MORALE] > 90)
+        // (ai.toml. More than these, not as much, unlike C_EnemyController.)
+        if (m_human->m_initialStats[STAT_MORALE] > soldier_tables::Ai().morale.brave)
             m_sniperFlags |= FLAG_BRAVE;
-        if (m_human->m_initialStats[STAT_MORALE] > 75)
+        if (m_human->m_initialStats[STAT_MORALE] > soldier_tables::Ai().morale.steady)
             m_sniperFlags |= FLAG_STEADY;
     }
     if (!(m_moveFlags & MOVE_AI_MODE_MASK))
@@ -224,9 +226,9 @@ S_AITask *C_SniperController::UpdateTask(int timeDelta)
     }
     m_human->ProcessEvents();
     // Low morale: nothing more (the original calls an empty function here, 0x0055b6a0).
-    if (m_task->type != 5 && !(m_sniperFlags & FLAG_BRAVE) && m_human->GetStat(STAT_MORALE) < 20)
+    if (m_task->type != 5 && !(m_sniperFlags & FLAG_BRAVE) && m_human->GetStat(STAT_MORALE) < soldier_tables::Ai().morale.broken)
         return m_task;
-    if (m_task->type == 5 && m_human->GetStat(STAT_MORALE) > 40) {
+    if (m_task->type == 5 && m_human->GetStat(STAT_MORALE) > soldier_tables::Ai().morale.recovered) {
         StartTask();
         return m_task;
     }

@@ -5,13 +5,18 @@
 
 #include <cstdint>
 #include <cstring>
+#include <functional>
+#include <memory>
 #include <string>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 #include "common/fnv.h"
 #include "common/toml_file.h"
+#include "game/data_tables.h"
 #include "game/table_check.h"
+#include "game/table_values.h"
 
 namespace table_fields {
 
@@ -20,51 +25,71 @@ enum E_Use {
     USE_RULE,           // what the machines of a network game have to have alike
 };
 
-// A member of T: one of the pointers is set.
+enum E_FieldKind {
+    FIELD_FLOAT,
+    FIELD_DOUBLE,       // (where the original multiplies by a double)
+    FIELD_WHOLE,        // int or uint32_t
+    FIELD_SPAN,         // S_Span
+    FIELD_FLAG,
+    FIELD_TEXT,
+    FIELD_LIST,         // any number of whole ones: std::vector<int>
+    FIELD_NAMES,        // the same, in the file by their names: std::vector<int> of places in `names`
+};
+
+// A member of T, or some of one kind one after the other.
 template <class T> struct S_Field {
     const char *key = nullptr;
+    E_FieldKind kind = FIELD_FLOAT;
+    size_t count = 0;                                   // of an array; 0: a single value
     float smallest = 0.0f, largest = 0.0f;              // of numbers; the most characters of a text
     E_Use use = USE_LOOK;
-    float T::*number = nullptr;
-    float (T::*numbers)[2] = nullptr;
-    int T::*integer = nullptr;
-    uint32_t T::*bits = nullptr;
-    int (T::*integers)[3] = nullptr;
-    std::vector<int> T::*list = nullptr;
-    bool T::*flag = nullptr;
-    std::string T::*text = nullptr;
+    std::vector<std::string> names;
+    std::function<void *(T &)> place;                   // the (first) value's
 };
 
 template <class T> using Fields = std::vector<S_Field<T>>;
 
+template <class M> constexpr E_FieldKind KindOf()
+{
+    if constexpr (std::is_same_v<M, float>)
+        return FIELD_FLOAT;
+    else if constexpr (std::is_same_v<M, double>)
+        return FIELD_DOUBLE;
+    else if constexpr (std::is_same_v<M, S_Span>)
+        return FIELD_SPAN;
+    else if constexpr (std::is_same_v<M, bool>)
+        return FIELD_FLAG;
+    else if constexpr (std::is_same_v<M, std::string>)
+        return FIELD_TEXT;
+    else if constexpr (std::is_same_v<M, std::vector<int>>)
+        return FIELD_LIST;
+    else
+        return FIELD_WHOLE;
+}
+
 // A number, a whole number, or some of them, from `smallest` to `largest`.
 template <class T, class M> S_Field<T> Field(const char *key, M T::*member, float smallest, float largest, E_Use use = USE_LOOK)
 {
+    using Value = std::remove_extent_t<M>;
+    static_assert(std::is_same_v<Value, float> || std::is_same_v<Value, double> || std::is_same_v<Value, int> ||
+                  std::is_same_v<Value, uint32_t> || std::is_same_v<M, S_Span> || std::is_same_v<M, std::vector<int>>);
     S_Field<T> field;
     field.key = key;
+    field.kind = KindOf<Value>();
+    field.count = std::extent_v<M>;
     field.smallest = smallest;
     field.largest = largest;
     field.use = use;
-    if constexpr (std::is_same_v<M, float>)
-        field.number = member;
-    else if constexpr (std::is_same_v<M, float[2]>)
-        field.numbers = member;
-    else if constexpr (std::is_same_v<M, int>)
-        field.integer = member;
-    else if constexpr (std::is_same_v<M, uint32_t>)
-        field.bits = member;
-    else if constexpr (std::is_same_v<M, int[3]>)
-        field.integers = member;
-    else
-        field.list = member;
+    field.place = [member](T &object) -> void * { return &(object.*member); };
     return field;
 }
 template <class T> S_Field<T> Flag(const char *key, bool T::*member, E_Use use = USE_LOOK)
 {
     S_Field<T> field;
     field.key = key;
+    field.kind = FIELD_FLAG;
     field.use = use;
-    field.flag = member;
+    field.place = [member](T &object) -> void * { return &(object.*member); };
     return field;
 }
 // (A file's name: only for the look.)
@@ -72,8 +97,20 @@ template <class T> S_Field<T> Text(const char *key, std::string T::*member)
 {
     S_Field<T> field;
     field.key = key;
+    field.kind = FIELD_TEXT;
     field.largest = 63.0f;
-    field.text = member;
+    field.place = [member](T &object) -> void * { return &(object.*member); };
+    return field;
+}
+// Some of `names`, in any order, each once at most.
+template <class T> S_Field<T> Names(const char *key, std::vector<int> T::*member, const std::vector<std::string> &names, E_Use use = USE_LOOK)
+{
+    S_Field<T> field;
+    field.key = key;
+    field.kind = FIELD_NAMES;
+    field.use = use;
+    field.names = names;
+    field.place = [member](T &object) -> void * { return &(object.*member); };
     return field;
 }
 
@@ -86,30 +123,63 @@ template <class T> const S_Field<T> *Find(const Fields<T> &fields, const std::st
     return nullptr;
 }
 
+// The place of a text in `names`; -1: none of them.
+inline int NameNumber(const std::vector<std::string> &names, const toml_file::S_Value &value)
+{
+    for (size_t i = 0; value.kind == toml_file::TEXT && i < names.size(); ++i) {
+        if (names[i] == value.text)
+            return static_cast<int>(i);
+    }
+    return -1;
+}
+
 // Whether `value` is what the field takes; `wanted` says it.
 template <class T> bool IsFieldValue(const S_Field<T> &field, const toml_file::S_Value &value, std::string &wanted)
 {
     using namespace table_check;
-    if (field.flag) {
+    if (field.kind == FIELD_FLAG) {
         wanted = "true or false";
         return value.kind == toml_file::FLAG;
     }
-    if (field.text) {
+    if (field.kind == FIELD_TEXT) {
         wanted = "a text of at most " + NumberText(field.largest) + " plain characters";
         return IsName(value, static_cast<size_t>(field.largest));
     }
+    if (field.kind == FIELD_NAMES) {
+        wanted = "some of these, each once:";
+        for (const std::string &name : field.names)
+            wanted += (&name == &field.names.front() ? " \"" : ", \"") + name + "\"";
+        std::vector<bool> used(field.names.size());
+        return value.kind == toml_file::ARRAY &&
+               std::all_of(value.elements.begin(), value.elements.end(), [&](const toml_file::S_Value &one) {
+                   const int number = NameNumber(field.names, one);
+                   if (number < 0 || used[static_cast<size_t>(number)])
+                       return false;
+                   used[static_cast<size_t>(number)] = true;
+                   return true;
+               });
+    }
     const std::string range = " from " + NumberText(field.smallest) + " to " + NumberText(field.largest);
-    const bool whole = !field.number && !field.numbers;
+    const bool whole = field.kind == FIELD_WHOLE || field.kind == FIELD_LIST;
     const auto isRight = [&](const toml_file::S_Value &one) {
         return (!whole || one.kind == toml_file::INTEGER) && IsNumberIn(one, field.smallest, field.largest);
     };
-    if (field.number || field.integer || field.bits) {
+    if (field.kind == FIELD_SPAN) {
+        wanted = "two numbers" + range + ", the second no smaller, as [1, 2]";
+        return value.kind == toml_file::ARRAY && value.elements.size() == 2 && isRight(value.elements[0]) && isRight(value.elements[1]) &&
+               value.elements[0].number <= value.elements[1].number;
+    }
+    if (field.kind != FIELD_LIST && field.count == 0) {
         wanted = (whole ? "a whole number" : "a number") + range;
         return isRight(value);
     }
-    const size_t count = field.numbers ? 2 : field.integers ? 3 : value.elements.size();
-    wanted = std::string(field.numbers ? "two numbers" : field.integers ? "three whole numbers" : "whole numbers") + range +
-             ", as " + (field.numbers ? "[1, 2]" : "[1, 2, 3]");
+    static const char *const COUNTS[] = {"", "one ", "two ", "three ", "four ", "five ", "six ", "seven "};
+    static_assert(sizeof COUNTS / sizeof *COUNTS == 8);
+    const size_t count = field.kind == FIELD_LIST ? value.elements.size() : field.count;
+    std::string example = "1";
+    for (size_t i = 2; i <= (field.kind == FIELD_LIST ? 3 : field.count); ++i)
+        example += ", " + std::to_string(i);
+    wanted = std::string(field.count < 8 ? COUNTS[field.count] : "") + (whole ? "whole numbers" : "numbers") + range + ", as [" + example + "]";
     return value.kind == toml_file::ARRAY && value.elements.size() == count &&
            std::all_of(value.elements.begin(), value.elements.end(), isRight);
 }
@@ -138,44 +208,112 @@ template <class T> void Apply(T &object, const toml_file::S_Value *table, const 
     for (const toml_file::S_Entry &entry : table->entries) {
         const S_Field<T> &field = *Find(fields, entry.key);
         const toml_file::S_Value &value = entry.value;
-        if (field.number)
-            object.*field.number = static_cast<float>(value.number);
-        else if (field.integer)
-            object.*field.integer = static_cast<int>(value.integer);
-        else if (field.bits)
-            object.*field.bits = static_cast<uint32_t>(value.integer);
-        else if (field.flag)
-            object.*field.flag = value.flag;
-        else if (field.text)
-            object.*field.text = value.text;
-        else if (field.list)
-            (object.*field.list).clear();
-        for (size_t i = 0; i < value.elements.size(); ++i) {
-            if (field.numbers)
-                (object.*field.numbers)[i] = static_cast<float>(value.elements[i].number);
-            else if (field.integers)
-                (object.*field.integers)[i] = static_cast<int>(value.elements[i].integer);
-            else
-                (object.*field.list).push_back(static_cast<int>(value.elements[i].integer));
+        void *const place = field.place(object);
+        if (field.kind == FIELD_FLAG) {
+            *static_cast<bool *>(place) = value.flag;
+        } else if (field.kind == FIELD_TEXT) {
+            *static_cast<std::string *>(place) = value.text;
+        } else if (field.kind == FIELD_SPAN) {
+            const double from = value.elements[0].number;
+            *static_cast<S_Span *>(place) = {static_cast<float>(from), static_cast<float>(value.elements[1].number - from)};
+        } else if (field.kind == FIELD_LIST || field.kind == FIELD_NAMES) {
+            std::vector<int> &list = *static_cast<std::vector<int> *>(place);
+            list.clear();
+            for (const toml_file::S_Value &one : value.elements)
+                list.push_back(field.kind == FIELD_LIST ? static_cast<int>(one.integer) : NameNumber(field.names, one));
+        } else {
+            for (size_t i = 0; i < std::max<size_t>(field.count, 1); ++i) {
+                const toml_file::S_Value &one = field.count ? value.elements[i] : value;
+                if (field.kind == FIELD_FLOAT)
+                    static_cast<float *>(place)[i] = static_cast<float>(one.number);
+                else if (field.kind == FIELD_DOUBLE)
+                    static_cast<double *>(place)[i] = one.number;
+                else
+                    static_cast<int *>(place)[i] = static_cast<int>(one.integer);
+            }
         }
     }
 }
 
-// Adds the values of USE_RULE: numbers and flags.
+// Adds the values of USE_RULE.
 template <class T> void AddTo(C_Fnv &sum, const T &object, const Fields<T> &fields)
 {
     for (const S_Field<T> &field : fields) {
         if (field.use != USE_RULE)
             continue;
-        uint32_t bits = 0;
-        if (field.number)
-            std::memcpy(&bits, &(object.*field.number), sizeof bits);
-        else if (field.integer)
-            bits = static_cast<uint32_t>(object.*field.integer);
-        else if (field.flag)
-            bits = object.*field.flag;
-        sum.Add(bits);
+        const void *const place = field.place(const_cast<T &>(object));
+        if (field.kind == FIELD_FLAG) {
+            sum.Add(static_cast<uint32_t>(*static_cast<const bool *>(place)));
+        } else if (field.kind == FIELD_TEXT) {
+            for (const char c : *static_cast<const std::string *>(place) + '\0')
+                sum.Add(static_cast<uint32_t>(static_cast<unsigned char>(c)));
+        } else if (field.kind == FIELD_LIST || field.kind == FIELD_NAMES) {
+            const std::vector<int> &list = *static_cast<const std::vector<int> *>(place);
+            sum.Add(static_cast<uint32_t>(list.size()));
+            for (const int one : list)
+                sum.Add(static_cast<uint32_t>(one));
+        } else if (field.kind == FIELD_SPAN) {
+            sum.Add(place, sizeof(S_Span));
+        } else {
+            // (Floats and whole numbers have 32 bits, doubles two times as many.)
+            const size_t words = std::max<size_t>(field.count, 1) * (field.kind == FIELD_DOUBLE ? 2 : 1);
+            for (size_t i = 0; i < words; ++i) {
+                uint32_t bits;
+                std::memcpy(&bits, static_cast<const char *>(place) + i * sizeof bits, sizeof bits);
+                sum.Add(bits);
+            }
+        }
     }
 }
+
+// The file's tables: `check(name, table)` for those it knows, which says what is wrong; false for others.
+template <class F> void CheckTables(toml_file::S_Value &layer, table_check::Problems &problems, F check)
+{
+    table_check::Keep(layer, [&](const std::string &key, toml_file::S_Value &value) {
+        if (check(key, value))
+            return value.kind == toml_file::TABLE;
+        table_check::Say(problems, value, key, "is not known");
+        return false;
+    });
+}
+
+// A table of numbered ones, from `first` up to `limit`, each with `fields`.
+template <class T>
+void CheckNumbered(toml_file::S_Value &table, const std::string &name, int first, int limit, const Fields<T> &fields,
+                   table_check::Problems &problems)
+{
+    if (!table_check::IsTable(table, name, problems))
+        return;
+    table_check::Keep(table, [&](const std::string &key, toml_file::S_Value &value) {
+        if (table_check::EntryNumber(key, limit) >= first)
+            return Check(value, name + "." + key, fields, problems);
+        table_check::Say(problems, value, name + "." + key, "is not known");
+        return false;
+    });
+}
+
+// A table, read once.
+template <class T, void (*READ)(T &, table_check::Problems &)> class C_Table {
+public:
+    static const T &Get()
+    {
+        if (!Place()) {
+            auto table = std::make_unique<T>();
+            table_check::Problems problems;
+            READ(*table, problems);
+            data_tables::Report(problems);
+            Place() = std::move(table);
+        }
+        return *Place();
+    }
+    static void Forget() { Place().reset(); }
+
+private:
+    static std::unique_ptr<T> &Place()
+    {
+        static std::unique_ptr<T> table;
+        return table;
+    }
+};
 
 }  // namespace table_fields

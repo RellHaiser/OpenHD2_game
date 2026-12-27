@@ -13,6 +13,7 @@
 #include "game/human.h"
 #include "game/item_defs.h"
 #include "game/pending.h"
+#include "game/soldier_tables.h"
 #include "game/soldier.h"
 #include "game/world.h"
 #include "ls3d/i3d.h"
@@ -300,6 +301,7 @@ C_Human *C_EnemyController::PickSeenTarget()
     // 20, standing 10 or crouching 5.
     C_Actor *vehicle = m_human->GetVehicle();
     const int seat = m_human->GetVehicleSeat();
+    const soldier_tables::S_GunTargets &points = soldier_tables::Ai().gunTargets;   // (ai.toml)
     C_Human *best = nullptr;
     float bestScore = -100000.0f;
     const S_vector &own = m_human->GetFrame()->GetWorldPos();
@@ -327,17 +329,17 @@ C_Human *C_EnemyController::PickSeenTarget()
         }
         float score = 0.0f;
         if (enemy->GetController()->IsFacing(m_human))
-            score = 50.0f;
+            score = points.firesBack;
         if (vehicle->CanSeatWeaponAim(seat, &body.x))
-            score += 20.0f;
-        score = (100.0f - distance) * 0.25f + score;
+            score += points.inReach;
+        score = (100.0f - distance) * points.nearness + score;
         if (enemy->GetController()->GetQuietTime() < 400)
-            score += 20.0f;
+            score += points.noisy;
         const uint32_t flags = enemy->GetController()->GetMoveFlags();
         if (!(flags & (MOVE_LYING | MOVE_CROUCHING)))
-            score += 10.0f;
+            score += points.standing;
         else if (flags & MOVE_CROUCHING)
-            score += 5.0f;
+            score += points.crouching;
         if (bestScore < score) {
             bestScore = score;
             best = enemy;
@@ -371,11 +373,11 @@ bool C_EnemyController::IsGunnerThreatened()
 
 int C_EnemyController::GetGunnerDelay()
 {
-    // ms between bursts: 35..100 a metre to the nearest enemy (none in view: 0.5 s).
+    // ms between bursts: 35..100 a metre (ai.toml) to the nearest enemy (none in view: 0.5 s).
     if (!SeesEnemies())
         return 500;
-    const float half = GetNearestEnemyDistance() * 0.5f;
-    return static_cast<int>((Rand01() * 130.0f + 70.0f) * half);
+    const S_Span &wait = soldier_tables::Ai().fireWait.gunWait;
+    return static_cast<int>((Rand01() * wait.more + wait.least) * GetNearestEnemyDistance());
 }
 
 S_vector C_EnemyController::GetGunAimDir(bool scatter)

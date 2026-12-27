@@ -29,6 +29,7 @@
 #include "game/particles.h"
 #include "game/pending.h"
 #include "game/shots.h"
+#include "game/soldier_tables.h"
 #include "game/sound_module.h"
 #include "game/surface_marks.h"
 #include "game/world.h"
@@ -1386,8 +1387,9 @@ void C_HumanMovement::UpdateSounds(bool stopAll)
 void C_HumanMovement::UpdateBreath(int time, bool underWater)
 {
     C_HumanWork *work = m_owner->GetWork();
+    const soldier_tables::S_Breath &rules = soldier_tables::Soldiers().breath;
     if (!underWater) {
-        if (m_breathTime > 7499) {
+        if (m_breathTime >= rules.gaspAfter && m_breathTime > 0) {
             PlaySound(MOVE_SOUND_GASP);
             work->PlayWorkAnimation(ACTIVITY_GASP, true);
         }
@@ -1404,17 +1406,17 @@ void C_HumanMovement::UpdateBreath(int time, bool underWater)
     }
     m_breathTime += time;
     m_gaspTime -= time;
-    if (m_breathTime <= 30000)
+    if (m_breathTime <= rules.drownAfter)
         return;
     if (IsServer()) {
-        m_owner->Hit(HIT_DROWNING, static_cast<float>(m_breathTime - 30000) * 0.08f, S_vector(0.0f, 0.0f, 0.0f),
+        m_owner->Hit(HIT_DROWNING, static_cast<float>(m_breathTime - rules.drownAfter) * rules.drownDamage, S_vector(0.0f, 0.0f, 0.0f),
                      S_vector(0.0f, 0.0f, 0.0f), nullptr, 0);
     }
     if (m_owner->IsLocalPlayer() && (m_gaspTime < 1 || m_owner->GetHealth() < 1)) {
         m_gaspTime = MsRand() % 1900 + 2000;
         PlaySound(MOVE_SOUND_DROWNING);
     }
-    m_breathTime = 30000;
+    m_breathTime = rules.drownAfter;
     if (m_animState.activity != ACTIVITY_DROWNING)
         work->PlayWorkAnimation(ACTIVITY_DROWNING, true);
 }
