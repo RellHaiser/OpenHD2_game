@@ -43,7 +43,7 @@ void Use(const std::string &name = "", const std::string &text = "")
 
 // --- the game's files
 
-toml_file::S_Value data_tables::Read(const char *name, CheckFunction check, Problems &problems)
+toml_file::S_Value data_tables::Read(const char *name, CheckFunction check, Problems &problems, S_NewEntries)
 {
     toml_file::S_Value values, over;
     std::string error;

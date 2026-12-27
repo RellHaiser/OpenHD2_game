@@ -49,8 +49,8 @@ The DLL is a small virtual file system:
   archives.
 
 All 26 exports are `extern "C" __stdcall` and exported only under their decorated names
-(`_dtaOpen@8` and so on), with ordinals 1–26 in alphabetical order. (The port adds a 27th and a
-28th, `_dtaModsMounted@0` and `_dtaFindFiles@16`.)
+(`_dtaOpen@8` and so on), with ordinals 1–26 in alphabetical order. (The port adds a 27th to a
+29th, `_dtaModsMounted@0`, `_dtaFindFiles@16` and `_dtaOpenCopy@12`.)
 
 | Group | Functions |
 |---|---|
@@ -555,6 +555,14 @@ An archive's table has only a name's length and its last 16 characters, so those
 the header and the full name are read for the files that match. Without an `ending` that is every file (about 69000 in
 the game's archives). An entry that cannot be read, or whose name does not fit its hash, is left out, without a call of
 the error callback. The callback runs without the DLL's lock, so it may call any function.
+
+#### `int dtaOpenCopy(const char *fileName, int copy, S_DtaCopy *from)` (port only, ordinal 29)
+
+Opens one of the files of this name, in the order `dtaOpen(fileName, false)` searches: the archives marked `+` in `load_order.txt`, the disk,
+the other archives; with `prefer_archives` all archives, then the disk. Copy 0 is the one `dtaOpen` opens. Returns -1 when there are
+no more, or for a null name. `from`, when it is not null, receives the source (the disk, an archive of the `Mods` folder, another archive) and the archive's
+file name, which stays valid while the archive is mounted. A copy that cannot be read is passed over, after the error callback was told as by `dtaOpen`.
+It is in the file logs, and never in an FQL file.
 
 ### 5.6 File logs
 

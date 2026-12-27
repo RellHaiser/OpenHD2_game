@@ -35,26 +35,31 @@ The files in this repository have only what the original tables have not. They n
 
 ## Where the values come from
 
-The game reads up to three sources. A later one goes before an earlier one, value by value:
+The game reads these sources. A later one goes before an earlier one, value by value:
 
 1. The original table, such as `Tables\items.sav`, or a mod's in its place.
 2. The file built into the program, which is the one in `data/tables`.
-3. `Tables\OpenHD2\<table>.toml` in the game's folder or in an archive. The packages have a copy of the built-in file there.
+3. `Tables\OpenHD2\<table>.toml` of each mod in the `Mods` folder, from the lowest to the highest in their order ([Mods](Mods.md)).
+4. `Tables\OpenHD2\<table>.toml` in the game's folder. The packages have a copy of the built-in file there.
 
 - **A file needs only what it changes.** Everything else keeps the value from before. A missing file changes nothing.
-- **A loose file hides an archive's.** As with every file of the game, `Tables\OpenHD2\items.toml` in the game's folder is read instead of
-  one in an archive. A mod that has such a file in its archive works only without the loose one.
-- **Mods do not have layers of their own yet.** Of several mods with an `items.toml`, one is read.
+- **What is the same as in the built-in file is no change.** So the copy in the game's folder does not undo what a mod changes, and a copy with one
+  line changed changes that one value.
+- **A new item or material of two mods with the same number** is the higher mod's alone; values of both would make neither.
+- **Archives that go before the loose files** (`+` or `prefer_archives` in `Mods\load_order.txt`) do so here too.
 - **The 1.12-compatible build** reads only the first two. It plays with original clients and servers, which have nothing else.
 
 ### Mistakes in a file
 
 A value that is wrong is left out, and the rest of the file counts. A file that is not TOML is left out whole. What was left out, with its
-file and line, is in `log.txt` and in `Tables\OpenHD2\errors.log`:
+file and line, is in `Tables\OpenHD2\errors.log`:
 
 ```
 Tables\OpenHD2\items.toml, line 12: items.61.holster_slot has to be a whole number from -1 to 13
+Tables\OpenHD2\items.toml in MyMod.dta, line 3: items.62.recoil has to be a number from 0 to 100
 ```
+
+The same log has what is wrong between mods: [What the game says](Mods.md#what-the-game-says).
 
 ## items.toml
 
@@ -734,6 +739,7 @@ python tools/tables/convert_animations.py anim.sav animations.toml           # e
 
 - Without `--base` the file has the whole table. With it, it has what a mod changes, compared with the table it was made from.
 - The script reads its own result back and compares it with the table before it writes the file.
+- A value that cannot be read, such as a file name with other than plain characters, is left out and said. With `--base` it keeps the other table's.
 - The names are read as Windows-1250. `--encoding` sets another code page.
 - **What it makes of the game's or a mod's table is their data.** It does not belong into this repository.
 
@@ -761,7 +767,9 @@ each of these when it joins, and the server refuses a player with others and say
 
 - `src/common/toml_file.h` reads a file into a tree of values, and lays one file over another. Nothing else includes toml++.
 - `src/game/data_tables.h` finds and joins a table's layers. A new table is a file in `data/tables`, which the build puts into both programs,
-  and a function that checks a layer.
+  and a function that checks a layer. If it can have new entries by number, `S_NewEntries` says which they are.
+- `ReadFileCopies` (`src/common/archive_files.h`) reads a file of every mod that has it, with rw_data's `dtaOpenCopy`.
+- `src/game/mods.h` reads the mods' `mod.toml` and says what is wrong between mods, once, after the archives are mounted.
 - `src/game/item_table.h` applies the items' files to `items.sav`'s entries, before the item definitions are made of them. The code asks an
   item for `GetDef()->GetRules()`.
 - `src/game/material_table.h` does the same with `materials.toml` and `hdmaterials.def`'s records, at the start of each mission. The code asks
@@ -782,6 +790,7 @@ each of these when it joins, and the server refuses a player with others and say
 - `src/game/table_checksums.h` has the checksums. A table that changes what machines compute belongs there.
 - `test_item_table`, `test_material_table`, `test_game_tables`, `test_soldier_tables`, `test_combat_tables`, `test_mp_table`, `test_anim_table`,
   `test_media_tables` and `test_menu_tables` (ctest) check all of it without game files, also that the built-in values are the original's.
+  `test_table_layers` has several mods' files over each other, and their descriptions.
   With files, three compare a table with a converted one:
 
 ```bash

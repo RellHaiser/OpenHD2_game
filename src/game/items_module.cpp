@@ -364,7 +364,7 @@ bool ReadGameItemTable(ItemTable &table, std::vector<std::string> &problems)
     if (size == -1)
         return false;
     table = ReadItemTable(data.data(), data.size());
-    ApplyItemLayers(table, data_tables::Read("items", CheckItemLayer, problems), problems);
+    ApplyItemLayers(table, data_tables::Read("items", CheckItemLayer, problems, {"items", "record"}), problems);
     return true;
 }
 

@@ -54,6 +54,7 @@ struct S_Api {
     decltype(&dtaSetCallbackERR) setCallback;
     decltype(&dtaModsMounted) modsMounted;
     decltype(&dtaFindFiles) findFiles;
+    decltype(&dtaOpenCopy) openCopy;
 };
 
 S_Api g_api;
@@ -92,6 +93,7 @@ bool LoadApi(const char *path)
     ok &= Load(dll, "_dtaSetCallbackERR@4", g_api.setCallback);
     ok &= Load(dll, "_dtaModsMounted@0", g_api.modsMounted);
     ok &= Load(dll, "_dtaFindFiles@16", g_api.findFiles);
+    ok &= Load(dll, "_dtaOpenCopy@12", g_api.openCopy);
     return ok;
 }
 
@@ -107,7 +109,7 @@ bool ChangeDir(const std::string &dir)
 #else
 bool LoadApi(const char *)
 {
-    g_api = {dtaCreate, dtaOpen, dtaRead, dtaClose, dtaSetCallbackERR, dtaModsMounted, dtaFindFiles};
+    g_api = {dtaCreate, dtaOpen, dtaRead, dtaClose, dtaSetCallbackERR, dtaModsMounted, dtaFindFiles, dtaOpenCopy};
     return true;
 }
 
@@ -171,12 +173,8 @@ bool WriteText(const std::string &path, const char *text)
     return true;
 }
 
-// Opens a file and reads it whole; "<none>" when it cannot be opened.
-std::string Read(const char *name, bool archivesFirst)
+std::string ReadOpen(int handle)
 {
-    const int handle = g_api.open(name, archivesFirst);
-    if (handle < 0)
-        return "<none>";
     std::string data;
     char buffer[5000];   // (not a multiple of the 32 KB blocks)
     int n;
@@ -184,6 +182,28 @@ std::string Read(const char *name, bool archivesFirst)
         data.append(buffer, static_cast<size_t>(n));
     g_api.close(handle);
     return data;
+}
+
+// Opens a file and reads it whole; "<none>" when it cannot be opened.
+std::string Read(const char *name, bool archivesFirst)
+{
+    const int handle = g_api.open(name, archivesFirst);
+    return handle < 0 ? "<none>" : ReadOpen(handle);
+}
+
+// Every file of the name in dtaOpenCopy's order: "text<archive|", the source before the archive (disk, mod, game).
+std::string Copies(const char *name)
+{
+    const char *const sources[] = {"disk", "mod", "game"};
+    std::string all;
+    for (int copy = 0;; ++copy) {
+        S_DtaCopy from = {-1, nullptr};
+        const int handle = g_api.openCopy(name, copy, &from);
+        if (handle < 0)
+            return all;
+        const std::string archive = from.archive;
+        all += ReadOpen(handle) + "<" + sources[from.source] + " " + archive.substr(archive.find_last_of("\\/") + 1) + "|";
+    }
 }
 
 // The contents of lz4.bin / lz4hc.bin (run_test.py's mods_pattern).
@@ -290,6 +310,24 @@ int main(int argc, char **argv)
     Check(Find("packs\\", ".dat") == "" && Find("nothing", "") == "", "none");
     Check(g_errors == 0, "listing reports no errors");
 
+    // Each of the files of one name.
+    Check(Copies("ReadMe.txt") == "mod a<mod a_mod.dta|mod b<mod B_Mod.DTA|game<game Game.dta|", "the copies in three archives");
+    Check(Copies(loose) == "disk<disk |mod b<mod B_Mod.DTA|game<game Game.dta|", "the loose file's copies after it");
+    Check(Copies("game_only.txt") == "game only<game Game.dta|" && Copies("keyed.txt").empty() && Copies("nothing.txt").empty(),
+          "one copy, and none");
+    Check(g_api.openCopy(nullptr, 0, nullptr) == -1 && g_api.openCopy("readme.txt", -1, nullptr) == -1 &&
+              g_api.openCopy("readme.txt", 3, nullptr) == -1,
+          "no such copy");
+    {
+        // (The copies passed over are closed: the next file gets the first handle again.)
+        const int last = g_api.openCopy("readme.txt", 2, nullptr);
+        const int next = g_api.open("a.txt", true);
+        Check(last == 0 && next == 1, "no handle stays open");
+        g_api.close(last);
+        g_api.close(next);
+    }
+    Check(g_errors == 0, "no copy reports an error");
+
     // 2. Releasing the host's last archive releases the mods.
     game->Release();
     Check(g_api.modsMounted() == 0, "the mods go with the host's last archive");
@@ -307,6 +345,7 @@ int main(int argc, char **argv)
     Check(Read("a.txt", false) == "a", "a_mod is still mounted");
     Check(Read("off.txt", false) == "<none>", "Off is disabled");
     Check(Read(loose, false) == "mod b", "'+': B_Mod is searched before the disk");
+    Check(Copies(loose) == "mod b<mod B_Mod.DTA|disk<disk |game<game Game.dta|", "its copies in that order");
     Check(Find("packs\\", "\\campaign.xml") == "PACKS\\Two\\campaign.xml<B_Mod.DTA|PACKS\\one\\Campaign.XML<B_Mod.DTA|"
                                              "Packs\\Game\\campaign.xml<Game.dta|",
           "listing goes by the load order");
@@ -323,6 +362,7 @@ int main(int argc, char **argv)
     Check(WriteText(Join(mods, "load_order.txt"), "prefer_archives = yes\n"), "load_order.txt rewritten");
     game = MountGame(dir);
     Check(Read(loose, false) == "mod b", "prefer_archives: the archives come before the disk");
+    Check(Copies(loose) == "mod b<mod B_Mod.DTA|game<game Game.dta|disk<disk |", "the copies too: the disk's is the last");
     Check(Read("readme.txt", false) == "mod a", "alphabetical again");
     game->Release();
     Check(g_api.modsMounted() == 0, "released again");

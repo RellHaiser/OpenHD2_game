@@ -19,15 +19,19 @@ constexpr int TEXT_OTHER_TABLES = 24118, TEXT_NAMES[CHECKED_TABLES] = {24119, 24
 uint32_t Items()
 {
     ItemTable table;
-    std::vector<std::string> problems;                  // (said when the items are loaded)
-    return ReadGameItemTable(table, problems) ? ItemTableChecksum(table) : 0;
+    std::vector<std::string> problems;
+    const uint32_t checksum = ReadGameItemTable(table, problems) ? ItemTableChecksum(table) : 0;
+    data_tables::Report(problems);                      // (who is refused for them never loads the items)
+    return checksum;
 }
 
 uint32_t Materials()
 {
     S_MaterialTable table;
-    std::vector<std::string> problems;                  // (said when the materials are loaded)
-    return ReadGameMaterialTable(table, problems) ? MaterialTableChecksum(table) : 0;
+    std::vector<std::string> problems;
+    const uint32_t checksum = ReadGameMaterialTable(table, problems) ? MaterialTableChecksum(table) : 0;
+    data_tables::Report(problems);
+    return checksum;
 }
 
 uint32_t Tyres()
