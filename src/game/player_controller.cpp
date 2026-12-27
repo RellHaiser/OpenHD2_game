@@ -135,9 +135,7 @@ constexpr int BREATH_AFTER_RELEASE = 2000;
 // The commands whose sentence has a whispered variant (the next one).
 constexpr int FIRST_WHISPERED_COMMAND = 0x15;
 constexpr int LAST_WHISPERED_COMMAND = 0x20;
-// The radios (item types "Radio-AirAttack", "Radio-Artillery") and how far they reach.
-constexpr int ITEM_RADIO_AIR_ATTACK = 0xF3;
-constexpr int ITEM_RADIO_ARTILLERY = 0xF4;
+// How far the radios reach.
 constexpr float RADIO_RANGE = 500.0f;
 
 // The squad commands' gestures (work animations; GESTURE_NONE none) and sentences, in pairs per
@@ -855,7 +853,8 @@ bool C_PlayerController::DesignateTarget(int command, const S_vector &origin, co
     // The radio's target: where the view meets the ground within 500 m.
     if (command != SQUAD_COMMAND_ARTILLERY && command != SQUAD_COMMAND_AIR_ATTACK)
         return false;
-    if (!m_human->FindItem(command == SQUAD_COMMAND_ARTILLERY ? ITEM_RADIO_ARTILLERY : ITEM_RADIO_AIR_ATTACK))
+    // (The original's radios are the item types 0xF3 and 0xF4; `support` in items.toml.)
+    if (!m_human->FindItemOfKind(command == SQUAD_COMMAND_ARTILLERY ? IsArtilleryRadioType : IsAirAttackRadioType))
         return false;
     const S_vector ray(dir.x * RADIO_RANGE, dir.y * RADIO_RANGE, dir.z * RADIO_RANGE);
     S_vector hit;
