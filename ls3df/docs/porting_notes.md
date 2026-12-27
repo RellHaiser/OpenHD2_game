@@ -133,7 +133,8 @@ the whole-buffer Ogg fill ignores looping; only a refill that wraps past the buf
 end of a non-looping stream (the refill up to the play cursor writes silence without marking it,
 so the stream stops later); the DirectShow graph is kept across Open calls; the volume is
 866 · ln(v). Not copied: Close returns what freeing the Ogg decoder left in EAX (1 with the
-original's C runtime) when there was a decoder; the port returns 0. Fixed: leaked streaming
+original's C runtime) when there was a decoder; the port returns 0. Fixed: the Ogg stream's
+thread and the game's decoding at the same time (a lock, and the thread is asked to end, not terminated); leaked streaming
 buffers, notify interfaces, thread and file handles on Close and failures; negative `ov_read`
 counts; a stale "AVI Splitter" pointer; `CBaseRenderer::FindPin`'s AddRef through null; empty tile
 lists.
