@@ -222,7 +222,7 @@ The other presets, what each needs, the options, the packages and CI are in [too
 | [`ls3drf`](ls3drf/README.md) | The dedicated server's engine, `LS3DRF`: without graphics or sound |
 | [`rw_data`](rw_data/README.md) | The game's archives and the `Mods` folder |
 | [`hd2ds_sabresquadron`](hd2ds_sabresquadron/README.md) | What only the dedicated server has; the rest of it is `src` |
-| [`tools`](tools/README.md) | Building, tests, debugging, the server launcher, model tools |
+| [`tools`](tools/README.md) | Building, tests, debugging, the server launcher |
 | [`data`](data) | OpenHD2's own [data tables](docs/Data_Tables.md) and the texts of its menus, built into the programs |
 | [`docs`](docs) | Documentation |
 | [`licenses`](licenses) | Licences of the [third-party code](#licences) in this repository |
@@ -237,7 +237,7 @@ Paths under `_re/` in comments and documents are in [HD2_SabreSquadron](https://
 - In detail: [graphics and engine options](ls3df/docs/ls3df_ini.md), [fixes and game options](docs/HD2_1.12_Improved_Fixes.md)
 - [Custom campaigns and missions](docs/Custom_Campaigns.md)
 - [Mission scripting language](docs/HD2_Mission_Scripting_Language.md)
-- [Making weapons](docs/Weapon_Pipeline.md)
+- [Making weapons](https://github.com/RellHaiser/OpenHD2_mod/blob/main/docs/Weapon_Pipeline.md), with its scripts in OpenHD2_mod
 - [`.4ds` models](ls3df/docs/4ds_format.md) and [`.5ds` animations](ls3df/docs/5ds_format.md)
 - [Flowing rivers, rippling water, swaying trees](docs/Features.md#for-makers-of-maps-and-models) for maps of your own
 
