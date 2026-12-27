@@ -485,6 +485,11 @@ void ModsMount()
     }
 }
 
+bool IsModArchive(const C_DtaRead *archive)
+{
+    return std::find(g_mods.archives.begin(), g_mods.archives.end(), archive) != g_mods.archives.end();
+}
+
 void ModsUnmount()
 {
     g_mods.mounted = false;
