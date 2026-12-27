@@ -7,6 +7,7 @@
 //   Tab, Return, Escape, the arrows and Delete;
 // - activation (focus lost and gained) and close requests;
 // - the title and the client area's position.
+// SDL's text input switched off and on (SetTextInput): no typed characters while it is off.
 // The SDL3 input device on its own:
 // - every key DirectInput names, sent as Windows sends it (scan code, extended flag), must show in
 //   the keyboard state under its own DIK code (the key table checked against SDL's own
@@ -242,6 +243,37 @@ std::string Scenario(platform::Windowing *w, HWND window)
     return activation + "| " + typing + "| " + closing;
 }
 
+// Text input off (SetTextInput: the game takes no text now) and on again: off, a letter is only a key, and no character; the
+// control characters, made from the keys, still come.
+void TestTextInput(HWND window, platform::Windowing *w)
+{
+    auto typed = [&] {
+        g_events.log.clear();
+        const struct {
+            UINT vk, scan;
+        } keys[] = {{'A', 0x1e}, {VK_BACK, 0x0e}};
+        for (const auto &k : keys) {
+            PostTyped(window, k.vk, k.scan, false);
+            for (int i = 0; i < 5; ++i) {       // (each on its own: a character comes after the keys already waiting)
+                w->PumpMessages();
+                Sleep(5);
+            }
+        }
+        return Join(g_events.log);
+    };
+    g_events.messageKeyboard = false;
+    const std::string before = typed();
+    w->SetTextInput(false);
+    const std::string off = typed();
+    w->SetTextInput(true);
+    const std::string on = typed();
+    g_events.messageKeyboard = true;
+    g_events.log.clear();
+    Check(before == "char(97) char(8) ", "text input on from the start: %s", before.c_str());
+    Check(off == "char(8) ", "text input off: %s", off.c_str());
+    Check(on == before, "text input on again: %s", on.c_str());
+}
+
 // The SDL3 input device on the SDL3 window.
 void TestInput(HWND window, platform::Windowing *w)
 {
@@ -400,7 +432,11 @@ int main()
     // The platform's input device goes with it.
     input::ChooseDevice();
     Check(input::g_pInput == input::Sdl3InputDevice(), "the SDL3 input device with the SDL3 platform");
+    TestTextInput(hs, sdl);
+    // (The keys are read the same without text input, as in a mission.)
+    sdl->SetTextInput(false);
     TestInput(hs, sdl);
+    sdl->SetTextInput(true);
 
     // The clock: at timeGetTime's count, moving with it.
     const DWORD t0 = timeGetTime();

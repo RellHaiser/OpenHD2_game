@@ -175,7 +175,8 @@ public:
         }
 #endif
         api.SDL_ShowWindow(window);
-        api.SDL_StartTextInput(window);
+        if (textInput)
+            api.SDL_StartTextInput(window);
         sdl3::g_window = window;
         return main;
     }
@@ -261,6 +262,21 @@ public:
             api.SDL_SetWindowMouseRect(sdl3::g_window, nullptr);
     }
     bool MouseButtonsSwapped() override { return false; }
+    // With text input on, the system takes the window for a text field and an input method can hold a key back before SDL
+    // gets it (seen on KDE with Wayland, the letters that have accents). (Off: no SDL_EVENT_TEXT_INPUT. The keys,
+    // and the control characters made from them in Key, come either way.)
+    void SetTextInput(bool on) override
+    {
+        if (on == textInput)
+            return;
+        textInput = on;
+        if (!sdl3::g_window)
+            return;
+        if (on)
+            api.SDL_StartTextInput(sdl3::g_window);
+        else
+            api.SDL_StopTextInput(sdl3::g_window);
+    }
     void DisableAccessibilityKeys() override { DefaultWindowing()->DisableAccessibilityKeys(); }
     void RestoreAccessibilityKeys() override { DefaultWindowing()->RestoreAccessibilityKeys(); }
 
@@ -352,6 +368,7 @@ private:
     }
 
     HWND main = nullptr;
+    bool textInput = true;          // (until the game says when it wants text: LS3DF_SetTextInput)
     uint32_t clockOffset = 0, tickOffset = 0;
 };
 

@@ -79,6 +79,14 @@ goes with it. SDL3 is loaded at run time (`platform::OpenLibrary`, a table of th
   - wheel notches → the input device.
 
   `WaitWhileIdle` waits on `SDL_WaitEvent`.
+- **Text input is on only while the game takes text.** With it on (`SDL_StartTextInput`) the system takes the window for a text
+  field, and an input method may see the keys first. On KDE Plasma with Wayland the letters that have accents, A, S and D
+  among them, reached the game seconds late, and with `SDL_VIDEODRIVER=x11` they did not
+  ([issue 95](https://github.com/RellHaiser/OpenHD2_game/issues/95)). The game says when it wants text through
+  `LS3DF_SetTextInput`, an export of the port's DLL looked up at run time, so the original DLL is left alone:
+  while a menu's edit field, the chat or the console is open. A program that never calls it has text input on
+  from the start. `[Platform] AlwaysTextInput=1` keeps it on. The Win32 window gets its characters
+  (`WM_CHAR`) always.
 - **The clock is SDL's** (`SDL_GetTicks`), counted from where `timeGetTime` and `GetTickCount`
   were when SDL started. The game reads `timeGetTime` itself and compares it with the engine's.
 - **Still Windows':** the editors' child windows, their menu and modeless dialogs (SDL's message
@@ -218,6 +226,7 @@ the same Windows messages:
 
 What IGraph is told must be the same, event for event. It also checks:
 - the client origins and the title;
+- text input off and on again: no typed characters while it is off, the keys as before;
 - that SDL's clock is at `timeGetTime`'s count and moves with it;
 - the SDL3 input device, chosen with the SDL3 window:
   - all 132 keys of its table, each sent as Windows sends it (scan code, extended flag, virtual
@@ -232,7 +241,7 @@ posted messages. SDL reads all three while it pumps, so the test points SDL3.dll
 `GetForegroundWindow`, `GetFocus`, `GetCursorPos`, `GetKeyState`, `GetAsyncKeyState` and
 `TrackMouseEvent` at its own answers.
 
-Result: 26 checks pass. 27 of 28 deliberate bugs are caught, in the event mapping, the clock, the
+Result (before the text input's three checks): 26 checks pass. 27 of 28 deliberate bugs are caught, in the event mapping, the clock, the
 window, the key table and the input device. The one missed (typed control characters let through) can't
 happen: SDL never puts control characters in its text events.
 

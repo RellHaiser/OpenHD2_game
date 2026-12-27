@@ -292,6 +292,11 @@ enum : uint32_t {
     IGSHIFT_RALT = 0x400,
 };
 
+// (Port) The game says whether it wants typed characters (ReadChar) now: the system's text input is on only then
+// (platform::SetTextInput), unless LS3DF.ini has [Platform] AlwaysTextInput=1. A program that never calls it, like the
+// original game, has it always on. A named export the original DLL lacks, as LS3DF_SetSoundBlocking.
+extern "C" LS3D_EXPORT void LS3DF_SetTextInput(int on);
+
 // The engine's IGraph (0x100d16f4), created by the DLL's start-up.
 extern IGraph *g_pIGraph;
 extern "C" IGraph *__cdecl GetIGraph();

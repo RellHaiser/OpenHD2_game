@@ -29,6 +29,8 @@
 //   SDL3=1                     ; the window, its keyboard and mouse and the clock through SDL3
 //                              ; (SDL3.dll next to the DLL; platform/sdl3, input/sdl3) instead of
 //                              ; Win32 and DirectInput; Win32 and DirectInput when it is missing
+//   AlwaysTextInput=1          ; SDL3: the system's text input always on, as before 1.14; 0 or missing: only while
+//                              ; the game takes typed text (LS3DF_SetTextInput)
 //
 //   [Render]
 //   CaptureFrames=1            ; Ctrl+Shift+F11 saves the next frame's drawing to LS3DF_frames\ next
@@ -125,6 +127,7 @@ struct S_enhancements {
     bool openal;                            // [Sound] OpenAL
     bool ffmpeg;                            // [Video] FFmpeg
     bool sdl3;                              // [Platform] SDL3
+    bool alwaysTextInput;                   // [Platform] AlwaysTextInput
     bool captureFrames;                     // [Render] CaptureFrames
     bool sdlGpu;                            // [Render] SDLGPU
     bool openGl;                            // [Render] OpenGL

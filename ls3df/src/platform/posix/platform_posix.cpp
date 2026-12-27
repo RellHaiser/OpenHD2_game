@@ -145,6 +145,7 @@ public:
     bool SetCursorPosition(int, int) override { return false; }
     void ReleaseCursorClip() override {}
     bool MouseButtonsSwapped() override { return false; }
+    void SetTextInput(bool) override {}
     void DisableAccessibilityKeys() override {}
     void RestoreAccessibilityKeys() override {}
 };

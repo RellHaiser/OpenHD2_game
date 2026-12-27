@@ -47,6 +47,7 @@ S_enhancements ReadIni()
     o.openal = platform::IniInt("Sound", "OpenAL", 0, path) != 0;
     o.ffmpeg = platform::IniInt("Video", "FFmpeg", 0, path) != 0;
     o.sdl3 = platform::IniInt("Platform", "SDL3", 0, path) != 0;
+    o.alwaysTextInput = platform::IniInt("Platform", "AlwaysTextInput", 0, path) != 0;
     o.captureFrames = platform::IniInt("Render", "CaptureFrames", 0, path) != 0;
     o.sdlGpu = platform::IniInt("Render", "SDLGPU", 0, path) != 0;
     o.openGl = platform::IniInt("Render", "OpenGL", 0, path) != 0;

@@ -176,6 +176,9 @@ are the same for every profile.
 - **64-bit:** the game and the server as 64-bit programs, for Windows, Linux and [macOS](../README.md#macos) (untested on Intel
   Macs); the server also for FreeBSD.
 - **Videos** play through FFmpeg, without Bink's DLL.
+- **Text input only while you type:** the system's text input is on only while you type, in a menu's edit field, the chat or the console.
+  With it always on, KDE Plasma on Wayland held back the letters that have accents, the movement keys A, S and D too.
+  (`AlwaysTextInput=1` under `[Platform]` in `settings.ini` brings that back; it is not in the menu.)
 - **Cutscenes** show on screens wider than 16:9. In the original only the subtitles do.
 - **Bug fixes:** crashes, hangs and network faults of the original ([list](HD2_1.12_Improved_Fixes.md#fixes-that-are-always-on)).
 - **Hosting on a PC with IPv6:** a server, or a game hosted from the menus, is open on an IPv4 address, which the other players need to
