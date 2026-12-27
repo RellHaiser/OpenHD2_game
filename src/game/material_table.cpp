@@ -292,7 +292,7 @@ bool ReadGameMaterialTable(S_MaterialTable &table, Problems &problems)
     table.records.resize(file.size() / sizeof(S_MaterialDef));
     if (!table.records.empty())
         std::memcpy(static_cast<void *>(table.records.data()), file.data(), table.records.size() * sizeof(S_MaterialDef));
-    ApplyMaterialLayers(table, data_tables::Read("materials", CheckMaterialLayer, problems), problems);
+    ApplyMaterialLayers(table, data_tables::Read("materials", CheckMaterialLayer, problems, {"materials", "name"}), problems);
     return read;
 }
 

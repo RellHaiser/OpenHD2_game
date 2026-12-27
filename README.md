@@ -158,7 +158,8 @@ xattr -dr com.apple.quarantine .
 ## Mods
 
 Put a mod's `.dta` archive in a `Mods` folder beside the executable. Its files go before the game's, and taking it out again
-undoes it. `Mods/load_order.txt` sets the order of several mods, and `Mods/mods.log` says what was loaded.
+undoes it. `Mods/load_order.txt` sets the order of several mods, and `Mods/mods.log` says what was loaded. Several mods can change the
+same [data table](docs/Data_Tables.md), each its own values: [how mods work together](docs/Mods.md).
 
 To make one, pack a folder that is laid out like the game's:
 
@@ -166,7 +167,7 @@ To make one, pack a folder that is laid out like the game's:
 python rw_data/tools/dta_pack.py MyMod Mods/MyMod.dta --key blank
 ```
 
-More in [rw_data's documentation](rw_data/README.md#mods), and in the
+More in the [guide to mods](docs/Mods.md), in [rw_data's documentation](rw_data/README.md#mods), and in the
 [mission scripting reference](docs/HD2_Mission_Scripting_Language.md) for missions of your own. Items, surfaces, soldiers,
 the rules, music, films, text styles and more can be changed in text files: [data tables](docs/Data_Tables.md).
 
@@ -235,6 +236,7 @@ Paths under `_re/` in comments and documents are in [HD2_SabreSquadron](https://
 
 - [All features and settings](docs/Features.md)
 - In detail: [graphics and engine options](ls3df/docs/ls3df_ini.md), [fixes and game options](docs/HD2_1.12_Improved_Fixes.md)
+- [Mods and how they work together](docs/Mods.md)
 - [Custom campaigns and missions](docs/Custom_Campaigns.md)
 - [Mission scripting language](docs/HD2_Mission_Scripting_Language.md)
 - [Making weapons](https://github.com/RellHaiser/OpenHD2_mod/blob/main/docs/Weapon_Pipeline.md), with its scripts in OpenHD2_mod

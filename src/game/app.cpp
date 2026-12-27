@@ -28,6 +28,7 @@
 #include "game/improved_options.h"
 #include "game/interface.h"
 #include "game/menu_state.h"
+#include "game/mods.h"
 #include "game/module.h"
 #include "game/pending.h"
 #include "game/profile.h"
@@ -584,6 +585,7 @@ bool InitGame(HINSTANCE instance)                  // 0x006dc390 (DS 0x00725690)
         return false;
     ApplyRenderSettings();
     MountDataArchives();
+    mods::Report();                                // (Port)
     RegisterDataDirectories();
     // (Port: from the constructors to here, where the tables can be read.)
     g_gameProfile.m_mpSettings->Reset();

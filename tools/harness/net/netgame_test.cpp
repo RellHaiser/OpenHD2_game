@@ -305,6 +305,7 @@ void C_GameApp::PrintMessage(const char *text) { Log("app print %s", text); }
 std::map<std::string, std::string> g_gameFiles;
 uint32_t g_itemsSum, g_materialsSum, g_rulesSum;
 bool g_checkTables = true;
+void data_tables::Report(const std::vector<std::string> &) {}
 bool data_tables::ReadGameFile(const std::string &path, std::string &content)
 {
     const auto file = g_gameFiles.find(path);

@@ -1,0 +1,125 @@
+# Mods
+
+A mod is a `.dta` archive in the `Mods` folder beside the game. Several can be there at once. This is about how they work together, and
+how to make one that does. What the files of a mod look like is in [Data tables](Data_Tables.md), [Custom campaigns](Custom_Campaigns.md), the
+[mission scripting reference](HD2_Mission_Scripting_Language.md) and the guide to
+[making weapons](https://github.com/RellHaiser/OpenHD2_mod/blob/main/docs/Weapon_Pipeline.md).
+
+## Playing with mods
+
+Put the archives into `Mods`; taking one out again undoes it. When two mods are in each other's way, the **higher** one has its way.
+`Mods\load_order.txt` has the order, one archive a line, the highest first:
+
+```
+PistolAiming.dta
+NewWeaponMod.dta
+```
+
+Archives that it does not name come after those, by name. The rest of what it can say is in [rw_data's documentation](../rw_data/README.md#mods).
+
+| File | Says |
+|---|---|
+| `Mods\mods.log` | Which archives were loaded, in their order, and which could not be. Then the names and versions of those with a [description](#modtoml) |
+| `Tables\OpenHD2\errors.log` | What is wrong with the mods or in their way: see [below](#what-the-game-says). It is not there when nothing is |
+
+## How several mods come together
+
+**Most files are used whole:** a model, a texture, a mission, and the original's tables, such as `Tables\items.sav`. Of several mods with the same
+file the highest one's is used, and nothing of the others'. Two mods that each have an `items.sav` do not work together, whatever they
+changed in it.
+
+**OpenHD2's tables come together value by value:** the files `Tables\OpenHD2\*.toml`. The game reads those of all mods, from the lowest to
+the highest, and then the loose one in the game's folder. Each needs only what it changes. With this `items.toml` in one mod
+
+```toml
+[items.2]
+weight = 0.9
+```
+
+and this one in another
+
+```toml
+[items.2.scope]
+aim_mode = "iron_sights"
+```
+
+item 2 has both. If both mods had its `weight`, it would be the higher one's.
+
+- **A small table goes over a whole one, wherever its mod is.** `items.toml` changes the `items.sav` that is used, also when that is a higher
+  mod's.
+- **What is the same as in the built-in table is no change.** The packages have copies of the built-in tables in the game's folder, and those do not undo
+  what a mod changes. A mod's file can be such a copy too, with a few lines changed. So a mod cannot set a value back to the built-in one over a
+  lower mod.
+- **New items have to have numbers of their own.** If two mods have a new item (one with a `record`) of the same number, the higher mod's is used
+  whole and the lower one's not at all. The same goes for a new material, one with a `name`. The numbers up to 499 are those of `items.sav`; from 500 to 32767
+  there is room, so take some hundreds in a row away from other mods'. **Do not change the numbers later:** saved games, missions and other
+  players' games go by them.
+
+## Making one
+
+Lay the files out as the game's folder has them, and pack them:
+
+```
+MyMod\mod.toml
+MyMod\Tables\OpenHD2\items.toml
+MyMod\Models\...
+```
+
+```bash
+python rw_data/tools/dta_pack.py MyMod Mods/MyMod.dta --key blank
+```
+
+A loose file in the game's folder goes before the archives, so a table can be tried there first. Take it away afterwards.
+
+### mod.toml
+
+What the mod says of itself, in the archive's top folder. All of it can be left out, and so can the file:
+
+```toml
+id = "pistol_aiming"                # what other mods call it: small letters, digits, _, - and .
+name = "Pistol aiming"
+version = "2.1"
+author = "Somebody"
+description = "Pistols are aimed over their sights."
+homepage = "https://example.com"
+needs = ["new_weapon_mod"]          # mods that have to be there too, by their ids
+above = ["new_weapon_mod"]          # mods that have to be lower, if they are there
+```
+
+The game says when a mod in `needs` is missing or one in `above` is higher. It loads the mods all the same, and does not change their order: that is
+`load_order.txt`'s, for the tables and all other files alike.
+
+### From a whole table to a small one
+
+A mod that has a whole `items.sav`, `hdmaterials.def`, `anim.sav`, `dog_anim.sav`, `gamecam.set` or `airsupport.tbl` works as ever, but not together with
+another that has one. The [converters](Data_Tables.md#converting-an-original-table) write what is different between two tables:
+
+```bash
+python tools/tables/convert_items.py MyMod/items.sav items.toml --base stock/items.sav
+python tools/tables/convert_items.py PistolAiming/items.sav items.toml --base NewWeaponMod/items.sav      # a mod for another mod
+```
+
+Put the result into `Tables\OpenHD2` of the mod, as `items.toml`, and leave the whole table out. Compare with the table that the mod was made from: the
+original's, or the mod's that it is for, which then belongs into `needs` and `above`.
+
+**`FpvAnims.sav` and `IngameSounds.def` have no small form yet.** Of two mods with either, the higher one's is used whole. A mod for another
+mod therefore needs the other's entries in its own copy of them.
+
+## What the game says
+
+| Message | What to do |
+|---|---|
+| `Tables\items.sav: the one in A.dta is used, and not that of B.dta` | Both have the whole file. Convert one of them, or leave one out |
+| `Tables\OpenHD2\items.toml in A.dta: items 600 to 612: Tables\OpenHD2\items.toml in B.dta has others of the same number, which are not used` | One of the mods needs other numbers |
+| `Pistol aiming (A.dta) needs the mod "new_weapon_mod", which is not in the Mods folder` | Install it. An older version may have no `mod.toml` and work all the same |
+| `Pistol aiming (A.dta) has to be above New Weapon Mod (B.dta): put it on an earlier line of Mods\load_order.txt` | Do so |
+| `Tables\OpenHD2\items.toml in A.dta, line 12: ...` | A [mistake in the file](Data_Tables.md#mistakes-in-a-file); the rest of it counts |
+
+## Network games and servers
+
+- The dedicated server reads mods in the same way, from its own `Mods` folder.
+- The players need the same values as the server, not the same files: what counts is compared after all the tables have come together
+  ([Network games](Data_Tables.md#network-games)).
+- **The 1.12-compatible build** loads mods' archives, but not their `Tables\OpenHD2` files: it plays with original clients and servers. A mod
+  that is to work there needs the whole original table.
+- With the original game's `rw_data.dll` in the place of OpenHD2's there are no mods, and one file of each table.

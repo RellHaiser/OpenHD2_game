@@ -117,6 +117,13 @@ target_sources(test_material_table PRIVATE ${data_tables_source})
 set_property(TARGET test_material_table PROPERTY COMPILE_OPTIONS)
 hd2_compile_flags(test_material_table)
 
+# The layers of those tables: several mods' files, one over the other, and what the mods say of themselves.
+port_test(test_table_layers SOURCES common/c_str.cpp common/os_files.cpp common/toml_file.cpp game/data_tables.cpp game/mods.cpp)
+target_sources(test_table_layers PRIVATE ${data_tables_source})
+set_property(TARGET test_table_layers PROPERTY COMPILE_OPTIONS)
+hd2_compile_flags(test_table_layers)
+target_compile_definitions(test_table_layers PRIVATE LS3D_API= RW_DATA_API=)
+
 # The port's own texts, with the files of data/texts.
 port_test(test_port_texts SOURCES common/c_str.cpp game/game_texts.cpp game/port_texts.cpp)
 target_sources(test_port_texts PRIVATE ${port_texts_source})

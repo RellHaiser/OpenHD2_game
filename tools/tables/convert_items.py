@@ -225,8 +225,15 @@ def main():
     if args.base:
         base = read_table(args.base, schema, args.encoding, [])
         written = differences(items, base, schema)
-        if apply(written, base, schema) != items:
+        again = apply(written, base, schema)
+        # (Every value that the table has. One that was left out, because it cannot be read, keeps the base's.)
+        if again.keys() != items.keys() or any(
+                again[item_type].keys() != item.keys() or
+                any(not values.items() <= again[item_type][part].items() for part, values in item.items())
+                for item_type, item in items.items()):
             raise SystemExit("The differences do not make the table again: nothing written.")
+        if any(item[part].keys() != again[item_type][part].keys() for item_type, item in items.items() for part in item):
+            problems.append(f"What is left out keeps the value that it has in {args.base}.")
     sections = {("items", str(item_type), *filter(None, [part])): values
                 for item_type, item in written.items() for part, values in item.items() if values}
     return save(args, "convert_items.py", "items", sections, problems)
