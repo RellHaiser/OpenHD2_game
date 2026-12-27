@@ -16,6 +16,7 @@ import struct
 import sys
 
 FRAME_VISUAL, FRAME_SECTOR, FRAME_DUMMY, FRAME_TARGET, FRAME_JOINT, FRAME_OCCLUDER = 1, 5, 6, 7, 10, 12
+VISUAL_NOT_IN_BOX = 0x1000                           # (a visual's rflags) not in the box that keeps soldiers out of a static gun
 (VIS_OBJECT, VIS_LITOBJECT, VIS_SINGLEMESH, VIS_SINGLEMORPH, VIS_BILLBOARD, VIS_MORPH, VIS_LENS,
  VIS_PROJECTOR, VIS_MIRROR, VIS_EMITOR, VIS_SHADOW, VIS_LANDPATCH) = range(12)
 

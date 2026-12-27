@@ -25,6 +25,7 @@ import hd2_5ds as h5     # noqa: E402
 VERTEX_CAP = 30000       # our own limit for a model's nearest level (the format's: 65,535 a mesh level)
 VERTEX_TARGET = 18000    # what a pistol or submachine gun should stay below
 ITEM_NAME_LENGTH = 19    # items.sav keeps the model names in 20 bytes
+LYING_BOX = 0.31         # m, the highest static gun that a soldier can turn beside, lying (from the collision code of the game)
 VIS, DUMMY = (h.FRAME_VISUAL,), (h.FRAME_DUMMY,)
 KIND = {h.FRAME_VISUAL: 'a visual', h.FRAME_DUMMY: 'a dummy'}
 
@@ -186,23 +187,42 @@ class Checker:
                 self.info('seat %s: no visual "VIEW%s" (gunsight)' % (seat, seat))
         if not any(re.match(r'SEAT\d', f['name'] + f['params'], re.I) for f in self.frames):
             self.warn('no "SEAT" frame: nobody can man it')
+        self.box()
         if len(seats) == 1:                              # (a vehicle's gunner sees much more than the gun)
             for f in self.frames:
                 if f['type'] == h.FRAME_DUMMY and f['name'].lower().startswith('camerafpv'):
                     self.cut_open(f['name'])
 
-    def cut_open(self, camera):
-        """Whether the seat's camera sees into a part: the game draws nothing nearer than 0.1 m, and no back faces."""
-        near, columns, rows = 0.1, 64, 48
-        half_width = math.tan(math.radians(40))          # 80 degrees on a 4:3 picture
-        half_height = half_width * 0.75
-        place = []                                       # of each frame: its axes and its position in the model
+    def places(self):
+        """Of each frame: its axes and its position in the model."""
+        place = []
         for f in self.frames:
             axes, pos = h5.quat_matrix(f['rot']), f['pos']
             if f['parent']:
                 above, base = place[f['parent'] - 1]
                 axes, pos = [turned(a, above) for a in axes], [a + b for a, b in zip(turned(pos, above), base)]
             place.append((axes, pos))
+        return place
+
+    def box(self):
+        """The game keeps soldiers out of one box about a static gun's meshes. They get stuck under one that ends above the ground, and a soldier who
+        lies can turn beside a low one only."""
+        heights = [turned([a * b for a, b in zip(v, f['scale'])], axes)[1] + pos[1]
+                   for f, (axes, pos) in zip(self.frames, self.places())
+                   if f['type'] == h.FRAME_VISUAL and f.get('lods') and not f['rflags'] & h.VISUAL_NOT_IN_BOX
+                   for v in struct.iter_unpack('<3f20x', f['lods'][0]['vertices'])] or [0.0]
+        if min(heights) > 0.1:
+            self.warn('nothing of it is lower than %.2f m above its origin: a soldier who leaves the gun gets stuck under it' % min(heights))
+        if LYING_BOX < max(heights) < 0.6:               # (higher ones are not for lying soldiers)
+            self.warn('%.2f m high: a soldier who lies beside it cannot turn (at most %.2f; visual flag 0x1000 takes a mesh out of the box)'
+                      % (max(heights), LYING_BOX))
+
+    def cut_open(self, camera):
+        """Whether the seat's camera sees into a part: the game draws nothing nearer than 0.1 m, and no back faces."""
+        near, columns, rows = 0.1, 64, 48
+        half_width = math.tan(math.radians(40))          # 80 degrees on a 4:3 picture
+        half_height = half_width * 0.75
+        place = self.places()
         look, eye = place[next(i for i, f in enumerate(self.frames) if f['name'] == camera)]
         # What each ray meets first beyond the cut: its nearest front and its nearest back.
         front, back = {}, {}
