@@ -21,10 +21,6 @@
 
 namespace {
 
-constexpr int ANIM_STAND = 0x2D;
-constexpr int CARRY_ANIM_NONE = 0x5B;
-constexpr int ACTIVITY_NONE = 0x4B;
-
 // ApplyHit: where the hit came from, relative to the model (S_MoveRequest::hitFlags above the
 // zone bits 0x3F; sides inferred from the model's x axis).
 enum : uint32_t {
@@ -53,7 +49,6 @@ enum : uint16_t {
 bool InRange(int value, int low, int high) { return value >= low && value <= high; }
 
 // The dying animations.
-bool IsDeathAnim(int anim) { return InRange(anim, 0x71, 0x9A); }
 
 // The reaction (activity) to a hit of a zone from a side (ACTIVITY_NONE: none).
 int GetHitActivity(uint32_t hit)
@@ -62,21 +57,21 @@ int GetHitActivity(uint32_t hit)
     const bool behind = (hit & WORK_HIT_FROM_BEHIND) != 0;
     switch (hit & WORK_HIT_ZONES) {
     case 0x01:
-        return front ? 0x1E : behind ? 0x1F : ACTIVITY_NONE;
+        return front ? ACTIVITY_HIT_HEAD_FRONT : behind ? ACTIVITY_HIT_HEAD_BEHIND : ACTIVITY_NONE;
     case 0x02:
-        return front ? 0x20 : behind ? 0x22 : ACTIVITY_NONE;
+        return front ? ACTIVITY_HIT_LEFT_ARM_FRONT : behind ? ACTIVITY_HIT_LEFT_ARM_BEHIND : ACTIVITY_NONE;
     case 0x04:
-        return front ? 0x24 : behind ? 0x26 : ACTIVITY_NONE;
+        return front ? ACTIVITY_HIT_RIGHT_ARM_FRONT : behind ? ACTIVITY_HIT_RIGHT_ARM_BEHIND : ACTIVITY_NONE;
     case 0x08:
         if (hit & WORK_HIT_FROM_LEFT)
-            return 0x32;
+            return ACTIVITY_HIT_BODY_LEFT;
         if (hit & WORK_HIT_FROM_RIGHT)
-            return 0x33;
-        return front ? 0x30 : behind ? 0x31 : ACTIVITY_NONE;
+            return ACTIVITY_HIT_BODY_RIGHT;
+        return front ? ACTIVITY_HIT_BODY_FRONT : behind ? ACTIVITY_HIT_BODY_BEHIND : ACTIVITY_NONE;
     case 0x10:
-        return front ? 0x28 : behind ? 0x2A : ACTIVITY_NONE;
+        return front ? ACTIVITY_HIT_LEFT_LEG_FRONT : behind ? ACTIVITY_HIT_LEFT_LEG_BEHIND : ACTIVITY_NONE;
     case 0x20:
-        return front ? 0x2C : behind ? 0x2E : ACTIVITY_NONE;
+        return front ? ACTIVITY_HIT_RIGHT_LEG_FRONT : behind ? ACTIVITY_HIT_RIGHT_LEG_BEHIND : ACTIVITY_NONE;
     default:
         return ACTIVITY_NONE;
     }
@@ -128,7 +123,7 @@ void C_HumanWork::Update(int time)
     C_HumanMovement *const base = m_movementBase;
     S_HumanAnimState &next = base->m_nextAnimState;
     int carry = CARRY_ANIM_NONE;
-    const bool standing = InRange(base->m_animState.anim.anim, 0x29, 0x41);
+    const bool standing = IsInPlaceAnim(base->m_animState.anim.anim);
     m_playCount = 0;
     if ((*m_owner)->IsLocalPlayer())
         m_movement->m_locomotion.SetTurnTarget(m_request.facingDir, time);
@@ -147,9 +142,12 @@ void C_HumanWork::Update(int time)
         // need no new start.
         const int anim = m_request.anim;
         const int current = base->m_animState.anim.anim;
-        const bool special = anim == 0x2C || anim == 0x2B || current == 0x2C || current == 0x2B || anim == 0x36 ||
-                             anim == 0x3E || anim == 0x41 || current == 0x36 || current == 0x3E || current == 0x41;
-        if (anim != HUMAN_ANIM_NONE && (!InRange(anim, 0x29, 0x41) || !standing || (anim != current && special)) &&
+        const bool special = anim == HUMAN_ANIM_TURN_LEFT || anim == HUMAN_ANIM_TURN_RIGHT || current == HUMAN_ANIM_TURN_LEFT ||
+                             current == HUMAN_ANIM_TURN_RIGHT || anim == HUMAN_ANIM_STAND_READY ||
+                             anim == HUMAN_ANIM_CROUCH_READY || anim == HUMAN_ANIM_LIE_READY ||
+                             current == HUMAN_ANIM_STAND_READY || current == HUMAN_ANIM_CROUCH_READY ||
+                             current == HUMAN_ANIM_LIE_READY;
+        if (anim != HUMAN_ANIM_NONE && (!IsInPlaceAnim(anim) || !standing || (anim != current && special)) &&
             (IsLocalGame() || next.anim.anim > 3)) {
             next.anim.anim = anim;
             next.anim.Normalize();
@@ -157,13 +155,13 @@ void C_HumanWork::Update(int time)
     }
     if (m_request.activity != ACTIVITY_NONE)
         next.activity = m_request.activity;
-    if (next.anim.anim == 0x12) {
-        if (!base->m_onGround || base->m_animState.anim.anim == 0x18 || base->m_unknownA30 != MOVE_NO_TIME ||
+    if (next.anim.anim == HUMAN_ANIM_JUMP) {
+        if (!base->m_onGround || base->m_animState.anim.anim == HUMAN_ANIM_JUMP_STANDING || base->m_unknownA30 != MOVE_NO_TIME ||
             m_request.stance == HUMAN_STANCE_CROUCH) {
             next.anim.anim = HUMAN_ANIM_NONE;
             next.anim.Normalize();
         } else if (!standing) {
-            next.anim.anim = 0x18;
+            next.anim.anim = HUMAN_ANIM_JUMP_STANDING;
             next.anim.Normalize();
         }
     }
@@ -172,25 +170,26 @@ void C_HumanWork::Update(int time)
         // Animations the special moves take over (ladders, obstacles; inferred).
         const int anim = next.anim.anim;
         bool clear = false;
-        if (anim == 0x6A) {
+        if (anim == HUMAN_ANIM_LADDER_UP) {
             if ((IsLocalGame() || (*m_owner)->IsLocalPlayer() || (*m_owner)->IsServerSimulated()) &&
                 base->m_useState == MOVE_NO_TIME) {
-                if (!InRange(base->m_animState.anim.anim, 8, 0x0E)) {
-                    next.anim.anim = 10;
+                if (!IsClimbAnim(base->m_animState.anim.anim)) {
+                    next.anim.anim = HUMAN_ANIM_STEP_UP;
                     next.anim.Normalize();
                     clear = m_mode == 5 || !m_movement->m_specialMoves.TryClimbOver(&next);
                 } else {
                     clear = true;
                 }
             }
-        } else if (!InRange(anim, 8, 0x0E)) {
+        } else if (!IsClimbAnim(anim)) {
             const int current = base->m_animState.anim.anim;
-            if ((anim == 0x22 || anim == 0x23) && m_mode != 2 && m_mode != 3 && current != 0x9F && current != 0x9E &&
-                current != 0x9B && current != 0x6F && current != 0x22)
+            if ((anim == HUMAN_ANIM_SITTING || anim == HUMAN_ANIM_SITTING_CROSS_LEGGED) && m_mode != 2 && m_mode != 3 &&
+                current != HUMAN_ANIM_PASSENGER && current != HUMAN_ANIM_DRIVER &&
+                current != HUMAN_ANIM_ON_MOTORBIKE && current != HUMAN_ANIM_IN_SUBMARINE && current != HUMAN_ANIM_SITTING)
                 m_movement->m_specialMoves.StartSitting(&next);
         } else if (m_mode == 5) {
             clear = true;
-        } else if (anim != 0x0E && anim != 8) {
+        } else if (anim != HUMAN_ANIM_LADDER_TOP_LEAVE && anim != HUMAN_ANIM_LADDER_TOP_ENTER) {
             clear = !m_movement->m_specialMoves.TryClimbOver(&next);
         }
         if (clear) {
@@ -205,14 +204,14 @@ void C_HumanWork::Update(int time)
         m_request.anim = base->m_animState.anim.anim;
     if (m_request.stance != base->m_request.stance) {
         if (m_request.anim == HUMAN_ANIM_NONE) {
-            m_request.anim = ANIM_STAND;
-            next.anim.anim = ANIM_STAND;
+            m_request.anim = HUMAN_ANIM_STAND;
+            next.anim.anim = HUMAN_ANIM_STAND;
             next.anim.Normalize();
         }
         bool wait = false;
         if (!IsLocalGame() && !(*m_owner)->IsLocalPlayer() && !(*m_owner)->IsServerSimulated()) {
             // A remote human finishes the start of a climb first (inferred).
-            if ((InRange(next.anim.anim, 8, 0x0E) || InRange(base->m_animState.anim.anim, 8, 0x0E)) &&
+            if ((IsClimbAnim(next.anim.anim) || IsClimbAnim(base->m_animState.anim.anim)) &&
                 base->m_mixer.GetTrackProgress(0) <= 0.4f && base->m_mixer.GetTrackProgress(0) >= 0.0f)
                 wait = true;
         }
@@ -248,22 +247,22 @@ void C_HumanWork::Update(int time)
                 break;
             case 9:
                 if (base->m_unknownA2C == MOVE_NO_TIME) {
-                    next.anim.anim = 0x9C;
+                    next.anim.anim = HUMAN_ANIM_PICK_UP_OBJECT;
                     next.anim.Normalize();
                 } else if ((base->m_unknownA2C & ~8) == 1) {
-                    next.anim.anim = (base->m_unknownA2C & 8) ? 0xA1 : 0x9D;
+                    next.anim.anim = (base->m_unknownA2C & 8) ? HUMAN_ANIM_PUT_DOWN_OBJECT_ONE_HAND : HUMAN_ANIM_PUT_DOWN_OBJECT;
                     next.anim.Normalize();
                 }
                 m_request.action = 0;
                 break;
             case 10:
                 if (base->m_unknownA30 == MOVE_NO_TIME) {
-                    next.anim.anim = 0x5E;
+                    next.anim.anim = HUMAN_ANIM_PICK_UP_BODY;
                     next.anim.Normalize();
                 } else if (base->m_unknownA30 == 1) {
                     if (m_movement->m_locomotion.m_waterSurface == MOVE_NO_VALUE &&
-                        !InRange(base->m_animState.anim.anim, 0xA2, 0xA5)) {
-                        next.anim.anim = 0x5F;
+                        !IsLeanAnim(base->m_animState.anim.anim)) {
+                        next.anim.anim = HUMAN_ANIM_PUT_DOWN_BODY;
                         next.anim.Normalize();
                     } else {
                         // In water (or at 0xA2..0xA5) the carried body is dropped at once.
@@ -276,22 +275,22 @@ void C_HumanWork::Update(int time)
                 break;
             case 0x0C:
                 if (base->m_unknownA2C == MOVE_NO_TIME) {
-                    next.anim.anim = 0xA0;
+                    next.anim.anim = HUMAN_ANIM_PICK_UP_OBJECT_ONE_HAND;
                     next.anim.Normalize();
                 } else if ((base->m_unknownA2C & ~8) == 1) {
-                    next.anim.anim = 0xA1;
+                    next.anim.anim = HUMAN_ANIM_PUT_DOWN_OBJECT_ONE_HAND;
                     next.anim.Normalize();
                 }
                 m_request.action = 0;
                 break;
             case 0x0D:
                 if (m_request.stance != HUMAN_STANCE_PRONE || base->m_animState.anim.anim < HUMAN_ANIM_FIRST_6X)
-                    next.carryAnim = 0x4F;
+                    next.carryAnim = CARRY_ANIM_THROW_BELT;
                 m_request.action = 0;
                 break;
             case 0x0E:
                 if (m_request.stance != HUMAN_STANCE_PRONE || base->m_animState.anim.anim < HUMAN_ANIM_FIRST_6X)
-                    next.carryAnim = 0x5A;
+                    next.carryAnim = CARRY_ANIM_THROW_BELT_LOW;
                 m_request.action = 0;
                 break;
             default:
@@ -306,33 +305,33 @@ void C_HumanWork::Update(int time)
             if (action == 0 || (carryMode != base->m_request.carryMode && base->m_request.carryMode == 0 && carryMode != 0)) {
                 set = 0;
                 if (carryMode == 100 && base->m_unknownA30 == MOVE_NO_TIME) {
-                    carry = 0x5C;
+                    carry = CARRY_ANIM_AWAY;
                     m_request.carryMode = 0;
                 } else if (base->m_unknownA2C == MOVE_NO_TIME && base->m_unknownA30 == MOVE_NO_TIME &&
                            !((*m_owner)->GetEquipment()->GetFlags() & EQUIPMENT_HANDS_PUT_AWAY)) {
                     const int previous = base->m_request.carryMode;
                     if (carryMode == previous || (carryMode != 0 && previous != 0)) {
-                        if (carryMode == 6 || carryMode == 100 || base->m_animState.carryAnim == 0x27 ||
+                        if (carryMode == 6 || carryMode == 100 || base->m_animState.carryAnim == CARRY_ANIM_FIRE ||
                             (m_request.stance == HUMAN_STANCE_PRONE && !standing))
                             set = 1;
                         else if (m_request.unknown5C == 0)
-                            carry = (*m_owner)->GetRole() == HUMAN_ROLE_PLAYER ? 0x1E : 0x1F;
+                            carry = (*m_owner)->GetRole() == HUMAN_ROLE_PLAYER ? CARRY_ANIM_HOLD_PLAYER : CARRY_ANIM_HOLD;
                         else
-                            carry = 0x20;
+                            carry = CARRY_ANIM_READY;
                     } else if (carryMode != 0) {
-                        carry = 0x23;
+                        carry = CARRY_ANIM_DRAW;
                     } else {
-                        carry = 0x22;
+                        carry = CARRY_ANIM_PUT_AWAY;
                         base->m_unknown220 = previous;
                     }
                 } else if (base->m_unknownA2C == 1) {
-                    carry = 0x57;
+                    carry = CARRY_ANIM_CARRY_OBJECT;
                     m_request.carryMode = base->m_request.carryMode;
                 } else if (base->m_unknownA30 == 1) {
-                    carry = 0x58;
+                    carry = CARRY_ANIM_CARRY_BODY;
                     m_request.carryMode = base->m_request.carryMode;
                 } else if (base->m_unknownA2C & 8) {
-                    carry = 0x5C;
+                    carry = CARRY_ANIM_AWAY;
                     m_request.carryMode = base->m_request.carryMode;
                 } else {
                     set = 1;
@@ -342,26 +341,26 @@ void C_HumanWork::Update(int time)
                 bool stand = false;
                 switch (action) {
                 case 1:
-                    carry = 0x27;
+                    carry = CARRY_ANIM_FIRE;
                     set = 0;
                     break;
                 case 2:
-                    next.activity = 0x4A;
-                    carry = 0x27;
+                    next.activity = ACTIVITY_FIRE_FROM_COVER;
+                    carry = CARRY_ANIM_FIRE;
                     set = 0;
                     break;
                 case 3: {
                     if (m_request.stance == HUMAN_STANCE_PRONE && !standing)
                         break;
                     const int kind = (*m_owner)->GetEquipment()->GetHandsProjectileKind();
-                    carry = kind == 2 || (kind != 3 && kind != 4) ? 0x50 : 0x51;
-                    if (m_request.anim == HUMAN_ANIM_NONE || m_request.anim == ANIM_STAND)
-                        m_request.anim = 0x36;
+                    carry = kind == 2 || (kind != 3 && kind != 4) ? CARRY_ANIM_RELOAD_1 : CARRY_ANIM_RELOAD_2;
+                    if (m_request.anim == HUMAN_ANIM_NONE || m_request.anim == HUMAN_ANIM_STAND)
+                        m_request.anim = HUMAN_ANIM_STAND_READY;
                     set = 0;
                     break;
                 }
                 case 5:
-                    carry = 0x25;
+                    carry = CARRY_ANIM_STRIKE;
                     set = 0;
                     break;
                 case 6:
@@ -369,46 +368,49 @@ void C_HumanWork::Update(int time)
                 case 0x0D:
                 case 0x0E:
                     if (m_request.stance != HUMAN_STANCE_PRONE || base->m_animState.anim.anim < HUMAN_ANIM_FIRST_6X) {
-                        carry = action == 6 ? 0x4C : action == 7 ? 0x4D : action == 0x0D ? 0x4F : 0x5A;
+                        carry = action == 6      ? CARRY_ANIM_THROW
+                                : action == 7    ? CARRY_ANIM_THROW_LOW
+                                : action == 0x0D ? CARRY_ANIM_THROW_BELT
+                                                 : CARRY_ANIM_THROW_BELT_LOW;
                         stand = true;
                     }
                     break;
                 case 8:
-                    carry = 0x46;
+                    carry = CARRY_ANIM_STAB;
                     stand = true;
                     break;
                 case 10:
                     if (base->m_unknownA30 == MOVE_NO_TIME) {
-                        next.anim.anim = 0x5E;
+                        next.anim.anim = HUMAN_ANIM_PICK_UP_BODY;
                         next.anim.Normalize();
                     } else if (base->m_unknownA30 == 1) {
-                        next.anim.anim = 0x5F;
+                        next.anim.anim = HUMAN_ANIM_PUT_DOWN_BODY;
                         next.anim.Normalize();
                     }
                     m_request.action = 0;
                     break;
                 case 0x0B:
-                    carry = 0x47;
+                    carry = CARRY_ANIM_BACKSTAB;
                     stand = true;
                     break;
                 default:
                     break;
                 }
                 if (stand) {
-                    if (m_request.anim == HUMAN_ANIM_NONE || m_request.anim == ANIM_STAND)
-                        m_request.anim = 0x36;
+                    if (m_request.anim == HUMAN_ANIM_NONE || m_request.anim == HUMAN_ANIM_STAND)
+                        m_request.anim = HUMAN_ANIM_STAND_READY;
                     set = 0;
                 }
             }
-            if (set == 0 || next.carryAnim != 0x5C)
+            if (set == 0 || next.carryAnim != CARRY_ANIM_AWAY)
                 next.carryAnim = carry;
         }
     }
 
     {
         const int action = m_request.action;
-        if ((action < 0 || action > 2) && base->m_animState.activity == 0x4A)
-            next.activity = 0x4C;
+        if ((action < 0 || action > 2) && base->m_animState.activity == ACTIVITY_FIRE_FROM_COVER)
+            next.activity = ACTIVITY_END;
     }
     // The reaction to a hit.
     if (m_mode != 5 && (base->m_interaction == 0 || base->m_interaction == 1) && m_request.hitFlags != 0 &&
@@ -417,7 +419,7 @@ void C_HumanWork::Update(int time)
         m_movement->SetMorph(2, 0);
         const int current = m_request.activity;
         m_request.hitFlags = 0;
-        if ((current == ACTIVITY_NONE || current == 0x4C || current == base->m_animState.activity) &&
+        if ((current == ACTIVITY_NONE || current == ACTIVITY_END || current == base->m_animState.activity) &&
             activity != ACTIVITY_NONE && base->m_unknown9AC == MOVE_NO_TIME)
             next.activity = activity;
     }
@@ -485,39 +487,39 @@ void C_HumanWork::Play(int animation, bool on)
     switch (m_mode) {
     case 1: {
         // On a ladder / at a window: the moves become climbing up or down.
-        const bool forward = animation == 0xBE || animation == 0xC6;
-        const bool back = animation == 0xBF || animation == 0xC7;
+        const bool forward = animation == HUMAN_ANIM_MOVE_FORWARD || animation == HUMAN_ANIM_MOVE_FORWARD_READY;
+        const bool back = animation == HUMAN_ANIM_MOVE_BACK || animation == HUMAN_ANIM_MOVE_BACK_READY;
         if (!forward && !back) {
             const int current = m_movementBase->m_animState.anim.anim;
-            if (!InRange(animation, 0x6A, 0x6C) && animation != 8 && animation != 0x0E && !IsDeathAnim(animation) &&
-                (animation != 0x12 || !InRange(current, 0x6A, 0x6C)))
+            if (!IsLadderAnim(animation) && !IsLadderTopAnim(animation) && !IsDeathAnim(animation) &&
+                (animation != HUMAN_ANIM_JUMP || !IsLadderAnim(current)))
                 animation = HUMAN_ANIM_NONE;
             (*m_owner)->SetMoveFlags(0);
             keep = true;
         } else if (!(*m_owner)->IsLocalPlayer()) {
             if (forward)
-                animation = 0x6A;
+                animation = HUMAN_ANIM_LADDER_UP;
             else
-                animation = (m_request.gait == 2) + 0x6B;
+                animation = (m_request.gait == 2) + HUMAN_ANIM_LADDER_DOWN;
             keep = true;
         } else if (back) {
             animation = HUMAN_ANIM_NONE;
             keep = true;
         } else if (GetViewDir().y > 0.17f) {
-            animation = 0x6A;
+            animation = HUMAN_ANIM_LADDER_UP;
             keep = true;
         } else if (GetViewDir().y < -0.2f) {
-            animation = (m_request.gait == 2) + 0x6B;
+            animation = (m_request.gait == 2) + HUMAN_ANIM_LADDER_DOWN;
             keep = true;
         }
         break;
     }
     case 2:
-        if (animation == 0x1D || animation == 0x25) {
+        if (animation == HUMAN_ANIM_STAND_UP || animation == HUMAN_ANIM_STAND_UP_CROSS_LEGGED) {
             Interact(nullptr, INTERACT_FLAG_BODY | INTERACT_STAND_UP, 0, true);
             animation = HUMAN_ANIM_NONE;
             keep = true;
-        } else if (animation == 0x26) {
+        } else if (animation == HUMAN_ANIM_STAND_UP_FAST) {
             Interact(nullptr, INTERACT_FLAG_BODY | INTERACT_STAND_UP_FAST, 0, true);
             animation = HUMAN_ANIM_NONE;
             keep = true;
@@ -526,8 +528,9 @@ void C_HumanWork::Play(int animation, bool on)
         }
         break;
     case 3:
-        if (animation == 0x25 || animation == 0x1D || animation == 0x26) {
-            animation = 0x25;
+        if (animation == HUMAN_ANIM_STAND_UP_CROSS_LEGGED || animation == HUMAN_ANIM_STAND_UP ||
+            animation == HUMAN_ANIM_STAND_UP_FAST) {
+            animation = HUMAN_ANIM_STAND_UP_CROSS_LEGGED;
             keep = true;
         } else {
             keep = IsDeathAnim(animation);
@@ -541,20 +544,22 @@ void C_HumanWork::Play(int animation, bool on)
         keep = true;
         if (IsDeathAnim(animation))
             break;
-        if (animation == 0xBE || animation == 0xC6 || animation == 0xBF || animation == 0xC7) {
-            m_movement->m_locomotion.m_swimBack = animation == 0xBF || animation == 0xC7;
+        if (animation == HUMAN_ANIM_MOVE_FORWARD || animation == HUMAN_ANIM_MOVE_FORWARD_READY ||
+            animation == HUMAN_ANIM_MOVE_BACK || animation == HUMAN_ANIM_MOVE_BACK_READY) {
+            m_movement->m_locomotion.m_swimBack = animation == HUMAN_ANIM_MOVE_BACK || animation == HUMAN_ANIM_MOVE_BACK_READY;
             m_movement->m_locomotion.UpdateVelocity(true);
-            animation = (*m_owner)->IsWearingDivingGear() ? 0x5C : 0x5A;
+            animation = (*m_owner)->IsWearingDivingGear() ? HUMAN_ANIM_DIVE : HUMAN_ANIM_SWIM;
             (*m_owner)->SetMoveFlags(m_movement->m_locomotion.m_swimBack ? MOVE_BACK : MOVE_FORWARD);
-        } else if (!InRange(animation, 0x2D, 0x41)) {
-            if (animation != 0x59 && animation != 0x68 && animation != 0x69 && animation != 0x5B && animation != 0x6A) {
+        } else if (!InRange(animation, HUMAN_ANIM_STAND, HUMAN_ANIM_LIE_READY)) {
+            if (animation != HUMAN_ANIM_MANIPULATE_UNDER_WATER && animation != 0x68 && animation != 0x69 &&
+                animation != HUMAN_ANIM_SWIM_STILL && animation != HUMAN_ANIM_LADDER_UP) {
                 m_movement->m_locomotion.m_swimBack = false;
                 return;
             }
         } else {
             m_movement->m_locomotion.m_swimBack = false;
-            if (animation == ANIM_STAND) {
-                animation = (*m_owner)->IsWearingDivingGear() ? 0x5D : 0x5B;
+            if (animation == HUMAN_ANIM_STAND) {
+                animation = (*m_owner)->IsWearingDivingGear() ? HUMAN_ANIM_DIVE_STILL : HUMAN_ANIM_SWIM_STILL;
                 (*m_owner)->SetMoveFlags(0);
             }
         }
@@ -565,8 +570,8 @@ void C_HumanWork::Play(int animation, bool on)
     }
     if (!keep)
         animation = HUMAN_ANIM_NONE;
-    if ((m_movementBase->m_animState.anim.anim != 0x11 || animation < HUMAN_ANIM_FIRST_6X) &&
-        (animation != 0x1D || m_request.anim == 0x22) && m_request.anim != animation) {
+    if ((m_movementBase->m_animState.anim.anim != HUMAN_ANIM_FALLING || animation < HUMAN_ANIM_FIRST_6X) &&
+        (animation != HUMAN_ANIM_STAND_UP || m_request.anim == HUMAN_ANIM_SITTING) && m_request.anim != animation) {
         ++m_playCount;
         m_request.anim = animation;
         if (on)
@@ -592,7 +597,7 @@ void C_HumanWork::SetStance(int stance, bool on)
     const C_HumanMovement *base = m_movementBase;
     const bool allowed = !((m_blockedTimer | m_blocked | m_blocked2) & WORK_REQUEST_STANCE) && m_mode != 5 &&
                          base->m_unknownA2C == MOVE_NO_TIME && base->m_unknownA30 == MOVE_NO_TIME &&
-                         m_movement->m_locomotion.m_waterTransition >= 0 && !InRange(base->m_animState.anim.anim, 0xA2, 0xA5);
+                         m_movement->m_locomotion.m_waterTransition >= 0 && !IsLeanAnim(base->m_animState.anim.anim);
     if (!allowed && !m_forced) {
         m_refused |= WORK_REQUEST_STANCE;
         return;
@@ -779,7 +784,7 @@ void C_HumanWork::ApplyHit(uint32_t flags, const S_vector &pos, const S_vector &
 #ifndef HD2_DEDICATED   // the server's pose takes no hits
     C_HumanWeaponPose *pose = m_movementBase->m_weaponPose2;
 #endif
-    if (m_movementBase->m_animState.anim.anim == 0x62) {
+    if (m_movementBase->m_animState.anim.anim == HUMAN_ANIM_TIED_UP) {
 #ifndef HD2_DEDICATED   // the server's pose takes no hits
         pose->OnHit(flags, pos, force);
 #endif
@@ -811,7 +816,7 @@ void C_HumanWork::ApplyHit(uint32_t flags, const S_vector &pos, const S_vector &
 void C_HumanWork::Interact(C_Actor *target, uint32_t interaction, intptr_t arg, bool on)
 {
     const bool allowed = !((m_blocked | m_blocked2) & WORK_REQUEST_INTERACT) &&
-                         !InRange(m_movementBase->m_animState.anim.anim, 8, 0x0E);
+                         !IsClimbAnim(m_movementBase->m_animState.anim.anim);
     if (!allowed && !m_forced) {
         m_refused |= WORK_REQUEST_INTERACT;
         return;

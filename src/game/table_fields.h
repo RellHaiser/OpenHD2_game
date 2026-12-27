@@ -33,6 +33,7 @@ enum E_FieldKind {
     FIELD_LIMITS,       // S_Limits
     FIELD_FLAG,
     FIELD_TEXT,
+    FIELD_NAME,                                         // one of `names`: an int, its place there
     FIELD_LIST,         // any number of whole ones: std::vector<int>
     FIELD_NAMES,        // the same, in the file by their names: std::vector<int> of places in `names`
 };
@@ -42,7 +43,7 @@ template <class T> struct S_Field {
     const char *key = nullptr;
     E_FieldKind kind = FIELD_FLOAT;
     size_t count = 0;                                   // of an array; 0: a single value
-    float smallest = 0.0f, largest = 0.0f;              // of numbers; the most characters of a text
+    float smallest = 0.0f, largest = 0.0f;              // of numbers; the characters of a text; the fewest of FIELD_NAMES
     E_Use use = USE_LOOK;
     std::vector<std::string> names;
     std::function<void *(T &)> place;                   // the (first) value's
@@ -96,13 +97,25 @@ template <class T> S_Field<T> Flag(const char *key, bool T::*member, E_Use use =
     field.place = [member](T &object) -> void * { return &(object.*member); };
     return field;
 }
-// (A file's name: only for the look.)
-template <class T> S_Field<T> Text(const char *key, std::string T::*member)
+// (A file's name, or a server's: nothing that the machines of a network game need alike.) `least`: the fewest characters.
+template <class T> S_Field<T> Text(const char *key, std::string T::*member, int least = 0, float most = 63.0f)
 {
     S_Field<T> field;
     field.key = key;
     field.kind = FIELD_TEXT;
-    field.largest = 63.0f;
+    field.smallest = static_cast<float>(least);
+    field.largest = most;
+    field.place = [member](T &object) -> void * { return &(object.*member); };
+    return field;
+}
+// One of `names`.
+template <class T> S_Field<T> Name(const char *key, int T::*member, const std::vector<std::string> &names, E_Use use = USE_LOOK)
+{
+    S_Field<T> field;
+    field.key = key;
+    field.kind = FIELD_NAME;
+    field.use = use;
+    field.names = names;
     field.place = [member](T &object) -> void * { return &(object.*member); };
     return field;
 }
@@ -146,15 +159,18 @@ template <class T> bool IsFieldValue(const S_Field<T> &field, const toml_file::S
         return value.kind == toml_file::FLAG;
     }
     if (field.kind == FIELD_TEXT) {
-        wanted = "a text of at most " + NumberText(field.largest) + " plain characters";
-        return IsName(value, static_cast<size_t>(field.largest));
+        wanted = "a text of " + (field.smallest > 0.0f ? NumberText(field.smallest) + " to " : std::string("at most ")) +
+                 NumberText(field.largest) + " plain characters";
+        return IsName(value, static_cast<size_t>(field.largest)) && value.text.size() >= static_cast<size_t>(field.smallest);
     }
-    if (field.kind == FIELD_NAMES) {
-        wanted = "some of these, each once:";
+    if (field.kind == FIELD_NAME || field.kind == FIELD_NAMES) {
+        wanted = field.kind == FIELD_NAME ? "one of these:" : field.smallest > 0.0f ? "one or more of these, each once:" : "some of these, each once:";
         for (const std::string &name : field.names)
             wanted += (&name == &field.names.front() ? " \"" : ", \"") + name + "\"";
+        if (field.kind == FIELD_NAME)
+            return NameNumber(field.names, value) >= 0;
         std::vector<bool> used(field.names.size());
-        return value.kind == toml_file::ARRAY &&
+        return value.kind == toml_file::ARRAY && value.elements.size() >= static_cast<size_t>(field.smallest) &&
                std::all_of(value.elements.begin(), value.elements.end(), [&](const toml_file::S_Value &one) {
                    const int number = NameNumber(field.names, one);
                    if (number < 0 || used[static_cast<size_t>(number)])
@@ -227,6 +243,8 @@ template <class T> void Apply(T &object, const toml_file::S_Value *table, const 
             *static_cast<S_Span *>(place) = {static_cast<float>(from), static_cast<float>(value.elements[1].number - from)};
         } else if (field.kind == FIELD_LIMITS) {
             *static_cast<S_Limits *>(place) = {static_cast<int>(value.elements[0].integer), static_cast<int>(value.elements[1].integer)};
+        } else if (field.kind == FIELD_NAME) {
+            *static_cast<int *>(place) = NameNumber(field.names, value);
         } else if (field.kind == FIELD_LIST || field.kind == FIELD_NAMES) {
             std::vector<int> &list = *static_cast<std::vector<int> *>(place);
             list.clear();

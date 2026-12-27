@@ -4,7 +4,7 @@
 # counts, value by value: that file may be this one with changes, or have the changed values alone. What is wrong in a file is
 # in Tables\OpenHD2\errors.log.
 #
-# Only the host's file counts: the players get the server's rules when they join.
+# Only the host's file counts: the players get the server's rules when they join. But [master_server] counts on each machine.
 #
 # The rules have the names and the values of the server's commands: "respawntime = 5" here is "respawntime 5" there.
 
@@ -127,6 +127,14 @@ teamlives = 1
 
 [network]
 port = 11001              # a server's, until its host sets another. The three after it are used too
+
+# The master server, which knows the Internet servers. Names or addresses. With another one, a player sees the servers that
+# report there, and a server is seen by the players who look there.
+[master_server]
+list = "hd2.ms14.openhd2.org"           # the players' games ask here for the list of servers (TCP)
+list_port = 28910
+heartbeats = "hd2.master.openhd2.org"   # and the servers report here every minute (UDP)
+heartbeats_port = 27900
 
 # --- How far a host can go -------------------------------------------------------------------------
 

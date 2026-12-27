@@ -76,8 +76,8 @@ def check(text, sections):
     return len(values), wrong
 
 
-def save(args, script, name, sections, problems):
-    """Writes the file when it reads as `sections`; the script's exit code."""
+def save(args, script, name, sections, problems, entries=None):
+    """Writes the file when it reads as `sections`; the script's exit code. `entries`: how many there are of `name`."""
     whole = f"What {args.table.name} changes" if args.base else f"All of {args.table.name}"
     text = toml_text(sections, f"{whole}, by tools/tables/{script}.")
     count, wrong = check(text, sections)
@@ -86,6 +86,6 @@ def save(args, script, name, sections, problems):
     args.output.write_text(text, encoding="utf-8", newline="\n")
     for problem in problems:
         print(problem)
-    entries = len({path[1] for path in sections})
+    entries = len({path[1] for path in sections}) if entries is None else entries
     print(f"{args.output}: {entries} {name}, {count} values, each the same when read again.")
     return 1 if problems else 0

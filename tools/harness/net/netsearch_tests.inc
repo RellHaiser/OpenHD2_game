@@ -249,6 +249,8 @@ void TestReporting()
     net.StartReporting();
     char init[64];
     std::snprintf(init, sizeof init, "qr2 init 0 0 %d hd2 sK8pQ9 1 0 0", TestPort(3));
+    CHECK(std::strcmp(g_gameSpyMaster.heartbeats, "beats.example") == 0 && g_gameSpyMaster.heartbeatsPort == 27900);
+    CHECK(std::strcmp(g_gameSpyMaster.list, "list.example") == 0 && g_gameSpyMaster.listPort == 28910);
     CHECK(Logged("qr2 key 51 isdedicated") && Logged(init) && !Logged("gcd init 0 750") &&
           net.m_reporting && net.m_keySocket != static_cast<uintptr_t>(-1) && g_serverKey == ReportServerKey &&
           g_playerKey == ReportPlayerKey && g_teamKey == ReportTeamKey && g_keyList == ReportKeyList &&

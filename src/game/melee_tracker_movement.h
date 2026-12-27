@@ -14,6 +14,7 @@
 #include <cstdint>
 
 #include "game/frame_steps.h"
+#include "game/human_anim_ids.h"
 #include "ls3d/i3d.h"
 #include "ls3d/math.h"
 #include "ls3d/layout.h"

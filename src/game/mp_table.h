@@ -1,7 +1,10 @@
 // (Port) The rules of network games as a table, multiplayer.toml: what a server has while its host sets nothing else, and how far
 // a host can go. (data_tables.h; docs/Data_Tables.md describes the file.) It is read when it is first asked for, so not before
-// the archives are open. Nothing of it is in a checksum: the players get the server's rules when they join.
+// the archives are open. Nothing of it is in a checksum: the players get the server's rules when they join, and with another master
+// server each machine only sees other servers.
 #pragma once
+
+#include <string>
 
 #include "game/mp_game_setup.h"
 #include "game/table_values.h"
@@ -29,10 +32,16 @@ struct S_CommandLimits {
 struct S_Network {
     int port = 0;
 };
+// Names or addresses (net/gamespy.h's S_GameSpyMaster).
+struct S_MasterServer {
+    std::string list, heartbeats;
+    int listPort = 0, heartbeatsPort = 0;
+};
 struct S_Multiplayer {
     S_MpGameRules types[MP_GAME_TYPES] = {};            // by E_MpGameType: a set-up's (C_MpGameSetup)
     S_MpGameRules server = {};                          // a session's before a set-up's are taken (S_MultiplayerSettings::Reset)
     S_Network network;
+    S_MasterServer masterServer;
     S_ScreenLimits screen;
     S_CommandLimits commands;
 };

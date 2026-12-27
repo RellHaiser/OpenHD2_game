@@ -13,10 +13,6 @@
 
 namespace {
 
-#ifndef SB_TEST_PORT
-#define SB_TEST_PORT 28910                              // (the parallel test runs' own)
-#endif
-constexpr u_short MASTER_PORT = SB_TEST_PORT;
 constexpr uint32_t QUERY_TIMEOUT = 2500;                // ms
 constexpr uint32_t LAN_TIMEOUT = 2000;                  // ms
 constexpr int INBUFFER_SIZE = 0x1000;
@@ -806,14 +802,10 @@ void ListInit(S_SbServerList *list, const char *queryForGame, const char *queryF
 
 int ConnectToMaster(S_SbServerList *list)               // 0x0073b6d0
 {
-    char host[0x80];
-    if (g_sbMasterOverride)
-        std::strcpy(host, g_sbMasterOverride);
-    else
-        std::sprintf(host, "%s.ms%d." MASTER_DOMAIN, list->queryForGame, HashString(list->queryForGame, 0x14));   // (0x0073b7e0: the same hash)
+    const char *const host = g_gameSpyMaster.list;
     sockaddr_in to = {};
     to.sin_family = AF_INET;
-    to.sin_port = htons(MASTER_PORT);
+    to.sin_port = htons(static_cast<u_short>(g_gameSpyMaster.listPort));
     to.sin_addr.s_addr = inet_addr(host);
     if (to.sin_addr.s_addr == INADDR_NONE) {
         const hostent *found = gethostbyname(host);
@@ -1474,7 +1466,7 @@ void OnQueryEvent(S_SbQueryEngine *, int reason, S_SbServer *server, void *insta
 
 }  // namespace
 
-const char *g_sbMasterOverride;                         // 0x00982de4 (never set in the game)
+S_GameSpyMaster g_gameSpyMaster;
 
 // (The original leaves the trigger address and disconnectOnComplete as the heap gave them: the port clears them. Only the
 // dead ServerBrowserAuxUpdateServer sets a trigger address.)

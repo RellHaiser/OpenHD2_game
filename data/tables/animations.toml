@@ -1,0 +1,72 @@
+# OpenHD2: the soldiers' and dogs' animations: which they play, and changes of the game's tables of them.
+#
+# The game reads what is built into the program, which is this file, and then Tables\OpenHD2\animations.toml. The later one
+# counts, value by value: that file may be this one with changes, or have the changed values alone. What is wrong in a file is
+# in Tables\OpenHD2\errors.log.
+#
+# The files of nearly all animations are in Tables\anim.sav and Tables\dog_anim.sav, which stay as they are. A file of the game's
+# folder can change each of their slots; docs/Data_Tables.md of the source code has the names. This one changes none:
+#
+#   [movement.move_forward.standing.run]       # both kinds of soldiers' bodies; movement_1 and movement_2 are one of them
+#   file = "!myrun"                            # the animation's file without ".5ds": 5 to 19 characters, "" for none
+#   blend = 300                                # ms from the one before
+#   start = "share"                            # as far on as the one before: "beginning", "time_left" or "share"
+#
+#   [carry.rifle.reload_1.crouching]           # the arms with a rifle; these also have a weight
+#   [activities.telegraph.standing]            # what missions let soldiers do, reactions to hits, signs
+#   [seat_weapons.0.standing]                  # at a vehicle's weapon or a fixed one, by its projectile_type
+#   [dogs.bark]
+#
+# In a network game every player needs the server's files of these slots (the server's option "checktables").
+
+# How soldiers die: each time the next one of the list. The names are those of [movement].
+[deaths]
+standing_forward = ["death_standing_forward_1", "death_standing_forward_2", "death_standing_forward_3", "death_standing_forward_4", "death_standing_forward_5"]
+standing_backward = ["death_standing_backward_1", "death_standing_backward_2", "death_standing_backward_3", "death_standing_backward_4"]
+standing_left = ["death_standing_left"]          # (the game never finds that there is room to fall to a side)
+standing_right = ["death_standing_right"]
+standing_in_place = ["death_standing_in_place"]  # no room to fall
+standing_blast = ["death_standing_blast"]
+standing_backstab = ["death_backstab"]
+crouching_forward = ["death_crouching_forward_1", "death_crouching_forward_2", "death_crouching_forward_3", "death_crouching_forward_4"]
+crouching_backward = ["death_crouching_backward_1", "death_crouching_backward_2", "death_crouching_backward_3"]
+crouching_left = ["death_crouching_left"]
+crouching_right = ["death_crouching_right"]
+crouching_in_place = ["death_crouching_in_place"]
+crouching_blast = ["death_crouching_blast"]
+crouching_backstab = ["death_backstab_crouching"]
+crouching_seat = ["death_crouching_forward_1", "death_crouching_forward_2", "death_crouching_forward_3"]  # out of a vehicle
+lying = ["death_lying_1", "death_lying_2", "death_lying_3", "death_lying_4", "death_lying_5"]
+lying_in_place = ["death_lying_1"]
+lying_blast = ["death_lying_blast"]
+lying_backstab = ["death_lying_1"]
+chair = ["death_sitting_1", "death_sitting_2"]
+floor = ["death_cross_legged"]
+astride = ["death_astride_1", "death_astride_2"]  # on a motorbike or the small submarine
+car = ["death_in_car_1", "death_in_car_2", "death_in_car_3"]
+tied_up = ["death_tied_up"]
+drowned = ["death_drowned"]
+
+# And dogs: one by chance.
+[dog_deaths]
+standing = ["death_1", "death_2", "death_3"]
+lying = ["death_lying_1", "death_lying_2"]
+
+# What soldiers do who stand or crouch still: one by chance, after some time by chance (ms).
+[fidgets]
+standing = ["stand_fidget_1", "stand_fidget_2", "stand_fidget_3", "stand_fidget_4", "stand_fidget_5", "stand_fidget_6", "stand_fidget_7"]
+crouching = ["crouch_fidget_1", "crouch_fidget_2", "crouch_fidget_3", "crouch_fidget_4", "crouch_fidget_5"]
+first_after = [15500, 40500]
+next_after = [15500, 25500]
+
+# The soldier in the menus: the animations' files.
+[menu_soldier]
+idle_1 = "!static02NEW"   # one of the three by chance, over and over
+idle_2 = "!walkFN6c4"
+idle_3 = "!vpredP"
+hands = "!drzgran1"       # the arms, by the way that what he holds is carried: carry_mode in items.toml
+smg = "!klidMG"
+sidearm = "(kliddrz21"    # also "equipment"
+rifle = "(pzbp"
+lmg = "!klidMG"
+launcher = "!bazKLIDst"

@@ -343,7 +343,7 @@ bool C_SquadController::ExecuteAction(int timeDelta)
             return true;
         }
         m_fireOrder->SetThrow(m_action.pos);
-        m_action.delay = S_HumanBody::GetCarryAnimLength(ANIM_THROW, (~m_moveFlags >> 2) & 1, 0);
+        m_action.delay = S_HumanBody::GetCarryAnimLength(CARRY_ANIM_THROW_BELT, (~m_moveFlags >> 2) & 1, 0);
         return true;
     }
 

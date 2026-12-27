@@ -3,18 +3,15 @@
 // tables resolves the names through g_animationCache.
 //
 // Tables\anim.sav is the record blocks of all tables one after the other, in the order of the
-// globals below. Animation ids (E_HumanAnim) run 0..205 (HUMAN_ANIM_NONE = 206); the ids below
-// 190 have 3 variants, the 16 from 190 on 3 x 6 variants.
+// globals below. Animation ids (HUMAN_ANIM_*, human_anim_ids.inc) run 0..205; the ids below
+// 190 have 3 variants, the 16 from 190 on 3 x 6 variants. (Port) animations.toml (anim_table.h) changes the records.
 #pragma once
 
 #include <cstdint>
 
-class I3D_animation_set;
+#include "game/human_anim_ids.h"
 
-enum : int {
-    HUMAN_ANIM_FIRST_6X = 190,          // the ids from here on have 3 x 6 variants
-    HUMAN_ANIM_NONE = 206,
-};
+class I3D_animation_set;
 
 // Slot of the movement and activity tables.
 struct S_HumanAnimSlot {                                // 12 bytes
@@ -61,9 +58,6 @@ public:
     // Length (ms) of an animation (ids >= HUMAN_ANIM_FIRST_6X use `sub`); -1 without one.
     int GetAnimLength(int id, int variant, int sub) const;   // inline in 0x0075d000
     const S_HumanAnimSlot &GetSlot(int index) const { return m_slots[index]; }
-    // (C_HumanEquipment: animations of the special object of place 9.)
-    I3D_animation_set *GetUnknownD88() const { return m_slots[288].anim; }   // +0xD88
-    I3D_animation_set *GetUnknownDAC() const { return m_slots[291].anim; }   // +0xDAC
 
 private:
     S_HumanAnimSlot m_slots[SLOT_COUNT];                // +0x0000

@@ -6,6 +6,7 @@
 
 #include "game/actor.h"
 #include "game/game.h"
+#include "game/human_anim_ids.h"
 #include "game/pending.h"
 #include "game/world.h"
 #include "ls3d/i3d.h"
@@ -17,28 +18,6 @@ constexpr float KMH_TO_MS = 0.28f;                  // the original's km/h -> m/
 
 // Activities (C_Human::PlayActivity) used by the HUMAN_ACTIVITY_* commands.
 enum E_HumanActivity {
-    ACTIVITY_INVESTIGATE = 0x15,
-    ACTIVITY_CARD_1 = 0x19,
-    ACTIVITY_CARD = 0x1A,
-    ACTIVITY_CUBES = 0x1B,
-    ACTIVITY_DRINK_BOTTLE = 0x1C,
-    ACTIVITY_DRINK_BOTTLE_AT = 0x1D,
-    ACTIVITY_COLD = 0x35,
-    ACTIVITY_HOT = 0x36,
-    ACTIVITY_CHECK_WEAPON = 0x37,
-    ACTIVITY_HAT = 0x38,
-    ACTIVITY_SHOES = 0x39,
-    ACTIVITY_SALUTE = 0x3A,
-    ACTIVITY_SALUTE_1 = 0x3B,
-    ACTIVITY_SALUTE_2 = 0x3C,
-    ACTIVITY_BINOCULARS_END = 0x3D,
-    ACTIVITY_POINT = 0x3E,
-    ACTIVITY_BINOCULARS = 0x41,
-    ACTIVITY_EAT = 0x42,
-    ACTIVITY_PHONE = 0x43,
-    ACTIVITY_TELEGRAPH = 0x44,
-    ACTIVITY_READ = 0x45,
-    ACTIVITY_STOP = 0x4C,
 };
 
 // AI modes (C_Human::SetAIMode).
@@ -438,9 +417,9 @@ bool C_HumanScript::ExecuteCommand(const S_ScriptCommand &cmd)
     // ------------------------------------------------------------- activities
     case OP_HUMAN_ACTIVITY_Card: {
         const int v = number(0);
-        return activity(v == 1 ? ACTIVITY_CARD_1 : v == 0 ? ACTIVITY_STOP : ACTIVITY_CARD);
+        return activity(v == 1 ? ACTIVITY_HOLD_CARDS : v == 0 ? ACTIVITY_END : ACTIVITY_PLAY_CARD);
     }
-    case OP_HUMAN_ACTIVITY_Cubes: return activity(ACTIVITY_CUBES);
+    case OP_HUMAN_ACTIVITY_Cubes: return activity(ACTIVITY_DICE);
     case OP_HUMAN_ACTIVITY_CheckWeapon: return activity(ACTIVITY_CHECK_WEAPON);
     case OP_HUMAN_ACTIVITY_Shoes: return activity(ACTIVITY_SHOES);
     case OP_HUMAN_ACTIVITY_Hat: return activity(ACTIVITY_HAT);
@@ -452,17 +431,17 @@ bool C_HumanScript::ExecuteCommand(const S_ScriptCommand &cmd)
     case OP_HUMAN_ACTIVITY_Cold: return activity(ACTIVITY_COLD);
     case OP_HUMAN_ACTIVITY_Hot: return activity(ACTIVITY_HOT);
     case OP_HUMAN_ACTIVITY_Telegraph:
-        return activity(boolArg(0) ? ACTIVITY_TELEGRAPH : ACTIVITY_STOP);
+        return activity(boolArg(0) ? ACTIVITY_TELEGRAPH : ACTIVITY_END);
     case OP_HUMAN_ACTIVITY_Phone:
-        return boolArg(0) ? activityAt(ACTIVITY_PHONE, frame(1)) : activity(ACTIVITY_STOP);
+        return boolArg(0) ? activityAt(ACTIVITY_PHONE, frame(1)) : activity(ACTIVITY_END);
     case OP_HUMAN_ACTIVITY_Read:
-        return boolArg(0) ? activityAt(ACTIVITY_READ, frame(1)) : activity(ACTIVITY_STOP);
+        return boolArg(0) ? activityAt(ACTIVITY_READ, frame(1)) : activity(ACTIVITY_END);
     case OP_HUMAN_ACTIVITY_DrinkBottle:
-        return frame(0) ? activityAt(ACTIVITY_DRINK_BOTTLE_AT, frame(0)) : activity(ACTIVITY_DRINK_BOTTLE);
+        return frame(0) ? activityAt(ACTIVITY_DRINK, frame(0)) : activity(ACTIVITY_DRINK_FROM_FLASK);
     case OP_HUMAN_ACTIVITY_Eat:
         if (!boolArg(0))
-            return activity(ACTIVITY_STOP);
-        return frame(1) ? activityAt(ACTIVITY_EAT, frame(1)) : activity(ACTIVITY_EAT);
+            return activity(ACTIVITY_END);
+        return frame(1) ? activityAt(ACTIVITY_DROWNING, frame(1)) : activity(ACTIVITY_DROWNING);
     case OP_HUMAN_ACTIVITY_Turk:
         human->ActivityTurk();
         break;
