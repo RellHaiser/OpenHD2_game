@@ -623,6 +623,8 @@ vsync. Before: version 1.13.1, where Vulkan and OpenGL waited for each frame and
 - At its limit Direct3D 12 has some 7 % fewer frames than with the frames overlapping. The GPU is busy all the time (99.9 %), but takes 0.3 ms
   more for the same frame. Why is not known; frames queued deeper may overlap more at their ends.
 
+OpenGL with vsync goes by the refresh alone: the display holds up the drawing there too, on Intel's driver, which the pacer took for the GPU's time.
+
 `test_frame_pacer` runs it on a made-up CPU and GPU.
 
 Without vsync, Vulkan gets the frame and its copy into the swapchain's image in one command buffer, and only a third of a millisecond after the

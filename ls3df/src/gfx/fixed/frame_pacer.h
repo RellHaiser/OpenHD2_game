@@ -36,7 +36,8 @@ private:
 
     Clock::time_point m_started, m_ready, m_drawn;
     double m_early = 0;     // ms, the last frame's
-    double m_cpu = 0;       // ms from a frame's beginning until it is ready (smoothed)
+    double m_cpu = 0;       // ms from a frame's beginning until it is ready (smoothed), the frame limit's sleep included:
+                            // where that takes the time to spare, there is less to wait here
     double m_gpu = 0;       // ms the GPU takes for a frame (smoothed)
 };
 

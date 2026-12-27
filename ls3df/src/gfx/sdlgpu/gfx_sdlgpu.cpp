@@ -900,8 +900,8 @@ public:
         SDL_GPUCommandBuffer *target = cmd;     // the one the picture goes to the swapchain in
         const bool wasEarly = withPicture || early;
         if (wasEarly) {
-            // (Port enhancement, LS3DF.ini LowLatency: acquired after the last present, AcquireEarly; submitted after the frame's,
-            // or it is the frame's.)
+            // (Port enhancement, LS3DF.ini LowLatency: acquired after the last present, AcquireEarly. It is the frame's own, on
+            // which Run drew, withPicture; or else one for the picture alone, submitted after the frame's.)
             if (!withPicture)
                 target = early;
             withPicture = false;

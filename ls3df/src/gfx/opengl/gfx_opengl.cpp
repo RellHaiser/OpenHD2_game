@@ -1143,14 +1143,15 @@ public:
     }
 
     // (Port enhancement, LS3DF.ini LowLatency) After a swap, waits until the next frame may begin: for the frame just
-    // handed over to be drawn, until `until` (the pacer's, frame_pacer.h). With vsync also up to a refresh after the frame's
-    // start, and, drawn by then, for its swap (an emulator's "hard GPU sync"; OneRefreshAfter). `drawn`: the frame's own
+    // handed over to be drawn, until `until` (the pacer's, frame_pacer.h). With vsync until a refresh after the frame's
+    // start instead, and, drawn by then, for its swap (an emulator's "hard GPU sync"; OneRefreshAfter): the display holds up
+    // the drawing there too, on Intel's driver, which the pacer would take for the GPU's time. `drawn`: the frame's own
     // drawing, `shown`: its swap. (Without vsync no swap waits for the display.)
     void WaitForDrawing(FramePacer::Clock::time_point until, GLsync drawn, GLsync shown)
     {
         using namespace std::chrono;
         if (vsync)
-            until = std::max(until, OneRefreshAfter(window, pacer.Started()));
+            until = OneRefreshAfter(window, pacer.Started());
         const auto left = duration_cast<nanoseconds>(until - steady_clock::now()).count();
         diag::Mark(diag::EV_PRESENT_WAIT_BEGIN);
         const GLenum waited = gl.glClientWaitSync(drawn, GL_SYNC_FLUSH_COMMANDS_BIT, left > 0 ? static_cast<GLuint64>(left) : 0);

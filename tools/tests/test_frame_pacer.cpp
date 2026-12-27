@@ -64,8 +64,8 @@ struct C_Machine {
             r.worst = std::max(r.worst, drawn - begun);
             soonest = std::max(soonest, drawnBefore - handed);
             latest = std::min(latest, drawnBefore - handed);
+            pacer.Begin(At(next));      // (the frame limit's sleep comes after it, as in the game)
             begun = std::max(next, begun + limit);
-            pacer.Begin(At(begun));
             drawnBefore = drawn;
         }
         r.frame = (begun - start) / frames;
@@ -106,6 +106,21 @@ int main()
         m.Run(2, 10, 1.3, 4.4, 4.0);
         const S_result light = m.Run(2, 20, 1.3, 4.4, 4.0);
         Check(light.frame < 4.4 * 1.06, "ten frames after it fell: the frames are back");
+    }
+    {
+        C_Machine m;
+        m.Run(2, 500, 1.3, 4.4, 4.0);
+        m.Run(2, 1, 1.3, 1000.0, 4.0);
+        m.Run(2, 1, 1.3, 4.4, 4.0);
+        const S_result after = m.Run(2, 10, 1.3, 4.4, 4.0);
+        Check(after.frame < 4.4 * 1.05 && after.delay < 1.3 + 4.4 + 2 * Early(4.4), "one frame of a second: the next ones as before");
+    }
+    {
+        C_Machine m;
+        m.Run(2, 500, 1.3, 4.2, 4.2);
+        const S_result r = m.Run(2, 2000, 1.3, 4.2, 4.2);
+        std::printf("GPU 4.2 ms, limit 4.2 ms: %.2f ms a frame, delay %.2f\n", r.frame, r.delay);
+        Check(r.frame < 4.2 * 1.02 && r.delay < 1.3 + 4.2 + 2 * Early(4.2), "the limit and the GPU alike: every frame, and little delay");
     }
     std::printf(g_failed ? "%d FAILED\n" : "all ok\n", g_failed);
     return g_failed ? 1 : 0;

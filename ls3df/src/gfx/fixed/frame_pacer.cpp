@@ -14,12 +14,11 @@ FramePacer::Clock::time_point FramePacer::Until(Clock::time_point ready, Clock::
     // The last frame's time on the GPU, which began it when it was ready or, if later, when the one before was done:
     // until it was done now, or was seen to be. Else it was done some time before now: that long at most.
     const double since = Ms(ready - m_ready).count() - m_early;
-    if (since <= kLongest) {
-        double gpu = since + ahead;
-        if (ahead <= 0)
-            gpu = m_drawn > m_ready ? Ms(m_drawn - m_ready).count() - m_early : std::min(m_gpu, since);
+    double gpu = since + ahead;
+    if (ahead <= 0)
+        gpu = m_drawn > m_ready ? Ms(m_drawn - m_ready).count() - m_early : std::min(m_gpu, since);
+    if (since <= kLongest && gpu <= kLongest)
         m_gpu += 0.25 * (std::max(0.0, gpu) - m_gpu);
-    }
     m_ready = ready;
     m_early = ahead;
     m_drawn = {};
