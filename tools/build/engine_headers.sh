@@ -22,7 +22,7 @@ cd "$dir"
 
 fetch() {   # fetch URL FOLDER: the tarball's top folder renamed to FOLDER
     if [ ! -d "$2" ]; then
-        curl -fsSL "$1" -o "$2.tar.gz"
+        curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors "$1" -o "$2.tar.gz"
         mkdir "$2.tmp"
         tar -xzf "$2.tar.gz" -C "$2.tmp"
         mv "$2.tmp"/* "$2"

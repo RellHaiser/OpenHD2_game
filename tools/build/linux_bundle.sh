@@ -20,7 +20,7 @@ mkdir -p "$out/licenses"
 CONFIGURE="--enable-shared --disable-static --disable-programs --disable-doc --disable-everything --disable-autodetect
  --enable-decoder=bink,binkaudio_dct,binkaudio_rdft --enable-demuxer=bink --enable-protocol=file
  --enable-swscale --enable-swresample --disable-avdevice --disable-avfilter --disable-postproc"
-curl -fsSL "https://github.com/FFmpeg/FFmpeg/archive/refs/tags/$FFMPEG_TAG.tar.gz" -o "$work/ffmpeg.tar.gz"
+curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors "https://github.com/FFmpeg/FFmpeg/archive/refs/tags/$FFMPEG_TAG.tar.gz" -o "$work/ffmpeg.tar.gz"
 tar -xzf "$work/ffmpeg.tar.gz" -C "$work"
 python3 "$here/third_party.py" licenses FFmpeg "$work/ffmpeg.tar.gz" "$out/licenses"
 # shellcheck disable=SC2086

@@ -11,11 +11,14 @@ package.py asks needed() which licence files a package must have, and stops when
 that is not in LICENSES below. A new library also goes into THIRD-PARTY-NOTICES.md.
 """
 import argparse
+import http.client
 import io
 import os
 import re
 import sys
 import tarfile
+import time
+import urllib.error
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -99,9 +102,17 @@ def tag(name):
 
 
 def fetch(url):
-    print("fetch", url)
-    with urllib.request.urlopen(url, timeout=120) as r:
-        return r.read()
+    """A download; again, up to five times, when it fails (GitHub's 502s, a name not found)."""
+    for left in range(4, -1, -1):
+        print("fetch", url)
+        try:
+            with urllib.request.urlopen(url, timeout=120) as r:
+                return r.read()
+        except (OSError, http.client.HTTPException) as e:
+            if not left or isinstance(e, urllib.error.HTTPError) and e.code in (403, 404):
+                raise
+            print("  %s: again in 5 s" % e)
+            time.sleep(5)
 
 
 def needed(names, windows, x86=False):
