@@ -12,7 +12,10 @@ The port builds with CMake and Ninja, here, in CI and for the release packages.
 | `freebsd` | Clang | `pkg install cmake ninja python3 curl libvorbis` |
 | `windows-x86`, `windows-x86-debug` | MSVC, 32-bit: **the reference build** | Visual Studio's *x86 Native Tools* prompt; LLVM or MinGW, for `dlltool` |
 | `windows-x86-coverage` | the same, recording which functions of the game run ([client_coverage.py](../debug/client_coverage.py)) | the same |
-| `windows-x86-clang`, `windows-x64-clang` | Clang (`clang-cl`), 32-bit and 64-bit: **the Windows releases** ([more](#clang-on-windows)) | Visual Studio's *x86* or *x64 Native Tools* prompt, and its *C++ Clang compiler for Windows* component |
+| `windows-x64-clang`, `windows-x86-clang` | Clang (`clang-cl`), 64-bit, **the Windows release**, and 32-bit ([more](#clang-on-windows)) | Visual Studio's *x64* or *x86 Native Tools* prompt, and its *C++ Clang compiler for Windows* component |
+
+The 32-bit Windows presets are for building by hand: CI does not build them, and no release has their packages. After a change to
+code that only they compile, or that has to match the original's layouts (`LS3D_LAYOUT32`), build `windows-x86` yourself.
 
 ```bash
 cmake --preset linux
@@ -84,7 +87,7 @@ python tools/build/compare_builds.py A/OpenHD2.exe B/OpenHD2.exe
 ## Clang on Windows
 
 `windows-x86-clang` and `windows-x64-clang` build everything with Clang and its linker, against Microsoft's headers and
-C runtime. The Windows releases are theirs. MSVC's `windows-x86` stays the reference, whose code the port's
+C runtime. The Windows release is the 64-bit one's. MSVC's `windows-x86` stays the reference, whose code the port's
 changes are checked against. Before Clang took over the releases (2026-12-23), its build was played, and the engines'
 tests against the original DLLs passed with it.
 
@@ -123,8 +126,7 @@ python ls3drf\tests\run_tests.py build\windows-x86-clang\ls3drf-tests
 
 LS3DF's tests are run one by one, from `build\windows-x86-clang\ls3df-tests`: see [ls3df](../../ls3df/README.md#tests).
 
-When the release has a bug, try MSVC's build of the same commit, to see whether Clang is the cause: CI keeps it for 14
-days as the artifact `test-windows-x86-msvc`.
+When the release has a bug, build the same commit with MSVC (`windows-x86`), to see whether Clang is the cause.
 
 To compare two compilers' arithmetic, build `--target compiler_floats` with each preset, then:
 
@@ -136,15 +138,15 @@ python tools\tests\compare_compilers.py msvc.bin clang.bin
 
 ## Packages
 
-`package.py` gathers a build into a folder and an archive, to be copied into an installed game's folder:
+`package.py` gathers a build into a folder and an archive, to be extracted into an installed game's folder:
 
 ```bash
 python tools/build/package.py build/linux
 ```
 
-It makes `build/linux/package/OpenHD2-linux-x64.tar.gz`, or `OpenHD2-windows-x86.7z` from
-`build/windows-x86-clang` and `OpenHD2-windows-x64.7z` from `build/windows-x64-clang`. Each has the game and the
-dedicated server.
+It makes `build/linux/package/OpenHD2-linux-x64.tar.gz`, or `OpenHD2-windows-x64.7z` from `build/windows-x64-clang` (and
+`OpenHD2-windows-x86.7z` from `build/windows-x86-clang`, by hand only). Each has the game and the dedicated server, with the files
+at the top of the archive: no folder is around them.
 `--bundle DIR` adds the libraries that `linux_bundle.sh` or `windows_bundle.py` gathered (SDL3, FFmpeg, and OpenAL Soft
 on Windows). Windows x64 needs it: the game's `vorbisfile.dll` is 32-bit, so its bundle has a 64-bit one.
 
@@ -197,14 +199,13 @@ jobs needs game files.
 
 | Job | Preset | Also | Package |
 |---|---|---|---|
-| Windows x86 Clang (required) | `windows-x86-clang` | the tests | `OpenHD2-windows-x86.7z` |
-| Windows x86 MSVC, the reference (required) | `windows-x86` | the tests | (`test-windows-x86-msvc`, not released) |
-| Windows x64 Clang | `windows-x64-clang` | the tests, the engine layouts | `OpenHD2-windows-x64.7z` |
+| Windows x64 Clang (required) | `windows-x64-clang` | the tests | `OpenHD2-windows-x64.7z` |
 | Ubuntu Clang, x86_64 and arm64 | `linux` | the tests | `OpenHD2-linux-<arch>.tar.gz` |
 | FreeBSD x86_64 Clang, in a VM | `freebsd` | the same | `OpenHD2-server-freebsd-x64.tar.gz` |
 | Third-party sources (required) | – | – | `OpenHD2-third-party-sources.tar.gz` |
 
-Only the two Windows x86 jobs and the sources must pass for a release: another one that fails leaves its package out.
+Only Windows x64 (with the job that makes its FFmpeg) and the sources must pass for a release: another one that fails leaves its
+package out.
 
 - `macos.yml` builds, tests and packages the `macos-arm64` and `macos-x64` presets, on `main` and by hand (Actions, macOS,
   Run workflow), and `release.yml` runs it for a tag. Its packages are the artifacts `OpenHD2-macos-arm64` and
@@ -212,4 +213,5 @@ Only the two Windows x86 jobs and the sources must pass for a release: another o
 - `downloads.yml` fills the README's download table ([`downloads.py`](downloads.py)) when a release is published, and commits
   that to `main`. The 1.12-compatible build has columns of its own: its releases have a tag on that branch that
   starts with `v1.12.` (`v1.12.1`) or ends in `-1.12`. The numbers are in [`game_version.h`](../../src/game/game_version.h).
-- `tests.yml` runs the harness suites ([tools/harness](../harness/README.md)).
+- `tests.yml` runs the harness suites ([tools/harness](../harness/README.md)), and the check of the game's mirror of the engines' classes
+  ([`engine_layout.py`](../checks/engine_layout.py), 32-bit and 64-bit). A release does not wait for it.

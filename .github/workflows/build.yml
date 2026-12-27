@@ -1,12 +1,13 @@
 # Builds the port with CMake and Ninja (CMakeLists.txt, CMakePresets.json), runs its tests and makes its packages.
 # Needs no game files: nothing here runs the game or reads the original's data.
 #
-# Clang builds the port on every system. The one MSVC build is Windows x86, the reference.
+# Clang builds the port on every system. The 32-bit Windows builds, with MSVC's reference build, are not made here: their
+# presets are for building by hand (tools/build/README.md).
 #
-# Three jobs are required. Windows x86 Clang makes the 32-bit Windows release (OpenHD2-windows-x86). Windows x86 MSVC is
-# the reference the port's code is compared with. Third-party sources makes the archive of FFmpeg's and OpenAL Soft's
-# sources (OpenHD2-third-party-sources), which the LGPL wants beside the packages that have them. Every other job is allowed to fail (continue-on-error), so that
-# release.yml can still make a release without that system's package: Windows x64 Clang's OpenHD2-windows-x64 too.
+# Two builds are required. Windows x64 makes the Windows release (OpenHD2-windows-x64), with the DLLs of the job before it.
+# Third-party sources makes the archive of FFmpeg's and OpenAL Soft's sources (OpenHD2-third-party-sources), which the LGPL
+# wants beside the packages that have them. Every other job is allowed to fail (continue-on-error), so that release.yml can
+# still make a release without that system's package.
 # FreeBSD's package has the dedicated server only.
 # macOS is macos.yml's.
 name: Build
@@ -47,18 +48,10 @@ jobs:
           retention-days: 14
 
   # The DLLs the Windows packages bring along that have no release to take them from (MinGW-w64, cross-compiled): FFmpeg's
-  # and, for x64, vorbisfile.dll. Kept in the cache until a script or a pinned tag changes.
+  # and vorbisfile.dll. Kept in the cache until a script or a pinned tag changes.
   windows-dlls:
-    name: Windows ${{ matrix.arch }} DLLs (MinGW cross)
+    name: Windows x64 DLLs (MinGW cross)
     runs-on: ubuntu-24.04
-    # (Without x64's, the x86 release is still made.)
-    continue-on-error: ${{ matrix.arch != 'x86' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {arch: x86, compiler: gcc-mingw-w64-i686}
-          - {arch: x64, compiler: gcc-mingw-w64-x86-64}
     steps:
       - uses: actions/checkout@v4
       - name: Cache
@@ -66,36 +59,28 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/windows-dlls
-          key: windows-dlls-${{ matrix.arch }}-${{ hashFiles('tools/build/ffmpeg_windows.sh', 'tools/build/vorbis_win64.sh', 'tools/build/engine_headers.sh') }}
+          key: windows-dlls-x64-${{ hashFiles('tools/build/ffmpeg_windows.sh', 'tools/build/vorbis_win64.sh', 'tools/build/engine_headers.sh') }}
       - name: MinGW-w64
         if: steps.cache.outputs.cache-hit != 'true'
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq ${{ matrix.compiler }} > /dev/null
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64-x86-64 > /dev/null
       - name: FFmpeg
         if: steps.cache.outputs.cache-hit != 'true'
-        run: sh tools/build/ffmpeg_windows.sh ${{ matrix.arch }} "$RUNNER_TEMP/windows-dlls/ffmpeg"
+        run: sh tools/build/ffmpeg_windows.sh x64 "$RUNNER_TEMP/windows-dlls/ffmpeg"
       - name: Vorbis
-        if: steps.cache.outputs.cache-hit != 'true' && matrix.arch == 'x64'
+        if: steps.cache.outputs.cache-hit != 'true'
         run: sh tools/build/vorbis_win64.sh "$RUNNER_TEMP/windows-dlls/vorbis"
       - name: Upload
         uses: actions/upload-artifact@v4
         with:
-          name: windows-dlls-${{ matrix.arch }}
+          name: windows-dlls-x64
           path: ${{ runner.temp }}/windows-dlls
           retention-days: 1
 
   windows:
-    name: ${{ matrix.name }}
+    name: Windows x64 Clang (release)
     runs-on: windows-2025
     needs: windows-dlls
     timeout-minutes: 60
-    continue-on-error: ${{ !startsWith(matrix.preset, 'windows-x86') }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {name: Windows x86 Clang (release), preset: windows-x86-clang, vcvars: vcvars32.bat, clang: true, package: x86}
-          - {name: Windows x86 MSVC (reference), preset: windows-x86, vcvars: vcvars32.bat}
-          - {name: Windows x64 Clang (release), preset: windows-x64-clang, vcvars: vcvars64.bat, clang: true, package: x64}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -113,54 +98,36 @@ jobs:
           DLLTOOL: C:\Program Files\LLVM\bin\llvm-dlltool.exe
         run: |
           for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set VS=%%i
-          call "%VS%\VC\Auxiliary\Build\${{ matrix.vcvars }}" || exit /b 1
+          call "%VS%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
           rem Visual Studio's own Clang: its C++ library refuses the runner's older LLVM.
-          if "${{ matrix.clang }}"=="true" set "PATH=%VS%\VC\Tools\Llvm\x64\bin;%PATH%"
-          cmake --preset ${{ matrix.preset }} || exit /b 1
-          cmake --build --preset ${{ matrix.preset }} || exit /b 1
+          set "PATH=%VS%\VC\Tools\Llvm\x64\bin;%PATH%"
+          cmake --preset windows-x64-clang || exit /b 1
+          cmake --build --preset windows-x64-clang || exit /b 1
       - name: Tests
         if: ${{ !cancelled() }}
-        run: ctest --preset ${{ matrix.preset }}
-      # The Windows releases, Clang's: the game, the dedicated server, LS3DF.dll, LS3DRF.dll and rw_data.dll with their
-      # PDBs, and the DLLs LS3DF loads (SDL3, OpenAL Soft, FFmpeg, x64's vorbisfile.dll) with their licences.
-      - name: FFmpeg's DLLs (and x64's Vorbis)
-        if: ${{ matrix.package }}
+        run: ctest --preset windows-x64-clang
+      # The Windows release: the game, the dedicated server, LS3DF.dll, LS3DRF.dll and rw_data.dll with their PDBs, and the
+      # DLLs LS3DF loads (SDL3, OpenAL Soft, FFmpeg, vorbisfile.dll) with their licences.
+      - name: FFmpeg's DLLs and Vorbis
         uses: actions/download-artifact@v4
         with:
-          name: windows-dlls-${{ matrix.package }}
+          name: windows-dlls-x64
           path: ${{ runner.temp }}/windows-dlls
       - name: SDL3, OpenAL Soft and the others to bring along
-        if: ${{ matrix.package }}
         shell: bash
         run: |
           dlls="$RUNNER_TEMP/windows-dlls"
-          python tools/build/windows_bundle.py --arch ${{ matrix.package }} --ffmpeg "$dlls/ffmpeg" \
-            ${{ matrix.package == 'x64' && '--vorbis "$dlls/vorbis"' || '' }} "$RUNNER_TEMP/bundle"
+          python tools/build/windows_bundle.py --arch x64 --ffmpeg "$dlls/ffmpeg" --vorbis "$dlls/vorbis" \
+            "$RUNNER_TEMP/bundle"
       - name: Package
-        if: ${{ matrix.package }}
-        run: python tools/build/package.py build/${{ matrix.preset }} --bundle "${{ runner.temp }}\bundle"
+        run: python tools/build/package.py build/windows-x64-clang --bundle "${{ runner.temp }}\bundle"
       - name: Upload the package
-        if: ${{ matrix.package }}
         uses: actions/upload-artifact@v4
         with:
-          name: OpenHD2-windows-${{ matrix.package }}
-          path: build/${{ matrix.preset }}/package/*.7z
+          name: OpenHD2-windows-x64
+          path: build/windows-x64-clang/package/*.7z
           if-no-files-found: error
           retention-days: 14
-      # MSVC's, to see whether a bug in the release is Clang's doing. (Not named OpenHD2-*: release.yml publishes those.)
-      - name: Upload the MSVC build
-        if: ${{ matrix.preset == 'windows-x86' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-windows-x86-msvc
-          path: build/windows-x86/bin
-          if-no-files-found: error
-          retention-days: 14
-      # Builds nothing: it reads MSVC's and Clang's reports of the engines' class layouts. Here because this job may fail
-      # without holding back a release, and last so that the package is uploaded all the same.
-      - name: The game's engine mirror against the engines' layouts (x86 and x64)
-        if: ${{ !cancelled() && matrix.preset == 'windows-x64-clang' }}
-        run: python tools/checks/engine_layout.py
 
   linux:
     name: ${{ matrix.name }}
