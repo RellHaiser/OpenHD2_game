@@ -1,6 +1,6 @@
 // SDL3 for the platform's SDL3 implementation (platform/sdl3), the SDL3 input device (input/sdl3)
-// and the SDL_GPU render device (gfx/sdlgpu): SDL's functions, loaded at run time from SDL3.dll, and
-// what they share.
+// and the SDL_GPU render device (gfx/sdlgpu): SDL's functions, loaded at run time from SDL3.dll or, in
+// the 64-bit release packages, linked into the engine, and what they share.
 #pragma once
 
 #include <cstdint>

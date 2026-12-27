@@ -1,14 +1,14 @@
 """Gathers the DLLs LS3DF loads at run time, with their licences, for a Windows package (package.py --bundle DIR):
-SDL3.dll and soft_oal.dll from SDL's and OpenAL Soft's own Windows releases, at engine_headers.sh's versions, the FFmpeg
-DLLs ffmpeg_windows.sh built and, for x64, the vorbisfile.dll vorbis_win64.sh built (x86 uses the game's own).
+soft_oal.dll and, for x86, SDL3.dll from OpenAL Soft's and SDL's own Windows releases, at engine_headers.sh's versions, and
+the FFmpeg DLLs ffmpeg_windows.sh built. (x64 has SDL3 and Vorbis inside LS3DF.dll: static_libs.py. x86 uses the game's own
+vorbisfile.dll.)
 
 It needs the network: for SDL3 and OpenAL Soft themselves, and for the source releases of all three, whose licences it takes.
 
-Usage: python tools/build/windows_bundle.py [--arch x86|x64] --ffmpeg DIR [--vorbis DIR] OUT
+Usage: python tools/build/windows_bundle.py [--arch x86|x64] --ffmpeg DIR OUT
 
-    OUT gets SDL3.dll, soft_oal.dll, FFmpeg's five DLLs and x64's vorbisfile.dll, and licenses/ with each one's licence,
-    those of the code built into SDL3, OpenAL Soft and FFmpeg (third_party.py), and FFMPEG-BUILD.txt: the source and options
-    FFmpeg's DLLs were built from.
+    OUT gets the DLLs, and licenses/ with each one's licence, those of the code built into them (third_party.py), and
+    FFMPEG-BUILD.txt: the source and options FFmpeg's DLLs were built from.
 """
 import argparse
 import glob
@@ -41,20 +41,18 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--arch", choices=["x86", "x64"], default="x86")
     ap.add_argument("--ffmpeg", required=True, help="ffmpeg_windows.sh's output folder")
-    ap.add_argument("--vorbis", help="vorbis_win64.sh's output folder (x64 only)")
     ap.add_argument("out")
     args = ap.parse_args()
-    if (args.arch == "x64") != bool(args.vorbis):
-        ap.error("--vorbis goes with --arch x64")
     licenses = os.path.join(args.out, "licenses")
     os.makedirs(licenses, exist_ok=True)
 
-    sdl_tag = tag("SDL3_TAG")
-    sdl = sdl_tag[len("release-"):] if sdl_tag.startswith("release-") else sdl_tag
-    zf = zipfile.ZipFile(io.BytesIO(fetch(
-        "https://github.com/libsdl-org/SDL/releases/download/%s/SDL3-%s-win32-%s.zip" % (sdl_tag, sdl, args.arch))))
-    write(os.path.join(args.out, "SDL3.dll"), member(zf, r"(^|/)SDL3\.dll$"))
-    write_licenses("SDL3", fetch(source_url("SDL3")), licenses)
+    if args.arch == "x86":
+        sdl_tag = tag("SDL3_TAG")
+        sdl = sdl_tag[len("release-"):] if sdl_tag.startswith("release-") else sdl_tag
+        zf = zipfile.ZipFile(io.BytesIO(fetch(
+            "https://github.com/libsdl-org/SDL/releases/download/%s/SDL3-%s-win32-x86.zip" % (sdl_tag, sdl))))
+        write(os.path.join(args.out, "SDL3.dll"), member(zf, r"(^|/)SDL3\.dll$"))
+        write_licenses("SDL3", fetch(source_url("SDL3")), licenses)
 
     oal = tag("OPENAL_TAG")
     zf = zipfile.ZipFile(io.BytesIO(fetch(
@@ -67,11 +65,6 @@ def main():
         shutil.copy2(os.path.join(args.ffmpeg, "bin", name), args.out)
     write_licenses("FFmpeg", fetch(source_url("FFmpeg")), licenses)
     shutil.copy2(os.path.join(args.ffmpeg, "FFMPEG-BUILD.txt"), os.path.join(licenses, "FFMPEG-BUILD.txt"))
-
-    if args.vorbis:
-        shutil.copy2(os.path.join(args.vorbis, "bin", "vorbisfile.dll"), args.out)
-        for name in ("OGG-COPYING.txt", "VORBIS-COPYING.txt"):
-            shutil.copy2(os.path.join(args.vorbis, name), licenses)
 
     for f in sorted(glob.glob(os.path.join(args.out, "*.dll")) + glob.glob(os.path.join(licenses, "*"))):
         print("  %s (%d bytes)" % (os.path.relpath(f, args.out), os.path.getsize(f)))

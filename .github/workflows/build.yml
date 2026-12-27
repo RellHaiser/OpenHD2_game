@@ -46,8 +46,8 @@ jobs:
           compression-level: 0
           retention-days: 14
 
-  # The DLLs the Windows packages bring along that have no release to take them from (MinGW-w64, cross-compiled): FFmpeg's
-  # and, for x64, vorbisfile.dll. Kept in the cache until a script or a pinned tag changes.
+  # The DLLs the Windows packages bring along that have no release to take them from (MinGW-w64, cross-compiled): FFmpeg's.
+  # Kept in the cache until the script or a pinned tag changes.
   windows-dlls:
     name: Windows ${{ matrix.arch }} DLLs (MinGW cross)
     runs-on: ubuntu-24.04
@@ -66,16 +66,13 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/windows-dlls
-          key: windows-dlls-${{ matrix.arch }}-${{ hashFiles('tools/build/ffmpeg_windows.sh', 'tools/build/vorbis_win64.sh', 'tools/build/engine_headers.sh') }}
+          key: windows-dlls-${{ matrix.arch }}-${{ hashFiles('tools/build/ffmpeg_windows.sh', 'tools/build/engine_headers.sh') }}
       - name: MinGW-w64
         if: steps.cache.outputs.cache-hit != 'true'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ${{ matrix.compiler }} > /dev/null
       - name: FFmpeg
         if: steps.cache.outputs.cache-hit != 'true'
         run: sh tools/build/ffmpeg_windows.sh ${{ matrix.arch }} "$RUNNER_TEMP/windows-dlls/ffmpeg"
-      - name: Vorbis
-        if: steps.cache.outputs.cache-hit != 'true' && matrix.arch == 'x64'
-        run: sh tools/build/vorbis_win64.sh "$RUNNER_TEMP/windows-dlls/vorbis"
       - name: Upload
         uses: actions/upload-artifact@v4
         with:
@@ -104,6 +101,14 @@ jobs:
       - name: Engine headers (SDL3, OpenAL Soft, FFmpeg)
         shell: bash
         run: sh tools/build/engine_headers.sh "$RUNNER_TEMP/engine-headers" >> "$GITHUB_ENV"
+      # SDL3 and Vorbis, which x64's LS3DF.dll has inside it: built below, with the engine's compiler, when the cache has not
+      # them. (It keeps them until the script or a pinned tag changes.)
+      - name: Cache of the libraries inside LS3DF
+        if: ${{ matrix.package == 'x64' }}
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/static-libs
+          key: static-libs-windows-x64-${{ hashFiles('tools/build/static_libs.py', 'tools/build/third_party.py', 'tools/build/engine_headers.sh') }}
       # The import libraries LS3DF makes from its .def files (decorated __stdcall names, which lib.exe cannot
       # keep) with the runner's LLVM dlltool: MSYS2's binutils (2.4x) writes libraries whose __head_ symbol
       # MSVC's link cannot resolve. The DLL's imports are the same as with MinGW's dlltool 2.36.
@@ -116,27 +121,26 @@ jobs:
           call "%VS%\VC\Auxiliary\Build\${{ matrix.vcvars }}" || exit /b 1
           rem Visual Studio's own Clang: its C++ library refuses the runner's older LLVM.
           if "${{ matrix.clang }}"=="true" set "PATH=%VS%\VC\Tools\Llvm\x64\bin;%PATH%"
-          cmake --preset ${{ matrix.preset }} || exit /b 1
+          set STATIC=
+          if "${{ matrix.package }}"=="x64" set "STATIC=-DSTATIC_LIBS_DIR=%RUNNER_TEMP%\static-libs"
+          if "${{ matrix.package }}"=="x64" if not exist "%RUNNER_TEMP%\static-libs\licenses\VORBIS-COPYING.txt" python tools\build\static_libs.py "%RUNNER_TEMP%\static-libs" || exit /b 1
+          cmake --preset ${{ matrix.preset }} %STATIC% || exit /b 1
           cmake --build --preset ${{ matrix.preset }} || exit /b 1
       - name: Tests
         if: ${{ !cancelled() }}
         run: ctest --preset ${{ matrix.preset }}
       # The Windows releases, Clang's: the game, the dedicated server, LS3DF.dll, LS3DRF.dll and rw_data.dll, their PDBs
-      # (x64's in an archive of their own), and the DLLs LS3DF loads (SDL3, OpenAL Soft, FFmpeg, x64's vorbisfile.dll) with
-      # their licences.
-      - name: FFmpeg's DLLs (and x64's Vorbis)
+      # (x64's in an archive of their own), and the DLLs LS3DF loads (OpenAL Soft, FFmpeg and x86's SDL3).
+      - name: FFmpeg's DLLs
         if: ${{ matrix.package }}
         uses: actions/download-artifact@v4
         with:
           name: windows-dlls-${{ matrix.package }}
           path: ${{ runner.temp }}/windows-dlls
-      - name: SDL3, OpenAL Soft and the others to bring along
+      - name: OpenAL Soft and the others to bring along
         if: ${{ matrix.package }}
         shell: bash
-        run: |
-          dlls="$RUNNER_TEMP/windows-dlls"
-          python tools/build/windows_bundle.py --arch ${{ matrix.package }} --ffmpeg "$dlls/ffmpeg" \
-            ${{ matrix.package == 'x64' && '--vorbis "$dlls/vorbis"' || '' }} "$RUNNER_TEMP/bundle"
+        run: python tools/build/windows_bundle.py --arch ${{ matrix.package }} --ffmpeg "$RUNNER_TEMP/windows-dlls/ffmpeg" "$RUNNER_TEMP/bundle"
       - name: Package
         if: ${{ matrix.package }}
         run: python tools/build/package.py build/${{ matrix.preset }} --bundle "${{ runner.temp }}\bundle"
@@ -183,23 +187,34 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Linux packages (Ninja, libvorbis)
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq ninja-build libvorbis-dev > /dev/null
+      # (No libvorbis: the engine must not need the system's. The others are what SDL3 finds X11, Wayland and the rest by.)
+      - name: Linux packages (Ninja, FFmpeg's assembler, SDL3's headers)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ninja-build nasm libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
+            libxi-dev libxss-dev libxfixes-dev libxtst-dev libxkbcommon-dev libwayland-dev wayland-protocols \
+            libdecor-0-dev libegl-dev libgl-dev libasound2-dev libpulse-dev libpipewire-0.3-dev libdbus-1-dev \
+            libudev-dev > /dev/null
+      # SDL3 and Vorbis, which LS3DF has inside it. (Kept until the script or a pinned tag changes, or this file: the headers.)
+      - name: Cache of the libraries inside LS3DF
+        id: static
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/static-libs
+          key: static-libs-linux-${{ matrix.arch }}-${{ hashFiles('tools/build/static_libs.py', 'tools/build/third_party.py', 'tools/build/engine_headers.sh', '.github/workflows/build.yml') }}
+      - name: The libraries inside LS3DF
+        if: steps.static.outputs.cache-hit != 'true'
+        run: python tools/build/static_libs.py "$RUNNER_TEMP/static-libs"
       - name: Configure
-        run: cmake --preset linux
+        run: cmake --preset linux -DSTATIC_LIBS_DIR="$RUNNER_TEMP/static-libs"
       - name: Build
         run: cmake --build --preset linux
       - name: Tests
         if: ${{ !cancelled() }}
         run: ctest --preset linux
-      # The tarball: the game, the server, their libraries, and SDL3 and FFmpeg 7 built here.
-      - name: SDL3 and FFmpeg to bring along
-        run: |
-          sudo apt-get install -y -qq nasm libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
-            libxi-dev libxss-dev libxfixes-dev libxtst-dev libxkbcommon-dev libwayland-dev wayland-protocols \
-            libdecor-0-dev libegl-dev libgl-dev libasound2-dev libpulse-dev libpipewire-0.3-dev libdbus-1-dev \
-            libudev-dev > /dev/null
-          sh tools/build/linux_bundle.sh "$RUNNER_TEMP/bundle"
+      # The tarball: the game, the server, their libraries, and FFmpeg 7 built here.
+      - name: FFmpeg to bring along
+        run: sh tools/build/linux_bundle.sh "$RUNNER_TEMP/bundle"
       - name: Package
         run: python tools/build/package.py build/linux --bundle "$RUNNER_TEMP/bundle"
       - name: Check the package
