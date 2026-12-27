@@ -34,6 +34,7 @@ namespace ls3d::sdl3 {
     X(SDL_PollEvent)                                                                                     \
     X(SDL_WaitEvent)                                                                                     \
     X(SDL_StartTextInput)                                                                                \
+    X(SDL_StopTextInput)                                                                                 \
     X(SDL_WarpMouseGlobal)                                                                               \
     X(SDL_SetWindowMouseRect)                                                                            \
     X(SDL_SetWindowRelativeMouseMode)                                                                    \

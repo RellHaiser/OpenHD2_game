@@ -26,6 +26,8 @@
 #include "game/human.h"
 #include "game/human_anim_tables.h"
 #include "game/improved_options.h"
+#include "game/interface.h"
+#include "game/menu_state.h"
 #include "game/module.h"
 #include "game/pending.h"
 #include "game/profile.h"
@@ -696,6 +698,34 @@ void UpdateThreadPriority()
         g_lowPriority = false;
     }
 }
+
+// (Port) Tells the engine when a line takes typed text (a menu's edit field, the chat, the console): the system's text
+// input is on only then. While it is on, an input method can hold a letter's key back, the movement keys too (seen on KDE
+// with Wayland, the letters that have accents). The original's DLL has no LS3DF_SetTextInput: nothing changes with it.
+void UpdateTextInput(const C_GameApp &app)
+{
+    using T_set = void (*)(int);
+#if !LS3D_POSIX
+    static const T_set set = [] {
+        const HMODULE engine = GetModuleHandleA("LS3DF.dll");
+        return engine ? reinterpret_cast<T_set>(reinterpret_cast<void *>(GetProcAddress(engine, "LS3DF_SetTextInput"))) : nullptr;
+    }();
+#elif !defined(_WIN32)
+    static const T_set set = reinterpret_cast<T_set>(dlsym(RTLD_DEFAULT, "LS3DF_SetTextInput"));
+#else
+    const T_set set = nullptr;      // (a LS3D_FORCE_POSIX check build on Windows)
+#endif
+    if (!set || !app.m_state)
+        return;
+    bool wanted = g_menuState && g_menuState == app.m_state && g_menuState->TakesText();
+    if (const C_game *game = GetGame())
+        wanted = wanted || (game->GetInterface() && game->GetInterface()->TakesText());
+    static int s_told = -1;
+    if (s_told != static_cast<int>(wanted)) {
+        s_told = wanted;
+        set(wanted);
+    }
+}
 #endif
 
 // Applies the game speed (slow motion etc.) to a frame time, carrying the rounding.
@@ -848,6 +878,7 @@ int RunGame()
         diag::Mark(diag::EV_FRAME_FLOOR_END, 0, static_cast<uint32_t>(timeDelta));
 #else
         UpdateThreadPriority();
+        UpdateTextInput(*app);
 
         char key = 0;
         const auto pollInput = [&key] {

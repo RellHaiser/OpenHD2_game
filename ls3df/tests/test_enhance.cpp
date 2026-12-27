@@ -128,6 +128,7 @@ void TestIni()
     Check(!e.trueColorTextures, "missing key off");
     Check(e.nearPortalDistance == 1.0f, "NearPortalDistance: missing 100 cm");
     Check(!e.minimizeOnFocusLoss, "MinimizeOnFocusLoss: missing off");
+    Check(!e.alwaysTextInput, "AlwaysTextInput: missing off");
     Check(e.bloom && e.bloomStrength == 25 && e.bloomThreshold == 95, "Bloom: the missing strength 25, the threshold capped at 95");
     Check(!e.toneCurve && e.toneCurveStrength == 0, "ToneCurve: missing off, a negative strength 0");
     Check(e.pillarbox == 2, "Pillarbox=7 taken as 2, as the menu does");
