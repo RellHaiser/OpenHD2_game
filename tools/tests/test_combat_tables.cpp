@@ -3,6 +3,7 @@
 #include "game/combat_tables.h"
 
 #include <cstdio>
+#include <cstring>
 #include <string>
 
 #include "game/game_tables.h"
