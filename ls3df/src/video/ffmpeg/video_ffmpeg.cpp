@@ -91,6 +91,18 @@ const char *const kLibraries[] = {"libavutil.so.59", "libavcodec.so.61", "libavf
                                   "libswresample.so.5"};
 #endif
 
+#if LS3D_PORTABLE
+// The 64-bit packages' FFmpeg: one library with just the functions above (tools/build/ffmpeg.sh). Without it the five
+// standard ones do as well: a developer's, the system's, or those a player puts in its place.
+#if defined(_WIN32)
+const char *const kOneLibrary = "openhd2_ffmpeg.dll";
+#elif defined(__APPLE__)
+const char *const kOneLibrary = "libopenhd2_ffmpeg.dylib";
+#else
+const char *const kOneLibrary = "libopenhd2_ffmpeg.so";
+#endif
+#endif
+
 struct S_ff {
 #define LS3D_FF_MEMBER(library, name) decltype(&::name) name;
     LS3D_FF_FUNCTIONS(LS3D_FF_MEMBER)
@@ -104,6 +116,21 @@ bool LoadLibraries()
     if (state)
         return state > 0;
     state = -1;
+#if LS3D_PORTABLE
+    if (platform::Library *one = platform::OpenLibrary(kOneLibrary)) {
+        bool all = true;
+#define LS3D_FF_LOAD(library, name) \
+        all &= (ff.name = reinterpret_cast<decltype(ff.name)>(platform::LibrarySymbol(one, #name))) != nullptr;
+        LS3D_FF_FUNCTIONS(LS3D_FF_LOAD)
+#undef LS3D_FF_LOAD
+        if (all) {
+            ff.av_log_set_level(AV_LOG_QUIET);
+            state = 1;
+            return true;
+        }
+        platform::CloseLibrary(one);
+    }
+#endif
     platform::Library *libraries[5] = {};
     for (int i = 0; i < 5; ++i) {
         if (!(libraries[i] = platform::OpenLibrary(kLibraries[i]))) {
