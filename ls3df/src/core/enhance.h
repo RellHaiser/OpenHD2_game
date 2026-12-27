@@ -9,6 +9,8 @@
 //                              ; their alpha-tested coverage at every level
 //   TrueColorTextures=1        ; textures from image files in A8R8G8B8 (not 16-bit or DXT)
 //   TrueColorLightmaps=1       ; lightmap atlases in 32-bit whatever driver state 0x22 says
+//   DdsTextures=0              ; a .dds beside a picture does not take its place (default 1, without a file too;
+//                              ; igraph/dds_file.h)
 //   NearPortalDistance=100     ; centimetres: a camera this close to a portal of its sector that is
 //                              ; behind it still draws the sector beyond (a gun's camera just
 //                              ; outside a bunker's embrasure sees the gun's sight); 0: off;
@@ -118,6 +120,7 @@ struct S_enhancements {
     bool colorKeyMipmaps;                   // ColorKeyMipmaps (with ImprovedMipmaps)
     bool trueColorTextures;                 // TrueColorTextures
     bool trueColorLightmaps;                // TrueColorLightmaps
+    bool ddsTextures;                       // DdsTextures
     float nearPortalDistance;               // NearPortalDistance, in metres (0: off; missing key: 1)
     bool openal;                            // [Sound] OpenAL
     bool ffmpeg;                            // [Video] FFmpeg

@@ -26,6 +26,7 @@ char g_file[32] = "LS3DF.ini";
 S_enhancements ReadIni()
 {
     S_enhancements o = {};
+    o.ddsTextures = true;               // (without a file too: the original game has no .dds)
     char path[1024];
     if (!platform::SettingsPath(reinterpret_cast<const void *>(&ReadIni), "LS3DF.ini", path, sizeof path) ||
         !platform::FileExists(path))
@@ -40,6 +41,7 @@ S_enhancements ReadIni()
     o.colorKeyMipmaps = get("ColorKeyMipmaps") != 0;
     o.trueColorTextures = get("TrueColorTextures") != 0;
     o.trueColorLightmaps = get("TrueColorLightmaps") != 0;
+    o.ddsTextures = platform::IniInt("Graphics", "DdsTextures", 1, path) != 0;
     const int nearPortal = platform::IniInt("Graphics", "NearPortalDistance", 100, path);
     o.nearPortalDistance = nearPortal <= 0 ? 0.0f : (nearPortal > 1000 ? 1000 : nearPortal) * 0.01f;
     o.openal = platform::IniInt("Sound", "OpenAL", 0, path) != 0;

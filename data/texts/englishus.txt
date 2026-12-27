@@ -109,3 +109,4 @@
 24121    "tires"
 24122    "MATCHING MODS ONLY"
 24123    "rules"
+24124    "DDS TEXTURES"

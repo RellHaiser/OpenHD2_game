@@ -214,6 +214,7 @@ These go beyond avoiding a crash. They matter when comparing the port with the o
 | `formation.cpp` (`IsFormationLeaderStill`), `squad_controller.cpp:653` | A formation leader moving slower than 0.1 m/s across the ground counts as standing, so float noise in a standing leader's position no longer turns the followers' slots round it (issue #25). |
 | `melee_tracker_ai.cpp:1776`, `melee_tracker_movement.cpp:1599` | Dogs send no uninitialised velocity; the slope-slide path is always off. |
 | `squad_actions.cpp:1340`, `team.cpp:382` | Swapping a uniform with a non-human fails; removing a team member shows the right member. |
+| `ls3df/src/igraph/itexture.cpp` (`DecodeDdsPixels`) | Bullets hit a texture from a 16-bit 5:6:5 `.dds` file. The original never fills the copy of such a texture that its collision tests read, so they went through or not by what the memory held. |
 | `common/os_files.cpp:114` | If a directory cannot be entered, nothing is deleted; the original deleted in the current directory instead. |
 | `submarine.cpp`, `melee_tracker*.cpp`, `train.cpp`, `air_attack.cpp` | Submersibles, dogs, trains and attacking planes work on the clients of a network game; the original sends nothing about them ([more](HD2_1.12_Improved_Fixes.md#actors-the-original-left-out-of-network-games)). |
 | `net_session.cpp:266`, `mp_settings.cpp:310` | When hosting: works without DPNSVR on IPv4, and the server description writes the keyword's name instead of garbage. |

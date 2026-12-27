@@ -47,6 +47,11 @@ foreach(build 0 1)
   add_test(NAME test_version_${build} COMMAND test_version_${build})
 endforeach()
 
+# The engine's .dds files that take the place of pictures: their header, name and flags.
+port_test(test_dds_file)
+target_sources(test_dds_file PRIVATE "${PROJECT_SOURCE_DIR}/ls3df/src/igraph/dds_file.cpp")
+target_include_directories(test_dds_file PRIVATE "${PROJECT_SOURCE_DIR}/ls3df/src")
+
 # An option that is as another when it is not set.
 port_test(test_improved_options SOURCES game/improved_options.cpp)
 

@@ -7,12 +7,16 @@
 #include <cstdlib>
 #include <cstring>
 #include <new>
+#include <set>
+#include <string>
+#include <utility>
 
 #include "core/debug.h"
 #include "core/enhance.h"
 #include "core/text.h"
 #include "core/i3d_result.h"
 #include "external/rw_data.h"
+#include "igraph/dds_file.h"
 #include "igraph/igraph.h"
 #include "igraph/igraph_state.h"
 #include "igraph/mip_filter.h"
@@ -280,6 +284,13 @@ void DecodeDdsPixels(D3DFORMAT format, const uint8_t *src, uint8_t *dst, uint32_
         for (uint32_t i = 0; i < width * height; ++i) {
             const uint32_t p = p16[i];
             out[i] = ((((p & 0xfffff000) << 4 | (p & 0xf00)) << 4 | (p & 0xf0)) << 4 | (p & 0xf)) << 4;
+        }
+        break;
+    case D3DFMT_R5G6B5:                         // (Fix: not decoded by the original, whose copy stays as allocated: bullets went
+                                                // through such a texture or not by what the memory held)
+        for (uint32_t i = 0; i < width * height; ++i) {
+            const uint32_t p = p16[i];
+            out[i] = 0xff000000u | (p & 0xf800) << 8 | (p & 0x7e0) << 5 | (p & 0x1f) << 3;
         }
         break;
     default:
@@ -731,84 +742,149 @@ HRESULT ITexture::CreateFromDds(const char *name)
     const int file = dtaOpen(name, false);
     if (file < 0)
         return I3DERR_NOFILE;
-    // "DDS " + DDSURFACEDESC2.
-    uint32_t dds[0x20];
-    dtaRead(file, dds, 0x80);
-    if (dds[0] != 0x20534444) {
+    uint8_t header[dds::kHeaderSize] = {};
+    dtaRead(file, header, sizeof header);
+    if (std::memcmp(header, "DDS ", 4)) {
         dtaClose(file);
         return I3DERR_FILECORRUPTED;
     }
-    const uint32_t ddsFlags = dds[2], ddsHeight = dds[3], ddsWidth = dds[4], mipCount = dds[7];
-    const uint32_t pfFlags = dds[20], fourCC = dds[21], bitCount = dds[22], gMask = dds[24], aMask = dds[26];
-    uint32_t f = flags & 0xfffe197f;
-    flags = f;
-    width = static_cast<uint16_t>(ddsWidth);
-    height = static_cast<uint16_t>(ddsHeight);
-    if (ddsFlags & 0x20000) {                   // DDSD_MIPMAPCOUNT
-        levels = static_cast<uint16_t>(mipCount);
-        f |= ITC_MIPMAP;
-    } else {
-        levels = 1;
-        f &= ~ITC_MIPMAP;
-    }
-    flags = f;
-    colorKey = 0;
-    if ((f & ITC_ALPHA_1BIT) && (f & ITC_KEEP_PIXELS))
-        flags = f |= ITC_PIXEL_MASK;
-    auto unsupported = [&]() {
+    dds::S_file dds;
+    if (dds::ReadHeader(header, 0, false, &dds)) {
         dtaClose(file);
         return I3DERR_BADTEXTUREFORMAT;
-    };
-    if (pfFlags & 0x80000) {                    // DDPF_BUMPDUDV
-        if (bitCount != 16 || gMask != 0xff00)
-            return unsupported();
-        format = g_fmtBump;
-    } else if (pfFlags & 0x40) {                // DDPF_RGB
-        if (bitCount == 32) {
-            flags |= ITC_TRUECOLOR;
-            format = g_fmtTrueColor;
-        } else if (bitCount == 16) {
-            if (aMask == 0) {
-                flags &= ~(ITC_SOURCE_ALPHA | ITC_USE_ALPHA | ITC_ALPHA_1BIT);
-                if (gMask == 0x7e0) {
-                    format = g_fmt16Bit;
-                } else if (gMask == 0xff00) {
-                    flags &= 0xfeffeff7;
-                    format = g_fmtBump;
-                } else {
-                    format = g_fmt1BitAlpha;
-                }
-            } else if (aMask == 0x8000) {
-                format = g_fmt1BitAlpha;
-            } else if (aMask == 0xf000) {
-                flags &= ~ITC_ALPHA_1BIT;
-                format = g_fmtAlpha;
-            } else {
-                return unsupported();
+    }
+    // The flags as the original leaves them for a file that is asked for by its own name.
+    uint32_t f = flags & 0xfffe197f;
+    f = dds.levelsGiven ? f | ITC_MIPMAP : f & ~ITC_MIPMAP;
+    if ((f & ITC_ALPHA_1BIT) && (f & ITC_KEEP_PIXELS))
+        f |= ITC_PIXEL_MASK;
+    switch (dds.pixels) {
+    case dds::PIXELS_BGRA:
+        f |= ITC_TRUECOLOR;
+        break;
+    case dds::PIXELS_BUMP:
+        f &= 0xfeffeff7;
+        [[fallthrough]];
+    case dds::PIXELS_565:
+    case dds::PIXELS_X1555:
+        f &= ~(ITC_SOURCE_ALPHA | ITC_USE_ALPHA | ITC_ALPHA_1BIT);
+        break;
+    case dds::PIXELS_4444:
+        f &= ~ITC_ALPHA_1BIT;
+        break;
+    case dds::PIXELS_BC1:
+        f |= ITC_COMPRESS;
+        break;
+    case dds::PIXELS_BC2:
+    case dds::PIXELS_BC3:
+        f = (f | ITC_COMPRESS) & ~ITC_ALPHA_1BIT;
+        break;
+    default:
+        break;
+    }
+    flags = f;
+    const char *why;
+    return FillFromDds(file, dds, false, &why);
+}
+
+// (Port enhancement, LS3DF.ini DdsTextures) The .dds that takes the place of the picture `picture` (dds_file.h): the texture
+// has the picture's names, so that it is found again as it was asked for. I3DERR_NOFILE when there is no such file; every
+// failure leaves the texture to be created from the picture.
+HRESULT ITexture::CreateReplacement(const char *picture, const char *opacity, uint32_t asked)
+{
+    char name[0x200];
+    if (!dds::ReplacementName(picture, opacity, name, sizeof name))
+        return I3DERR_NOFILE;
+    const int file = dtaOpen(name, false);
+    if (file < 0) {
+        // (One for the picture alone is not taken: its alpha need not be this opacity map.)
+        char alone[0x200];
+        static std::set<std::string> said;
+        if (opacity && dds::ReplacementName(picture, nullptr, alone, sizeof alone)) {
+            const int other = dtaOpen(alone, false);
+            if (other >= 0) {
+                dtaClose(other);
+                if (said.insert(name).second)
+                    EnhancementLog("DdsTextures: %s is not used with the opacity map %s: that takes %s", alone, opacity, name);
             }
-        } else {
-            return unsupported();
         }
-    } else if (pfFlags & 0x4) {                 // DDPF_FOURCC
-        flags |= ITC_COMPRESS;
-        if (fourCC == D3DFMT_DXT1) {
-            format = g_fmtDxt1;
-        } else if (fourCC == D3DFMT_DXT3) {
-            flags &= ~ITC_ALPHA_1BIT;
-            format = g_fmtDxt3;
-        } else if (fourCC == D3DFMT_DXT5) {
-            flags &= ~ITC_ALPHA_1BIT;
-            format = g_fmtDxt5;
-        } else {
-            return unsupported();
-        }
+        return I3DERR_NOFILE;
+    }
+    const char *why = nullptr;
+    uint8_t header[dds::kHeaderSize] = {};
+    dds::S_file dds;
+    const int size = dtaSeek(file, 0, SEEK_END);
+    dtaSeek(file, 0, SEEK_SET);
+    if (dtaRead(file, header, sizeof header) != static_cast<int>(sizeof header))
+        why = "it is shorter than its header says";
+    else
+        why = dds::ReadHeader(header, size, true, &dds);
+    if (!why && (dds.width > static_cast<uint32_t>(g_maxTextureWidth) || dds.height > static_cast<uint32_t>(g_maxTextureHeight)))
+        why = "the graphics card takes no texture of its size";
+    HRESULT hr = I3DERR_BADTEXTUREFORMAT;
+    if (why) {
+        dtaClose(file);
     } else {
-        return unsupported();
+        Close();
+        // (The picture's bits a pixel: an alpha of its own is asked for of pictures that have none.)
+        uint16_t w, h;
+        uint8_t bits = 0;
+        if ((asked & ITC_SOURCE_ALPHA) && g_pIGraph->GetImageInfo(picture, &w, &h, &bits, 0, nullptr) < 0)
+            bits = 0;
+        requestedFlags = asked;
+        flags = dds::ReplacementFlags(asked, bits, opacity != nullptr, dds);
+        if (!CopyBaseName(picture, &fileName) || (opacity && !CopyBaseName(opacity, &alphaFileName))) {
+            dtaClose(file);
+            Close();
+            ReportError(I3DERR_OUTOFMEM, kSevFatal);
+            return I3DERR_OUTOFMEM;
+        }
+        hr = FillFromDds(file, dds, true, &why);
+        if (hr >= 0) {
+            // (BC1 has one bit of alpha: enough for a map that is only black and white.)
+            if (opacity && !dds::HasAlpha(dds) && dds.pixels != dds::PIXELS_BC1)
+                EnhancementLog("DdsTextures: %s has no alpha, but its picture has an opacity map: it is drawn solid", name);
+            return hr;
+        }
+        Close();
+    }
+    EnhancementLog("DdsTextures: %s is not used, but its picture: %s", name, why);
+    return hr;
+}
+
+// The texture and its levels from the file, whose header has been read; closes it. `complete`: every level has to be read
+// whole. On failure `why` says what it was.
+HRESULT ITexture::FillFromDds(int file, const dds::S_file &dds, bool complete, const char **why)
+{
+    width = static_cast<uint16_t>(dds.width);
+    height = static_cast<uint16_t>(dds.height);
+    levels = static_cast<uint16_t>(dds.levels);
+    colorKey = 0;
+    switch (dds.pixels) {
+    case dds::PIXELS_BUMP_LUMINANCE:
+    case dds::PIXELS_BUMP: format = g_fmtBump; break;
+    case dds::PIXELS_BGRA: format = g_fmtTrueColor; break;
+    case dds::PIXELS_565: format = g_fmt16Bit; break;
+    case dds::PIXELS_X1555:
+    case dds::PIXELS_1555: format = g_fmt1BitAlpha; break;
+    case dds::PIXELS_4444: format = g_fmtAlpha; break;
+    case dds::PIXELS_BC1: format = g_fmtDxt1; break;
+    case dds::PIXELS_BC2: format = g_fmtDxt3; break;
+    case dds::PIXELS_BC3: format = g_fmtDxt5; break;
+    }
+    *why = "the graphics card does not take its format";
+    // (The device's formats may be others than the file's: 16 bits a pixel in another order.)
+    if (complete && ((dds.pixels == dds::PIXELS_565 && format != D3DFMT_R5G6B5) ||
+                     ((dds.pixels == dds::PIXELS_1555 || dds.pixels == dds::PIXELS_X1555) && format != D3DFMT_A1R5G5B5) ||
+                     (dds.pixels == dds::PIXELS_4444 && format != D3DFMT_A4R4G4B4) || format == D3DFMT_UNKNOWN)) {
+        dtaClose(file);
+        return I3DERR_BADTEXTUREFORMAT;
     }
     if (gfx::g_pGfx->CreateTexture(width, height, levels, 0, format, D3DPOOL_MANAGED, &deviceTexture) < 0) {
         dtaClose(file);
         return I3DERR_GENERIC;
     }
+    *why = "it cannot be read";
     memorySize = 0;
     for (int level = 0; level < levels; ++level) {
         gfx::Surface *surface;
@@ -826,7 +902,26 @@ HRESULT ITexture::CreateFromDds(const char *name)
             return I3DERR_GENERIC;
         }
         memorySize += desc.Size;
-        dtaRead(file, lr.pBits, desc.Size);
+        auto *const bits = static_cast<uint8_t *>(lr.pBits);
+        const int read = dtaRead(file, bits, desc.Size);
+        if (complete && (read != static_cast<int>(desc.Size) || desc.Size != dds::LevelSize(dds, level))) {
+            gfx::g_pGfx->UnlockRect(surface);
+            gfx::g_pGfx->Release(surface);
+            dtaClose(file);
+            Close();
+            return I3DERR_FILECORRUPTED;
+        }
+        if (dds.pixels == dds::PIXELS_BGRA && (dds.swapRedBlue || dds.noAlpha)) {
+            for (uint32_t i = 0; i + 4 <= desc.Size; i += 4) {
+                if (dds.swapRedBlue)
+                    std::swap(bits[i], bits[i + 2]);
+                if (dds.noAlpha)
+                    bits[i + 3] = 0xff;
+            }
+        } else if (complete && dds.pixels == dds::PIXELS_X1555) {
+            for (uint32_t i = 1; i < desc.Size; i += 2)
+                bits[i] |= 0x80;
+        }
         if (level == 0 && (flags & ITC_KEEP_PIXELS)) {
             pixels = static_cast<uint8_t *>(::operator new(static_cast<size_t>(width) * height * 4, std::nothrow));
             if (!pixels) {
@@ -837,7 +932,7 @@ HRESULT ITexture::CreateFromDds(const char *name)
                 return I3DERR_OUTOFMEM;
             }
             std::memset(pixels, 0, static_cast<size_t>(width) * height * 4);   // (uninitialised for other formats)
-            DecodeDdsPixels(format, static_cast<const uint8_t *>(lr.pBits), pixels, width, height);
+            DecodeDdsPixels(format, bits, pixels, width, height);
             if (flags & ITC_PIXEL_MASK) {
                 uint8_t *mask = MakeAlphaMask(pixels, width * height);
                 if (!mask) {
