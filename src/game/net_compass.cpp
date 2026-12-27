@@ -30,8 +30,6 @@ constexpr uint32_t PASSED_TYPES = 0x2CC100 | 0x10000;
 constexpr uint32_t PASSED_FLAGS = 0x100000;
 // The heights looked at, over the body's middle (m): itself, the head's.
 constexpr float LOOKED_AT[] = {0.0f, 0.5f};
-// The radar is off at this difficulty (as in single player).
-constexpr int DIFFICULTY_NO_RADAR = 4;
 // A soldier who has just made noise himself may miss quieter sounds for so long (ms; C_Human::OnSoundHeard).
 constexpr int DEAFENED_TIME = 251;
 constexpr float DEAFENED_INTENSITY = 0.7f;
@@ -124,7 +122,7 @@ void C_Spotter::Clear()
 
 void C_Spotter::Update(C_Radar &radar, const C_Human *active, bool carried, float viewDistance)
 {
-    if (!carried || !active || !IsFull() || g_gameProfile.GetDifficulty() == DIFFICULTY_NO_RADAR) {
+    if (!carried || !active || !IsFull() || !g_gameProfile.GetDifficultyRules().radar) {
         Clear();
         radar.ShowOnly({});
         return;

@@ -82,19 +82,29 @@ enum E_Place {
     PLACE_HANDLING,     // an item's, or in [behaviours.<name>] every such item's
     PLACE_ITEM,         // an item's alone
     PLACE_COMPONENT,    // a component's, or in [components.<name>] every such component's
+    // How the computer's soldiers fight with it: tables within PLACE_HANDLING's.
+    PLACE_ENEMY, PLACE_SQUAD,
 };
+struct S_Subtable {
+    const char *key;
+    E_Place place;
+};
+const S_Subtable SUBTABLES[] = {{"enemy", PLACE_ENEMY}, {"squad", PLACE_SQUAD}};
 
 struct S_Rule {
     E_Place place;
     E_Part part;                                        // PLACE_COMPONENT's
     const char *key;
-    float S_ItemRules::*number;                         // one of these four
+    float S_ItemRules::*number;                         // one of these four, or of the pairs below
     int S_ItemRules::*integer;
     bool S_ItemRules::*flag;
     std::string S_ItemRules::*text;
     E_Names names;                                      // integer: its names, NAMES_NONE a number
     float smallest, largest;                            // number, integer
     E_Use use;
+    float (S_ItemRules::*numbers)[2] = nullptr;         // two of them, in an array
+    int (S_ItemRules::*integers)[2] = nullptr;
+    bool rising = false;                                // the second is larger than the first
 };
 
 constexpr S_Rule Number(E_Place place, E_Part part, const char *key, float S_ItemRules::*member, float smallest, float largest)
@@ -106,6 +116,14 @@ constexpr S_Rule LookNumber(E_Place place, E_Part part, const char *key, float S
                             float largest)
 {
     return {place, part, key, member, nullptr, nullptr, nullptr, NAMES_NONE, smallest, largest, USE_LOOK};
+}
+constexpr S_Rule Numbers(E_Place place, const char *key, float (S_ItemRules::*members)[2], float largest)
+{
+    return {place, PART_HEAD, key, nullptr, nullptr, nullptr, nullptr, NAMES_NONE, 0.0f, largest, USE_RULE, members, nullptr, true};
+}
+constexpr S_Rule Times(E_Place place, const char *key, int (S_ItemRules::*members)[2], bool rising)
+{
+    return {place, PART_HEAD, key, nullptr, nullptr, nullptr, nullptr, NAMES_NONE, 0.0f, 60000.0f, USE_RULE, nullptr, members, rising};
 }
 constexpr S_Rule Choice(E_Place place, E_Part part, const char *key, int S_ItemRules::*member, E_Names names)
 {
@@ -145,7 +163,32 @@ const S_Rule RULES[] = {
     Number(PLACE_COMPONENT, PART_HEADGEAR, "helmet_pass_chance", &S_ItemRules::helmetPassChance, 0.0f, 1.0f),
     Number(PLACE_COMPONENT, PART_HEADGEAR, "helmet_pass_damage", &S_ItemRules::helmetPassDamage, 0.0f, 100.0f),
     Number(PLACE_COMPONENT, PART_HEADGEAR, "helmet_stop_damage", &S_ItemRules::helmetStopDamage, 0.0f, 100.0f),
+    Numbers(PLACE_ENEMY, "fight_range", &S_ItemRules::enemyFightRange, 10000.0f),
+    Numbers(PLACE_ENEMY, "fire_range", &S_ItemRules::enemyFireRange, 10000.0f),
+    Flag(PLACE_ENEMY, PART_HEAD, "fires_walking", &S_ItemRules::enemyFiresWalking),
+    Flag(PLACE_ENEMY, PART_HEAD, "lies_down", &S_ItemRules::enemyLiesDown),
+    Times(PLACE_ENEMY, "burst", &S_ItemRules::enemyBurst, false),
+    Numbers(PLACE_ENEMY, "burst_range", &S_ItemRules::enemyBurstRange, 10000.0f),
+    Times(PLACE_ENEMY, "pause", &S_ItemRules::enemyPause, false),
+    Numbers(PLACE_ENEMY, "pause_range", &S_ItemRules::enemyPauseRange, 10000.0f),
+    Number(PLACE_SQUAD, PART_HEAD, "attack_range", &S_ItemRules::squadAttackRange, 0.0f, 10000.0f),
+    Times(PLACE_SQUAD, "stop_time", &S_ItemRules::squadStopTime, true),
+    Times(PLACE_SQUAD, "walk_time", &S_ItemRules::squadWalkTime, true),
+    Flag(PLACE_SQUAD, PART_HEAD, "crouches", &S_ItemRules::squadCrouches),
+    Flag(PLACE_SQUAD, PART_HEAD, "lies_down", &S_ItemRules::squadLiesDown),
+    Times(PLACE_SQUAD, "burst", &S_ItemRules::squadBurst, false),
+    Numbers(PLACE_SQUAD, "burst_range", &S_ItemRules::squadBurstRange, 10000.0f),
+    Times(PLACE_SQUAD, "pause", &S_ItemRules::squadPause, false),
+    Numbers(PLACE_SQUAD, "pause_range", &S_ItemRules::squadPauseRange, 10000.0f),
 };
+
+// The tables of values that the items of a kind have together, the later one's before the earlier one's.
+struct S_Kinds {
+    const char *key;
+    const char *field;                                  // that says an item's kind
+    E_Names names;
+};
+const S_Kinds KINDS[] = {{"behaviours", "behaviour", NAMES_BEHAVIOURS}, {"carry_modes", "carry_mode", NAMES_CARRY_MODES}};
 
 // --- looking up -----------------------------------------------------------------------------------
 
@@ -185,6 +228,15 @@ const S_Rule *FindRule(E_Place place, E_Part part, const std::string &key)
     for (const S_Rule &rule : RULES) {
         if (rule.place == place && (place != PLACE_COMPONENT || rule.part == part) && key == rule.key)
             return &rule;
+    }
+    return nullptr;
+}
+
+const S_Subtable *FindSubtable(const std::string &key)
+{
+    for (const S_Subtable &subtable : SUBTABLES) {
+        if (key == subtable.key)
+            return &subtable;
     }
     return nullptr;
 }
@@ -247,6 +299,20 @@ bool CheckField(const S_Field &field, const S_Value &value, std::string &wanted)
 
 bool CheckRule(const S_Rule &rule, const S_Value &value, std::string &wanted)
 {
+    if (rule.numbers || rule.integers) {
+        const std::string kind = rule.integers ? "whole numbers" : "numbers";
+        wanted = "two " + kind + " from " + NumberText(rule.smallest) + " to " + NumberText(rule.largest) +
+                 (rule.rising ? ", the second larger, as [1, 2]" : ", as [1, 2]");
+        if (value.kind != toml_file::ARRAY || value.elements.size() != 2)
+            return false;
+        for (const S_Value &element : value.elements) {
+            if ((rule.integers && element.kind != toml_file::INTEGER) || !IsNumberIn(element, rule.smallest, rule.largest))
+                return false;
+        }
+        // (As the floats they become.)
+        return !rule.rising ||
+               static_cast<float>(value.elements[0].number) < static_cast<float>(value.elements[1].number);
+    }
     if (rule.flag) {
         wanted = "true or false";
         return value.kind == toml_file::FLAG;
@@ -269,6 +335,13 @@ bool CheckRule(const S_Rule &rule, const S_Value &value, std::string &wanted)
 void CheckRules(S_Value &table, const std::string &name, E_Place place, E_Part part, Problems &problems)
 {
     Keep(table, [&](const std::string &key, S_Value &value) {
+        const S_Subtable *subtable = place == PLACE_HANDLING ? FindSubtable(key) : nullptr;
+        if (subtable) {
+            if (!IsTable(value, name + "." + key, problems))
+                return false;
+            CheckRules(value, name + "." + key, subtable->place, PART_HEAD, problems);
+            return true;
+        }
         const S_Rule *rule = FindRule(place, part, key);
         std::string wanted;
         if (rule)
@@ -321,6 +394,12 @@ void CheckItem(S_Value &item, const std::string &name, Problems &problems)
             if (!IsTable(value, full, problems))
                 return false;
             CheckComponent(value, full, PartOf(component), problems);
+            return true;
+        }
+        if (const S_Subtable *subtable = FindSubtable(key)) {
+            if (!IsTable(value, full, problems))
+                return false;
+            CheckRules(value, full, subtable->place, PART_HEAD, problems);
             return true;
         }
         // (The record types' own have the same meaning where they have the same name.)
@@ -489,7 +568,15 @@ void Rebuild(S_ItemRecord &record, int type, const int (&components)[2])
 
 void SetRule(S_ItemRules &rules, const S_Rule &rule, const S_Value &value)
 {
-    if (rule.number)
+    if (rule.numbers || rule.integers) {
+        for (int i = 0; i < 2; ++i) {
+            const S_Value &element = value.elements[static_cast<size_t>(i)];
+            if (rule.numbers)
+                (rules.*rule.numbers)[i] = static_cast<float>(element.number);
+            else
+                (rules.*rule.integers)[i] = static_cast<int>(element.integer);
+        }
+    } else if (rule.number)
         rules.*rule.number = static_cast<float>(value.number);
     else if (rule.flag)
         rules.*rule.flag = value.flag;
@@ -506,7 +593,10 @@ void SetRules(S_ItemRules &rules, const S_Value *table, E_Place place, E_Part pa
     if (!table)
         return;
     for (const toml_file::S_Entry &entry : table->entries) {
-        if (const S_Rule *rule = FindRule(place, part, entry.key))
+        const S_Subtable *subtable = place == PLACE_HANDLING ? FindSubtable(entry.key) : nullptr;
+        if (subtable)
+            SetRules(rules, &entry.value, subtable->place, PART_HEAD);
+        else if (const S_Rule *rule = FindRule(place, part, entry.key))
             SetRule(rules, *rule, entry.value);
     }
 }
@@ -563,8 +653,8 @@ void ApplyValues(S_ItemRecord &record, const S_Value &item, const std::string &n
             WriteField(record.stream, 0, *field, entry.value);
         } else if (const S_Field *ownField = FindField(own, key)) {
             WriteField(record.stream, layout.own, *ownField, entry.value);
-        } else if (key != "present" && key != "record" && key != "components" && !FindRule(PLACE_HANDLING, PART_HEAD, key) &&
-                   !FindRule(PLACE_ITEM, PART_HEAD, key)) {
+        } else if (key != "present" && key != "record" && key != "components" && !FindSubtable(key) &&
+                   !FindRule(PLACE_HANDLING, PART_HEAD, key) && !FindRule(PLACE_ITEM, PART_HEAD, key)) {
             Say(problems, entry.value, name + "." + key,
                 std::string("is not a value of an item whose record is ") + RECORD_TYPES[record.type]);
         }
@@ -586,15 +676,20 @@ int HolsterSlotByType(int id, const S_ItemRecord &record)
 void ApplyRules(int id, S_ItemRecord &record, const S_Value &values, const S_Value *item)
 {
     const S_Layout layout = LayoutOf(record.stream);
-    const S_Value *components = values.Find("components"), *behaviours = values.Find("behaviours");
+    const S_Value *components = values.Find("components");
     record.rules = S_ItemRules();
     record.rules.holsterSlot = HolsterSlotByType(id, record);
-    if (behaviours && record.type != ITEM_AMMO) {
-        const int behaviour = ReadAt<int32_t>(record.stream, layout.own + FindField(OwnPart(record.type), "behaviour")->offset);
-        for (const toml_file::S_Entry &entry : behaviours->entries) {
-            int number;
-            if (FindNumber(NAMES_BEHAVIOURS, entry.key, number) && number == behaviour)
-                SetRules(record.rules, &entry.value, PLACE_HANDLING, PART_HEAD);
+    if (record.type != ITEM_AMMO) {
+        for (const S_Kinds &kinds : KINDS) {
+            const S_Value *table = values.Find(kinds.key);
+            if (!table)
+                continue;
+            const int own = ReadAt<int32_t>(record.stream, layout.own + FindField(OwnPart(record.type), kinds.field)->offset);
+            for (const toml_file::S_Entry &entry : table->entries) {
+                int number;
+                if (FindNumber(kinds.names, entry.key, number) && number == own)
+                    SetRules(record.rules, &entry.value, PLACE_HANDLING, PART_HEAD);
+            }
         }
     }
     for (const int component : layout.component) {
@@ -648,7 +743,10 @@ ItemTable ReadItemTable(const uint8_t *data, size_t size)
 void CheckItemLayer(S_Value &layer, Problems &problems)
 {
     Keep(layer, [&problems](const std::string &key, S_Value &value) {
-        if (key != "items" && key != "behaviours" && key != "components") {
+        const S_Kinds *kinds = nullptr;
+        for (const S_Kinds &known : KINDS)
+            kinds = key == known.key ? &known : kinds;
+        if (key != "items" && key != "components" && !kinds) {
             Say(problems, value, key, "is not known");
             return false;
         }
@@ -659,7 +757,7 @@ void CheckItemLayer(S_Value &layer, Problems &problems)
             int number;
             const int component = FindComponent(name);
             if (key == "items" ? EntryNumber(name, MAX_ITEM_TYPES) < 0
-                               : key == "behaviours" ? !FindNumber(NAMES_BEHAVIOURS, name, number) : component < 0) {
+                               : kinds ? !FindNumber(kinds->names, name, number) : component < 0) {
                 Say(problems, entry, full,
                     key == "items" ? "is not an item type: 0 to " + std::to_string(MAX_ITEM_TYPES - 1) : "is not known");
                 return false;
@@ -668,7 +766,7 @@ void CheckItemLayer(S_Value &layer, Problems &problems)
                 return false;
             if (key == "items")
                 CheckItem(entry, full, problems);
-            else if (key == "behaviours")
+            else if (kinds)
                 CheckRules(entry, full, PLACE_HANDLING, PART_HEAD, problems);
             else
                 CheckRules(entry, full, PLACE_COMPONENT, PartOf(component), problems);
@@ -737,6 +835,16 @@ uint32_t ItemTableChecksum(const ItemTable &table)
             if (rule.use != USE_RULE)
                 continue;
             uint32_t value = 0;
+            if (rule.numbers || rule.integers) {
+                for (int i = 0; i < 2; ++i) {
+                    if (rule.numbers)
+                        std::memcpy(&value, &(record.rules.*rule.numbers)[i], sizeof value);
+                    else
+                        value = static_cast<uint32_t>((record.rules.*rule.integers)[i]);
+                    sum.Add(value);
+                }
+                continue;
+            }
             if (rule.number)
                 std::memcpy(&value, &(record.rules.*rule.number), sizeof value);
             else if (rule.flag)

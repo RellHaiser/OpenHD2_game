@@ -789,26 +789,13 @@ void C_Human::SetTexture(const char *name)
 // Enemies: the difficulty scales their health and skills (0x005a8990).
 void C_Human::ApplyDifficulty()
 {
-    switch (g_gameProfile.GetDifficulty()) {
-    case 1:
-        m_initialStats[STAT_HEALTH] = static_cast<int>(m_initialStats[STAT_HEALTH] * 0.7f);
-        m_initialStats[STAT_MORALE] = static_cast<int>(m_initialStats[STAT_MORALE] * 0.9f);
-        for (int i = STAT_SHOOTING; i <= STAT_LOCKPICK; ++i)
-            m_initialStats[i] = static_cast<int>(m_initialStats[i] * 0.7f);
-        break;
-    case 2:
-        m_initialStats[STAT_HEALTH] = static_cast<int>(m_initialStats[STAT_HEALTH] * 0.85f);
-        m_initialStats[STAT_MORALE] = static_cast<int>(m_initialStats[STAT_MORALE] * DIFFICULTY_NORMAL_MORALE);
-        for (int i = STAT_SHOOTING; i <= STAT_LOCKPICK; ++i)
-            m_initialStats[i] = static_cast<int>(m_initialStats[i] * 0.85f);
-        break;
-    case 4:
-        for (int i = STAT_ENDURANCE; i <= STAT_LOCKPICK; ++i)
-            m_initialStats[i] = 100;
-        break;
-    default:
-        break;
-    }
+    const game_tables::S_Difficulty &rules = g_gameProfile.GetDifficultyRules();
+    m_initialStats[STAT_HEALTH] = static_cast<int>(m_initialStats[STAT_HEALTH] * rules.enemyHealth);
+    m_initialStats[STAT_MORALE] = static_cast<int>(m_initialStats[STAT_MORALE] * rules.enemyMorale);
+    for (int i = STAT_SHOOTING; i <= STAT_LOCKPICK; ++i)
+        m_initialStats[i] = static_cast<int>(m_initialStats[i] * rules.enemySkills);
+    for (int i = STAT_ENDURANCE; rules.enemyExperts && i <= STAT_LOCKPICK; ++i)
+        m_initialStats[i] = 100;
 }
 
 // ------------------------------------------------------------------------ mission start

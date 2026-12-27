@@ -159,6 +159,7 @@ bool C_game::Start(void *arg)                       // 0x00698c80 (DS 0x006d99e0
         }
         m_mission = mission;
     }
+    m_wheelEffects = !IsLocalGame() || game_tables::MissionLook(m_missionName).wheelEffects;
 
     g_loaderScreen.SetProgress(LOADER_STAGE_MISSION_INIT, 0.05f);
     m_playerInputEnabled = true;
@@ -408,14 +409,11 @@ bool C_game::HandleInput(float *held, float *pressed)   // 0x0069a830 (DS 0x006d
             if (pressed[INPUT_QUICK_LOAD] != 0.0f && m_hasQuickSave)
                 GetGameApp()->m_pendingCommand = APP_COMMAND_QUICK_LOAD;
         } else {
-            const int difficulty = g_gameProfile.GetDifficulty();
-            if (difficulty == DIFFICULTY_NO_SAVES) {
+            const int saves = g_gameProfile.GetDifficultyRules().saves;
+            if (saves == 0) {
                 PrintMessage(MESSAGE_WHITE, g_texts.Get(TEXT_SAVE_DISABLED));
-            } else if (difficulty != DIFFICULTY_LIMITED_SAVES || m_savesUsed < 3) {
-                // Not in the very first mission.
-                const int campaign = g_campaign->GetCurrentIndex();
-                const int number = g_campaign->GetMissionNumber(campaign);
-                if (campaign != 0 || number != 0)
+            } else if (saves < 0 || m_savesUsed < saves) {
+                if (g_campaign->GetMissionRules().saves)
                     GetGameApp()->m_pendingCommand = APP_COMMAND_QUICK_SAVE;
             } else {
                 const C_fstr text(g_texts.Get(TEXT_SAVES_LEFT), 0);

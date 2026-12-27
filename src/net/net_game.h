@@ -237,7 +237,7 @@ struct S_JoinRequest {
     S_TableChecksums tables;                        // +0x54 (Port) the client's
 #endif
 };
-static_assert(sizeof(S_JoinRequest) == (HD2_COMPAT_112 ? 0x54 : 0x60), "S_JoinRequest layout");
+static_assert(sizeof(S_JoinRequest) == (HD2_COMPAT_112 ? 0x54 : 0x64), "S_JoinRequest layout");
 
 // A CD-key check over the key socket (0xB8 bytes): the server keeps one for each player asking (C_NetGame +0x55C,
 // a hundred), the client one for itself (+0x4D40). The packets (XORed with 0xA0, a checksum after): the client's

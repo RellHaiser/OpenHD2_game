@@ -22,6 +22,7 @@
 #include "game/controller_messages.h"
 #include "game/controller_net.h"
 #include "game/game.h"
+#include "game/game_tables.h"
 #include "game/heavy_fire_support.h"
 #include "game/human.h"
 #include "game/human_internal.h"
@@ -137,8 +138,6 @@ constexpr int LAST_WHISPERED_COMMAND = 0x20;
 constexpr int ITEM_RADIO_AIR_ATTACK = 0xF3;
 constexpr int ITEM_RADIO_ARTILLERY = 0xF4;
 constexpr float RADIO_RANGE = 500.0f;
-// The planes come in this high above the target.
-constexpr float AIR_ATTACK_HEIGHT = 60.0f;
 
 // The squad commands' gestures (work animations; GESTURE_NONE none) and sentences, in pairs per
 // command (0x0083c358, commands 0..0x2A), followed by the sentences of SQUAD_COMMAND_ON_ACTOR
@@ -204,7 +203,6 @@ constexpr int HIT_ZONE_HEAD_ITEM = 0xB;
 constexpr int HIT_ZONE_WEAPON = 3;
 
 // The view kicks of a hit: single player on difficulty 1 (fixed), else by the endurance.
-constexpr int DIFFICULTY_EASY = 1;
 
 // The score of a medic per health given (network games).
 constexpr float MEDIC_SCORE_PER_HEALTH = 0.004f;
@@ -885,7 +883,7 @@ bool C_PlayerController::DesignateTarget(int command, const S_vector &origin, co
     request.kind = IsLocalGame() ? (team != TEAM_AXIS ? 1 : 0) : AircraftAttackKind(team);
     const float r = RandFloat();
     request.planes = static_cast<int>(r + r + 1.0f);
-    request.height = hit.y + AIR_ATTACK_HEIGHT;
+    request.height = hit.y + game_tables::FireSupport().airAttack.height;
     request.caller = m_human;
     request.team = team;
     GetHeavyFireSupport()->RequestAirAttack(request);
@@ -1083,9 +1081,9 @@ void C_PlayerController::OnHit(int type, int zone, int health, C_Actor *attacker
 
 void C_PlayerController::OnDamaged(int /*type*/, int /*zone*/, const S_vector & /*dir*/)
 {
-    // The view kicks: a little on difficulty 1 of single player, else by the endurance.
+    // The view kicks: in single player a little where the difficulty says so, else by the endurance.
     S_vector4 view = m_viewDir;
-    if (IsLocalGame() && g_gameProfile.GetDifficulty() == DIFFICULTY_EASY) {
+    if (IsLocalGame() && g_gameProfile.GetDifficultyRules().steadyView) {
         view.x = (RandFloat() - 0.5f) * 0.01f + view.x;
         view.y = (RandFloat() - 0.5f) * 0.02f + view.y;
         view.z = (RandFloat() - 0.5f) * 0.01f + view.z;

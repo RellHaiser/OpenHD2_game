@@ -146,11 +146,7 @@ bool C_AIController::AdjustAim(S_vector *dir)
             *dir *= 100.0f;
             spread *= 0.4f;
         } else {
-            const int difficulty = g_gameProfile.GetDifficulty();
-            if (difficulty == 1)
-                spread = spread + spread;
-            else if (difficulty == 2)
-                spread *= 1.5f;
+            spread *= g_gameProfile.GetDifficultyRules().enemySpread;
             *dir *= 100.0f;
         }
         S_vector side(dir->y * 0.0f - dir->z, dir->z * 0.0f - dir->x * 0.0f, dir->x - dir->y * 0.0f);

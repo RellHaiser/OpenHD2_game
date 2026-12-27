@@ -14,6 +14,7 @@
 #include "game/actors_module.h"
 #include "game/air_attack.h"
 #include "game/ai_parts.h"
+#include "game/burst_times.h"
 #include "game/checkpoints.h"
 #include "game/collision.h"
 #include "game/controller_internal.h"
@@ -35,18 +36,6 @@ namespace {
 
 // The cosine of 80 degrees: the squad fires within 10 degrees of the horizontal.
 constexpr float LEVEL_FIRE_SIN = 0.173648f;
-// The bursts and pauses by the weapon's carry mode (1..4; 0x0083c160): the burst far / near,
-// the squared distances of near and far, the pause near / far, their squared distances.
-struct S_BurstTable {
-    int burstFar, burstNear, burstNear2, burstFar2;
-    int pauseNear, pauseFar, pauseNear2, pauseFar2;
-};
-constexpr S_BurstTable BURST_TABLES[4] = {
-    {95, 380, 25, 2500, 480, 1000, 1, 2500},
-    {50, 380, 25, 625, 480, 1000, 1, 900},
-    {93, 380, 25, 4900, 480, 2000, 100, 10000},
-    {380, 580, 100, 10000, 1200, 2000, 1, 10000},
-};
 // The weapon preferences (BuildWeaponPrefs / PickWeapon bits).
 enum : uint32_t {
     PREF_SIDEARM = 0x001,                               // behaviour 2
@@ -747,79 +736,31 @@ C_Actor *C_SquadController::FindAirTarget(I3D_frame **frame)
 
 void C_SquadController::SetBurstTimes(C_Actor *target)
 {
-    // The bursts longer and the pauses shorter the nearer the target (by the weapon's carry
-    // mode); -1: the defaults.
-    int burst = -1;
-    int burstSpread = -1;
-    int pause = -1;
-    int pauseSpread = -1;
+    // The bursts longer and the pauses shorter the nearer the target (items.toml; the original's table by the weapon's
+    // carry mode: 0x0083c160); -1: the defaults.
+    S_BurstTimes times = {-1, -1, -1, -1};
     if (target) {
         UpdateHandsItem();
         if (m_handsItem) {
-            const int carryMode = m_handsItem->GetDef()->GetCarryMode();
-            if (carryMode >= 1 && carryMode <= 4) {
-                const S_BurstTable &t = BURST_TABLES[carryMode - 1];
-                if (t.burstFar != -1) {
-                    const S_vector d = m_human->GetFrame()->GetWorldPos() - target->GetFrame()->GetWorldPos();
-                    const float distance2 = d.z * d.z + d.x * d.x + d.y * d.y;
-                    if (distance2 <= static_cast<float>(t.burstNear2)) {
-                        burst = t.burstNear;
-                    } else if (static_cast<float>(t.burstFar2) <= distance2) {
-                        burst = t.burstFar;
-                    } else {
-                        const float x = (distance2 - static_cast<float>(t.burstNear2)) / static_cast<float>(t.burstFar2 - t.burstNear2);
-                        burst = static_cast<int>((1.0f - x) * static_cast<float>(t.burstNear - t.burstFar) + static_cast<float>(t.burstFar));
-                    }
-                    burstSpread = static_cast<int>(static_cast<float>(burst) * 0.1f);
-                    if (distance2 <= static_cast<float>(t.pauseNear2)) {
-                        pause = t.pauseNear;
-                    } else if (static_cast<float>(t.pauseFar2) <= distance2) {
-                        pause = t.pauseFar;
-                    } else {
-                        const float x = (distance2 - static_cast<float>(t.pauseNear2)) / static_cast<float>(t.pauseFar2 - t.pauseNear2);
-                        pause = static_cast<int>(x * static_cast<float>(t.pauseFar - t.pauseNear) + static_cast<float>(t.pauseNear));
-                    }
-                    pauseSpread = static_cast<int>(static_cast<float>(pause) * 0.1f);
-                }
-            }
+            const S_ItemRules &rules = RulesOf(m_handsItem);
+            const S_vector d = m_human->GetFrame()->GetWorldPos() - target->GetFrame()->GetWorldPos();
+            times = BurstTimesAt(d.z * d.z + d.x * d.x + d.y * d.y, rules.squadBurst, rules.squadBurstRange, rules.squadPause,
+                                 rules.squadPauseRange);
         }
     }
-    m_fireOrder->SetBurstTime(burst, burstSpread);
-    m_fireOrder->SetPauseTime(pause, pauseSpread);
+    m_fireOrder->SetBurstTime(times.burst, times.burstSpread);
+    m_fireOrder->SetPauseTime(times.pause, times.pauseSpread);
 }
 
 void C_SquadController::GetBurstDefaults(int *stopMin, int *stopSpread, int *fireMin, int *fireSpread)
 {
-    // How long the member stops to fire and walks on (by the weapon's behaviour).
-    if (m_handsItem) {
-        switch (BehaviourOf(m_handsItem)) {
-        case ITEM_BEHAVIOUR_SMG:
-        case ITEM_BEHAVIOUR_ASSAULT:
-            *stopMin = 1000;
-            *stopSpread = 1000;
-            *fireMin = 1000;
-            *fireSpread = 1500;
-            return;
-        case ITEM_BEHAVIOUR_RIFLE:
-            *stopMin = 2500;
-            *stopSpread = 500;
-            *fireMin = 1500;
-            *fireSpread = 500;
-            return;
-        case ITEM_BEHAVIOUR_LMG:
-            *stopMin = 4500;
-            *stopSpread = 2000;
-            *fireMin = 2000;
-            *fireSpread = 2000;
-            return;
-        default:
-            break;
-        }
-    }
-    *stopMin = 1500;
-    *stopSpread = 1000;
-    *fireMin = 1500;
-    *fireSpread = 1000;
+    // How long the member stops to fire and walks on (by the weapon: items.toml).
+    static const S_ItemRules NONE;
+    const S_ItemRules &rules = m_handsItem ? RulesOf(m_handsItem) : NONE;
+    *stopMin = rules.squadStopTime[0];
+    *stopSpread = rules.squadStopTime[1] - rules.squadStopTime[0];
+    *fireMin = rules.squadWalkTime[0];
+    *fireSpread = rules.squadWalkTime[1] - rules.squadWalkTime[0];
 }
 
 bool C_SquadController::CanFireAt()
@@ -837,16 +778,8 @@ bool C_SquadController::CanFireAt()
     const float length = S_vector(d.x, d.y, d.z).Magnitude();
     if (std::fabs(d.y / length) > LEVEL_FIRE_SIN)
         return false;
-    switch (BehaviourOf(m_handsItem)) {
-    case ITEM_BEHAVIOUR_MELEE:
-    case ITEM_BEHAVIOUR_SIDEARM:
-    case ITEM_BEHAVIOUR_LAUNCHER:
-    case 7:
-    case ITEM_BEHAVIOUR_THROWN:
+    if (!RulesOf(m_handsItem).squadLiesDown)
         return false;
-    default:
-        break;
-    }
     if (m_human->m_body.GetSector() != GetGame()->GetScene()->GetPrimarySector())
         return false;
     S_vector xz(d.x, 0.0f, d.z);
@@ -870,15 +803,8 @@ bool C_SquadController::HasClearLine()
     const float length = d.Magnitude();
     if (std::fabs(d.y / length) > LEVEL_FIRE_SIN)
         return false;
-    switch (BehaviourOf(m_handsItem)) {
-    case ITEM_BEHAVIOUR_MELEE:
-    case ITEM_BEHAVIOUR_LAUNCHER:
-    case 7:
-    case ITEM_BEHAVIOUR_THROWN:
+    if (!RulesOf(m_handsItem).squadCrouches)
         return false;
-    default:
-        break;
-    }
     if (m_human->m_body.GetSector() != GetGame()->GetScene()->GetPrimarySector())
         return false;
     // From the crouching eyes (0.75 m up, half a metre on) to the body.
@@ -1044,19 +970,8 @@ C_Human *C_SquadController::PickCombatTarget(const S_vector *dir)
         const float dy = own.y - to.y;
         const float dz = own.z - to.z;
         const float distance2 = dx * dx + dy * dy + dz * dz;
-        float range2;
-        switch (BehaviourOf(m_handsItem)) {
-        case ITEM_BEHAVIOUR_MELEE:
-        case 1: range2 = 1.44f; break;
-        case ITEM_BEHAVIOUR_SIDEARM: range2 = 225.0f; break;
-        case ITEM_BEHAVIOUR_SMG: range2 = 1600.0f; break;
-        case ITEM_BEHAVIOUR_RIFLE:
-        case ITEM_BEHAVIOUR_ASSAULT: range2 = 22500.0f; break;
-        case ITEM_BEHAVIOUR_LMG: range2 = 4900.0f; break;
-        case ITEM_BEHAVIOUR_LAUNCHER: range2 = 2500.0f; break;
-        case ITEM_BEHAVIOUR_THROWN: range2 = 400.0f; break;
-        default: range2 = 625.0f; break;
-        }
+        const float range = RulesOf(m_handsItem).squadAttackRange;
+        const float range2 = range * range;
         const bool inRange = !(distance2 >= range2);
         if (!(m_move->flags & S_AIMoveOrder::FLAG_ROUTE)) {
             if (!inRange && !IsActorDead(attacked) && m_action.slot == 0) {

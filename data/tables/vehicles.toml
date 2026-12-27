@@ -1,0 +1,16 @@
+# OpenHD2: what the vehicles have in common. (A vehicle's own values are in its mission.)
+#
+# The game reads what is built into the program, which is this file, and then Tables\OpenHD2\vehicles.toml. The later one
+# counts, value by value: that file may be this one with changes, or have the changed values alone. What is wrong in a file is
+# in Tables\OpenHD2\errors.log.
+
+# A wheel whose tyre is gone. The speeds are parts of the vehicle's highest.
+[rim_sound]
+sound = "PNEU_PUNC.WAV"
+inside_range = [6, 30]          # how far it is heard in the vehicle: near and far, in metres
+inside_volume = [0.3, 0.2]      # and its volume there
+inside_pitch = [0.55, 1.3]      # at the start's speed and at the top one
+outside_pitch = [0.55, 1.4]
+start_speed = 0.01              # it is heard from this speed on
+full_speed = 0.3                # at its full volume from this one on
+top_speed = 0.6                 # its pitch rises up to this one

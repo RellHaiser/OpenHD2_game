@@ -1,0 +1,56 @@
+# OpenHD2: what the difficulty levels change: 1 is the easiest, 4 the hardest.
+#
+# The game reads what is built into the program, which is this file, and then Tables\OpenHD2\difficulty.toml. The later one
+# counts, value by value: that file may be this one with changes, or have the changed values alone. docs/Data_Tables.md
+# describes every value. What is wrong in a file is in Tables\OpenHD2\errors.log.
+#
+# Cooperative games have the server's level, other network games the third. In a network game every player needs the
+# server's values (the server's option "checktables").
+#
+# enemy_health      an enemy's health, times this
+# enemy_morale      his morale, times this
+# enemy_skills      his shooting, stealth and other skills, times this
+# enemy_experts     all of an enemy's skills are 100
+# enemy_spread      how far an enemy's shots scatter, times this
+# damage_taken      a bullet's damage to the player and the squad, times this
+# damage_dealt      a bullet's damage from the player to others, times this
+# helmet_headshots  a bullet that goes through a player's helmet does the damage of one into the head
+# radar             the compass shows the soldiers near
+# These count in single player alone:
+# recoil            the recoil of the player's weapon, times this
+# vehicle_damage    the damage of the player's rocket or grenade that hits a vehicle, times this
+# steady_view       a hit moves the player's view little
+# saves             how often a mission can be saved: 0 never, -1 always
+# healing           the squad is healed where a mission's script does it
+# cheats            the console's cheats work
+
+[levels.1]
+enemy_health = 0.7
+enemy_morale = 0.9
+enemy_skills = 0.7
+enemy_spread = 2
+damage_taken = 0.2
+damage_dealt = 1.2
+helmet_headshots = false
+recoil = 0.3
+vehicle_damage = 4
+steady_view = true
+
+[levels.2]
+enemy_health = 0.85
+enemy_morale = 0.95
+enemy_skills = 0.85
+enemy_spread = 1.5
+damage_taken = 0.4
+recoil = 0.8
+
+[levels.3]
+saves = 3
+
+[levels.4]
+enemy_experts = true
+damage_taken = 1.2
+radar = false
+saves = 0
+healing = false
+cheats = false

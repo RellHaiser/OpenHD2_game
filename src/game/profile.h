@@ -14,6 +14,7 @@
 
 #include "common/c_str.h"
 #include "common/win_shim.h"
+#include "game/game_tables.h"
 #include "game/key_bindings.h"
 #include "game/soldier.h"
 
@@ -553,6 +554,8 @@ public:
     bool IsCooperativeGame() const;                     // 0x006b69d0
     // Single player: the player's; multiplayer: 3, co-op: the session's.
     int GetDifficulty() const;                          // 0x006b6a20
+    // (Port) What it changes (difficulty.toml).
+    const game_tables::S_Difficulty &GetDifficultyRules() const { return game_tables::Difficulty(GetDifficulty()); }
     C_PlayerOptions *GetDetailSettings();               // 0x006b6a60
     // Single player: the player's option; multiplayer: the session's allowcrosshair.
     bool IsCrosshairAllowed() const;                    // 0x006b69f0

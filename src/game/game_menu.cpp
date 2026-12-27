@@ -46,8 +46,6 @@ namespace {
 constexpr int SCREEN_INDEX_SHIFT = 26;
 constexpr uint32_t SCREEN_INDEX_MASK = 0x3F;
 constexpr uint32_t MESSAGE_BOX_SCREEN = 0;
-// (game_internal.h's, which needs more of the game than this file does.)
-constexpr int DIFFICULTY_NO_SAVES = 4;
 // The menu's screens (their indices): the main screen (opened first), the options (escape from them
 // goes back) and a network game's player screen (the equipment: drawn with the panel's soldier, the
 // others over the game behind; escape goes back too).
@@ -538,7 +536,7 @@ bool C_GameMenu::BuildMainScreen(S_ScreenDesc *desc, I3D_frame *)
         if (!game->CanQuickSave())
             AddDescMessage(control, 0, CONTROL_MSG_DEACTIVATE, 0);
         control = button("button03", 0x9D1, CLICK | GAME_MENU_MSG_QUICK_LOAD);
-        if (!game->HasQuickSave() || g_gameProfile.GetDifficulty() == DIFFICULTY_NO_SAVES)
+        if (!game->HasQuickSave() || g_gameProfile.GetDifficultyRules().saves == 0)
             AddDescMessage(control, 0, CONTROL_MSG_DEACTIVATE, 0);
         button("button04", 0x9D2, CLICK | OPTIONS_MSG_OPEN);
         button("button05", 0x9D4, CLICK | GAME_MENU_MSG_QUIT_QUESTION);

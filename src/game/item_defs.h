@@ -130,6 +130,25 @@ struct S_ItemRules {
     float helmetPassChance = 0.3f;                      // of a bullet through the helmet
     float helmetPassDamage = 5.0f;                      // the damage of one that goes through, times this
     float helmetStopDamage = 0.2f;                      // of one that does not
+    // How the computer's soldiers fight with it (burst_times.h has what the bursts are). The enemies:
+    float enemyFightRange[2] = {0.0f, 2.0f};            // m: nearer they fall back, farther they come closer
+    float enemyFireRange[2] = {0.0f, 0.0f};             // m: they fire only within it
+    bool enemyFiresWalking = false;
+    bool enemyLiesDown = true;                          // they may lie down to fire with it
+    int enemyBurst[2] = {-1, -1};
+    float enemyBurstRange[2] = {5.0f, 50.0f};
+    int enemyPause[2] = {-1, -1};
+    float enemyPauseRange[2] = {5.0f, 50.0f};
+    // The player's squad:
+    float squadAttackRange = 25.0f;                     // m: how near the order to attack takes them
+    int squadStopTime[2] = {1500, 2500};                // ms: the halts to fire on the way last from .. to
+    int squadWalkTime[2] = {1500, 2500};                // and the walks between them
+    bool squadCrouches = true;                          // they crouch to fire with it
+    bool squadLiesDown = true;                          // and lie down with one that is only fired prone
+    int squadBurst[2] = {-1, -1};
+    float squadBurstRange[2] = {5.0f, 50.0f};
+    int squadPause[2] = {-1, -1};
+    float squadPauseRange[2] = {5.0f, 50.0f};
 };
 
 // ---------------------------------------------------------------- components

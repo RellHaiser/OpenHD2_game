@@ -199,6 +199,11 @@ bool C_CameraModule::GetCameraDir(int, S_vector4 *) { return false; }
 bool C_CameraModule::GetCameraPos(int, S_vector4 *) { return false; }
 bool C_Car::IsDestroyed() const { return false; }
 int C_GameProfile::GetDifficulty() const { return 0; }
+const game_tables::S_Difficulty &game_tables::Difficulty(int)
+{
+    static const S_Difficulty NONE;
+    return NONE;
+}
 bool C_GameProfile::IsCooperativeGame() const { return g_cooperative; }
 C_Actor *C_ActorsModule::GetActorById(int id) const
 {

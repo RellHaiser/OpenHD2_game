@@ -1063,10 +1063,16 @@ void TestTableChecks()
     g_gameFiles.clear();
     g_materialsSum = 0;
     CHECK(ReadTableChecksums().sums[CHECKED_MATERIALS] == 0 && ReadTableChecksums().sums[CHECKED_TYRES] == 0);
-    CHECK(TableNames(5) == "items, tyres" && TableNames(2) == "materials");
+    const uint32_t rules = g_rulesSum;
+    ++g_rulesSum;
+    S_TableChecksums other = ReadTableChecksums();
+    CHECK(CompareTables(own, other) == 0xF && other.sums[CHECKED_RULES] == rules + 1);
+    g_rulesSum = rules;
+    CHECK(TableNames(5) == "items, tyres" && TableNames(2) == "materials" && TableNames(8) == "rules");
     CHECK((OtherTablesLines(7) == std::vector<std::string>{"  Your mods do not match the", "  server's: items, materials,", "  tyres."}));
     CHECK((OtherTablesLines(4) == std::vector<std::string>{"  Your mods do not match the", "  server's: tyres."}));
-    CHECK(OtherTablesOf(0x15) == 5 && OtherTablesOf(NET_JOIN_BAD_VERSION) == 0 && OtherTablesOf(NET_JOIN_CONNECTED) == 0);
+    CHECK((OtherTablesLines(8) == std::vector<std::string>{"  Your mods do not match the", "  server's: rules."}));
+    CHECK(OtherTablesOf(0x15) == 5 && OtherTablesOf(0x18) == 8 && OtherTablesOf(NET_JOIN_BAD_VERSION) == 0 && OtherTablesOf(NET_JOIN_CONNECTED) == 0);
 
     // The server: the same tables; others refused after the password, with the tables in the reply and a line on the
     // console; let in with the option off.

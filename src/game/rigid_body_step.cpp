@@ -9,6 +9,7 @@
 #include <cstdint>
 
 #include "game/actor.h"
+#include "game/game_tables.h"
 #include "game/particles.h"
 #include "game/rigid_body_internal.h"
 #include "game/shots.h"
@@ -25,7 +26,6 @@ constexpr float WATER_FAST = 1.0f;                      // m/s: faster bodies en
 constexpr float WATER_SLOWING = 0.75f;
 constexpr float WATER_DRAG = 200.0f;                    // m/s per second, down to WATER_MIN_SPEED
 constexpr float WATER_MIN_SPEED = 0.5f;
-constexpr int SPLASH_EFFECT = 0x2D;
 constexpr float SPLASH_HEIGHT = 0.02f;
 constexpr uint32_t RAY_EXCLUDE_TYPES = 0x88002;         // the box's rays
 constexpr uint32_t WHEEL_RAY_EXCLUDE_TYPES = 0x8002;
@@ -486,7 +486,7 @@ void C_RigidBody::StepBox(float dt)                     // 0x004cb2b0 (DS 0x004b
             }
 #ifndef HD2_DEDICATED   // no particles on the server
             const S_vector splash(hits[i].x, hits[i].y + SPLASH_HEIGHT, hits[i].z);
-            g_particlesModule.CreateAt(SPLASH_EFFECT, splash, S_vector(0.0f, 1.0f, 0.0f), nullptr, false, false);
+            g_particlesModule.CreateAt(game_tables::Effects().splash, splash, S_vector(0.0f, 1.0f, 0.0f), nullptr, false, false);
 #endif
             hit = CollisionRayTest(start, ray, &hitPos, &hitNormal, RAY_EXCLUDE_TYPES, RAY_EXCLUDE_FLAGS_DRY);
             SetXYZ(m_normal, hitNormal);
