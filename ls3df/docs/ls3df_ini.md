@@ -51,7 +51,7 @@ when the camera is just past it and looking away:
 
 - The TK vz. 37 bunker gun of the Czech6 missions (`la_m_Bunkr01`) has its first-person camera
   0.5–0.7 m outside the embrasure, in the outdoor sector. The gun belongs to the bunker sector, so
-  neither the gun nor a sight added to the model (`VIEW00`, the C++ repo's
+  neither the gun nor a sight added to the model (`VIEW00`, OpenHD2_mod's
   `tools/build_bunker_sight.py`) was ever drawn.
 - With the option, a portal of the camera's own sector whose corners are all behind the camera is
   still looked through when the camera is within the distance of its opening. The sector beyond
