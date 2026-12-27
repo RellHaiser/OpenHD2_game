@@ -70,3 +70,102 @@ room_crouching = 1
 room_lying = 1.5
 release_range = 30        # metres to one who is hit: those told to hold their fire fight
 grenade_range = 30        # metres to a grenade thrown at him: he runs
+
+# How long after such an event a soldier can still look for it, and then how long he looks there, in ms.
+[attention]
+enemy_lost = 3000
+enemy_killed = 2000
+shot_at = 1000
+sound = 10000             # one whose cause he does not see
+hit = 6000
+head = [2500, 3500]       # while he walks only his head turns: from and to
+body = [3000, 4000]       # else he turns there
+
+# --- the player's orders ----------------------------------------------------------------------------
+# Distances are in metres, times in ms.
+
+[commands]
+range = 40                # to the selected soldier: those farther away get no orders
+idle_gap = [300, 500]     # between two who say that they are done
+traitor_time = 4000       # so long they fire at the player's soldier who has hit too many of them
+formation_wait = 2200     # until they go back to their places after the leader has stopped
+throw_least = 6           # they throw no grenade nearer than this
+engage = [8000, 10000]    # they fire at a place so long
+
+# How long until one with the same voice says the same again. (Nobody says two things within a second.)
+[speech]
+enemy_seen = 2000
+enemy_lost = 2000
+under_fire = 5000
+noise = 5000              # a loud one
+enemy_hit = 2000
+in_the_way = 7000         # a friend in the line of fire
+weapon_lost = 500
+other = 300               # answers to orders and the like
+leader = 5000             # the player's own soldier: an enemy seen or lost
+far_enemy = 20            # from here on a new enemy is called a far one
+
+# Sent to a place they go here, one after the other: to its right and beyond it (negative: to its left, before it), as the
+# selected soldier sees it.
+[move_to]
+place_1 = [0, 0]
+place_2 = [-4, -2]
+place_3 = [4, -2]
+place_4 = [-2, -8]
+place_5 = [2, -8]
+place_6 = [0, 0]
+place_7 = [-7, 10]
+place_8 = [7, 10]
+place_9 = [4, 3]
+place_10 = [-7, -6]
+place_11 = [7, -6]
+place_12 = [-10, 15]
+place_13 = [10, 15]
+place_14 = [4, 3]
+place_15 = [-10, -6]
+place_16 = [10, -6]
+
+# Told to take cover in a direction, each goes to the cover nearest to one of these places: to the right and ahead of a point
+# before the selected soldier.
+[cover]
+place_1 = [-10, 15]
+place_2 = [10, 15]
+place_3 = [4, 3]
+place_4 = [-10, -6]
+place_5 = [10, -6]
+ahead = 2                 # the point is so far before him
+range = 20                # and covers are looked for so far around it,
+rise = 2                  # so much higher or lower at most
+apart = 2                 # two are not nearer to each other
+walk_range = 10           # a place without a cover: the point of the ways so near to it
+aim = 30                  # they look at what is so far ahead
+crouch_one_in = 3         # who finds none stays, and one in so many of them crouches
+
+# Told to go on in a direction, they go from cover to cover, one after the other.
+[bounds]
+distance = 24
+hops = 3                  # in so many parts
+least = 2                 # one that is shorter is not made
+apart = 800               # between two soldiers
+wait = 500                # and before each part but the first, for each soldier but two
+
+# At a door two wait, and then go through. Or one throws a grenade into the room.
+[doors]
+first = 1                 # one right before it,
+second = 1.5              # one so far before it and to the side
+through = 1.5             # they go so far beyond it, the second as far to the side too,
+second_after = 3000       # and so much later
+thrower_before = 0.5      # who throws a grenade waits here
+thrower_beside = 0.6
+thrower_near = 0.2        # to so near of it
+throw_ahead = 7           # and throws it so far
+
+# At a ladder three wait, and then climb it one after the other.
+[ladders]
+first_before = 1.5
+first_beside = 1.6
+second = 2.5              # before it
+third = 2.5               # before it and to the other side
+beyond = 2                # they go so far on from its top
+second_after = 4000
+third_after = 8000

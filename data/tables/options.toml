@@ -1,0 +1,56 @@
+# OpenHD2: the options of a new player.
+#
+# The game reads what is built into the program, which is this file, and then Tables\OpenHD2\options.toml. The later one
+# counts, value by value: that file may be this one with changes, or have the changed values alone. What is wrong in a file is
+# in Tables\OpenHD2\errors.log.
+#
+# A player who is there already keeps his own, and so do the values that settings.ini has. (OpenHD2's own settings are
+# not here: settings.ini and the Options menu have them.)
+
+[options]
+difficulty = 2            # 1 to 4
+detail = "high"           # "low", "medium", "high" or "custom": one of the sets below
+gamma = 50.0              # 0 to 100; 50: the picture as it is
+sound = 50.0              # 0 to 100, as the ones below
+music = 50.0
+voice = 50.0
+mouse = 66.6              # how fast the mouse turns the view
+invert_mouse = false
+voice_chat = false
+crosshair = true
+subtitles = true
+
+# What the levels of detail switch on. A player can change "custom" alone.
+#   shadows;  moving_plants: palms and flags move;  marks: bullet holes, scorch marks and blood on walls and floors
+#   stains: blood on the soldiers;  grass;  ragdolls: the dead fall as they were hit
+[detail.low]
+shadows = false
+moving_plants = false
+marks = false
+stains = false
+grass = false
+ragdolls = false
+
+[detail.medium]
+shadows = false
+moving_plants = true
+marks = false
+stains = true
+grass = false
+ragdolls = true
+
+[detail.high]
+shadows = true
+moving_plants = true
+marks = true
+stains = true
+grass = true
+ragdolls = true
+
+[detail.custom]
+shadows = false
+moving_plants = true
+marks = false
+stains = true
+grass = false
+ragdolls = true

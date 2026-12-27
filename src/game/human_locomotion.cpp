@@ -1208,6 +1208,7 @@ void C_HumanLocomotion::AdjustToGround(S_MoveContacts &contacts, const S_GroundC
 
 void C_HumanLocomotion::UpdateFall(S_CollisionVolume *ground, bool standing, int time, bool onWall, bool slide)
 {
+    const soldier_tables::S_Landings &landings = soldier_tables::Soldiers().landings;
     C_HumanMovement *movement = m_movement;
     const S_vector4 pos = m_owner->GetPosition4();
     // Faster (from the height the fall started at: the fall damage), or out of the fall in
@@ -1250,11 +1251,11 @@ void C_HumanLocomotion::UpdateFall(S_CollisionVolume *ground, bool standing, int
                     m_fallHeight = MOVE_NO_TIME;
                     m_fallGround = below ? (hitPos.y - lowest.w) + 0.1f : lowest.y - depth;
                     const float height = std::fabs(pos.y - m_fallGround);
-                    if (pos.y < m_fallGround || height < 1.3f) {
+                    if (pos.y < m_fallGround || height < landings.low) {
                         m_fallHeight = std::fabs(depth - height) >= 1.0f ? MOVE_NO_TIME : 0;
-                    } else if (height < 2.5f) {
+                    } else if (height < landings.high) {
                         m_fallHeight = 1;
-                    } else if (height < 5.0f) {
+                    } else if (height < landings.longFall) {
                         m_fallHeight = 2;
                     } else {
                         // A long fall (a parachute lands high).
@@ -1292,7 +1293,7 @@ void C_HumanLocomotion::UpdateFall(S_CollisionVolume *ground, bool standing, int
     const int stance = m_owner->GetWork()->m_request.stance;
     S_HumanAnimRef &next = movement->m_nextAnimState.anim;
     if (m_fallHeight == 1) {
-        if (ahead + 1.6f < y)
+        if (ahead + landings.lowAhead < y)
             return;
         if (stance == HUMAN_STANCE_STAND) {
             next.anim = HUMAN_ANIM_LAND_LOW;
@@ -1304,7 +1305,7 @@ void C_HumanLocomotion::UpdateFall(S_CollisionVolume *ground, bool standing, int
     } else {
         if (m_fallHeight < 2 || m_fallHeight > 3)
             return;
-        if (ahead + 2.9f < y)
+        if (ahead + landings.highAhead < y)
             return;
         if (stance == HUMAN_STANCE_STAND) {
             next.anim = HUMAN_ANIM_LAND_HIGH;

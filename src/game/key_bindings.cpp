@@ -5,6 +5,7 @@
 #include <cstring>
 
 #include "common/chunk.h"
+#include "game/menu_tables.h"
 #include "game/pending.h"
 #include "game/profile.h"
 #include "ls3d/igraph.h"
@@ -16,10 +17,6 @@ enum : uint16_t {
     CHUNK_BINDINGS = 0x22B9,
 };
 constexpr int BINDINGS_VERSION = 0x42;
-
-// Keys a keyboard binding may not take: F1..F10, F11, F12, Escape, Pause.
-const uint8_t RESERVED_KEYS[] = {0x3B, 0x3C, 0x3D, 0x3E, 0x3F, 0x40, 0x41, 0x42, 0x43, 0x44,
-                                 0x57, 0x58, 0x01, 0xC5, 0x00};   // 0x00842570
 
 // Two actions that may share a key (their default is P).
 constexpr int TEXT_SHARED_KEY_A = 0xB28;
@@ -71,198 +68,6 @@ const S_KeyTag KEY_TAGS[] = {                       // 0x00842580
     {nullptr, 0, 0},
 };
 
-// The default layouts (built one insert at a time in the original; all changed).
-// Group -1: not in the options' lists, and never unbound by another binding of the key.
-// {action, device, key, direction, mode, group, textId, changed}
-const S_KeyBinding DEFAULTS_ARROWS[] = {            // 0x006a8eb0
-    {0, BINDING_DEVICE_KEYBOARD, 0xC8, 0, 2, 0, 0xAF1, true},
-    {1, BINDING_DEVICE_KEYBOARD, 0xD0, 0, 2, 0, 0xAF2, true},
-    {2, BINDING_DEVICE_KEYBOARD, 0xCB, 0, 2, 0, 0xAF3, true},
-    {3, BINDING_DEVICE_KEYBOARD, 0xCD, 0, 2, 0, 0xAF4, true},
-    {5, BINDING_DEVICE_MOUSE, 0x300, 1, 2, 0, 0xAF5, true},
-    {4, BINDING_DEVICE_MOUSE, 0x300, 2, 2, 0, 0xAF6, true},
-    {10, BINDING_DEVICE_KEYBOARD, 0xD3, 0, 2, 0, 0xAF7, true},
-    {11, BINDING_DEVICE_KEYBOARD, 0xD1, 0, 2, 0, 0xAF8, true},
-    {12, BINDING_DEVICE_KEYBOARD, 0x24, 0, 2, 0, 0xAF9, true},
-    {17, BINDING_DEVICE_KEYBOARD, 0xC7, 0, 2, 0, 0xAFA, true},
-    {8, BINDING_DEVICE_KEYBOARD, 0x9D, 0, 2, 0, 0xAFB, true},
-    {9, BINDING_DEVICE_KEYBOARD, 0x36, 0, 2, 0, 0xAFC, true},
-    {6, BINDING_DEVICE_MOUSE, 0x1, 0, 2, 1, 0xB05, true},
-    {7, BINDING_DEVICE_KEYBOARD, 0xCF, 0, 2, 1, 0xB06, true},
-    {16, BINDING_DEVICE_KEYBOARD, 0x22, 0, 2, 1, 0xB07, true},
-    {13, BINDING_DEVICE_KEYBOARD, 0x1C, 0, 2, 1, 0xB08, true},
-    {32, BINDING_DEVICE_KEYBOARD, 0x1A, 0, 2, 1, 0xB09, true},
-    {33, BINDING_DEVICE_KEYBOARD, 0x1B, 0, 2, 1, 0xB0A, true},
-    {34, BINDING_DEVICE_KEYBOARD, 0xE, 0, 2, 1, 0xB0B, true},
-    {19, BINDING_DEVICE_MOUSE, 0x2, 0, 1, 2, 0xB19, true},
-    {20, BINDING_DEVICE_MOUSE, 0x4, 0, 1, 2, 0xB1A, true},
-    {21, BINDING_DEVICE_KEYBOARD, 0x1F, 0, 1, 2, 0xB1B, true},
-    {22, BINDING_DEVICE_KEYBOARD, 0x39, 0, 1, 2, 0xB1C, true},
-    {62, BINDING_DEVICE_KEYBOARD, 0x19, 0, 2, 2, 0xB28, true},
-    {23, BINDING_DEVICE_KEYBOARD, 0x2F, 0, 2, 2, 0xB1D, true},
-    {24, BINDING_DEVICE_KEYBOARD, 0x32, 0, 1, 2, 0xB1E, true},
-    {25, BINDING_DEVICE_KEYBOARD, 0x17, 0, 1, 2, 0xB1F, true},
-    {31, BINDING_DEVICE_KEYBOARD, 0x19, 0, 1, 2, 0xB20, true},
-    {15, BINDING_DEVICE_KEYBOARD, 0x30, 0, 2, 2, 0xB21, true},
-    {26, BINDING_DEVICE_KEYBOARD, 0x2E, 0, 2, 2, 0xB23, true},
-    {27, BINDING_DEVICE_KEYBOARD, 0x29, 0, 1, 2, 0xB24, true},
-    {28, BINDING_DEVICE_KEYBOARD, 0x14, 0, 1, 2, 0xB25, true},
-    {29, BINDING_DEVICE_KEYBOARD, 0x15, 0, 1, 2, 0xB26, true},
-    {18, BINDING_DEVICE_KEYBOARD, 0x38, 0, 2, 2, 0xB27, true},
-    {30, BINDING_DEVICE_KEYBOARD, 0xF, 0, 1, 3, 0xB2D, true},
-    {35, BINDING_DEVICE_KEYBOARD, 0x2, 0, 1, 3, 0xB2E, true},
-    {36, BINDING_DEVICE_KEYBOARD, 0x3, 0, 1, 3, 0xB2F, true},
-    {37, BINDING_DEVICE_KEYBOARD, 0x4, 0, 1, 3, 0xB30, true},
-    {38, BINDING_DEVICE_KEYBOARD, 0x5, 0, 1, 3, 0xB31, true},
-    {39, BINDING_DEVICE_KEYBOARD, 0x52, 0, 2, 3, 0xB32, true},
-    {40, BINDING_DEVICE_KEYBOARD, 0x4F, 0, 2, 3, 0xB33, true},
-    {41, BINDING_DEVICE_KEYBOARD, 0x50, 0, 2, 3, 0xB34, true},
-    {42, BINDING_DEVICE_KEYBOARD, 0x51, 0, 2, 3, 0xB35, true},
-    {43, BINDING_DEVICE_KEYBOARD, 0x4B, 0, 2, 3, 0xB36, true},
-    {44, BINDING_DEVICE_KEYBOARD, 0x4C, 0, 2, 3, 0xB37, true},
-    {45, BINDING_DEVICE_KEYBOARD, 0x4D, 0, 2, 3, 0xB38, true},
-    {47, BINDING_DEVICE_KEYBOARD, 0x3E, 0, 1, -1, -1, true},
-    {48, BINDING_DEVICE_KEYBOARD, 0x42, 0, 1, -1, -1, true},
-    {46, BINDING_DEVICE_KEYBOARD, 0x1, 0, 1, -1, -1, true},
-    {50, BINDING_DEVICE_KEYBOARD, 0x1D, 0, 1, -1, -1, true},
-    {49, BINDING_DEVICE_KEYBOARD, 0x36, 0, 1, -1, -1, true},
-    {51, BINDING_DEVICE_KEYBOARD, 0x38, 0, 1, -1, -1, true},
-    {52, BINDING_DEVICE_MOUSE, 0x100, 0, 1, -1, -1, true},
-    {53, BINDING_DEVICE_MOUSE, 0x200, 0, 1, -1, -1, true},
-    {54, BINDING_DEVICE_MOUSE, 0x300, 0, 1, -1, -1, true},
-    {55, BINDING_DEVICE_MOUSE, 0x1, 0, 1, -1, -1, true},
-    {56, BINDING_DEVICE_MOUSE, 0x2, 0, 1, -1, -1, true},
-    {57, BINDING_DEVICE_MOUSE, 0x4, 0, 1, -1, -1, true},
-    {58, BINDING_DEVICE_KEYBOARD, 0x3B, 0, 1, -1, -1, true},
-    {59, BINDING_DEVICE_KEYBOARD, 0xD2, 0, 1, -1, -1, true},
-    {60, BINDING_DEVICE_KEYBOARD, 0xC9, 0, 1, -1, -1, true},
-    {61, BINDING_DEVICE_KEYBOARD, 0x1D, 0, 1, -1, -1, true},
-    {0, BINDING_DEVICE_KEYBOARD, 0x22, 0, 3, 4, 0x1CFC, true},
-    {1, BINDING_DEVICE_KEYBOARD, 0x23, 0, 3, 4, 0x1CFD, true},
-    {2, BINDING_DEVICE_KEYBOARD, 0x24, 0, 3, 4, 0x1CFE, true},
-    {3, BINDING_DEVICE_KEYBOARD, 0x20, 0, 3, 4, 0x1CFF, true},
-    {4, BINDING_DEVICE_KEYBOARD, 0x1F, 0, 3, 4, 0x1D00, true},
-    {5, BINDING_DEVICE_KEYBOARD, 0x1E, 0, 3, 4, 0x1D01, true},
-    {6, BINDING_DEVICE_KEYBOARD, 0x10, 0, 3, 4, 0x1D02, true},
-    {7, BINDING_DEVICE_KEYBOARD, 0x11, 0, 3, 4, 0x1D03, true},
-    {8, BINDING_DEVICE_KEYBOARD, 0x12, 0, 3, 4, 0x1D04, true},
-    {9, BINDING_DEVICE_KEYBOARD, 0x13, 0, 3, 4, 0x1D05, true},
-    {10, BINDING_DEVICE_KEYBOARD, 0x2C, 0, 3, 4, 0x1D06, true},
-    {11, BINDING_DEVICE_KEYBOARD, 0x2D, 0, 3, 4, 0x1D07, true},
-    {12, BINDING_DEVICE_KEYBOARD, 0x2E, 0, 3, 4, 0x1D08, true},
-    {13, BINDING_DEVICE_KEYBOARD, 0x52, 0, 3, 4, 0x1D09, true},
-    {15, BINDING_DEVICE_KEYBOARD, 0x53, 0, 3, 4, 0x1D0A, true},
-    {16, BINDING_DEVICE_KEYBOARD, 0xB5, 0, 3, 4, 0x1D0B, true},
-    {17, BINDING_DEVICE_KEYBOARD, 0x37, 0, 3, 4, 0x1D0C, true},
-    {18, BINDING_DEVICE_KEYBOARD, 0xC8, 0, 3, 4, 0x1D0D, true},
-    {32, BINDING_DEVICE_KEYBOARD, 0xD0, 0, 3, 4, 0x1D0E, true},
-    {33, BINDING_DEVICE_KEYBOARD, 0xCB, 0, 3, 4, 0x1D0F, true},
-    {34, BINDING_DEVICE_KEYBOARD, 0xCD, 0, 3, 4, 0x1D10, true},
-    {39, BINDING_DEVICE_KEYBOARD, 0xC9, 0, 3, 4, 0x1D11, true},
-    {40, BINDING_DEVICE_KEYBOARD, 0xD1, 0, 3, 4, 0x1D12, true},
-    {41, BINDING_DEVICE_KEYBOARD, 0x1D, 0, 3, 4, 0x1D13, true},
-    {42, BINDING_DEVICE_KEYBOARD, 0x4B, 0, 3, 4, 0x1D14, true},
-    {43, BINDING_DEVICE_KEYBOARD, 0x4D, 0, 3, 4, 0x1D15, true},
-    {44, BINDING_DEVICE_KEYBOARD, 0x48, 0, 3, 4, 0x1D16, true},
-    {45, BINDING_DEVICE_KEYBOARD, 0x50, 0, 3, 4, 0x1D17, true},
-    {62, BINDING_DEVICE_KEYBOARD, 0x4E, 0, 3, 4, 0x1D18, true},
-    {63, BINDING_DEVICE_KEYBOARD, 0x4A, 0, 3, 4, 0x1D19, true},
-};
-const S_KeyBinding DEFAULTS_WASD[] = {              // 0x006aa340
-    {0, BINDING_DEVICE_KEYBOARD, 0x11, 0, 2, 0, 0xAF1, true},
-    {1, BINDING_DEVICE_KEYBOARD, 0x1F, 0, 2, 0, 0xAF2, true},
-    {2, BINDING_DEVICE_KEYBOARD, 0x1E, 0, 2, 0, 0xAF3, true},
-    {3, BINDING_DEVICE_KEYBOARD, 0x20, 0, 2, 0, 0xAF4, true},
-    {5, BINDING_DEVICE_MOUSE, 0x300, 1, 2, 0, 0xAF5, true},
-    {4, BINDING_DEVICE_MOUSE, 0x300, 2, 2, 0, 0xAF6, true},
-    {10, BINDING_DEVICE_KEYBOARD, 0x10, 0, 2, 0, 0xAF7, true},
-    {11, BINDING_DEVICE_KEYBOARD, 0x12, 0, 2, 0, 0xAF8, true},
-    {12, BINDING_DEVICE_MOUSE, 0x4, 0, 2, 0, 0xAF9, true},
-    {17, BINDING_DEVICE_KEYBOARD, 0x2D, 0, 2, 0, 0xAFA, true},
-    {8, BINDING_DEVICE_KEYBOARD, 0x2A, 0, 2, 0, 0xAFB, true},
-    {9, BINDING_DEVICE_KEYBOARD, 0x1D, 0, 2, 0, 0xAFC, true},
-    {6, BINDING_DEVICE_MOUSE, 0x1, 0, 2, 1, 0xB05, true},
-    {7, BINDING_DEVICE_MOUSE, 0x2, 0, 2, 1, 0xB06, true},
-    {16, BINDING_DEVICE_KEYBOARD, 0x22, 0, 2, 1, 0xB07, true},
-    {13, BINDING_DEVICE_KEYBOARD, 0x13, 0, 2, 1, 0xB08, true},
-    {32, BINDING_DEVICE_KEYBOARD, 0x2C, 0, 2, 1, 0xB09, true},
-    {33, BINDING_DEVICE_KEYBOARD, 0x38, 0, 2, 1, 0xB0A, true},
-    {34, BINDING_DEVICE_KEYBOARD, 0xE, 0, 2, 1, 0xB0B, true},
-    {19, BINDING_DEVICE_KEYBOARD, 0x39, 0, 1, 2, 0xB19, true},
-    {20, BINDING_DEVICE_KEYBOARD, 0x28, 0, 1, 2, 0xB1A, true},
-    {21, BINDING_DEVICE_KEYBOARD, 0x33, 0, 1, 2, 0xB1B, true},
-    {22, BINDING_DEVICE_KEYBOARD, 0x3A, 0, 1, 2, 0xB1C, true},
-    {62, BINDING_DEVICE_KEYBOARD, 0x19, 0, 2, 2, 0xB28, true},
-    {23, BINDING_DEVICE_KEYBOARD, 0x2F, 0, 2, 2, 0xB1D, true},
-    {24, BINDING_DEVICE_KEYBOARD, 0x32, 0, 1, 2, 0xB1E, true},
-    {25, BINDING_DEVICE_KEYBOARD, 0x17, 0, 1, 2, 0xB1F, true},
-    {31, BINDING_DEVICE_KEYBOARD, 0x19, 0, 1, 2, 0xB20, true},
-    {15, BINDING_DEVICE_KEYBOARD, 0x30, 0, 2, 2, 0xB21, true},
-    {26, BINDING_DEVICE_KEYBOARD, 0x2E, 0, 2, 2, 0xB23, true},
-    {27, BINDING_DEVICE_KEYBOARD, 0x29, 0, 1, 2, 0xB24, true},
-    {28, BINDING_DEVICE_KEYBOARD, 0x14, 0, 1, 2, 0xB25, true},
-    {29, BINDING_DEVICE_KEYBOARD, 0x15, 0, 1, 2, 0xB26, true},
-    {18, BINDING_DEVICE_KEYBOARD, 0xB8, 0, 2, 2, 0xB27, true},
-    {30, BINDING_DEVICE_KEYBOARD, 0xF, 0, 1, 3, 0xB2D, true},
-    {35, BINDING_DEVICE_KEYBOARD, 0x2, 0, 1, 3, 0xB2E, true},
-    {36, BINDING_DEVICE_KEYBOARD, 0x3, 0, 1, 3, 0xB2F, true},
-    {37, BINDING_DEVICE_KEYBOARD, 0x4, 0, 1, 3, 0xB30, true},
-    {38, BINDING_DEVICE_KEYBOARD, 0x5, 0, 1, 3, 0xB31, true},
-    {39, BINDING_DEVICE_KEYBOARD, 0x52, 0, 2, 3, 0xB32, true},
-    {40, BINDING_DEVICE_KEYBOARD, 0x4F, 0, 2, 3, 0xB33, true},
-    {41, BINDING_DEVICE_KEYBOARD, 0x50, 0, 2, 3, 0xB34, true},
-    {42, BINDING_DEVICE_KEYBOARD, 0x51, 0, 2, 3, 0xB35, true},
-    {43, BINDING_DEVICE_KEYBOARD, 0x4B, 0, 2, 3, 0xB36, true},
-    {44, BINDING_DEVICE_KEYBOARD, 0x4C, 0, 2, 3, 0xB37, true},
-    {45, BINDING_DEVICE_KEYBOARD, 0x4D, 0, 2, 3, 0xB38, true},
-    {47, BINDING_DEVICE_KEYBOARD, 0x3E, 0, 1, -1, -1, true},
-    {48, BINDING_DEVICE_KEYBOARD, 0x42, 0, 1, -1, -1, true},
-    {46, BINDING_DEVICE_KEYBOARD, 0x1, 0, 1, -1, -1, true},
-    {50, BINDING_DEVICE_KEYBOARD, 0x1D, 0, 1, -1, -1, true},
-    {49, BINDING_DEVICE_KEYBOARD, 0x36, 0, 1, -1, -1, true},
-    {51, BINDING_DEVICE_KEYBOARD, 0x38, 0, 1, -1, -1, true},
-    {52, BINDING_DEVICE_MOUSE, 0x100, 0, 1, -1, -1, true},
-    {53, BINDING_DEVICE_MOUSE, 0x200, 0, 1, -1, -1, true},
-    {54, BINDING_DEVICE_MOUSE, 0x300, 0, 1, -1, -1, true},
-    {55, BINDING_DEVICE_MOUSE, 0x1, 0, 1, -1, -1, true},
-    {56, BINDING_DEVICE_MOUSE, 0x2, 0, 1, -1, -1, true},
-    {57, BINDING_DEVICE_MOUSE, 0x4, 0, 1, -1, -1, true},
-    {58, BINDING_DEVICE_KEYBOARD, 0x3B, 0, 1, -1, -1, true},
-    {59, BINDING_DEVICE_KEYBOARD, 0xD2, 0, 1, -1, -1, true},
-    {60, BINDING_DEVICE_KEYBOARD, 0xC9, 0, 1, -1, -1, true},
-    {61, BINDING_DEVICE_KEYBOARD, 0x9D, 0, 1, -1, -1, true},
-    {0, BINDING_DEVICE_KEYBOARD, 0x22, 0, 3, 4, 0x1CFC, true},
-    {1, BINDING_DEVICE_KEYBOARD, 0x2F, 0, 3, 4, 0x1CFD, true},
-    {2, BINDING_DEVICE_KEYBOARD, 0x30, 0, 3, 4, 0x1CFE, true},
-    {3, BINDING_DEVICE_KEYBOARD, 0x10, 0, 3, 4, 0x1CFF, true},
-    {4, BINDING_DEVICE_KEYBOARD, 0x11, 0, 3, 4, 0x1D00, true},
-    {5, BINDING_DEVICE_KEYBOARD, 0x12, 0, 3, 4, 0x1D01, true},
-    {6, BINDING_DEVICE_KEYBOARD, 0x1E, 0, 3, 4, 0x1D02, true},
-    {7, BINDING_DEVICE_KEYBOARD, 0x1F, 0, 3, 4, 0x1D03, true},
-    {8, BINDING_DEVICE_KEYBOARD, 0x20, 0, 3, 4, 0x1D04, true},
-    {9, BINDING_DEVICE_KEYBOARD, 0x21, 0, 3, 4, 0x1D05, true},
-    {10, BINDING_DEVICE_KEYBOARD, 0x2E, 0, 3, 4, 0x1D06, true},
-    {11, BINDING_DEVICE_KEYBOARD, 0x2D, 0, 3, 4, 0x1D07, true},
-    {12, BINDING_DEVICE_KEYBOARD, 0x2C, 0, 3, 4, 0x1D08, true},
-    {13, BINDING_DEVICE_KEYBOARD, 0xE, 0, 3, 4, 0x1D09, true},
-    {15, BINDING_DEVICE_KEYBOARD, 0xD3, 0, 3, 4, 0x1D0A, true},
-    {16, BINDING_DEVICE_KEYBOARD, 0xB5, 0, 3, 4, 0x1D0B, true},
-    {17, BINDING_DEVICE_KEYBOARD, 0x37, 0, 3, 4, 0x1D0C, true},
-    {18, BINDING_DEVICE_KEYBOARD, 0xC8, 0, 3, 4, 0x1D0D, true},
-    {32, BINDING_DEVICE_KEYBOARD, 0xD0, 0, 3, 4, 0x1D0E, true},
-    {33, BINDING_DEVICE_KEYBOARD, 0xCB, 0, 3, 4, 0x1D0F, true},
-    {34, BINDING_DEVICE_KEYBOARD, 0xCD, 0, 3, 4, 0x1D10, true},
-    {39, BINDING_DEVICE_KEYBOARD, 0xC9, 0, 3, 4, 0x1D11, true},
-    {40, BINDING_DEVICE_KEYBOARD, 0xD1, 0, 3, 4, 0x1D12, true},
-    {41, BINDING_DEVICE_KEYBOARD, 0x9D, 0, 3, 4, 0x1D13, true},
-    {42, BINDING_DEVICE_KEYBOARD, 0x4B, 0, 3, 4, 0x1D14, true},
-    {43, BINDING_DEVICE_KEYBOARD, 0x4D, 0, 3, 4, 0x1D15, true},
-    {44, BINDING_DEVICE_KEYBOARD, 0x48, 0, 3, 4, 0x1D16, true},
-    {45, BINDING_DEVICE_KEYBOARD, 0x50, 0, 3, 4, 0x1D17, true},
-    {62, BINDING_DEVICE_KEYBOARD, 0x4E, 0, 3, 4, 0x1D18, true},
-    {63, BINDING_DEVICE_KEYBOARD, 0x4A, 0, 3, 4, 0x1D19, true},
-};
-
 // Key names: the first letter upper case, the others lower case.
 void CapitalizeKeyName(char *name)                  // 0x006ab7a0
 {
@@ -295,12 +100,9 @@ bool C_KeyBindings::IsReservedKey(uint8_t key)      // 0x006a84e0
 #ifdef HD2_DEDICATED   // (the server's list is empty: 0x008eb954)
     (void)key;
     return false;
+#else
+    return menu_tables::IsReservedKey(key);
 #endif
-    for (const uint8_t *k = RESERVED_KEYS; *k; ++k) {
-        if (*k == key)
-            return true;
-    }
-    return false;
 }
 
 void C_KeyBindings::GetGroupPosition(int index, int *position) const   // 0x006a8540
@@ -478,10 +280,13 @@ bool C_KeyBindings::Load(C_chunk &chunk)            // 0x006a8bb0
 
 void C_KeyBindings::SetDefaults(int layout)         // 0x006a8e90
 {
-    if (layout == 1)
-        SetDefaultsWasd();
-    else
-        SetDefaultsArrows();
+    m_bindings.clear();
+#ifndef HD2_DEDICATED   // (both default sets only empty the list: DS 0x006ec2d0)
+    m_bindings = menu_tables::KeyBindings(layout == 1 ? menu_tables::LAYOUT_WASD : menu_tables::LAYOUT_ARROWS);
+#else
+    (void)layout;
+#endif
+    ApplyChanged();
 }
 
 int C_KeyBindings::DefaultLayout()
@@ -491,28 +296,6 @@ int C_KeyBindings::DefaultLayout()
 #else
     return 0;
 #endif
-}
-
-void C_KeyBindings::AddBindings(const S_KeyBinding *bindings, int count)
-{
-    m_bindings.clear();
-#ifdef HD2_DEDICATED   // (both default sets only empty the list: DS 0x006ec2d0)
-    (void)bindings;
-    (void)count;
-#else
-    m_bindings.assign(bindings, bindings + count);
-#endif
-    ApplyChanged();
-}
-
-void C_KeyBindings::SetDefaultsArrows()             // 0x006a8eb0
-{
-    AddBindings(DEFAULTS_ARROWS, static_cast<int>(sizeof(DEFAULTS_ARROWS) / sizeof(DEFAULTS_ARROWS[0])));
-}
-
-void C_KeyBindings::SetDefaultsWasd()               // 0x006aa340
-{
-    AddBindings(DEFAULTS_WASD, static_cast<int>(sizeof(DEFAULTS_WASD) / sizeof(DEFAULTS_WASD[0])));
 }
 
 C_str C_KeyBindings::GetBindingName(int index) const    // 0x006ab840 (DS 0x006ec990)

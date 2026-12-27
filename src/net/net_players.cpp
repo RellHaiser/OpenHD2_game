@@ -18,6 +18,7 @@
 #include "game/human_controller.h"
 #include "game/item_defs.h"
 #include "game/items.h"
+#include "game/mp_table.h"
 #include "game/pending.h"
 #include "game/perf_timer.h"
 #include "game/profile.h"
@@ -33,8 +34,7 @@ C_NetQuantizationTable g_netQuantizations;           // 0x00982de8
 
 namespace {
 
-// The scores a rank needs (rank n: the first n reached; 0x0084507c).
-const int g_rankScores[8] = {10, 20, 30, 40, 50, 60, 70, 80};
+// (The scores a rank needs, 0x0084507c, and the points are in multiplayer.toml.)
 
 // The scores message's end of the players (6 bits).
 constexpr uint32_t kScoresEnd = 0x21;
@@ -100,10 +100,11 @@ C_str S_NetPlayerState::GetRankName() const
 
 void C_NetGame::OnPlayerKilled(int victim, int killer)
 {
+    const mp_table::S_Points &points = mp_table::Get().points;
     m_playersLock.Enter();
     const size_t count = m_players.size();
     if (static_cast<size_t>(victim) >= count || victim == -1) {
-        // Not a player: in co-op its killer's score (an ally or a neutral killed: 10 off).
+        // Not a player: in co-op its killer's score (an ally or a neutral killed: some points off).
         // (Fix: the killer's slot checked with <; the original's <= let one past the end through.)
         if (g_gameProfile.IsCooperativeGame() && killer != -1 && static_cast<size_t>(killer) < count) {
             int *stats = m_players[static_cast<size_t>(killer)].stats;
@@ -112,11 +113,11 @@ void C_NetGame::OnPlayerKilled(int victim, int killer)
             if (!actor || (role != HUMAN_ROLE_NPC_TEAM && role != HUMAN_ROLE_NEUTRAL && role != HUMAN_ROLE_NPC_TEAM_5)) {
                 ++stats[NET_STAT_KILLS];
                 ++stats[NET_STAT_TOTAL_KILLS];
-                ++stats[NET_STAT_SCORE];
-                ++stats[NET_STAT_TOTAL_SCORE];
+                stats[NET_STAT_SCORE] += points.enemy;
+                stats[NET_STAT_TOTAL_SCORE] += points.enemy;
             } else {
-                stats[NET_STAT_TOTAL_SCORE] -= 10;
-                stats[NET_STAT_SCORE] -= 10;
+                stats[NET_STAT_TOTAL_SCORE] += points.friendKilled;
+                stats[NET_STAT_SCORE] += points.friendKilled;
             }
             if (g_gameRole & GAME_ROLE_SERVER)
                 SendPlayerScore(killer, false);
@@ -131,8 +132,8 @@ void C_NetGame::OnPlayerKilled(int victim, int killer)
     ++m_teamStats[dead.team][NET_STAT_TOTAL_DEATHS];
     if (killer == victim) {
         // A suicide: a point off.
-        --dead.stats[NET_STAT_SCORE];
-        --dead.stats[NET_STAT_TOTAL_SCORE];
+        dead.stats[NET_STAT_SCORE] += points.suicide;
+        dead.stats[NET_STAT_TOTAL_SCORE] += points.suicide;
         SendPlayerScore(victim, false);
     } else if (killer != -1 && static_cast<size_t>(killer) < m_players.size()) {
         S_NetPlayerState &player = m_players[static_cast<size_t>(killer)];
@@ -141,14 +142,14 @@ void C_NetGame::OnPlayerKilled(int victim, int killer)
             if (dead.team != player.team || g_gameProfile.m_mpSettings->gameType == MP_GAME_DEATHMATCH) {
                 ++player.stats[NET_STAT_KILLS];
                 ++player.stats[NET_STAT_TOTAL_KILLS];
-                ++player.stats[NET_STAT_SCORE];
-                ++player.stats[NET_STAT_TOTAL_SCORE];
+                player.stats[NET_STAT_SCORE] += points.kill;
+                player.stats[NET_STAT_TOTAL_SCORE] += points.kill;
                 ++m_teamStats[player.team][NET_STAT_KILLS];
                 ++m_teamStats[player.team][NET_STAT_TOTAL_KILLS];
-                ++m_teamStats[player.team][NET_STAT_SCORE];
-                ++m_teamStats[player.team][NET_STAT_TOTAL_SCORE];
+                m_teamStats[player.team][NET_STAT_SCORE] += points.kill;
+                m_teamStats[player.team][NET_STAT_TOTAL_SCORE] += points.kill;
                 if (g_gameProfile.m_mpSettings->gameType == MP_GAME_OBJECTIVES)
-                    m_teamScores[player.team] = m_teamScores[player.team] + 1.0f;
+                    m_teamScores[player.team] = m_teamScores[player.team] + static_cast<float>(points.teamObjectiveKill);
                 if (g_gameRole & GAME_ROLE_SERVER) {
                     SendPlayerScore(killer, false);
                     SendPlayerScore(victim, false);
@@ -156,14 +157,14 @@ void C_NetGame::OnPlayerKilled(int victim, int killer)
                 m_playersLock.Leave();
                 return;
             }
-            // A team kill: 10 off the killer and its team; the third kicks it (the server; not its own player).
-            player.stats[NET_STAT_SCORE] -= 10;
-            player.stats[NET_STAT_TOTAL_SCORE] -= 10;
+            // A team kill: points off the killer and its team; after some it is kicked (the server; not its own player).
+            player.stats[NET_STAT_SCORE] += points.teamKill;
+            player.stats[NET_STAT_TOTAL_SCORE] += points.teamKill;
             ++player.teamKills;
-            m_teamStats[player.team][NET_STAT_SCORE] -= 10;
-            m_teamStats[player.team][NET_STAT_TOTAL_SCORE] -= 10;
+            m_teamStats[player.team][NET_STAT_SCORE] += points.teamKill;
+            m_teamStats[player.team][NET_STAT_TOTAL_SCORE] += points.teamKill;
             m_playersLock.Leave();
-            if (!(g_gameRole & GAME_ROLE_SERVER) || player.teamKills < 3 || killer == g_localPlayerSlot)
+            if (!(g_gameRole & GAME_ROLE_SERVER) || points.kickAfter == 0 || player.teamKills < points.kickAfter || killer == g_localPlayerSlot)
                 return;
             KickPlayer(killer, 1);
             return;
@@ -260,12 +261,7 @@ void C_NetGame::SendPlayerScore(int slot, bool lock)
         m_playersLock.Enter();
     S_NetPlayerState &player = m_players[static_cast<size_t>(slot)];
     if (player.name[0] && player.human) {
-        int rank = -1;
-        do {
-            if (rank > 6)
-                break;
-            ++rank;
-        } while (g_rankScores[rank] <= player.stats[NET_STAT_SCORE]);
+        const int rank = mp_table::Get().points.GetRank(player.stats[NET_STAT_SCORE]);
         auto *controller = static_cast<C_PlayerController *>(player.human->GetController());
         if (rank != player.stats[NET_STAT_RANK] && controller) {
             controller->SendSoldierClass(rank);

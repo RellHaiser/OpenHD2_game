@@ -58,6 +58,15 @@ void TestOriginal()
     const mp_table::S_CommandLimits &commands = table.commands;
     CHECK(commands.maxClients == 32 && commands.maxClientsCooperative == 6 && commands.spawnProtection == 15 && commands.coopLives == 99);
     CHECK(Are(commands.roundLimit, 1, 99) && Are(commands.warmup, 1, 5940) && Are(commands.respawnTime, 3, 5940));
+    // C_game's rounds (game_rounds.cpp), C_MpZone
+    const mp_table::S_Rounds &rounds = table.rounds;
+    CHECK(rounds.over == 4000 && rounds.scores == 5000 && rounds.closing == 4000 && rounds.joinTime == 30000 && rounds.zoneWait == 5 && rounds.sendScores == 5000);
+    // C_NetGame::OnPlayerKilled, UpdateRank; C_MpZone; C_PlayerController
+    const mp_table::S_Points &points = table.points;
+    CHECK(points.kill == 1 && points.suicide == -1 && points.teamKill == -10 && points.enemy == 1 && points.friendKilled == -10 && points.kickAfter == 3);
+    CHECK(points.zoneTaken == 5 && points.zoneNeutral == 2 && points.healing == 0.004f && points.teamObjectiveKill == 1 && points.teamWipedOut == 2);
+    CHECK(points.TeamZonePerMs() == 1.25e-05f && points.ranks == std::vector<int>({10, 20, 30, 40, 50, 60, 70}));
+    CHECK(points.GetRank(-5) == 0 && points.GetRank(9) == 0 && points.GetRank(10) == 1 && points.GetRank(69) == 6 && points.GetRank(70) == 7 && points.GetRank(500) == 7);
     CHECK(g_reported.empty());
 }
 
@@ -84,6 +93,11 @@ void TestChanges()
     CHECK(table.commands.maxClientsCooperative == 16 && table.commands.maxClients == 32 && Are(table.commands.respawnTime, 0, 60));
     CHECK(g_reported.empty());
     CHECK(game_tables::Checksum() == checksum);
+    Use("multiplayer", "[points]\nranks = [5, 100]\nkill = 2\nkick_after = 0\n[rounds]\nscores = 8000\n");
+    const mp_table::S_Points &points = mp_table::Get().points;
+    CHECK(points.GetRank(4) == 0 && points.GetRank(5) == 1 && points.GetRank(1000) == 2 && points.kill == 2 && points.kickAfter == 0 && points.suicide == -1);
+    CHECK(mp_table::Get().rounds.scores == 8000 && mp_table::Get().rounds.over == 4000);
+    CHECK(g_reported.empty() && game_tables::Checksum() == checksum);
     Use();
 }
 

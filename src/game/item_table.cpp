@@ -25,7 +25,7 @@ enum E_Names {
     NAMES_NONE, NAMES_TEAMS, NAMES_CARRY_MODES, NAMES_BEHAVIOURS, NAMES_ATTACHMENTS, NAMES_AIM_MODES, NAMES_SIDES,
     NAMES_BACKPACKS, NAMES_HEADGEAR,
     // The port's rules' (NAMES below).
-    NAMES_STANCES, NAMES_TRIGGERS, NAMES_SUPPORTS,
+    NAMES_STANCES, NAMES_TRIGGERS, NAMES_SUPPORTS, NAMES_RELOADS,
 };
 enum E_Use { USE_LOOK, USE_RULE };
 
@@ -72,6 +72,9 @@ const S_Name NAMES[] = {
     {NAMES_SUPPORTS, "none", ITEM_SUPPORT_NONE},
     {NAMES_SUPPORTS, "air_attack", ITEM_SUPPORT_AIR_ATTACK},
     {NAMES_SUPPORTS, "artillery", ITEM_SUPPORT_ARTILLERY},
+    {NAMES_RELOADS, "reload_1", 0},
+    {NAMES_RELOADS, "reload_2", 1},
+    {NAMES_RELOADS, "reload_3", 2},
 };
 
 const char *const RECORD_TYPES[] = {"ammo", "animated", "static"};   // E_ItemRecordType
@@ -144,6 +147,8 @@ const S_Rule RULES[] = {
     Number(PLACE_HANDLING, PART_HEAD, "reach", &S_ItemRules::reach, 0.0f, 100.0f),
     Number(PLACE_HANDLING, PART_HEAD, "backstab_reach", &S_ItemRules::backstabReach, 0.0f, 100.0f),
     Flag(PLACE_HANDLING, PART_HEAD, "takedown", &S_ItemRules::takedown),
+    {PLACE_HANDLING, PART_HEAD, "reload_animation", nullptr, &S_ItemRules::reloadAnimation, nullptr, nullptr, NAMES_RELOADS, 0.0f,
+     0.0f, USE_LOOK},
     Flag(PLACE_ITEM, PART_HEAD, "compass", &S_ItemRules::compass),
     Flag(PLACE_ITEM, PART_HEAD, "camera", &S_ItemRules::camera),
     Flag(PLACE_ITEM, PART_HEAD, "equip_in_hands", &S_ItemRules::equipInHands),

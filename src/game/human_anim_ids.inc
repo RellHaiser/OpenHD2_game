@@ -18,9 +18,9 @@ ANIM_ID(HUMAN_ANIM, BE_TIED_UP, 0x07)                   // "svazovanej"
 // ladder over its top.
 ANIM_ID(HUMAN_ANIM, LADDER_TOP_ENTER, 0x08)             // "slezZEBda"
 ANIM_ID(HUMAN_ANIM, STEP_UP_LOW, 0x09)                  // "nakroc4a" (never chosen)
-ANIM_ID(HUMAN_ANIM, STEP_UP, 0x0A)                      // "nakrocV6a": less than 0.6 m
-ANIM_ID(HUMAN_ANIM, CLIMB_LOW, 0x0B)                    // "stPREKca": less than 1.08 m
-ANIM_ID(HUMAN_ANIM, CLIMB_MEDIUM, 0x0C)                 // "vPREKha": less than 1.55 m
+ANIM_ID(HUMAN_ANIM, STEP_UP, 0x0A)                      // "nakrocV6a"
+ANIM_ID(HUMAN_ANIM, CLIMB_LOW, 0x0B)                    // "stPREKca"
+ANIM_ID(HUMAN_ANIM, CLIMB_MEDIUM, 0x0C)                 // "vPREKha"
 ANIM_ID(HUMAN_ANIM, CLIMB_HIGH, 0x0D)                   // "vys_prek2a"
 ANIM_ID(HUMAN_ANIM, LADDER_TOP_LEAVE, 0x0E)             // "zZEBda"
 ANIM_ID(HUMAN_ANIM, FALLING, 0x11)                      // "vPAD01"
@@ -199,17 +199,25 @@ ANIM_ID(ACTIVITY, PLAY_CARD, 0x1A)                      // "hrejkarty"
 ANIM_ID(ACTIVITY, DICE, 0x1B)
 ANIM_ID(ACTIVITY, DRINK_FROM_FLASK, 0x1C)               // "pitiFL"
 ANIM_ID(ACTIVITY, DRINK, 0x1D)                          // what a script's command names ("pitznec3")
-// The reactions to hits: 0x1E to 0x33.
+// The reactions to hits: 0x1E to 0x33. (Those that end in _2 are never chosen, and anim.sav has no files for them.)
 ANIM_ID(ACTIVITY, HIT_HEAD_FRONT, 0x1E)                 // "zhlava4"
 ANIM_ID(ACTIVITY, HIT_HEAD_BEHIND, 0x1F)
 ANIM_ID(ACTIVITY, HIT_LEFT_ARM_FRONT, 0x20)
+ANIM_ID(ACTIVITY, HIT_LEFT_ARM_FRONT_2, 0x21)
 ANIM_ID(ACTIVITY, HIT_LEFT_ARM_BEHIND, 0x22)
+ANIM_ID(ACTIVITY, HIT_LEFT_ARM_BEHIND_2, 0x23)
 ANIM_ID(ACTIVITY, HIT_RIGHT_ARM_FRONT, 0x24)
+ANIM_ID(ACTIVITY, HIT_RIGHT_ARM_FRONT_2, 0x25)
 ANIM_ID(ACTIVITY, HIT_RIGHT_ARM_BEHIND, 0x26)
+ANIM_ID(ACTIVITY, HIT_RIGHT_ARM_BEHIND_2, 0x27)
 ANIM_ID(ACTIVITY, HIT_LEFT_LEG_FRONT, 0x28)
+ANIM_ID(ACTIVITY, HIT_LEFT_LEG_FRONT_2, 0x29)
 ANIM_ID(ACTIVITY, HIT_LEFT_LEG_BEHIND, 0x2A)
+ANIM_ID(ACTIVITY, HIT_LEFT_LEG_BEHIND_2, 0x2B)
 ANIM_ID(ACTIVITY, HIT_RIGHT_LEG_FRONT, 0x2C)
+ANIM_ID(ACTIVITY, HIT_RIGHT_LEG_FRONT_2, 0x2D)
 ANIM_ID(ACTIVITY, HIT_RIGHT_LEG_BEHIND, 0x2E)
+ANIM_ID(ACTIVITY, HIT_RIGHT_LEG_BEHIND_2, 0x2F)
 ANIM_ID(ACTIVITY, HIT_BODY_FRONT, 0x30)
 ANIM_ID(ACTIVITY, HIT_BODY_BEHIND, 0x31)
 ANIM_ID(ACTIVITY, HIT_BODY_LEFT, 0x32)

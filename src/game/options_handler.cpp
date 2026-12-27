@@ -107,7 +107,7 @@ constexpr uint32_t SLIDER_POSITIONS = 100;
 // The detail switches' frames (renamed GD00..GD06) and texts; the detail levels' texts.
 const char *const DETAIL_FRAMES[7] = {"nextdetail", "shadows", "mirrors", "morphing", "dynamic lightning",
                                       "light glow", "use high models"};
-constexpr int DETAIL_MORPHING = 3, DETAIL_HIGH_MODELS = 6, DETAIL_CUSTOM = 3;
+constexpr int DETAIL_MORPHING = 3, DETAIL_CUSTOM = 3;
 // The video page's controls by their index (after the texts and the gamma): the level list, GD00..
 constexpr uint32_t DETAIL_LIST_INDEX = 5, DETAIL_SWITCHES = 7;
 const uint32_t PAGES_ALL[] = {0x600000, 0x700000, 0x800000, 0x900000, 0xA00000, 0xB00000,

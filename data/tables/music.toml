@@ -1,0 +1,35 @@
+# OpenHD2: which music is played when, and how it changes. (A mission's own music is in its settings, and its scripts play some.)
+#
+# The game reads what is built into the program, which is this file, and then Tables\OpenHD2\music.toml. The later one
+# counts, value by value: that file may be this one with changes, or have the changed values alone. What is wrong in a file is
+# in Tables\OpenHD2\errors.log.
+
+# By their numbers in the chapter "Music" of the game's sound table. -1: none.
+[tracks]
+menu = 0
+won = 1                   # the debriefing
+lost = 2
+soldier_died = 7          # one of the squad: over the mission's music
+credits = 37              # and the films of "music" in films.toml
+
+# How long the music takes to change, in ms.
+[fades]
+menu = 2000               # from the credits' back to the menu's
+debriefing = 2000
+film = 2000               # into a film and out of it
+mission = 4000            # to the alarm's music and back, and to a cutscene's
+load = 3000               # after a saved game is loaded
+over = 2000               # a track that is played over another one begins,
+over_end = 10000          # and the other one is as loud as before
+
+# How loud the music is, from 0 to 1 (the player's setting).
+[volumes]
+film = 0.011              # under a film,
+briefing = 0.05           # a briefing's film,
+over = 0.15               # and another track
+
+# All other sounds.
+[sounds]
+silence = 2000            # ms without any after a mission starts
+under_water = 0.4         # how loud they are there, times this
+closed_door = 0.5         # and those behind a closed door, times this

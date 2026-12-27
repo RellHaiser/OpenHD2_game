@@ -65,7 +65,7 @@ These are the most useful items, ordered by value for effort.
 | 5 | **Mission-name prefix matching** (`src/game/human_movement.cpp:205-228`) for cold weather, camouflage set and climate | New missions can't opt in | **Done:** `missions.toml`, by the folder's name |
 | 6 | **Difficulty rules** scattered over about 12 files | No single place to tune or add a level | **Done:** `difficulty.toml` |
 | 7 | **AI weapon tables** (ranges, burst lengths, preference orders) keyed by weapon behaviour | All rifles behave alike whatever their item data | **Done:** `enemy` and `squad` of a behaviour, a carry mode or an item in `items.toml`, the preference orders in `squad.toml` |
-| 8 | **Three different sets of multiplayer defaults** | They disagree today | One MP rules file with default, min and max per rule |
+| 8 | **Three different sets of multiplayer defaults** | They disagree today | **Done:** `multiplayer.toml` |
 
 ---
 
@@ -208,7 +208,7 @@ same.
   - `src/game/game_menu.cpp:990-1026`: group 5 ×10, weapons +10 ammo.
   - `src/game/equipment_screen.cpp:1441-1502`: ammo and grenade formulas per round; an axis uniform limits auto-equip to axis items.
 - **Substitute scoring** (when a preset item is missing): `src/game/equipment_screen.cpp:1128-1199` and `src/game/game_menu.cpp:1265-1331`, **with different weights**.
-- **Supply box** (`src/game/supply_box.cpp:30-72, 183-202`): capacity, health, drop tuning, model and animation names.
+- **Supply box** (`src/game/supply_box.cpp:30-72, 183-202`): capacity, health, drop tuning, model and animation names. → **Done:** `supplies.toml`.
 - **Activity props** `m_karty`, `m_bottle`, `m_cigarette` (`src/game/items_module.cpp:61`).
 
 ---
@@ -279,14 +279,14 @@ same.
   - Squad events in `src/game/squad_internal.h:19-29`, duplicated in `src/game/player_controller.cpp:132-135`.
   - Enemy 0x76/0x79/0x7A inline (`src/game/enemy_controller.cpp:437-454`).
   - Pain and death 0x73-0x75 (`src/game/human_combat.cpp:54-56`).
-  - `speech.set` holds only the samples, not which event plays which sentence. → A speech-events file (event, sentence ID, cooldown).
+  - `speech.set` holds only the samples, not which event plays which sentence. → A speech-events file (event, sentence ID, cooldown). **Done** for the squad's times: `[speech]` in `squad.toml`. The numbers of the sentences are in the code.
 - **Alerts, following, avoidance**:
   - Alert times and stimulus lifetimes (`src/game/squad_combat.cpp:245-300`).
   - Following (`src/game/squad_actions.cpp:936-953`).
   - Spacing and grenade dodge (`src/game/squad_movement.cpp:102-240`).
   - Release distance (`src/game/team.cpp:42`).
-  - → **Done:** `[alerts]` and `[following]` in `squad.toml`, but for the lifetimes.
-- **Squad commander**: cover search and door breach (`src/game/squad_commander.cpp:232-794, 1361-1376`).
+  - → **Done:** `[alerts]`, `[following]` and `[attention]` in `squad.toml`.
+- **Squad commander**: cover search and door breach (`src/game/squad_commander.cpp:232-794, 1361-1376`). → **Done:** `[commands]`, `[move_to]`, `[cover]`, `[bounds]`, `[doors]` and `[ladders]` in `squad.toml`, the spacing in `formations.toml`.
 
 ---
 
@@ -340,7 +340,7 @@ installed is refused. Missions added at a campaign's end keep its saved games va
 
 ## 11. Animation, skeleton and frame names
 
-- **Animation slot meanings** (**Done:** the names and numbers are once in `src/game/human_anim_ids.inc`; `animations.toml` changes the slots by these names, and has the lists of deaths and fidgets. Which move, reload or reaction the game plays at a time stays in the code):
+- **Animation slot meanings** (**Done:** the names and numbers are once in `src/game/human_anim_ids.inc`; `animations.toml` changes the slots by these names, and has the lists of deaths, fidgets and reactions to hits, and the reloads. The heights and depths of climbing and landing are in `soldiers.toml`. Which animation belongs to which action, and what follows it, stays in the code: that is what the actions do):
   - `anim.sav` gives the names; the code gives the IDs their meaning.
   - `ANIM_STAND` 0x2D, `CARRY_ANIM_NONE` 0x5B and `ACTIVITY_NONE` 0x4B are each redefined in 7 files (`src/game/human_anim_mixer.cpp`, `human_anim_player.cpp`, `human_idle.cpp`, `human_locomotion.cpp`, `human_movement_base.cpp`, `human_visual.cpp`, `human_work.cpp`).
   - Named lists: `src/game/human_locomotion.cpp:83-115`, `src/game/human_idle.cpp:43-58`, `src/game/human_special_moves.cpp:39-43`, `src/game/human_movement.cpp:53-57, 98-144`.
@@ -493,8 +493,8 @@ Code refers to `effects.def` and `effects_car.def` entries by index.
 
 ## 17. Menus, HUD and text
 
-- **Every menu is built in code**: `S_MenuDesc::AddScreen`, `AddControl(frameName)`, `AddDescMessage(…, style, textId)`. See `src/game/main_menu.cpp:255-354`, `src/game/game_menu.cpp:481-484`, `src/game/debriefing.cpp:157-159`, `src/game/squad_menu.cpp:338-341`, `src/game/options_handler.cpp:115-117` and others. This is the largest single block of layout data. → A menu description file per screen.
-- **Text styles**: `DEFAULT_STYLES[90]` (`src/game/text_style.cpp:9-100`), used everywhere by bare index. → A styles file with named styles.
+- **Every menu is built in code**: `S_MenuDesc::AddScreen`, `AddControl(frameName)`, `AddDescMessage(…, style, textId)`. See `src/game/main_menu.cpp:255-354`, `src/game/game_menu.cpp:481-484`, `src/game/debriefing.cpp:157-159`, `src/game/squad_menu.cpp:338-341`, `src/game/options_handler.cpp:115-117` and others. This is the largest single block of layout data. → A menu description file per screen. Where a control is, is data already: the frame of its name in the menu's model. What is in the code is which controls a page has and what each does, and the code finds them by their place in that list. So such a file is only useful once a mod can add what a new control does.
+- **Text styles**: `DEFAULT_STYLES[90]` (`src/game/text_style.cpp:9-100`), used everywhere by bare index. → **Done:** `text_styles.toml`, by the numbers, with the styles of the scores, the credits and the server's page.
 - **Text IDs**: written as raw hex in nearly every UI file. The strings themselves are loaded from text files. → A generated header of named text keys.
 - **English strings that are never localized**:
   - `SKILL_NAMES` (`src/game/hero_stats_menu.cpp:46-49`).
@@ -503,9 +503,9 @@ Code refers to `effects.def` and `effects_car.def` entries by index.
   - `"-unnamed-"` (`src/game/loader_screen.cpp:280`).
   - Default preset names (`src/game/loadout_presets.cpp:34-47`, including the original typo "Deadmatch").
 - **HUD tables**:
-  - Signals menu pages, 11×10 for single player and multiplayer (`src/game/interface_signals.cpp:106-152`).
+  - Signals menu pages, 11×10 for single player and multiplayer (`src/game/interface_signals.cpp:106-152`). They stay in the code, which switches entries off by their places.
   - Command-map buttons, hints, keys and colours (`src/game/interface_command.cpp:64-232`).
-  - Scoreboard layout `STYLE_TABLE[73]` (`src/game/interface_info.cpp:79-168`).
+  - Scoreboard layout `STYLE_TABLE[73]` (`src/game/interface_info.cpp:79-168`). → **Done:** `[scores]` in `text_styles.toml`.
   - Compass frames (`src/game/interface_compass.cpp:27-33`).
   - Member-panel thresholds: health 50, medic first aid 40 (`src/game/interface_members.cpp:45-47`).
   - `gameinterface` model and `button.wav` (`src/game/interface.cpp:205, 245`).
@@ -531,7 +531,7 @@ Code refers to `effects.def` and `effects_car.def` entries by index.
   - `src/net/net_console_commands.cpp:89-97`.
   - Text IDs in `src/game/mp_text_ids.cpp:8-11`.
   - → One game-types table.
-- **Round timing** (`src/game/game_rounds.cpp:30-1296`): score broadcast 5 s, intermission 5 s, round-over 4 s, respawn waves, late-joiner spectating after 30 s, wipe-out bonus 2.
+- **Round timing** (`src/game/game_rounds.cpp:30-1296`): score broadcast 5 s, intermission 5 s, round-over 4 s, respawn waves, late-joiner spectating after 30 s, wipe-out bonus 2. → **Done:** `[rounds]` and `[points]` in `multiplayer.toml`, with the points for kills, zones and ranks. In single player: `end_wait` in `missions.toml`.
 - **Master server** (**Done:** the names and ports are `[master_server]` in `multiplayer.toml`, for the server list and the heartbeats. The GameSpy name, key and ID stay in the code: they say which game it is):
   - GameSpy name, key and ID (`src/net/gamespy.h:89-91`); ports 27900/28910; host patterns `%s.master.openhd2.org` (heartbeats), `%s.ms%d.openhd2.org` (the server list: `hd2.ms14`); the original's were under `gamespy.com` (`src/net/gamespy_qr2.cpp:22, 178`, `src/net/gamespy_browser.cpp:15-17, 811`).
   - **`g_sbMasterOverride` existed** (`src/net/gamespy_browser.cpp:810-811, 1477`) but was never set, and the heartbeats (`gamespy_qr2.cpp`) did not read it.
@@ -550,22 +550,22 @@ Code refers to `effects.def` and `effects_car.def` entries by index.
   - Menu 0 (`src/game/menu_state.cpp:446-450`); won 1 / lost 2 (`src/game/debriefing_screens.cpp:269`); soldier died 7 (`src/game/human_internal.h:27`).
   - Credits 37, twice (`src/game/video_state.cpp:26`, `src/game/menu_state.cpp:320`).
   - Fades 2000/4000 (`src/game/game.cpp:638-639`, `src/script/script_vm.cpp:1029`).
-  - → A music cue file.
+  - → **Done:** `music.toml`.
 - **Movies**:
   - Intro logos `Logo1..3.bik`, `Intro.bik`, `credits.bik` (`src/game/game_app.cpp:201-545`).
   - Movie list `MOVIES[17]` (`src/game/profile_misc.cpp:30-37`).
   - Credits intros (`src/game/video_state.cpp:40`); behaviour picked by file-name prefix `credits`/`Outro2`/`D_Outro` (`:89-91`).
-  - → A movies file with flags.
-- **Subtitles**: display time `strlen × 200 ms` with minimums, box position, `NOSUB` marker (`src/game/quick_messages.cpp:61-279`). Subtitle style written twice (`src/game/quick_messages.cpp:109`, `src/game/video_state.cpp:32`).
-- **Mixer**: fade-in, damping and ducking values (`src/game/sound_module.cpp:30-35, 312-1311`).
+  - → **Done:** `films.toml`. `CREDITS_INTROS` is never used.
+- **Subtitles**: display time `strlen × 200 ms` with minimums, box position, `NOSUB` marker (`src/game/quick_messages.cpp:61-279`). Subtitle style written twice (`src/game/quick_messages.cpp:109`, `src/game/video_state.cpp:32`). → **Done:** `[subtitles]` in `films.toml`, the style 8 in `text_styles.toml`.
+- **Mixer**: fade-in, damping and ducking values (`src/game/sound_module.cpp:30-35, 312-1311`). → **Done:** `music.toml`.
 - **Train, aircraft, fire-support sound names**: see §13 and §14.
 
 ---
 
 ## 20. Controls, options and paths
 
-- **Default key bindings**: `DEFAULTS_ARROWS[92]` and `DEFAULTS_WASD[92]` (`src/game/key_bindings.cpp:76-263`), with reserved keys and text tags (`:20-71`). → Two default bindings files.
-- **Default options**: detail matrix, volumes, mouse, crosshair, subtitles (`src/game/player_profile.cpp:75-81, 277-296`).
+- **Default key bindings**: `DEFAULTS_ARROWS[92]` and `DEFAULTS_WASD[92]` (`src/game/key_bindings.cpp:76-263`), with reserved keys and text tags (`:20-71`). → **Done:** `keys.toml`.
+- **Default options**: detail matrix, volumes, mouse, crosshair, subtitles (`src/game/player_profile.cpp:75-81, 277-296`). → **Done:** `options.toml`.
 - **Archives and paths**:
   - Archive mount list of 16 `.dta` files and data directories (`src/game/app.cpp:238-279`).
   - Save-file name patterns (`src/game/profile.cpp:278-311`).
@@ -651,7 +651,7 @@ own inconsistencies; confirm against the exe before "fixing" any of them.
    Other existing fields would change the game if read. For example, the melee ideal ranges (2, 0.7) are not the
    fixed 1.2 m reach, and headgear protection (350, 100, 10) has no stated mapping to the helmet rule.
 3. **Add sidecar files instead of changing the shipped formats.** For example: an `items_ext` file keyed by item ID (holster slot, disposable, recoil, AI ranges); `holsters`; `mission_props`; `difficulty`; `mp_rules`. The original executable and existing tools keep working on the stock tables. The port reads the sidecar if it exists, and **its built-in defaults equal today's hardcoded values**, so a missing file plays exactly as now. That keeps the port's parity with the original testable.
-   **Done** for the items, the holsters, the materials, the missions and campaigns, the difficulty, fire support, effects, cameras, the soldiers, the AI, the squad, the formations, vehicles, shots and attacking planes:
+   **Done** for all of §25.4 but its last list:
    [Data_Tables.md](Data_Tables.md) has the format, and how to add a table. §25.4 says what is left.
 4. **Key by name, not index.** Where data refers to models, effects, sound groups or animation slots, prefer names (`explosion_large`, `ANIM_STAND`) to indices, so new entries can be inserted without renumbering.
 5. **Leave in code:**
@@ -735,17 +735,20 @@ No table of the original holds anything like these:
 - **Holster sets per uniform model. Done:** `holsters.toml`. Nation and set index are not in the uniform defs; their team is only allied, axis or all.
 - **Per-mission climate, cold weather and camouflage set. Done:** `missions.toml`. No field is known; whether something like "the scene uses snow materials" could stand in has not been checked.
 - **Difficulty rules. Done:** `difficulty.toml`.
-- **AI perception, morale and tuning; squad weapon preferences; formations. Done:** `ai.toml`, `squad.toml` and `formations.toml`, but for the
-  squad commander, the sentences they say (§9) and what is left of the dogs (§8).
+- **AI perception, morale and tuning; squad weapon preferences; formations. Done:** `ai.toml`, `squad.toml` and `formations.toml`, with the squad
+  commander, but for the numbers of the sentences they say (§9) and what is left of the dogs (§8).
 - **Human tuning:** body-zone damage, movement speeds, stamina, interaction times, progression, ranks and medals. **Done:** `soldiers.toml`.
 - **Vehicles' damage and rules, bullets and throws, attacking planes** (§5, §13, §14). **Done:** `vehicles.toml`, `shots.toml` and `planes.toml`.
-- **Multiplayer rules:** the defaults and the limits (§18). **Done:** `multiplayer.toml`, with the master server.
-- **Animation numbers** (§11). **Done:** one list in the code, and `animations.toml`.
+- **Multiplayer rules:** the defaults and the limits, rounds, points and ranks (§18). **Done:** `multiplayer.toml`, with the master server.
+- **Animation numbers, reloads and reactions to hits** (§11). **Done:** one list in the code, and `animations.toml`.
+- **Supply boxes** (§6). **Done:** `supplies.toml`.
+- **Music and films** (§19). **Done:** `music.toml` and `films.toml`.
+- **Text styles, default keys and options** (§17, §20). **Done:** `text_styles.toml`, `keys.toml` and `options.toml`.
 
 Still in the code:
 
-- What rounds and zones count in multiplayer: pauses, points; the names of the game types (§18).
-- Menu layouts and text styles; key-binding and option defaults; music cues and movies.
+- Which controls each page of the menus has, and the HUD's own tables (§17).
+- The names of the game types (§18), and sound groups that the code calls by number (§19).
 - The skeleton: names of joints and dummies (§11).
 
 ---

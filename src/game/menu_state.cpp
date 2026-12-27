@@ -7,6 +7,7 @@
 #include "game/cursor.h"
 #include "game/improved_options.h"
 #include "game/items_module.h"
+#include "game/media_tables.h"
 #include "game/pending.h"
 #include "game/profile.h"
 #include "game/resource_cache.h"
@@ -321,9 +322,6 @@ const void *const START_GAME = reinterpret_cast<void *>(-1);
 const void *const START_GAME_2 = reinterpret_cast<void *>(-2);
 // The music not touched after a mission, at an operation's end and in the game.
 constexpr int KIND_DEBRIEFING = 5, KIND_OPERATION_END = 6;
-// The music crossfaded to the menus' (track 37, the previous menus' own in 2 s).
-constexpr int MUSIC_FADED_TRACK = 37;
-constexpr int MUSIC_FADE_TIME = 2000;
 // The camera: looking along +z from (0.5, -0.375, -15.5), orthogonal (scale 2); 0.2 .. 20 m;
 // a quarter turn's view.
 const S_vector CAMERA_POS(0.5f, -0.375f, -15.5f);
@@ -460,10 +458,11 @@ bool C_MenuState::Start(void *arg)
 #endif
 
     if (m_mode != KIND_DEBRIEFING && m_mode != KIND_OPERATION_END && m_mode != MENU_MODE_GAME) {
+        const media_tables::S_Music &music = media_tables::Music();
         if (GetSoundModule()->GetBackgroundMusic() == -1)
-            GetSoundModule()->SetBackgroundMusic(0, 0);
-        else if (GetSoundModule()->GetBackgroundMusic() == MUSIC_FADED_TRACK)
-            GetSoundModule()->CrossfadeMusic(0, MUSIC_FADE_TIME, 0);
+            GetSoundModule()->SetBackgroundMusic(music.tracks.menu, 0);
+        else if (GetSoundModule()->GetBackgroundMusic() == music.tracks.credits)
+            GetSoundModule()->CrossfadeMusic(music.tracks.menu, music.fades.menu, 0);
     }
     // (The original cleared a flag at 0x008ae609 here, never read.)
     if (m_startArg && m_startArg != START_GAME && m_startArg != START_GAME_2) {

@@ -2,6 +2,7 @@
 // HUD option (0x006a6250..0x006a6b80), the debriefing and the movie list (0x006a6bb0..
 // 0x006a7a60), the diary (0x006a7a90..0x006a83c0). See profile.h.
 #include "common/crt.h"
+#include "game/media_tables.h"
 #include "game/profile.h"
 
 #include <cstring>
@@ -23,19 +24,7 @@ enum : uint16_t {
     CHUNK_DIARY_TEXT = 0x71,
 };
 
-// The movies the extras menu offers (Hidden & Dangerous 2's, then Sabre Squadron's).
-struct S_MovieDef {
-    int textId;
-    const char *file;
-};
-const S_MovieDef MOVIES[] = {                           // (0x006a6de0)
-    {0xA0, "Intro.bik"},       {0xA1, "IntroArctic.bik"},   {0xA2, "IntroAfrica.bik"},
-    {0xA3, "IntroNorway.bik"}, {0xA4, "IntroBurma.bik"},    {0xA5, "IntroAlps.bik"},
-    {0xA6, "IntroNormandy.bik"}, {0xA7, "IntroCzech.avi"}, {0xA8, "Outro1.bik"},
-    {0xA9, "Outro2.bik"},      {0x3EE8, "D_InFrance1.bik"}, {0x3EE4, "D_InAfrica1.bik"},
-    {0x3EE5, "D_InAfrica3.bik"}, {0x3EE9, "D_InSicily1.bik"}, {0x3EE6, "D_InBurgundy1.bik"},
-    {0x3EE7, "D_InBurgundy2.bik"}, {0x3EEA, "D_Outro.bik"},
-};
+// (The movies the extras menu offers, Hidden & Dangerous 2's and then Sabre Squadron's, are in films.toml: 0x006a6de0.)
 // The movies saved in chunk 0x1EC8.
 constexpr int MOVIES_FIRST_CHUNK = 10;
 
@@ -279,9 +268,11 @@ void C_MovieList::Reset()                               // 0x006a6de0
 {
     m_movies.clear();
     m_movies.reserve(20);
-    for (const S_MovieDef &movie : MOVIES)
-        m_movies.push_back({false, movie.textId, movie.file});
-    SetSeen("Intro.bik", true);
+    const media_tables::S_Films &films = media_tables::Films();
+    for (int i = 0; i < films.extraCount; ++i)
+        m_movies.push_back({false, films.extras[i].title, films.extras[i].file.c_str()});
+    for (const std::string &file : films.films.seen)
+        SetSeen(file.c_str(), true);
 }
 
 bool C_MovieList::SetSeen(const char *file, bool seen)  // 0x006a70e0
@@ -337,9 +328,10 @@ void C_MovieList::Load(C_chunk &chunk)                  // 0x006a7370
                     m_movies[i].seen = seen != 0;
             }
         } else if (id == CHUNK_MOVIES_OTHERS) {
-            // From the last movie down while the chunk has flags.
-            for (int i = GetCount() - 1; i >= 0 && chunk.RemainingSize() > 0; --i) {
-                if (chunk.Read(&seen, 1))
+            // The last movie's first. (Port: the last one's of the list that it was saved with, which films.toml can make
+            // longer or shorter; the original takes its own last one.)
+            for (int i = MOVIES_FIRST_CHUNK - 1 + static_cast<int>(chunk.RemainingSize()); i >= MOVIES_FIRST_CHUNK; --i) {
+                if (chunk.Read(&seen, 1) && i < GetCount())
                     m_movies[i].seen = seen != 0;
             }
         }

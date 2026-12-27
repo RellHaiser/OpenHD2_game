@@ -12,6 +12,7 @@
 #include "game/game.h"
 #include "game/improved_options.h"
 #include "game/interface.h"
+#include "game/media_tables.h"
 #include "game/net_compass.h"
 #include "game/pending.h"
 #include "game/resource_cache.h"
@@ -33,11 +34,8 @@ C_SoundModule *GetSoundModule()
 
 namespace {
 
-constexpr int FADE_IN_TIME = 2000;                      // ms of silence after a mission (re)start
 constexpr int SECTOR_UPDATE_PERIOD = 1000;              // ms between sector checks of moving sound frames
 constexpr float LISTENER_EAR_HEIGHT = 0.25f;            // above an AI listener's frame
-constexpr float UNDERWATER_DAMPING = 0.4f;
-constexpr float CLOSED_PORTAL_DAMPING = 0.5f;
 constexpr float MAX_OPEN_AREA = 40.0f;                  // m^2
 constexpr float PI = 3.1415927f;
 
@@ -127,15 +125,16 @@ float PortalDistance(float &factor, const S_vector &a, const S_vector &b, I3D_se
     // Sectors next to A, and how open the way into each is.
     std::vector<I3D_sector *> neighbours;
     std::vector<float> openness;
+    const float closed = media_tables::Music().sounds.closedDoor;
     const auto visit = [&](I3D_portal *portal, I3D_sector *other) {
         const bool open = portal->IsOn();
         if (other == sectorB) {
             if (!open)
-                factor = CLOSED_PORTAL_DAMPING;
+                factor = closed;
             return true;
         }
         neighbours.push_back(other);
-        openness.push_back(open ? 1.0f : CLOSED_PORTAL_DAMPING);
+        openness.push_back(open ? 1.0f : closed);
         return false;
     };
     for (int i = sectorA->NumPortals(); i-- > 0;) {
@@ -157,7 +156,7 @@ float PortalDistance(float &factor, const S_vector &a, const S_vector &b, I3D_se
             factor *= openness[j];
             // (sic: the original applies A's openness again for a closed portal of B)
             if (!portal->IsOn())
-                factor *= openness[j] * CLOSED_PORTAL_DAMPING;
+                factor *= openness[j] * closed;
             return true;
         }
         return false;
@@ -264,7 +263,7 @@ void C_SoundModule::StartMission(bool server)
     InitSectorAcoustics();
     room_reverb::Start(static_cast<room_reverb::E_Mode>(improved::RoomReverb()));
     m_listenerSector = nullptr;
-    m_fadeInTime = FADE_IN_TIME;
+    m_fadeInTime = media_tables::Music().sounds.silence;   // ms of silence after a mission (re)start
 #ifndef HD2_DEDICATED   // no sounds on the server
     ISndGetDriver()->SetVolume(0.0f);
 #endif
@@ -283,7 +282,7 @@ void C_SoundModule::RestartMission(bool)
 {
     StopAll(false, false);
     m_listenerSector = nullptr;
-    m_fadeInTime = FADE_IN_TIME;
+    m_fadeInTime = media_tables::Music().sounds.silence;   // ms of silence after a mission (re)start
 #ifndef HD2_DEDICATED   // no sounds on the server
     ISndGetDriver()->SetVolume(0.0f);
 #endif
@@ -325,7 +324,7 @@ bool C_SoundModule::LoadGame(C_chunk &chunk)
                 chunk.Read(position);
                 chunk.Ascend();
                 SetBackgroundMusic(m_musicTrack, position);
-                FadeBackgroundMusic(1.0f, 3000);
+                FadeBackgroundMusic(1.0f, media_tables::Music().fades.load);
                 continue;
             }
             default:
@@ -413,7 +412,7 @@ void C_SoundModule::Update(int timeDelta)
             }
             m_overlay->Release();
             m_overlay = nullptr;
-            FadeBackgroundMusic(1.0f, 10000);
+            FadeBackgroundMusic(1.0f, media_tables::Music().fades.overEnd);
         }
         // The background music loops.
         if (m_music && m_music->GetState() == ISNDSTREAM_STATE_FINISHED) {
@@ -471,8 +470,9 @@ void C_SoundModule::Update(int timeDelta)
             // (Integer division in the original: the sound stays off for the whole
             // fade-in instead of rising.)
             float fade = 0.0f;
-            if (m_fadeInTime < FADE_IN_TIME)
-                fade = static_cast<float>((FADE_IN_TIME - m_fadeInTime) / FADE_IN_TIME);
+            const int silence = media_tables::Music().sounds.silence;
+            if (m_fadeInTime < silence)
+                fade = static_cast<float>((silence - m_fadeInTime) / silence);
             ISndGetDriver()->SetVolume(fade * m_masterVolume);
             return;
         }
@@ -812,7 +812,7 @@ int C_SoundModule::Play(const S_SoundRequest &request)
             }
             break;
         default:
-            slot->volume *= UNDERWATER_DAMPING;
+            slot->volume *= media_tables::Music().sounds.underWater;
             break;
         }
     }
@@ -1372,8 +1372,9 @@ void C_SoundModule::PlayMusic(int track)
     m_overlayFade = 0.0f;
     if (ok) {
         // Turn the background music down while the track plays.
-        FadeOverlay(1.0f, 2000);
-        FadeBackgroundMusic(0.15f, 2000);
+        const media_tables::S_Music &music = media_tables::Music();
+        FadeOverlay(1.0f, music.fades.over);
+        FadeBackgroundMusic(music.volumes.over, music.fades.over);
     }
 }
 

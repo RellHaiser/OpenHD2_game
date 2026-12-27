@@ -78,7 +78,7 @@ public:
     bool Save(C_chunk &chunk) const;                    // 0x006a8a20
     // Other versions: the default layout.
     bool Load(C_chunk &chunk);                          // 0x006a8bb0
-    // Layout 0: the arrow keys, 1: W A S D.
+    // Layout 0: the arrow keys, 1: W A S D. (keys.toml; built one insert at a time in the original: 0x006a8eb0, 0x006aa340.)
     void SetDefaults(int layout);                       // 0x006a8e90
     // (Port) The layout a new profile gets, and one whose bindings are missing or of another version: W A S D in the
     // portable builds, the arrow keys (the original's) otherwise.
@@ -97,9 +97,6 @@ private:
     void ResolveConflicts(int index);                   // 0x006a8730
     static void Apply(S_KeyBinding &binding);           // 0x006a88b0
     void ApplyMode(int mode);                           // 0x006a88e0
-    void SetDefaultsArrows();                           // 0x006a8eb0
-    void SetDefaultsWasd();                             // 0x006aa340
-    void AddBindings(const S_KeyBinding *bindings, int count);
     bool ReplaceTag(C_str *out, const char *text, int tag) const;   // 0x006ac130
 
     std::vector<S_KeyBinding> m_bindings;               // +0x00

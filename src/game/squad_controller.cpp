@@ -388,7 +388,7 @@ void C_SquadController::Tick(int timeDelta)
                 S_vector4 cover;
                 float radius;
                 if (!FindAttackPoint(&cover, &radius, m_action.target)) {
-                    SayReply(SENTENCE_CANNOT, true, 300, false);
+                    SayReply(SENTENCE_CANNOT, true, ReplyTime(), false);
                     DropAction();
                 } else {
                     m_action.completed = true;
@@ -400,7 +400,7 @@ void C_SquadController::Tick(int timeDelta)
             }
             break;
         case -6:
-            SayReply(SENTENCE_CANNOT, true, 300, false);
+            SayReply(SENTENCE_CANNOT, true, ReplyTime(), false);
             break;
         case MOVE_RESULT_STUCK:
         case MOVE_RESULT_WAITED:
@@ -443,7 +443,7 @@ void C_SquadController::Tick(int timeDelta)
             }
             break;
         case AI_FIRE_BLOCKED:
-            SayReply(SENTENCE_LINE_BLOCKED, true, 7000, false);
+            SayReply(SENTENCE_LINE_BLOCKED, true, soldier_tables::Squad().speech.inTheWay, false);
             break;
         case AI_FIRE_NO_WEAPON:
             if (m_weaponCheckTime < 200)
@@ -529,7 +529,7 @@ void C_SquadController::Tick(int timeDelta)
         if (stimuli[i]->age > 750) {
             ReleaseHumanEvent(stimuli[i]);
             stimuli.erase(stimuli.begin() + static_cast<std::ptrdiff_t>(i));
-            SayReply(SENTENCE_ENEMY_DOWN, true, 300, false);
+            SayReply(SENTENCE_ENEMY_DOWN, true, ReplyTime(), false);
         }
         break;
     }
@@ -959,6 +959,8 @@ void C_SquadController::NotifyIfIdle()
         GetSquadCommander()->OnMemberIdle(m_human);
 }
 
+int ReplyTime() { return soldier_tables::Squad().speech.other; }
+
 void C_SquadController::SayReply(int sentence, bool alt, int delay, bool force)
 {
     if (m_moveFlags & MOVE_SWIMMING)
@@ -979,9 +981,10 @@ void C_SquadController::OnEnemySeen(C_Human *human)
     const float dx = enemy.x - own.x;
     const float dy = enemy.y - own.y;
     const float dz = enemy.z - own.z;
-    // A new enemy for the team: far (20 m and more) or near.
+    // A new enemy for the team: far or near.
+    const soldier_tables::S_SquadSpeech &speech = soldier_tables::Squad().speech;
     if (!g_teamManager.GetPlayerTeam()->IsEnemyKnown(human))
-        SayReply(dx * dx + dy * dy + dz * dz >= 400.0f ? SENTENCE_ENEMY_FAR : SENTENCE_ENEMY_NEAR, true, 2000, false);
+        SayReply(dx * dx + dy * dy + dz * dz >= speech.farEnemy * speech.farEnemy ? SENTENCE_ENEMY_FAR : SENTENCE_ENEMY_NEAR, true, speech.enemySeen, false);
     g_teamManager.GetPlayerTeam()->GetEnemyRecords().Add(human);
     // The first enemy seen: the weapon is checked at once.
     if (m_human->m_seenEnemies.size() == 1)
@@ -999,20 +1002,20 @@ void C_SquadController::OnEnemyLost(C_Human *human)
     C_AIController::OnEnemyLost(human);
     g_teamManager.GetPlayerTeam()->GetEnemyRecords().Remove(human);
     if (!g_teamManager.GetPlayerTeam()->IsEnemyKnown(human))
-        SayReply(SENTENCE_ENEMY_LOST, true, 2000, false);
+        SayReply(SENTENCE_ENEMY_LOST, true, soldier_tables::Squad().speech.enemyLost, false);
 }
 
 void C_SquadController::OnLoudSound(C_Actor *source)
 {
     C_AIController::OnLoudSound(source);
-    SayReply(SENTENCE_LOUD_SOUND, true, 5000, false);
+    SayReply(SENTENCE_LOUD_SOUND, true, soldier_tables::Squad().speech.noise, false);
 }
 
 void C_SquadController::OnShotAt(C_Actor *shooter, const S_vector &velocity)
 {
     C_AIController::OnShotAt(shooter, velocity);
     if (g_teamManager.GetPlayerTeam()->GetAliveCount() > 1)
-        SayReply(SENTENCE_UNDER_FIRE, true, 5000, false);
+        SayReply(SENTENCE_UNDER_FIRE, true, soldier_tables::Squad().speech.underFire, false);
 }
 
 void C_SquadController::OnHit(int type, int zone, int health, C_Actor *attacker, const S_vector &pos,

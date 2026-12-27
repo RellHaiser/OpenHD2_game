@@ -1,4 +1,4 @@
-// (Port) What the original has in its code about vehicles, shots and attacking planes, as tables: the files of data/tables, and
+// (Port) What the original has in its code about vehicles, shots, attacking planes and supply boxes, as tables: the files of data/tables, and
 // those of Tables\OpenHD2 over them (data_tables.h). docs/Data_Tables.md describes the files. Each table is read when it is
 // first asked for. The structs' values without a word here are said in the files.
 #pragma once
@@ -168,6 +168,56 @@ struct S_AttackPlanes {
     S_PlaneLook look;
 };
 const S_AttackPlanes &Planes();
+
+// --- supplies.toml ------------------------------------------------------------------------------
+struct S_SupplyBoxes {
+    int health = 0;
+    int charges = 0;
+    int mostCarried = 0;
+};
+struct S_SupplyDrop {
+    int firstAfter = 0;                                 // ms
+    float height = 0.0f;
+    float speed = 0.0f;                                 // m/s
+    int landed = 0;                                     // ms
+    int fade = 0;
+
+    // In m/ms, as the original has it (in memory: the same in every build).
+    float SpeedPerMs() const
+    {
+        const volatile float perMs = speed * 0.001f;
+        return perMs;
+    }
+};
+struct S_SupplyPlane {
+    int ahead = 0;                                      // ms
+    float distance = 0.0f;
+    float height = 0.0f;
+    float speed = 0.0f;                                 // m/s
+
+    float SpeedPerMs() const
+    {
+        const volatile float perMs = speed / 1000.0f;
+        return perMs;
+    }
+};
+struct S_SupplyLook {
+    std::string crate, parachute;                       // models
+    std::string flying, dropped, opening, closing;      // animations
+    float flyingRate = 0.0f;
+    int blend = 0;                                      // ms
+};
+struct S_SupplySounds {
+    int plane = 0, landed = 0, opening = 0, closing = 0, destroyed = 0;
+};
+struct S_Supplies {
+    S_SupplyBoxes box;
+    S_SupplyDrop drop;
+    S_SupplyPlane plane;
+    S_SupplyLook look;
+    S_SupplySounds sounds;
+};
+const S_Supplies &Supplies();
 
 // ---------------------------------------------------------------------------------------------------
 // Adds what the machines of a network game have to have alike (game_tables::Checksum).
