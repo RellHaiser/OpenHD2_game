@@ -29,6 +29,10 @@ import hd2_5ds as h5     # noqa: E402
 import paint             # noqa: E402
 import surf              # noqa: E402
 
+# ---- which gun (tools/build_mg42.py sets its own values over these) ----
+SOURCE, MODEL = 'MG34', 'mg34'      # the source's files, and what the game's files are named after
+DRUM_SHIFT = (0.0, 0.0, 0.0)        # the drum's source is made to this gun's
+
 # ---- where the gun sits on the donor's rig (source x, y, z -> frame's x = z, y = y + UP, z = x + AHEAD) ----
 SIGHT_LINE = 0.1358                  # source height of the line level with the rear notch's shoulders
 FRONT_TIP = 0.1320                   # the front post's height in the source; raised to the sight line
@@ -45,6 +49,10 @@ EJECT = (0.6, 0.9, 1.0)              # in the frame's space
 # The magazine frame in fpv_weapon's space, as every animation holds it when it is on the gun.
 MAGAZINE = (0.0014, 0.0253, 0.0979)  # (turned half around the vertical)
 DRUM_CENTRE = (0.118, 0.055, -0.085) # source
+BUTT, BACK_LINK = (-0.335, 0.040), 0.224   # the butt's end in the source; the frame `backlink`, z
+CORE = (0.495, 0.46)                 # black_core: its middle along the bore, and its length
+BORE_END = 0.0                       # radius of the disc that ends a blind bore: too deep for visible_faces' rays, but light would show without it
+BARREL_SEEN = False                  # it is painted where the far levels' jackets are open: the core is then two plates behind it
 
 # Share of the triangles each part keeps. The player sees the top and the left side from behind.
 FPV_KEEP = {
@@ -62,6 +70,7 @@ GRIP_WIDTH = 0.82
 WORLD_LEVELS = ((0, 180, 0, 5.0), (520, 90, 0.005, 12.0), (210, 40, 0.005, 25.0), (110, 16, 0.005, 0.0))
 # The nearest level part by part: sides of a turned shape, or triangles and the voxel size.
 WORLD_TURNED = {'barrel_jacket': 12, 'muzzle_booster': 10, 'stock_ferrule': 10}
+WORLD_HULLS = {}                     # a sheet box with holes as one solid shape: its triangles, and the box (source) it lies in
 WORLD_PARTS = {
     'receiver': (380, 0.0020), 'top_cover': (170, 0.0015), 'front_bushing': (150, 0.0012), 'aa_sight_band': (60, 0.0015),
     'bipod_head': (90, 0.0015), 'bipod_leg_l': (60, 0.0012), 'bipod_leg_r': (60, 0.0012), 'buttstock': (130, 0.0025),
@@ -70,12 +79,12 @@ WORLD_PARTS = {
 }
 
 
-def parse_args():
+def parse_args(stages='fpv,world,picture'):
     ap = argparse.ArgumentParser()
     ap.add_argument('--glb', required=True)
     ap.add_argument('--game', required=True)
     ap.add_argument('--out', required=True)
-    ap.add_argument('--stage', default='fpv,world,picture')
+    ap.add_argument('--stage', default=stages)
     ap.add_argument('--size', type=int, help='sides of the textures, smaller for a quick look')
     return ap.parse_args(sys.argv[sys.argv.index('--') + 1:])
 
@@ -179,6 +188,20 @@ def load_source(a, name):
     return parts
 
 
+def load_gun(a):
+    return load_source(a, SOURCE)
+
+
+def load_drum(a):
+    """The Gurttrommel 34, where it hangs at this gun."""
+    parts = load_source(a, 'Gurttrommel34')
+    x, y, z = DRUM_SHIFT
+    for o in parts.values():
+        for v in o.data.vertices:
+            v.co += Vector((x, -z, y))
+    return parts
+
+
 # ---- meshes ------------------------------------------------------------------------------------------------
 
 def sphere(n):
@@ -202,6 +225,10 @@ def visible_faces(objects, rays=48):
         keep = seen[o.name] = set()
         co = o.data.vertices
         for p in o.data.polygons:
+            if BORE_END and o.name.split('.')[0] == 'barrel' and p.normal.x > 0.9 and \
+                    math.hypot(p.center.y, p.center.z - BORE) < BORE_END:
+                keep.add(p.index)
+                continue
             # Points all over the face and close to its edge: of a large one often only a rim is to be seen.
             points = [p.center] + [p.center.lerp(co[i].co, 0.7) for i in p.vertices]
             ring = [p.center.lerp(co[i].co, 0.96) for i in p.vertices]
@@ -519,7 +546,7 @@ def count(f):
 
 def build_fpv(a):
     reset()
-    gun, drum = load_source(a, 'MG34'), load_source(a, 'Gurttrommel34')
+    gun, drum = load_gun(a), load_drum(a)
     for n in ('grip_frame', 'grip_panels', 'grip_screws'):
         for v in gun[n].data.vertices:
             v.co.y *= GRIP_WIDTH
@@ -543,8 +570,8 @@ def build_fpv(a):
     body = join(list(low.values()) + [cock], 'gun')
     # The drum's inside is seen in the reload: not black.
     for o, size, name, mean, dark, sources in (
-            (body, a.size or FPV_TEXTURE, 'w_mg34gun', 0.165, 0.0, list(gun.values()) + [handle]),
-            (drum_low, a.size or DRUM_TEXTURE, 'w_mg34drum', 0.155, 0.35, list(drum.values()))):
+            (body, a.size or FPV_TEXTURE, 'w_%sgun' % MODEL, 0.165, 0.0, list(gun.values()) + [handle]),
+            (drum_low, a.size or DRUM_TEXTURE, 'w_%sdrum' % MODEL, 0.155, 0.35, list(drum.values()))):
         shade(o)
         unwrap(o, 0.0015)
         px = painted(bake(o, sources, size, 0.0015, 0.00375), sources, mean, name, shade=dark)
@@ -556,7 +583,7 @@ def build_fpv(a):
 
     rig = h.load(os.path.join(a.game, 'w_degFPV.4ds'))
     plain, flash_mat = rig['materials'][0], rig['materials'][1]
-    rig['materials'] = [textured(plain, 'w_mg34gun.bmp'), flash_mat, textured(plain, 'w_mg34drum.bmp')]
+    rig['materials'] = [textured(plain, 'w_%sgun.bmp' % MODEL), flash_mat, textured(plain, 'w_%sdrum.bmp' % MODEL)]
     up, ahead = FPV_UP, FPV_AHEAD
     f = by_name(rig, 'fpv_weapon')
     base = f['pos']
@@ -575,8 +602,8 @@ def build_fpv(a):
         d = by_name(rig, name)
         d['pos'], d['name'] = pos, name.capitalize()
     by_name(rig, 'Cardum')['rot'] = eject_rotation()
-    h.save(rig, os.path.join(a.out, 'Models', 'w_mg34FPV.4ds'))
-    print('w_mg34FPV: gun %s, handle %s, drum %s vertices' % (count(f), count(c), count(m)))
+    h.save(rig, os.path.join(a.out, 'Models', 'w_%sFPV.4ds' % MODEL))
+    print('w_%sFPV: gun %s, handle %s, drum %s vertices' % (MODEL, count(f), count(c), count(m)))
 
 
 def eject_rotation():
@@ -683,8 +710,34 @@ def hull(objects, target, name):
     return o
 
 
+def solids(gun):
+    """The plain shapes that stand for a gun's round and boxy parts from some metres away, {part: object}."""
+    shapes = {n: turned(gun[n], sides) for n, sides in WORLD_TURNED.items()}
+    for n, (target, lo, hi) in WORLD_HULLS.items():
+        o = duplicate(gun[n])
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        x, y, z = ((lo[0], hi[0]), (-hi[2], -lo[2]), (lo[1], hi[1]))
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not all(p <= c <= q for c, (p, q) in zip(v.co, (x, y, z)))], context='VERTS')
+        bm.to_mesh(o.data)
+        bm.free()
+        shapes[n] = hull([o], target, n + '_solid')
+        bpy.data.objects.remove(o)
+    return shapes
+
+
 def black_core():
-    bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.017, depth=0.46, location=(0.495, 0, BORE),
+    if BARREL_SEEN:
+        plates = []
+        for size in ((CORE[1], 0.001, 0.042), (CORE[1], 0.042, 0.001)):
+            bpy.ops.mesh.primitive_cube_add(size=1, location=(CORE[0], 0, BORE))
+            bpy.context.active_object.scale = size
+            bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+            plates.append(bpy.context.active_object)
+        o = join(plates, 'core')
+        o.data.materials.append(source_material('black', (0, 0, 0), (0, 0, 0)))
+        return o
+    bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.017, depth=CORE[1], location=(CORE[0], 0, BORE),
                                         rotation=(0, math.pi / 2, 0))
     o = bpy.context.active_object
     o.data.materials.append(source_material('black', (0, 0, 0), (0, 0, 0)))
@@ -693,8 +746,8 @@ def black_core():
 
 def build_world(a):
     reset()
-    gun, drum = load_source(a, 'MG34'), load_source(a, 'Gurttrommel34')
-    rounds = {n: turned(gun[n], sides) for n, sides in WORLD_TURNED.items()}
+    gun, drum = load_gun(a), load_drum(a)
+    rounds = solids(gun)
     shapes = {n: rounds.get(n, o) for n, o in gun.items() if n not in ('barrel', 'grip_screws')}
     levels = []                                          # the gun and the drum of each level
     for i, (gun_tris, drum_tris, voxel, _) in enumerate(WORLD_LEVELS):
@@ -715,7 +768,7 @@ def build_world(a):
     both = join(levels, 'both')
     unwrap(both, 0.003, {0: 1.0, 1: 0.6, 2: 0.35, 3: 0.25})
     # A black core in place of the barrel: a ray that finds nothing would take the colour of the hole's rim.
-    sources = [o for n, o in gun.items() if n != 'barrel'] + list(drum.values()) + [black_core()]
+    sources = [o for n, o in gun.items() if n != 'barrel' or BARREL_SEEN] + list(drum.values()) + [black_core()]
     # The coarse levels lie deep in the source: their rays start further out, or the drum shows the red of its inside.
     flags = [v.value for v in both.data.attributes['part'].data]
     baked = []
@@ -727,15 +780,15 @@ def build_world(a):
     (maps, mask), (far_maps, far_mask) = baked
     near = grown(mask)
     maps = {k: np.where(near[..., None], v, far_maps[k]) for k, v in maps.items()}
-    px = painted((maps, mask | far_mask), sources, 0.185, 'w_mg34lod', halved=True)
-    save_bmp(px, os.path.join(a.out, 'Maps', 'w_mg34lod.bmp'))
+    px = painted((maps, mask | far_mask), sources, 0.185, 'w_%slod' % MODEL, halved=True)
+    save_bmp(px, os.path.join(a.out, 'Maps', 'w_%slod.bmp' % MODEL))
 
     rig = h.load(os.path.join(a.game, 'w_deg.4ds'))
     bren = h.load(os.path.join(a.game, 'w_bren.4ds'))
     mats = rig['materials']
-    rig['materials'] = [textured(mats[0], 'w_mg34lod.bmp'), mats[3], mats[4]]
+    rig['materials'] = [textured(mats[0], 'w_%slod.bmp' % MODEL), mats[3], mats[4]]
     root, mag = by_name(rig, 'w_deg'), by_name(rig, 'mag2')
-    root['name'] = 'w_mg34'
+    root['name'] = 'w_' + MODEL
     centre = (DRUM_CENTRE[2], DRUM_CENTRE[1] + WORLD_UP, DRUM_CENTRE[0] + WORLD_AHEAD)
     mag['pos'] = centre
     root['lods'], mag['lods'] = [], []
@@ -751,7 +804,7 @@ def build_world(a):
         g_['material'] = {5: 3, 4: 2}[g_['material']]
     for name, pos in (('blsdum', (0.0, bore, MUZZLE + WORLD_AHEAD)), ('flash', (0.0, bore, MUZZLE + WORLD_AHEAD + 0.158)),
                       ('cardum', (PORT[2], PORT[1] + WORLD_UP, PORT[0] + WORLD_AHEAD)), ('shdum', (0.0, bore, 0.040)),
-                      ('backlink', (0.0, bore, 0.224)), ('BUTT', (0.0, 0.040 + WORLD_UP, -0.335 + WORLD_AHEAD))):
+                      ('backlink', (0.0, bore, BACK_LINK)), ('BUTT', (0.0, BUTT[1] + WORLD_UP, BUTT[0] + WORLD_AHEAD))):
         by_name(rig, name)['pos'] = pos
     by_name(rig, 'cardum')['rot'] = eject_rotation()
     # The hands: the Bren's, whose pistol grip and carry mode are the same, moved to this grip.
@@ -761,15 +814,16 @@ def build_world(a):
     left['pos'] = tuple(p + q for p, q in zip(right['pos'], from_right))
     for f, n in ((right, 'RW'), (left, 'LW')):
         f['rot'] = by_name(bren, n)['rot']
-    h.save(rig, os.path.join(a.out, 'Models', 'w_mg34.4ds'))
-    print('w_mg34: gun %s, drum %s vertices' % (count(root), count(mag)))
+    h.save(rig, os.path.join(a.out, 'Models', 'w_%s.4ds' % MODEL))
+    print('w_%s: gun %s, drum %s vertices' % (MODEL, count(root), count(mag)))
 
 
 def build_picture(a):
     """The inventory picture: the gun from its right, muzzle up, on the menu's paper."""
     scene = reset()
-    for name in ('MG34', 'Gurttrommel34'):
-        load_source(a, name)
+    load_gun(a)
+    load_drum(a)
+    for name in (SOURCE, 'Gurttrommel34'):
         lit(bpy.data.materials[name + '_source'])
     width, height, k = 256, 128, 4
     cam = bpy.data.objects.new('camera', bpy.data.cameras.new('camera'))
@@ -791,7 +845,7 @@ def build_picture(a):
     noise = np.random.RandomState(34)
     paper = np.array((196, 187, 166)) / 255 + noise.normal(0, 0.022, (height, width, 1))
     shadow = np.roll(np.roll(alpha, -2, 0), 2, 1) * 0.35
-    save_bmp(paper * (1 - np.maximum(shadow, 0)) * (1 - alpha) + gun, os.path.join(a.out, 'Maps', 'wi_ge-mg34.bmp'))
+    save_bmp(paper * (1 - np.maximum(shadow, 0)) * (1 - alpha) + gun, os.path.join(a.out, 'Maps', 'wi_ge-%s.bmp' % MODEL))
 
 
 def main():

@@ -18,6 +18,8 @@ that builds them does (`tools/build_*.py`).
 the inventory's picture, on the Degtyarev's rig. It runs in Blender without the add-on, and paints a source with base colour, ORM and normal maps with
 `tools/surf.py` (`painted`). `tools/build_mg34_reload.py` makes its reload.
 `tools/build_mg34_lafette.py` is the example of B2.
+`tools/build_mg42.py` is one of A2 (the game's stationary MG 42s with new models) and of B1 (a carried MG 42). It uses the MG 34's scripts and only sets
+what is different about the gun: a second weapon of a kind needs a page of numbers, not another script.
 
 Much of the advice on textures, checks and grips comes from Readher's remakes of the Colt M1911A1, the Parabellum P08 and the Tokarev TT-33. The scripts made
 for them are in `tools/` too, and take a weapon from a description in Python to finished models: [With the scripts](#with-the-scripts). The steps below also say
@@ -415,6 +417,13 @@ Only `fpv_weapon`, its **direct** children and `magazine` are animated: a part b
   So keep the donor's bore, grip and butt where they are, to the centimetre, and fit bipod or mount to that. The wrist comes to 8 cm from these
   dummies: look at the hands with the gunner's animation (`(mg42_stand.5DS`, `(mg42lie.5DS`, `(mg42crouch.5DS`; frames 2 and 3 are aimed ahead,
   down and up). The stock MG 42's left hand is beside the feed, in the way of a belt that hangs there.
+- **To replace a stock gun (A2),** keep its model's name, its `itemid` and its limits: every mission that places it then has the new one, and no table
+  changes. The limits can be wider than the real mount's. The MG 42's 30 degrees up and 35 down push a Lafette's gear into the cradle at the ends, which
+  the gunner does not see. Narrower ones would change how the missions play. Look at the first-person view at both ends.
+- **Cartridge cases at a static gun** are drawn as those of a weapon in the hands: with a field of view of 65 degrees, over everything, while the gun itself is
+  seen with the mission's (80). A case is then seen a third farther out from the middle of the picture than its place on the gun. With `CARDUM` at the port the
+  MG 42's cases came out of the receiver's top, too near to the eye. Choose the point where they are to be seen leaving, beside the gun's outline, and bring
+  `CARDUM` nearer to the line of sight by 0.76, at the same distance ahead (`case_place` in `tools/build_mg34_lafette.py`).
 - **A gun on its bipod** pivots at the legs' hinge: `HORT00` and `VERT00` are there, the legs a visual under the root that stands still. The ground is not
   where the stock feet are: in the trenches of Africa 1 it is from 10 cm below to 4 cm above them, on Africa 3's wall 10 cm above. Legs that dig in by a few
   centimetres look right on all of them. `tools/build_mg34_ground.py` makes a gun on its bipod, standing and prone, and one on a tripod.
@@ -425,7 +434,8 @@ Only `fpv_weapon`, its **direct** children and `magazine` are animated: a part b
 - **Files that go with it:** `<model>_fNN_MM.5DS` (a shot: the game plays it on the whole model, so it also moves the belt and the camera; the
   stock `.4ds` of the same name is only what it was made with), `C<model>` (destroyed; the MG 42 has none), `s<model>` (shadow; none either), and
   for a vehicle `DM<model>` (damage zones). A model with a new name needs its own. `tools/build_shadows.py` makes shadows.
-- **Clearance:** `tools/gun_clearance.py` finds the angles at which gun, mount and vehicle touch.
+- **Clearance:** `tools/gun_clearance.py` finds the angles at which gun, mount and vehicle touch. It is slow with more than a few thousand triangles;
+  `BVHTree.overlap` in Blender does the same for a detailed gun in seconds.
 - **A new gun on a map** needs a mission that places it: an actor in the mission's `actors.bin`. The halftrack script replaces the model name
   of actors that are there with one of the same length, the easiest way to try a gun. The gun's ammunition is in the mission's `items.dat`,
   by the actor's name. `tools/add_mounted_mg34.py place` changes both. (Rotations in the mission files have w first, those in a `.4ds` last.)
@@ -445,6 +455,8 @@ Use the donor's. An entry in `FpvAnims.sav` names a file, so several weapons can
 
 If only the names differ, `hd2_5ds.py` has `rename`; for a part that sits elsewhere `shift_positions`, and `scale_motion` for a shorter or
 longer stroke.
+
+**Look at the magazine's joint in the reload,** where the gun turns to show it: a round drum that only touches the feed leaves a gap one can see through.
 
 **A magazine in another place needs a new reload.** The donor's hand goes where the donor's magazine was: the MG 34's drum hangs 18 cm behind the
 Degtyarev's pan, and the hand carried nothing. `hd2_5ds.py` writes a new animation (`build`), and `tools/build_mg34_reload.py` shows how to make
@@ -549,12 +561,16 @@ record and its ammunition's, and change the model names, picture, text, weight, 
 
 OpenHD2 (not the original game, nor the 1.12-compatible build) also reads items from a text file, over `items.sav`: [Data tables](Data_Tables.md). A new weapon can be
 written there without touching `items.sav`, with its own `holster_slot`, `recoil` and `stance`, and `tools/tables/convert_items.py` shows a donor's values in this
-form. `FpvAnims.sav` is needed all the same. For the original game the item has to be in `items.sav`.
+form. `FpvAnims.sav` is needed all the same. For the original game the item has to be in `items.sav`: `tools/add_carried_mg42.py` adds one there, and its
+animations to `FpvAnims.sav`.
+
+**In multiplayer** a player gets a new weapon only on maps that list it: an `ITEM` line under the map's `ALLOWEDITEMS` in `mpmaplist.txt`. Its `team` must not be
+`none`. Its ammunition comes with it.
 
 - Set `holster_slot = 5` for a gun with a number after 238, or it does not count for the bag on the soldier's model, as the original's guns do.
 - Give a gun with iron sights its `front_sight`, under `[items.<number>.scope]`: the metres from the eye to the front sight's tip, aimed. Without it the weapon
   does not tilt with the option "Aimed weapon tilt" (`SightsTilt`). The eye is at the model's origin, so it is the tip's z in the first frame of the
-  aimed shot: 0.768 for the MG 34. [Data tables](Data_Tables.md) says how to check it in the game. **A new gun at the number of one of the original's needs
+  aimed shot: 0.768 for the MG 34, 0.676 for the MG 42. [Data tables](Data_Tables.md) says how to check it in the game. **A new gun at the number of one of the original's needs
   a value of its own**, or it tilts by the old gun's.
 - `test_item_table ITEMS.SAV ITEMS.TOML BASE.SAV` (built with the tests, `tools/tests`) shows which items the file makes the same as the `items.sav` you play with.
 
@@ -585,11 +601,12 @@ Begin with the meshes on a donor (A1), before any table is changed: if that look
 
 ## What is not known yet
 
-- Tried so far: 23,000 to 24,000 vertices with textures of 2048×2048 (both MG 34s) in the original game, and about 11,000 with 2048×2048 (Readher's pistols) in
-  OpenHD2. Nothing between 24,000 and the limit of 30,000 has been tried.
+- Tried so far: 23,000 to 28,000 vertices with textures of 2048×2048 (the MG 34s and MG 42s) in the original game, and about 11,000 with 2048×2048 (Readher's
+  pistols) in OpenHD2.
 - Hullyeah's lower levels were made for three models, but none has been textured and seen in the game.
 - Readher's scripts were run from the shape to the checked models with a simple trial pistol, in Blender 4.1. How the three pistols were built with them is not in
   this repository.
 - A new weapon in `items.toml` has been checked with `test_item_table` (the MG 34s), but not in the game.
-- There is no tool here that writes `items.sav` or `FpvAnims.sav`, nor one that takes an animation from Blender (`hd2_5ds.py` writes one from a script's keys).
+- There is no general tool here that writes `items.sav` or `FpvAnims.sav` (only the MGs' own, `tools/add_*_mg*.py`), nor one that takes an animation from
+  Blender (`hd2_5ds.py` writes one from a script's keys).
 - `weapon_check.py` cannot read models with skinned meshes, sectors or occluders (243 of the game's 5,214, no carried weapon among them).
