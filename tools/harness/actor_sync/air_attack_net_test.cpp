@@ -23,6 +23,7 @@
 #include "game/air_attack.h"
 #include "game/camera_module.h"
 #include "game/collision.h"
+#include "game/combat_tables.h"
 #include "game/frame_volume.h"
 #include "game/game.h"
 #include "game/game_tables.h"
@@ -341,6 +342,32 @@ void TestShotDown()
     CHECK((server.Pos() - S_vector(100, 40, 0)).Magnitude() > 1.0f);
 }
 
+// A table's own values (planes.toml). What another machine sees keeps to what a place is sent in: 110 m/s.
+void TestTable()
+{
+    combat_tables::S_AttackPlanes &table = const_cast<combat_tables::S_AttackPlanes &>(combat_tables::Planes());
+    const combat_tables::S_AttackPlanes original = table;
+    table.flight.speed = 300.0f;
+    table.flight.height = 150.0f;
+    table.plane.health = 7.0f;
+    Fresh();
+    S_Plane server(g_server), client(g_client);
+    server.Start();
+    client.Start();
+    CHECK(server.actor->m_speed == 110.0f && client.actor->m_speed == 110.0f && server.actor->m_health == 7.0f);
+    CHECK(server.actor->m_clearance == 150.0f && server.actor->m_ceiling == 150.0f);
+    const S_Seen seen = Run(server, client, 10000);
+    CHECK(seen.apart < 20.0f);
+    CHECK(server.Pos().y > 100.0f);                     // (above the ceiling of the original)
+    // Alone it flies as fast as the table says.
+    On(g_server);
+    g_gameRole = GAME_ROLE_LOCAL;
+    server.actor->SetTarget(true, nullptr);
+    CHECK(server.actor->m_speed == 300.0f);
+    On(g_server);
+    table = original;
+}
+
 void TestHidden()
 {
     // A script hides it until its attack.
@@ -459,6 +486,19 @@ const game_tables::S_Effects &game_tables::Effects()
     }();
     return effects;
 }
+// (planes.toml's: the original's.)
+const combat_tables::S_AttackPlanes &combat_tables::Planes()
+{
+    static S_AttackPlanes planes = [] {
+        S_AttackPlanes original;
+        original.plane = {100.0f, 70.0f, 150.0f};
+        original.flight = {100.0f, 0.75f, 0.4f, 30.0f, 35.0f, 25.0f, 50.0f, 80.0f, 400.0f, 500.0f};
+        original.guns = {25, 200.0f, {75.0f, 50.0f}, 0.15f, 3.0f};
+        original.look = {4, 100, 400.0f, 10.0f, 60.0f, 3000, 3000, 37.0f};
+        return original;
+    }();
+    return planes;
+}
 int g_localPlayerSlot;
 S_NetPlayer *g_netPlayerTable;
 int g_netPlayerCount;
@@ -542,6 +582,7 @@ int main()
     TestRun(true);
     TestLostMessages();
     TestShotDown();
+    TestTable();
     TestHidden();
     TestLateJoiner();
     TestForget();

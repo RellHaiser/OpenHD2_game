@@ -10,6 +10,7 @@
 #include "common/chunk.h"
 #include "game/actors_module.h"
 #include "game/camera_module.h"
+#include "game/combat_tables.h"
 #include "game/data_tables.h"
 #include "game/soldier_tables.h"
 #include "game/table_check.h"
@@ -193,23 +194,6 @@ const Fields<S_CameraSettings> &CameraViewFields()
     return fields;
 }
 
-const Fields<S_RimSound> &RimSoundFields()
-{
-    using T = S_RimSound;
-    static const Fields<T> fields = {
-        Text("sound", &T::sound),
-        Field("inside_range", &T::insideRange, 0.0f, 1000.0f),
-        Field("inside_volume", &T::insideVolume, 0.0f, 1.0f),
-        Field("inside_pitch", &T::insidePitch, 0.01f, 10.0f),
-        Field("outside_pitch", &T::outsidePitch, 0.01f, 10.0f),
-        // (The start's speed below the others.)
-        Field("start_speed", &T::startSpeed, 0.0f, 0.1f),
-        Field("full_speed", &T::fullSpeed, 0.11f, 10.0f),
-        Field("top_speed", &T::topSpeed, 0.11f, 10.0f),
-    };
-    return fields;
-}
-
 // --- the files' checks -----------------------------------------------------------------------------
 
 constexpr int LEVELS = 4, CAMPAIGNS = 100, CAMPAIGN_ENTRIES = 1000;
@@ -327,13 +311,6 @@ void CheckCameras(S_Value &layer, Problems &problems)
         else
             return false;
         return true;
-    });
-}
-
-void CheckVehicles(S_Value &layer, Problems &problems)
-{
-    CheckTables(layer, problems, [&](const std::string &key, S_Value &table) {
-        return key == "rim_sound" && (Check(table, key, RimSoundFields(), problems), true);
     });
 }
 
@@ -487,19 +464,12 @@ void ReadCameras(S_CameraTable &table, Problems &problems)
         camera.*angle = Radians(camera.*angle);
 }
 
-void ReadVehicles(S_RimSound &rim, Problems &problems)
-{
-    const S_Value values = data_tables::Read("vehicles", &CheckVehicles, problems);
-    Apply(rim, values.Find("rim_sound"), RimSoundFields());
-}
-
 using DifficultyTable = C_Table<std::map<int, S_Difficulty>, &ReadDifficulty>;
 using MissionTable = C_Table<std::vector<S_MissionPattern>, &ReadMissions>;
 using CampaignTable = C_Table<std::map<int, S_CampaignTable>, &ReadCampaigns>;
 using FireSupportTable = C_Table<S_FireSupport, &ReadFireSupport>;
 using EffectTable = C_Table<S_Effects, &ReadEffects>;
 using CameraTable = C_Table<S_CameraTable, &ReadCameras>;
-using VehicleTable = C_Table<S_RimSound, &ReadVehicles>;
 
 template <class T> const T &Entry(const std::map<int, T> &objects, int number)
 {
@@ -544,7 +514,6 @@ const S_CampaignOperation &OperationEnd(int campaign, int operation)
 const S_FireSupport &FireSupport() { return FireSupportTable::Get(); }
 const S_Effects &Effects() { return EffectTable::Get(); }
 const S_Camera &Camera() { return CameraTable::Get().camera; }
-const S_RimSound &RimSound() { return VehicleTable::Get(); }
 
 void ChangeCameraViews(S_CameraSettings *views, int count)
 {
@@ -563,6 +532,7 @@ uint32_t Checksum()
     for (const S_Planes &kind : support.planes)
         AddTo(sum, kind, PlanesFields());
     AddTo(sum, support.artillery, ArtilleryFields());
+    combat_tables::AddTo(sum);
     soldier_tables::AddTo(sum);
     return sum.Get();
 }
@@ -575,7 +545,7 @@ void Forget()
     FireSupportTable::Forget();
     EffectTable::Forget();
     CameraTable::Forget();
-    VehicleTable::Forget();
+    combat_tables::Forget();
     soldier_tables::Forget();
 }
 

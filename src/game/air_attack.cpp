@@ -2,6 +2,7 @@
 #include "common/crt.h"
 #include "game/air_attack.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -9,6 +10,7 @@
 #include "common/c_str.h"
 #include "common/chunk.h"
 #include "game/actors_module.h"
+#include "game/combat_tables.h"
 #include "game/frame_box_volume.h"
 #include "game/game.h"
 #include "game/game_tables.h"
@@ -47,30 +49,24 @@ constexpr uint16_t PROP_EMPTY = 1;
 constexpr uint16_t PROP_HIT_POINTS = 2;
 constexpr uint16_t PROP_DAMAGE = 4;
 
-constexpr int SHOT_INTERVAL = 25;                       // ms
-constexpr int FLASH_TIME = 100;                         // ms
-constexpr int DUST_INTERVAL = 3000;                     // ms
-constexpr int DUST_TIME = 3000;                         // ms
-constexpr float DUST_SPEED = 37.0f;                     // m/s
-constexpr float MAX_SHOT_RANGE = 200.0f;                // m
+// (Its speed, distances, guns and look are planes.toml's.)
+const combat_tables::S_PlaneFlight &Flight() { return combat_tables::Planes().flight; }
+const combat_tables::S_PlaneLook &Look() { return combat_tables::Planes().look; }
+// Whether a distance, by its square, is less, or more.
+bool IsNearer(float square, float distance) { return square < distance * distance; }
+bool IsFarther(float square, float distance) { return square > distance * distance; }
+
 constexpr float FIRE_RAY_SCALE = 1.2f;
 constexpr uint32_t FIRE_EXCLUDE_FLAGS = 0x820000;
-constexpr float LEAVE_SQUARE = 160000.0f;               // 400 m (x and z)
-constexpr float GONE_SQUARE = 250000.0f;                // 500 m
-constexpr float PASS_SQUARE = 2500.0f;                  // 50 m: over the target
-constexpr float PASSED_SQUARE = 6400.0f;                // 80 m past it
-constexpr float FIND_SQUARE = 22500.0f;                 // 150 m (FindAirAttackFor)
-constexpr float GUN_SOUND_SQUARE = 160000.0f;           // 400 m
-constexpr float WHIZZ_SQUARE = 100.0f;                  // 10 m from the camera
-constexpr float DUST_CAMERA_SQUARE = 3600.0f;           // 60 m (x and z)
 constexpr float PROPELLER_RATE = 0.002f;                // rad a ms
 constexpr float ROLL_RATE = 0.003f;                     // rad a ms (the victory roll)
 constexpr float BANK_RATE = 0.0005f;                    // rad a ms
-// (Port) What its place in a network game must hold.
-constexpr float MAX_PLANE_SPEED = 110.0f;               // m/s (SetTarget: 100)
+// (Port) What its place in a network game must hold. Not from planes.toml: the bits a place is sent in depend on them, so they
+// have to be the same on every machine, whatever its files say.
+constexpr float MAX_PLANE_SPEED = 110.0f;               // m/s (the built-in file's: 100)
 constexpr float BEYOND_LEVEL = 1000.0f;                 // m: it leaves its target by 400 and turns there
-constexpr float IDLE_TURN = 0.75f;                      // rad a second
-constexpr float APPROACH_TURN = 0.4f;                   // rad a second
+// The least that m_ceiling is.
+constexpr float CEILING = 100.0f, CEILING_OVER = 40.0f; // m
 constexpr float PI = 3.14159274f;
 constexpr float TWO_PI = 6.28318548f;
 
@@ -244,7 +240,7 @@ C_AirAttack::S_Dust::S_Dust(const S_vector4 &pos, const S_vector4 &d)   // 0x005
 #else
     particle = g_particlesModule.CreateAt(game_tables::Effects().planeDust, Vec(pos), S_vector(0.0f, 0.0f, -1.0f), frame, true, true);
 #endif
-    time = DUST_TIME;
+    time = Look().dustTime;
     dir = {d.x, 0.0f, d.z, d.w};
     NormalizeBy(dir, SquareXYZ(dir));
 }
@@ -264,7 +260,8 @@ bool C_AirAttack::S_Dust::Update(int frameTime)         // 0x005e94f0
     if (time <= 0)
         return false;
     const float t = static_cast<float>(frameTime);
-    const S_vector move(dir.x * 0.001f * DUST_SPEED, dir.y * 0.001f * DUST_SPEED, dir.z * 0.001f * DUST_SPEED);
+    const float speed = Look().dustSpeed;
+    const S_vector move(dir.x * 0.001f * speed, dir.y * 0.001f * speed, dir.z * 0.001f * speed);
     const S_vector &at = frame->GetPos();
     const S_vector from(move.x * t + at.x, (move.y * t + at.y) + 10.0f, at.z + move.z * t);
     S_vector ground;
@@ -299,8 +296,9 @@ C_AirAttack::~C_AirAttack()                             // 0x005e3f10
 
 bool C_AirAttack::SetFrame(I3D_frame *frame)            // 0x005e4070
 {
-    m_hitPoints = 100.0f;
-    m_damage = 70.0f;
+    // (The mission's properties may follow.)
+    m_hitPoints = combat_tables::Planes().plane.health;
+    m_damage = combat_tables::Planes().plane.damage;
     return C_Actor::SetFrame(frame);
 }
 
@@ -310,20 +308,26 @@ void C_AirAttack::RestartMission(bool)                  // 0x005e3090 (DS 0x0060
     StartMission(true);
 }
 
+// (The original's ceilings are higher than its clearances, so they change nothing; with a file's they must not either.)
+void C_AirAttack::SetClearance(float clearance, float ceiling)
+{
+    m_clearance = clearance;
+    m_ceiling = std::max(ceiling, clearance);
+}
+
 void C_AirAttack::SetTarget(bool stop, I3D_frame *target)   // 0x005e7570
 {
     // (1.12-improved, B12: with the simulation fixes on, a plane that was shot down stays so; the original put it back
     // into its run, without a target.)
     if (host_options::SimulationFixes() && m_state == AIR_ATTACK_SHOT_DOWN)
         return;
-    m_speed = 100.0f;
-    m_clearance = 30.0f;
-    m_ceiling = 100.0f;
+    const combat_tables::S_PlaneFlight &flight = Flight();
+    m_speed = SyncsActors() ? std::min(flight.speed, MAX_PLANE_SPEED) : flight.speed;
+    SetClearance(flight.height, CEILING);
     if (!stop && (m_state == AIR_ATTACK_SHOT_DOWN || target)) {
         m_idle = false;
         m_state = AIR_ATTACK_PASSING;
-        m_clearance = 35.0f;
-        m_ceiling = 100.0f;
+        SetClearance(flight.heightAttack, CEILING);
         m_target = target;
         return;
     }
@@ -764,7 +768,7 @@ void C_AirAttack::Fly(int frameTime)
     UpdateEngine(frameTime);
     // The run.
     if (m_idle) {
-        SetTurn(IDLE_TURN, 0.0f);
+        SetTurn(Flight().turn, 0.0f);
         m_targetInSight = false;
     } else {
         SetTurn(0.0f, 0.0f);
@@ -779,18 +783,16 @@ void C_AirAttack::Fly(int frameTime)
             m_targetInSight = false;
             if (m_rolling)
                 m_roll = t * ROLL_RATE + m_roll;
-            if (flat > LEAVE_SQUARE) {
+            if (IsFarther(flat, Flight().back)) {
                 m_state = AIR_ATTACK_APPROACHING;
-                m_clearance = 35.0f;
-                m_ceiling = 100.0f;
+                SetClearance(Flight().heightAttack, CEILING);
                 m_rolling = false;
                 ChangeMotor();
             }
             break;
         case AIR_ATTACK_APPROACHING: {
-            if (flat < PASS_SQUARE) {
-                m_clearance = 25.0f;
-                m_ceiling = 40.0f;
+            if (IsNearer(flat, Flight().over)) {
+                SetClearance(Flight().heightOver, CEILING_OVER);
                 m_state = AIR_ATTACK_PASSING;
             }
             const S_vector &at = m_target->GetWorldPos();
@@ -805,20 +807,20 @@ void C_AirAttack::Fly(int frameTime)
             m_targetInSight = seen && (seen->flags & 0xC0) && seen->frame == m_target;
             // (The original sets a turn rate from the angle and the distance first; this one
             // replaces it at once.)
-            SetTurn(angle > 0.0f ? APPROACH_TURN : -APPROACH_TURN, 0.0f);
+            SetTurn(angle > 0.0f ? Flight().turnAttack : -Flight().turnAttack, 0.0f);
             break;
         }
         case AIR_ATTACK_PASSING:
             m_targetInSight = false;
-            if (flat > PASSED_SQUARE) {
+            if (IsFarther(flat, Flight().past)) {
                 m_state = AIR_ATTACK_LEAVING;
-                if ((MsRand() & 3) == 0)
+                if (MsRand() % Look().rollOneIn == 0)
                     m_rolling = true;
             }
             break;
         case AIR_ATTACK_SHOT_DOWN:
             m_targetInSight = false;
-            if (flat > GONE_SQUARE)
+            if (IsFarther(flat, Flight().gone))
                 Vanish();
             break;
         default:
@@ -929,7 +931,7 @@ void C_AirAttack::UpdateEffects(int frameTime)
             const S_vector &plane = m_frame->GetWorldPos();
             const S_vector &at = m_target->GetWorldPos();
             const float dx = plane.x - at.x, dy = plane.y - at.y, dz = plane.z - at.z;
-            if ((dx * dx + dz * dz) + dy * dy < GUN_SOUND_SQUARE) {
+            if (IsNearer((dx * dx + dz * dz) + dy * dy, Look().gunSound)) {
                 const S_FrameData *data = m_target->GetData();
                 C_Actor *actor = data ? data->actor : nullptr;
                 if (actor && actor->GetType() == ACTOR_HUMAN && actor->GetSector() == Scene()->GetPrimarySector()) {
@@ -977,7 +979,7 @@ void C_AirAttack::UpdateEffects(int frameTime)
             S_vector4 camera;
             GetGame()->GetCameraModule()->GetCameraPos(2, &camera);
             const float dx = pos.x - camera.x, dy = pos.y - camera.y, dz = pos.z - camera.z;
-            if ((dx * dx + dz * dz) + dy * dy < WHIZZ_SQUARE) {
+            if (IsNearer((dx * dx + dz * dz) + dy * dy, Look().whizz)) {
                 const float a = RandomFloat(4.0f) - 2.0f;
                 const float b = RandomFloat(4.0f) - 2.0f;
                 const float c = RandomFloat(4.0f) - 2.0f;
@@ -1025,7 +1027,7 @@ void C_AirAttack::Tick(int timeDelta)                   // 0x005e71e0
     // Within 60 m of the camera (x and z) and 40 m over sand: dust 2 m over it.
     const S_vector &camera = Scene()->GetActiveCamera()->GetWorldPos();
     const float dx = camera.x - m_position.x, dz = camera.z - m_position.z;
-    if (!(dx * dx + dz * dz < DUST_CAMERA_SQUARE))
+    if (!IsNearer(dx * dx + dz * dz, Look().dustRange))
         return;
     S_vector ground;
     S_CollisionVolume *hit =
@@ -1035,7 +1037,7 @@ void C_AirAttack::Tick(int timeDelta)                   // 0x005e71e0
     if (!GetMaterialRules(GetVolumeMaterial(*hit)).strafeDust)
         return;
     AddDust({ground.x, ground.y + 2.0f, ground.z, 0.0f}, m_direction);
-    m_dustTime = DUST_INTERVAL;
+    m_dustTime = Look().dustInterval;
 }
 
 void C_AirAttack::AddDust(const S_vector4 &pos, const S_vector4 &dir)   // 0x005e7340
@@ -1076,20 +1078,21 @@ void C_AirAttack::PlayWhizzSound(const S_vector &pos)   // 0x005e7bf0
 
 void C_AirAttack::Fire(int frameTime)                   // 0x005e81c0
 {
+    const combat_tables::S_PlaneGuns &guns = combat_tables::Planes().guns;
     m_fireTime -= frameTime;
     while (m_fireTime < 0) {
-        m_fireTime += SHOT_INTERVAL;
+        m_fireTime += guns.interval;
         // A flash (Fix: none without flashes; the original divides by their count).
         if (!m_flashes.empty()) {
             S_Flash *flash = m_flashes[static_cast<uint32_t>(MsRand()) % m_flashes.size()];
-            flash->time = FLASH_TIME;
+            flash->time = Look().flash;
             flash->frame->SetOn(true);
             flash->frame->Update();
         }
         const S_vector &at = m_target->GetWorldPos();
         S_vector d(at.x - m_position.x, at.y - m_position.y, at.z - m_position.z);
         const float distance = LengthOf((d.x * d.x + d.z * d.z) + d.y * d.y);
-        if (!(distance < MAX_SHOT_RANGE))
+        if (!(distance < guns.range))
             continue;
         NormalizeBy(d, (d.x * d.x + d.z * d.z) + d.y * d.y);
         NormalizeBy(m_direction, SquareXYZ(m_direction));
@@ -1100,14 +1103,14 @@ void C_AirAttack::Fire(int frameTime)                   // 0x005e81c0
         NormalizeBy(side, (side.x * side.x + side.y * side.y) + side.z * side.z);
         S_vector flat(d.x, 0.0f, d.z);
         NormalizeBy(flat, flat.x * flat.x + flat.z * flat.z);
-        // The aim: short of the target by 0.15 of (the distance - 125 + up to 50) along the level
+        // The aim (planes.toml): short of the target by 0.15 of (the distance - 125 + up to 50) along the level
         // direction, up to 3 m to either side; the ray 1.2 times as long, past the borders, at the
         // scene only.
         const S_vector4 target = WorldPos4(m_target);
-        const float k = RandomFloat(50.0f) + (distance - 125.0f);
-        const S_vector shortOf((flat.x * k) * 0.15f, (k * flat.y) * 0.15f, (flat.z * k) * 0.15f);
+        const float k = RandomFloat(guns.shortRange.more) + (distance - (guns.shortRange.least + guns.shortRange.more));
+        const S_vector shortOf((flat.x * k) * guns.shortShare, (k * flat.y) * guns.shortShare, (flat.z * k) * guns.shortShare);
         S_vector4 aim = {target.x - shortOf.x, target.y - shortOf.y, target.z - shortOf.z, target.w};
-        const float j = RandomFloat(6.0f) - 3.0f;
+        const float j = RandomFloat(guns.spread * 2.0f) - guns.spread;
         const S_vector spread(side.x * j, side.y * j, side.z * j);
         S_vector4 shot = {(aim.x + spread.x) - m_position.x, (aim.y + spread.y) - m_position.y,
                           (aim.z + spread.z) - m_position.z, 0.0f};
@@ -1303,7 +1306,8 @@ C_Actor *FindAirAttackFor(C_Human *human)               // 0x005e8b70
             seen.push_back(plane);
     }
     C_Actor *nearest = nullptr;
-    float best = FIND_SQUARE;
+    const float range = combat_tables::Planes().plane.squadRange;
+    float best = range * range;
     for (size_t i = seen.size(); i-- > 0;) {
         const S_vector &at = seen[i]->GetFrame()->GetWorldPos();
         const float dx = at.x - from.x, dy = at.y - from.y, dz = at.z - from.z;

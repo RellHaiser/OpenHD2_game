@@ -10,6 +10,7 @@
 #include "game/camera_module.h"
 #include "game/car_internal.h"
 #include "game/collision.h"
+#include "game/combat_tables.h"
 #include "game/game.h"
 #include "game/human.h"
 #include "game/pending.h"
@@ -85,7 +86,7 @@ void C_Car::SetSeatOccupant(int seat, C_Actor *occupant)   // 0x004d9430
         weapon->SetGunner(static_cast<C_Human *>(occupant));
 
     if (occupant) {
-        m_vehicle.SetSeatLoad(seat, 80.0f);
+        m_vehicle.SetSeatLoad(seat, combat_tables::Vehicles().rules.person);
         // The seat dummy's world z axis.
         const S_matrix &seatMatrix = m_vehicle.m_seats[seat].frame->GetMatrix();
         S_vector dir = seatMatrix(2);

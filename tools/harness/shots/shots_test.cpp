@@ -35,6 +35,7 @@
 #include "game/camera_module.h"
 #include "game/car.h"
 #include "game/collision.h"
+#include "game/combat_tables.h"
 #include "game/first_person_view.h"
 #include "game/game.h"
 #include "game/human.h"
@@ -292,6 +293,24 @@ const game_tables::S_Effects &game_tables::Effects()
         return original;
     }();
     return effects;
+}
+// (shots.toml's)
+const combat_tables::S_Shots &combat_tables::Shots()
+{
+    static const S_Shots shots = [] {
+        S_Shots original;
+        original.flight = {9.8f, 600.0f, 5.0f, 3.0f};
+        original.ricochet = {0.95f, {1.1f, 0.1f}, 0.2f, 0.3f};
+        original.explosions = {0.5f, 1.0f, 0.1f};
+        original.minefields.range = 5.0f;
+        original.minefields.damage = 1000.0f;
+        original.throwing.leastSpeed = 5.0f;
+        original.throwing.bounce = 1.0f;
+        original.throwing.friends = 200;
+        original.throwing.longest = 15000;
+        return original;
+    }();
+    return shots;
 }
 C_Human *C_Team::GetActivePlayer() const { return g_activePlayer; }
 namespace {

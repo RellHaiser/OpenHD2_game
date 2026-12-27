@@ -1,0 +1,47 @@
+# OpenHD2: the planes that attack the player's soldiers in some missions, in which they fly by themselves. (Those that a radio
+# calls are in fire_support.toml.)
+#
+# The game reads what is built into the program, which is this file, and then Tables\OpenHD2\planes.toml. The later one
+# counts, value by value: that file may be this one with changes, or have the changed values alone. What is wrong in a file is
+# in Tables\OpenHD2\errors.log.
+#
+# In a network game every player needs the server's values, but for [look] and plane.squad_range (the server's option
+# "checktables").
+
+# A plane for which the mission has no values of its own.
+[plane]
+health = 100
+damage = 70               # of each shot that hits a soldier
+squad_range = 150         # how near the squad's gunners fire at it, in metres (single player)
+
+# How it flies: it circles until a script gives it a target. Then it flies at it, over it, away, and back again.
+[flight]
+speed = 100               # in metres a second. In network games at most 110
+turn = 0.75               # how fast it turns while it circles, in radians a second (1 is 57 degrees)
+turn_attack = 0.4         # and while it flies at its target
+height = 30               # it climbs when it is lower than this, in metres: while it circles,
+height_attack = 35        # flies at its target
+height_over = 25          # and over it
+over = 50                 # it is over the target from so many metres on; it does not fire then
+past = 80                 # and past it from so many on
+back = 400                # it turns back so far from the target. In network games it is not seen far beyond the level (1000 m)
+gone = 500                # one that is shot down vanishes so far from it
+
+# Its guns.
+[guns]
+interval = 25             # a shot every so many ms, while it sees its target
+range = 200               # from so near, in metres
+short = [75, 125]         # the shots land on the target from between so many metres. From farther away they land short of it,
+short_share = 0.15        # by this share of what it is farther; from nearer behind it
+spread = 3                # how far to each side, in metres
+
+# What is seen and heard.
+[look]
+roll_one_in = 4           # it rolls after one attack in so many
+flash = 100               # a flash at its guns lasts so many ms
+gun_sound = 400           # its guns are heard when it is so near to its target, in metres
+whizz = 10                # a shot that lands so near to the camera can be heard to pass, in metres
+dust_range = 60           # over sand it raises dust when it is so near to the camera, in metres
+dust_interval = 3000      # every so many ms
+dust_time = 3000          # each cloud lasts so many ms
+dust_speed = 37           # and moves so fast, in metres a second

@@ -14,7 +14,9 @@ every value of the original table they belong to.
 | Fire support | [`data/tables/fire_support.toml`](../data/tables/fire_support.toml) | `Tables\airsupport.tbl`, which the game reads but does not have | The air attacks and the artillery that a radio calls |
 | Effects | [`data/tables/effects.toml`](../data/tables/effects.toml) | none | Which effects of `Tables\effects.def` the game itself starts |
 | Cameras | [`data/tables/cameras.toml`](../data/tables/cameras.toml) | `Tables\gamecam.set` | How the camera turns and shakes. It can give any value of `gamecam.set` too |
-| Vehicles | [`data/tables/vehicles.toml`](../data/tables/vehicles.toml) | none | The sound of a wheel without its tyre |
+| Vehicles | [`data/tables/vehicles.toml`](../data/tables/vehicles.toml) | none | What vehicles do to people: run over and crashes. When they and their guns' ammunition come back, the sound of a wheel without its tyre |
+| Shots | [`data/tables/shots.toml`](../data/tables/shots.toml) | none | How bullets and projectiles fly and ricochet, minefields, how grenades are thrown |
+| Attacking planes | [`data/tables/planes.toml`](../data/tables/planes.toml) | none | How the planes of some missions fly and fire at the player's soldiers |
 | Soldiers | [`data/tables/soldiers.toml`](../data/tables/soldiers.toml) | none | What hits and falls do, stamina, speeds, how long actions take, the disguise; experience, skills, ranks and medals |
 | AI | [`data/tables/ai.toml`](../data/tables/ai.toml) | none | How the computer's soldiers see, hear, search, aim and fight, and when they give up; how the dogs do |
 | Squad | [`data/tables/squad.toml`](../data/tables/squad.toml) | none | How the player's squad sees, chooses weapons, heals and follows in single player |
@@ -413,8 +415,51 @@ paused. The effects of weapons are in `items.toml`, those of surfaces in `materi
 
 ## vehicles.toml
 
-`[rim_sound]` has the sound of a wheel whose tyre is gone; the built-in file says what each value is. A vehicle's own values are in its
-mission.
+What all vehicles have in common; the built-in file says what each value is. A vehicle's own values are in its mission. One that is
+destroyed kills those in it and hurts nobody near it: that is so in the original too.
+
+| Table | What it holds |
+|---|---|
+| `[run_over]` | From what speed a vehicle kills whom it hits, and the damage where another player drives |
+| `[crash]` | What a crash does to those in it, on its wheels and on its roof |
+| `[hits]` | What a hit does to doors, lamps and windows, and where a tyre is hit |
+| `[charge]` | How long an explosive charge on one takes until it goes off |
+| `[parts]` | What the parts weigh that fall off |
+| `[rules]` | When a destroyed one is back in network games, the fuel, what a person weighs, how upright it has to be |
+| `[guns]` | Network games: when the guns on vehicles, and those on their own, get ammunition again |
+| `[rim_sound]` | The sound of a wheel whose tyre is gone |
+
+## shots.toml
+
+What all shots have in common; the built-in file says what each value is.
+
+| Table | What it holds |
+|---|---|
+| `[flight]` | How fast bullets and projectiles fall, how far they go, and from how near one is heard to pass |
+| `[ricochet]` | When a bullet flies off again, where to, and what is left of it |
+| `[explosions]` | How much of its damage a projectile's explosion has, by what it hits |
+| `[minefields]`, `[mines]` | What a minefield does, and how long a mine takes until it can go off |
+| `[throwing]` | How long a throw is charged, how far it goes by stance, when the hands are free again |
+| `[recoil]` | The recoil through the sights |
+
+- A weapon's own values are in `items.toml`: its damage, speed, recoil and spread. What bullets go through, and what they lose in it, is in
+  `materials.toml`.
+- `flight.gravity` is not that of thrown grenades: they fall as every other thing does.
+- `explosions` are of the damage at the explosion's middle. The computer's soldiers do not know a changed gravity or range: they aim as before.
+
+## planes.toml
+
+The planes that attack in some missions; the built-in file says what each value is. Those that a radio calls are in `fire_support.toml`.
+
+| Table | What it holds |
+|---|---|
+| `[plane]` | Its health and the damage of its shots, unless the mission says otherwise, and from how far the squad fires at it |
+| `[flight]` | How fast and how high it flies, how it turns, and how far it goes before it comes back |
+| `[guns]` | How often, from how far and how well it fires |
+| `[look]` | What is seen and heard of it |
+
+In network games a plane flies at most 110 metres a second, and is not seen beyond 1000 metres outside the level: what machines send each
+other has no room for more.
 
 ## soldiers.toml
 
@@ -522,7 +567,7 @@ each of these when it joins, and the server refuses a player with others and say
 | items | `Tables\items.sav` and `items.toml` | What changes the play, not names, texts, models, pictures, sounds, effects and holster slots |
 | materials | `Tables\hdmaterials.def` and `materials.toml` | What changes the play, not names, sounds, effects, marks, dust and footprints |
 | tyres | `Tables\tyres.bin` | The whole file |
-| rules | `difficulty.toml`, `Tables\airsupport.tbl`, `fire_support.toml`, `soldiers.toml`, `ai.toml` and `formations.toml` | What counts in network games; of the fire support not the models, sounds and the number of blasts |
+| rules | `difficulty.toml`, `Tables\airsupport.tbl`, `fire_support.toml`, `soldiers.toml`, `ai.toml`, `formations.toml`, `vehicles.toml`, `shots.toml` and `planes.toml` | What counts in network games; of the fire support not the models, sounds and the number of blasts, of vehicles and planes not what is only seen or heard |
 
 - It is the host's to decide: `[Game] CheckTables=0`, **MATCHING MODS ONLY** on the Create Server screen, or the server command `checktables 0`
   lets everybody in. It is on by default.
@@ -543,11 +588,13 @@ each of these when it joins, and the server refuses a player with others and say
   `MissionLook(folder)`. `game_tables.cpp` lists their keys with the smallest and largest value. A table is read when it is asked for the
   first time.
 - `src/game/soldier_tables.h` has those of the soldiers in the same way: `soldier_tables::Soldiers()`, `Ai()`, `Squad()`, `Formations()`.
+  `src/game/combat_tables.h` has `combat_tables::Vehicles()`, `Shots()` and `Planes()`.
 - `src/game/table_fields.h` checks and applies such a list. A new value is a member of the struct, a line of the list and one of the file.
+  `ReadFile` in it reads a file whose sections are structs; it needs the table's `ForEach`, which names them.
 - `src/game/table_check.h` has what the checks of the layers have in common.
 - `src/game/table_checksums.h` has the checksums. A table that changes what machines compute belongs there.
-- `test_item_table`, `test_material_table`, `test_game_tables` and `test_soldier_tables` (ctest) check all of it without game files, also
-  that the built-in values are the original's. With files, the first two compare a table with a converted one:
+- `test_item_table`, `test_material_table`, `test_game_tables`, `test_soldier_tables` and `test_combat_tables` (ctest) check all of it without
+  game files, also that the built-in values are the original's. With files, the first two compare a table with a converted one:
 
 ```bash
 test_item_table items.sav items.toml [stock.sav]

@@ -3,6 +3,57 @@
 # The game reads what is built into the program, which is this file, and then Tables\OpenHD2\vehicles.toml. The later one
 # counts, value by value: that file may be this one with changes, or have the changed values alone. What is wrong in a file is
 # in Tables\OpenHD2\errors.log.
+#
+# In a network game every player needs the server's values, but for [rim_sound], [parts] and rules.bail_out (the server's
+# option "checktables").
+
+# People whom a vehicle hits. The speeds are in metres a second.
+[run_over]
+speed = 2                 # a faster one kills
+damage_speed = 4          # from this speed on it does the damage below too: that counts where another player drives, since
+damage = 1000             # his machine tells the server. Slower, people and dogs are in its way like a wall
+leaving = 3000            # in network games nobody is hurt for so many ms after somebody has left one of its seats
+
+# What a crash does to those in the vehicle. How hard one is: by how much it changes the vehicle's speed, in metres a second.
+# The damage is that, times:
+[crash]
+world = 5                 # the ground, a wall
+other = 3                 # another vehicle, or anything else that can be hit
+roof = 15                 # on its roof on the ground: the first, times this
+roof_angle = 2.7          # on its roof is: pushed this far from its own upward direction, in radians (3.14: right upside down)
+roof_damage = 1000        # that damage instead, for vehicles whose roof does not protect (a value of theirs in the mission)
+least = 20                # up to this damage nobody is hurt
+
+# What a hit does to the parts that it meets. (To the vehicle itself: values of its own, in its mission.)
+[hits]
+part = 0.2                # a bumper, a door, a lamp, a window: the damage, times this
+tyre = 0.7                # a tyre is hit farther from the wheel's middle than this share of its radius
+
+# An explosive charge that a soldier puts on a vehicle.
+[charge]
+time = 15000              # in ms, until it goes off and destroys the vehicle
+
+# What falls off a vehicle: its weight in kilograms.
+[parts]
+bumper = 10
+mirror = 2                # and a number plate
+light = 4
+wing = 7
+door = 20
+
+[rules]
+respawn = 38000           # in ms: a destroyed one is back after that in network games, but for Objectives and co-op
+fuel = 1000               # litres at the start, as far as they go into its tank
+person = 80               # what each one in it weighs, in kilograms
+upright = 0.6             # it can be driven, or entered, when it stands at least so upright: 1 upright, 0 on its side
+bail_out = 0.707          # its crew leaves one that has stopped and is less upright than this (single player)
+
+# The guns on vehicles, and those that stand on their own. In network games, but for co-op, they get ammunition again after so
+# many ms.
+[guns]
+refill = 30000            # on a vehicle
+fixed_refill = 30000      # on its own
+fixed_cannon_refill = 15000   # on its own, one that fires shells
 
 # A wheel whose tyre is gone. The speeds are parts of the vehicle's highest.
 [rim_sound]

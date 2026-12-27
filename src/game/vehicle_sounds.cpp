@@ -15,7 +15,7 @@
 #include <cstdlib>
 #include <cstring>
 
-#include "game/game_tables.h"
+#include "game/combat_tables.h"
 #include "game/pending.h"                               // g_carScene, g_carSurfaces
 #include "game/resource_cache.h"                        // g_soundCache
 #include "ls3d/i3d.h"
@@ -196,7 +196,7 @@ bool C_Vehicle::LoadSounds(const S_VehicleParams &params)                      /
     }
     one(params.sound1_AF4, 0x25, 0, false, false);
     one(params.sound1_B04, 0x26, 0, false, false);
-    const game_tables::S_RimSound &rim = game_tables::RimSound();
+    const combat_tables::S_RimSound &rim = combat_tables::Vehicles().rimSound;
     LoadSound(rim.sound.c_str(), m_sounds1[0x27], 0xB, rim.insideRange[0], rim.insideRange[1], rim.insideVolume[0],
               rim.insideVolume[1], true, false);
 

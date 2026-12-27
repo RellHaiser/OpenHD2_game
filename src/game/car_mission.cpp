@@ -10,6 +10,7 @@
 
 #include "game/camera_module.h"
 #include "game/car_internal.h"
+#include "game/combat_tables.h"
 #include "game/game.h"
 #include "game/item_defs.h"
 #include "game/items.h"
@@ -97,7 +98,7 @@ void C_Car::StartMission(bool server)                   // 0x004d16a0
             g_netReplication->SetReadEpoch(1);
         }
     }
-    m_respawnTimer.period = 38000;
+    m_respawnTimer.period = combat_tables::Vehicles().rules.respawn;
     if ((server && IsLocalGame()) || m_started)
         return;
 
@@ -117,7 +118,7 @@ void C_Car::StartMission(bool server)                   // 0x004d16a0
         m_vehicle.SetSpecialVolumes(solid);
         m_vehicle.SetVolumesInWorld(solid, solid);
     }
-    m_vehicle.SetFuel(1000.0f);
+    m_vehicle.SetFuel(combat_tables::Vehicles().rules.fuel);
 
     // The lights on automatic: the original's inlined light setters, each calling the vehicle's
     // callback 9 (none for the car); the indicators are left (their switch was just set).
@@ -281,7 +282,7 @@ void C_Car::RestartMission(bool server)                 // 0x004dd0d0
         m_vehicle.SetVolumesInWorld(false, false);
     }
     m_vehicle.Settle(5, 0.0f, 0);
-    m_vehicle.SetFuel(1000.0f);
+    m_vehicle.SetFuel(combat_tables::Vehicles().rules.fuel);
     if (!IsLocalGame()) {
         C_NetProperty *property = m_netObject->GetProperty(1);
         property->GetTrack().SetValue(m_position);

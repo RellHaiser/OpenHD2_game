@@ -13,6 +13,7 @@
 #include "game/actors_module.h"                         // g_actorsModule
 #include "game/car_internal.h"
 #include "game/collision.h"                             // CollisionRayTest
+#include "game/combat_tables.h"
 #include "game/game.h"
 #include "game/human.h"
 #include "game/item_defs.h"
@@ -248,7 +249,7 @@ bool C_Car::IsTyreHit(int wheel, const S_vector &pos, bool axle) const   // 0x00
     } else {
         distance = LengthOf(SquareZYX(XYZ(w.worldPos) - pos));
     }
-    return distance > w.radius * 0.7f;
+    return distance > w.radius * combat_tables::Vehicles().hits.tyre;
 }
 
 void C_Car::Hit(E_HitType type, float amount, const S_vector &pos, const S_vector &dir, C_Actor *attacker,
@@ -268,7 +269,7 @@ void C_Car::Hit(E_HitType type, float amount, const S_vector &pos, const S_vecto
             S_VehiclePart &part = m_vehicle.m_parts[i];
             if ((part.state & VEHICLE_PART_STATE_1) || part.frame != hit)
                 continue;
-            part.health = part.health - (amount - part.absorbed * 0.01f * amount) * 0.2f;
+            part.health = part.health - (amount - part.absorbed * 0.01f * amount) * combat_tables::Vehicles().hits.part;
             m_vehicle.m_unknown58C |= 2;
             part.state |= VEHICLE_PART_STATE_2;
             if (part.health < 0.0f)
@@ -453,7 +454,7 @@ bool C_Car::PlaceCharge(C_Item *item, C_Human *human, const S_vector4 &pos, cons
         return false;
     if (g_gameRole & GAME_ROLE_CLIENT_TEST)
         AttachCharge(item, human, pos, normal);
-    m_chargeTime = 15000;
+    m_chargeTime = combat_tables::Vehicles().charge.time;
     m_chargeOwner = human->GetNetId();
     if (!(g_gameRole & GAME_ROLE_CLIENT_TEST))
         human->RemoveItem(item->GetUid(), true);

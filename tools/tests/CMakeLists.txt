@@ -99,8 +99,8 @@ hd2_compile_flags(test_item_table)
 target_compile_definitions(test_item_table PRIVATE LS3D_API= RW_DATA_API=)
 
 # The tables of what the original has in its code, with their files of data/tables.
-foreach(name IN ITEMS test_game_tables test_soldier_tables)
-  port_test(${name} SOURCES common/chunk.cpp common/toml_file.cpp game/game_tables.cpp game/soldier_tables.cpp)
+foreach(name IN ITEMS test_combat_tables test_game_tables test_soldier_tables)
+  port_test(${name} SOURCES common/chunk.cpp common/toml_file.cpp game/combat_tables.cpp game/game_tables.cpp game/soldier_tables.cpp)
   target_sources(${name} PRIVATE ${data_tables_source})
   set_property(TARGET ${name} PROPERTY COMPILE_OPTIONS)
   hd2_compile_flags(${name})

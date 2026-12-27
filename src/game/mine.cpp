@@ -7,6 +7,7 @@
 #include "common/chunk.h"
 #include "game/actors_module.h"                         // g_temporaryActors, g_actorsModule, temp messages
 #include "game/car.h"
+#include "game/combat_tables.h"
 #include "game/game.h"
 #include "game/human.h"
 #include "game/item_defs.h"
@@ -20,7 +21,6 @@ namespace {
 bool IsClient() { return (g_gameRole & GAME_ROLE_CLIENT_TEST) != 0; }
 
 constexpr float SPHERE_HEIGHT = 0.2f;                   // m above the frame
-constexpr float ARM_DELAY = 2000.0f;                    // ms
 constexpr int ARMED = -1;                               // m_armTime once armed
 
 // The messages to the clients.
@@ -197,7 +197,7 @@ void C_Mine::Arm()                                      // 0x005febb0
 void C_Mine::Advance(int time)                          // 0x005fee10
 {
     m_armTime += time;
-    if (static_cast<float>(m_armTime) >= ARM_DELAY) {
+    if (m_armTime >= combat_tables::Shots().mines.arming) {
         m_armTime = ARMED;
         Arm();
     }
