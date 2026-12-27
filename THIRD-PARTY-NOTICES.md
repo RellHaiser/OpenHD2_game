@@ -31,7 +31,11 @@ OpenHD2 uses FFmpeg and OpenAL Soft, which are covered by the GNU Lesser (Librar
 - **Their source code** is in `OpenHD2-<version>-third-party-sources.tar.gz`, beside the packages of each
   [release](https://github.com/RellHaiser/OpenHD2_game/releases). For a development build it is the artifact
   `OpenHD2-third-party-sources` of the same run. The scripts that build FFmpeg, and OpenAL Soft for macOS, are in it too.
-- **You can replace them** with your own versions: put libraries of the same names beside the executable.
+- **You can replace them** with your own versions: put libraries of the same names beside the executable. FFmpeg is one
+  library in the 64-bit packages (`openhd2_ffmpeg.dll`, `libopenhd2_ffmpeg.so`, `libopenhd2_ffmpeg.dylib`), linked from
+  FFmpeg's own and nothing else: the archive with the sources has the script that builds it, also from a changed source. Or
+  delete it and put the five libraries of a standard FFmpeg 7 there (`avutil`, `avcodec`, `avformat`, `swscale`,
+  `swresample`). A Mac with Apple silicon runs only signed libraries: `codesign -s - <file>`.
 - **You may modify OpenHD2 for your own use**, and reverse engineer it to debug such modifications.
 
 ## Code in this repository

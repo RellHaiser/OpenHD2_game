@@ -1,14 +1,13 @@
 """Gathers the DLLs LS3DF loads at run time, with their licences, for a Windows package (package.py --bundle DIR):
 soft_oal.dll and, for x86, SDL3.dll from OpenAL Soft's and SDL's own Windows releases, at engine_headers.sh's versions, and
-the FFmpeg DLLs ffmpeg_windows.sh built. (x64 has SDL3 and Vorbis inside LS3DF.dll: static_libs.py. x86 uses the game's own
+the FFmpeg that ffmpeg.sh built: one DLL for x64, FFmpeg's own five for x86. (x64 has SDL3 and Vorbis inside LS3DF.dll: static_libs.py. x86 uses the game's own
 vorbisfile.dll.)
 
-It needs the network: for SDL3 and OpenAL Soft themselves, and for the source releases of all three, whose licences it takes.
+It needs the network: for SDL3 and OpenAL Soft themselves, and for their source releases, whose licences it takes.
 
 Usage: python tools/build/windows_bundle.py [--arch x86|x64] --ffmpeg DIR OUT
 
-    OUT gets the DLLs, and licenses/ with each one's licence, those of the code built into them (third_party.py), and
-    FFMPEG-BUILD.txt: the source and options FFmpeg's DLLs were built from.
+    OUT gets the DLLs, and licenses/ with each one's licence and those of the code built into them (third_party.py).
 """
 import argparse
 import glob
@@ -20,8 +19,6 @@ import sys
 import zipfile
 
 from third_party import fetch, source_url, tag, write_licenses
-
-FFMPEG_DLLS = ["avutil-59.dll", "avcodec-61.dll", "avformat-61.dll", "swscale-8.dll", "swresample-5.dll"]
 
 
 def member(zf, path_re):
@@ -40,7 +37,7 @@ def write(path, data):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--arch", choices=["x86", "x64"], default="x86")
-    ap.add_argument("--ffmpeg", required=True, help="ffmpeg_windows.sh's output folder")
+    ap.add_argument("--ffmpeg", required=True, help="ffmpeg.sh's output folder")
     ap.add_argument("out")
     args = ap.parse_args()
     licenses = os.path.join(args.out, "licenses")
@@ -61,10 +58,10 @@ def main():
           member(zf, r"(^|/)bin/%s/soft_oal\.dll$" % {"x86": "Win32", "x64": "Win64"}[args.arch]))
     write_licenses("OpenAL-Soft", fetch(source_url("OpenAL-Soft")), licenses)
 
-    for name in FFMPEG_DLLS:
-        shutil.copy2(os.path.join(args.ffmpeg, "bin", name), args.out)
-    write_licenses("FFmpeg", fetch(source_url("FFmpeg")), licenses)
-    shutil.copy2(os.path.join(args.ffmpeg, "FFMPEG-BUILD.txt"), os.path.join(licenses, "FFMPEG-BUILD.txt"))
+    for f in glob.glob(os.path.join(args.ffmpeg, "*.dll")):
+        shutil.copy2(f, args.out)
+    for f in glob.glob(os.path.join(args.ffmpeg, "licenses", "*.txt")):
+        shutil.copy2(f, licenses)
 
     for f in sorted(glob.glob(os.path.join(args.out, "*.dll")) + glob.glob(os.path.join(licenses, "*"))):
         print("  %s (%d bytes)" % (os.path.relpath(f, args.out), os.path.getsize(f)))

@@ -1,6 +1,6 @@
 #!/bin/sh
-# Builds the shared libraries a macOS package brings along, for one architecture: OpenAL Soft and an FFmpeg 7 that
-# decodes Bink (the game's videos), at engine_headers.sh's versions. Homebrew's are no use in a package: they are for the
+# Builds the shared libraries a macOS package brings along, for one architecture: OpenAL Soft and FFmpeg (ffmpeg.sh),
+# at engine_headers.sh's versions. Homebrew's are no use in a package: they are for the
 # Mac's own macOS and architecture, and it has none for Intel Macs any more. Their files go to DIR, by the names LS3DF
 # loads them by, and their licences to DIR/licenses, for tools/build/package.py --bundle DIR. (SDL3 and Vorbis are
 # inside LS3DF: static_libs.py.)
@@ -51,29 +51,7 @@ cmake_library openal -DLIBTYPE=SHARED -DALSOFT_UTILS=OFF -DALSOFT_EXAMPLES=OFF -
 cp -L "$work/install-openal/lib/libopenal.1.dylib" "$out"
 python3 "$here/third_party.py" licenses OpenAL-Soft "$work/openal.tar.gz" "$out/licenses"
 
-# FFmpeg (LGPL, the default): linux_bundle.sh's parts.
 echo "FFmpeg"
-fetch "https://github.com/FFmpeg/FFmpeg/archive/refs/tags/$(tag FFMPEG_TAG).tar.gz" ffmpeg
-options="--enable-shared --disable-static --disable-programs --disable-doc --disable-everything --disable-autodetect
- --enable-decoder=bink,binkaudio_dct,binkaudio_rdft --enable-demuxer=bink --enable-protocol=file
- --enable-swscale --enable-swresample"
-# (Beside each other: @loader_path. Always as a cross build, so that either Mac builds either architecture.)
-# shellcheck disable=SC2086
-(cd "$work/ffmpeg" &&
-    quiet ffmpeg-configure ./configure --prefix="$work/ffmpeg-install" --install-name-dir=@loader_path $options \
-        --enable-cross-compile --target-os=darwin --arch=$arch --cc="clang -arch $arch" --host-cc=clang &&
-    quiet ffmpeg-build make -j "$jobs" && quiet ffmpeg-install make install)
-for name in avutil.59 avcodec.61 avformat.61 swscale.8 swresample.5; do
-    cp -L "$work/ffmpeg-install/lib/lib$name.dylib" "$out"
-done
-python3 "$here/third_party.py" licenses FFmpeg "$work/ffmpeg.tar.gz" "$out/licenses"
-{
-    echo "FFmpeg $(tag FFMPEG_TAG) (LGPL 2.1 or later), built by tools/build/macos_bundle.sh."
-    echo
-    echo "Source: https://github.com/FFmpeg/FFmpeg/archive/refs/tags/$(tag FFMPEG_TAG).tar.gz"
-    echo "Configure options:"
-    # shellcheck disable=SC2086
-    echo $options
-} > "$out/licenses/FFMPEG-BUILD.txt"
+sh "$here/ffmpeg.sh" "macos-$1" "$out"
 
 ls -l "$out" "$out/licenses"
