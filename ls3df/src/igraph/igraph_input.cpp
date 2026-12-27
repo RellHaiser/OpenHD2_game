@@ -3,6 +3,7 @@
 #include <cstring>
 
 #include "core/debug.h"
+#include "core/enhance.h"
 #include "core/i3d_result.h"
 #include "igraph/igraph.h"
 #include "igraph/igraph_state.h"
@@ -241,6 +242,12 @@ HRESULT __stdcall IGraph::ClearChars()
 {
     std::memset(g_chars, 0, sizeof g_chars);
     return 0;
+}
+
+// (The window-message keyboard makes its keys from the typed characters: it needs them always.)
+extern "C" LS3D_EXPORT void LS3DF_SetTextInput(int on)
+{
+    platform::SetTextInput(on || Enhancements().alwaysTextInput || KeyboardUsesMessages());
 }
 
 // 0x1006f320
