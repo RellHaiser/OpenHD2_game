@@ -7,7 +7,8 @@
 
 #include "platform/win_types.h"
 
-// (Off Windows: the system's libvorbisfile, no import declaration.)
+// (No import declaration off Windows, where it is the system's libvorbisfile, nor when it is linked into the engine:
+// ls3df/CMakeLists.txt, STATIC_LIBS_DIR, then defines VORBISFILE_API.)
 #ifndef VORBISFILE_API
 #if LS3D_POSIX
 #define VORBISFILE_API

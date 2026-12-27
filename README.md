@@ -123,7 +123,7 @@ The **1.12-compatible** build is for playing with the original game: on original
   as a console without a window.
 - **Everything together:** the package's `LS3DF.dll` and `rw_data.dll` belong to `OpenHD2.exe`. It crashes with the original
   `LS3DF.dll`, and mods need this `rw_data.dll`.
-- **Linux** also needs `libvorbisfile`, OpenAL Soft and a Vulkan or OpenGL 3.3 driver.
+- **Linux** also needs OpenAL Soft and a Vulkan or OpenGL 3.3 driver.
 - **New versions:** when it starts, the game asks GitHub for the newest version's number, sends nothing about you, and offers
   the download page if yours is older. LOOK FOR UPDATES in the game options turns it off. (Not in the 32-bit Windows version.)
 - **After a crash,** `OpenHD2.RPT` beside the executable says where it was. Please attach it to an

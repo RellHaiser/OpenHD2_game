@@ -3,12 +3,12 @@
 The port builds with CMake and Ninja, here, in CI and for the release packages.
 
 `CMakeLists.txt` builds the game, the dedicated server, their engines (LS3DF and LS3DRF) and rw_data, all into
-`build/<preset>/bin`. It needs CMake 3.21, Ninja and Python 3.
+`build/<preset>/bin`. It needs CMake 3.21, Ninja and Python 3 (3.12 for making packages).
 
 | Preset | Compiler | Also needed |
 |---|---|---|
 | `linux`, `linux-debug` | Clang | libvorbisfile (`libvorbis-dev`) |
-| `macos-arm64`, `macos-x64` | Apple Clang, for Apple silicon and for Intel Macs; either Mac builds both | `brew install ninja`, and libvorbisfile ([macos_bundle.sh](#packages), or on Apple silicon `brew install libvorbis`) |
+| `macos-arm64`, `macos-x64` | Apple Clang, for Apple silicon and for Intel Macs; either Mac builds both | `brew install ninja`, and libvorbisfile (`brew install libvorbis`) or, for Intel Macs, `STATIC_LIBS_DIR` (below) |
 | `freebsd` | Clang | `pkg install cmake ninja python3 curl libvorbis` |
 | `windows-x86`, `windows-x86-debug` | MSVC, 32-bit: **the reference build** | Visual Studio's *x86 Native Tools* prompt; LLVM or MinGW, for `dlltool` |
 | `windows-x86-coverage` | the same, recording which functions of the game run ([client_coverage.py](../debug/client_coverage.py)) | the same |
@@ -29,6 +29,15 @@ cmake --build --preset linux
 - **One file:** `--target CMakeFiles/game.dir/src/game/actor.cpp.o` compiles that file alone, for the game (`.obj` with
   MSVC).
 - **New source files** are found by themselves at the next build.
+- **SDL3 and Vorbis inside the engine:** the 64-bit packages' LS3DF has them linked in. Such a build needs their static
+  libraries first (on Windows from the *x64 Native Tools* prompt):
+
+  ```bash
+  python tools/build/static_libs.py build/static-libs
+  cmake --preset linux -DSTATIC_LIBS_DIR="$PWD/build/static-libs"
+  ```
+
+  Other builds load SDL3 when the game runs, and link the system's libvorbisfile. For developing there is no difference.
 - **Installing:** `cmake --install build/linux --prefix DIR --component game` (or `server`) copies the executable, its
   libraries and the [data tables](../../docs/Data_Tables.md) (`Tables/OpenHD2`) into an installed game's folder.
 - **The DLLs of SDL3, OpenAL Soft and FFmpeg:** on Windows, when those three folders have them, the build puts them
@@ -148,15 +157,16 @@ It makes `build/linux/package/OpenHD2-linux-x64.tar.gz`, or `OpenHD2-windows-x86
 `build/windows-x86-clang` and `OpenHD2-windows-x64.7z` from `build/windows-x64-clang`. Each has the game and the
 dedicated server. The 64-bit Windows build's `.pdb` files, for the function names in a crash report, go into
 `OpenHD2-windows-x64-symbols.7z`; the 32-bit package has them in it.
-`--bundle DIR` adds the libraries that `linux_bundle.sh` or `windows_bundle.py` gathered (SDL3, FFmpeg, and OpenAL Soft
-on Windows). Windows x64 needs it: the game's `vorbisfile.dll` is 32-bit, so its bundle has a 64-bit one.
+`--bundle DIR` adds the libraries that `ffmpeg.sh` (Linux), `windows_bundle.py` or `macos_bundle.sh` gathered (FFmpeg, OpenAL
+Soft but on Linux, and SDL3 for 32-bit Windows). The build of a 64-bit package needs `STATIC_LIBS_DIR` ([above](#building-the-port)):
+`package.py` takes the licences of SDL3 and Vorbis from there, and stops without them.
 
-macOS needs it too. Its libraries are built first, because LS3DF links one of them (`x64` instead of `arm64` for Intel Macs, which
-also needs `nasm`):
+For macOS (`x64` instead of `arm64` for Intel Macs, which also needs `nasm`):
 
 ```bash
 sh tools/build/macos_bundle.sh arm64 build/bundle-arm64
-cmake --preset macos-arm64 -DVORBISFILE_LIBRARY="$PWD/build/bundle-arm64/libvorbisfile.3.dylib"
+python3 tools/build/static_libs.py --arch arm64 build/static-arm64
+cmake --preset macos-arm64 -DSTATIC_LIBS_DIR="$PWD/build/static-arm64"
 cmake --build --preset macos-arm64
 python3 tools/build/package.py build/macos-arm64 --bundle build/bundle-arm64
 python3 tools/checks/macos_package.py build/macos-arm64/package/OpenHD2-macos-arm64
@@ -177,7 +187,8 @@ Each package has `THIRD-PARTY-NOTICES.txt`: the notices, and after them the lice
 `package.py` stops when one is missing, or when a library is not in the list of `third_party.py`. For a new library:
 
 1. Add it to `LICENSES` in `third_party.py`, and have the script that gathers it put its licence into the bundle's
-   `licenses`.
+   `licenses`. One that is linked into LS3DF goes into `IN_LS3DF` instead, since no file shows that it is there. **Never an LGPL
+   library:** a player must be able to replace those.
 2. Add it to [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md) and the main README.
 3. If it is under the LGPL, add its source to `write_sources` in `third_party.py`.
 
@@ -192,7 +203,9 @@ python tools/build/third_party.py sources OpenHD2-third-party-sources.tar.gz
 | File | What it is |
 |---|---|
 | `package.py` | Makes the packages. |
-| `linux_bundle.sh`, `macos_bundle.sh`, `windows_bundle.py`, `ffmpeg_windows.sh`, `vorbis_win64.sh` | Gather or build the libraries a package brings along. |
+| `static_libs.py` | Builds SDL3 and Vorbis as static libraries, for LS3DF in the 64-bit packages. |
+| `ffmpeg.sh` | Builds FFmpeg for a package: one library with what LS3DF calls, or five DLLs for 32-bit Windows. |
+| `macos_bundle.sh`, `windows_bundle.py` | Gather or build the libraries a package brings along. |
 | `third_party.py` | The licences a package needs, and the archive of the LGPL libraries' sources. |
 | `downloads.py` | Fills the download table and the symbols' link of the main README from the published releases, and makes the update file, `updates.json`. |
 | `check_tag.py` | Checks that a release's tag has the version of its code. |

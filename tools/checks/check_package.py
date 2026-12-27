@@ -11,6 +11,9 @@ lost one, or has one under another name or without a function that the engine ca
 - The files: exactly those in SYSTEMS below, and the data tables. A file that is added or taken away is changed there too.
 - The licences: THIRD-PARTY-NOTICES.txt has every text that third_party.py wants for these files.
 - The libraries: the engine's source looks for them by these names, and they have the functions it takes from them.
+- SDL3 and Vorbis are inside LS3DF, but for 32-bit Windows: no file links them, LS3DF does not hand them on to other
+  libraries, and its SDL3 starts (with SDL's video driver for tests: no display is needed).
+- FFmpeg says itself that it was built under the LGPL 2.1, not the GPL (for 32-bit Windows this is not asked).
 - What they link: Windows' programs and DLLs import only the package's DLLs and Windows' own, by name. On Linux and FreeBSD
   ldd finds everything, and each library loads. On Windows x64 each loads too. (macOS: macos_package.py loads them.)
 
@@ -33,23 +36,17 @@ import package       # noqa: E402
 import third_party   # noqa: E402
 
 # A package's own files besides the notices and the tables, and the libraries of others: by what the engine takes from them.
-# (FFmpeg's names have its versions, as in video_ffmpeg.cpp, linux_bundle.sh, macos_bundle.sh, ffmpeg_windows.sh and
-# windows_bundle.py.)
-FFMPEG_WINDOWS = ["avutil-59.dll", "avcodec-61.dll", "avformat-61.dll", "swscale-8.dll", "swresample-5.dll"]
-FFMPEG_LINUX = ["libavutil.so.59", "libavcodec.so.61", "libavformat.so.61", "libswscale.so.8", "libswresample.so.5"]
-FFMPEG_MACOS = ["libavutil.59.dylib", "libavcodec.61.dylib", "libavformat.61.dylib", "libswscale.8.dylib",
-                "libswresample.5.dylib"]
+# (The names of 32-bit Windows' five have FFmpeg's versions, as in video_ffmpeg.cpp and ffmpeg.sh.)
+FFMPEG_X86 = ["avutil-59.dll", "avcodec-61.dll", "avformat-61.dll", "swscale-8.dll", "swresample-5.dll"]
 SYSTEMS = {
-    "windows-x64": (package.WINDOWS_FILES, {"SDL3": ["SDL3.dll"], "OpenAL": ["soft_oal.dll"], "FFmpeg": FFMPEG_WINDOWS,
-                                            "Vorbis": ["vorbisfile.dll"]}),
+    "windows-x64": (package.WINDOWS_FILES, {"OpenAL": ["soft_oal.dll"], "FFmpeg": ["openhd2_ffmpeg.dll"]}),
     "windows-x64-symbols": (package.WINDOWS_PDBS, {}),
     "windows-x86": (package.WINDOWS_FILES + package.WINDOWS_PDBS,
-                    {"SDL3": ["SDL3.dll"], "OpenAL": ["soft_oal.dll"], "FFmpeg": FFMPEG_WINDOWS}),
+                    {"SDL3": ["SDL3.dll"], "OpenAL": ["soft_oal.dll"], "FFmpeg": FFMPEG_X86}),
     "linux": (["OpenHD2", "OpenHD2DS", "libls3df.so", "libls3drf.so", "librw_data.so", "README-port.txt"],
-              {"SDL3": ["libSDL3.so.0"], "FFmpeg": FFMPEG_LINUX}),
+              {"FFmpeg": ["libopenhd2_ffmpeg.so"]}),
     "macos": (["OpenHD2", "OpenHD2DS", "libls3df.dylib", "libls3drf.dylib", "librw_data.dylib", "README-port.txt"],
-              {"SDL3": ["libSDL3.0.dylib"], "OpenAL": ["libopenal.1.dylib"], "FFmpeg": FFMPEG_MACOS,
-               "Vorbis": ["libvorbisfile.3.dylib"]}),
+              {"OpenAL": ["libopenal.1.dylib"], "FFmpeg": ["libopenhd2_ffmpeg.dylib"]}),
     "server-freebsd": (["OpenHD2DS", "libls3drf.so", "librw_data.so", "README-port.txt"], {}),
 }
 # Where the engine names each library and its functions: the file with the names, the file with the lists, the lists. (Also
@@ -75,6 +72,32 @@ sys.stdout.write("without " + ", ".join(missing) if missing else "")
 sys.stdout.flush()
 os._exit(1 if missing else 0)
 """
+
+# LS3DF_DisplayModes starts SDL, and gives the size of the screen: of the test driver's one here.
+START = """
+import ctypes, os, sys
+os.environ["SDL_VIDEO_DRIVER"] = "dummy"
+path = sys.argv[1]
+if os.name == "nt":
+    os.add_dll_directory(os.path.dirname(path))
+library = (ctypes.WinDLL if os.name == "nt" else ctypes.CDLL)(path)
+exported = [name for name in ("SDL_Init", "ov_read", "vorbis_synthesis", "ogg_sync_init") if hasattr(library, name)]
+size = (ctypes.c_int * 2)()
+screens = library.LS3DF_DisplayModes(size, 1)
+if exported:
+    sys.stdout.write("it exports " + ", ".join(exported))
+elif screens != 1 or size[0] <= 0:
+    sys.stdout.write("SDL does not start")
+sys.stdout.flush()
+os._exit(0)
+"""
+LICENCE = """
+import ctypes, sys
+license = ctypes.CDLL(sys.argv[1]).avutil_license
+license.restype = ctypes.c_char_p
+print(license().decode())
+"""
+STATIC = re.compile(r"^(lib)?(SDL3|ogg|vorbis\w*)\b", re.I)
 
 failed = 0
 
@@ -171,7 +194,8 @@ def check_windows(folder, binaries, wanted, x86):
             exported[name] = []
             check("%s: its imports" % name, ["the file is damaged"])
             continue
-        check("%s: its %d imports" % (name, len(imported)), [i for i in imported if i.lower() not in present | allowed])
+        check("%s: its %d imports" % (name, len(imported)), [i for i in imported if i.lower() not in present | allowed or
+                                                             not x86 and STATIC.match(i)])
     for library, files in wanted.items():
         if library in SOURCES:
             have = {name for f in files for name in exported[f]}
@@ -179,26 +203,37 @@ def check_windows(folder, binaries, wanted, x86):
                   [name for name in functions(library) if name not in have])
 
 
-def check_loading(folder, libraries, wanted):
-    """Each library loaded by a process of its own; those the engine loads itself have its functions."""
-    environment = dict(os.environ)
-    if os.name != "nt":     # (as the executables' $ORIGIN, or the engine, which loads FFmpeg's in their order)
-        environment["LD_LIBRARY_PATH"] = folder
+def environment(folder):
+    """The environment of a process that loads the package's libraries: they find each other, as by the executables' $ORIGIN."""
+    return dict(os.environ) if os.name == "nt" else dict(os.environ, LD_LIBRARY_PATH=folder)
+
+
+def check_loading(folder, libraries):
+    """Each library loaded by a process of its own."""
     for name in libraries:
         r = subprocess.run([sys.executable, "-c", LOAD, os.path.join(folder, name)], capture_output=True, text=True, timeout=120,
-                           env=environment, cwd=folder)
+                           env=environment(folder), cwd=folder)
         check("%s loads" % name, [(r.stdout + r.stderr).strip().splitlines()[-1] if r.stdout + r.stderr else
                                   "exit %d" % r.returncode] if r.returncode else [])
-    if os.name != "nt":
-        for library, files in wanted.items():
-            if library in SOURCES:
-                missing = set(functions(library))
-                for name in files:
-                    r = subprocess.run([sys.executable, "-c", LOAD, os.path.join(folder, name)] + sorted(missing),
-                                       capture_output=True, text=True, timeout=120, env=environment, cwd=folder)
-                    if r.returncode in (0, 1) and not r.stderr:
-                        missing = set(r.stdout.removeprefix("without ").split(", ")) - {""}
-                check("%s: the %d functions the engine takes" % (library, len(functions(library))), sorted(missing))
+
+
+def check_functions(folder, wanted):
+    """The libraries the engine loads itself have its functions (Windows' by their export tables: check_windows), and
+    FFmpeg its licence."""
+    for library, files in wanted.items():
+        if library in SOURCES and os.name != "nt":
+            missing = set(functions(library))
+            for name in files:
+                r = subprocess.run([sys.executable, "-c", LOAD, os.path.join(folder, name)] + sorted(missing),
+                                   capture_output=True, text=True, timeout=120, env=environment(folder), cwd=folder)
+                if r.returncode in (0, 1) and not r.stderr:
+                    missing = set(r.stdout.removeprefix("without ").split(", ")) - {""}
+            check("%s: the %d functions the engine takes" % (library, len(functions(library))), sorted(missing))
+    for name in wanted.get("FFmpeg", []):
+        r = subprocess.run([sys.executable, "-c", LICENCE, os.path.join(folder, name)], capture_output=True, text=True,
+                           timeout=120, env=environment(folder), cwd=folder)
+        license = (r.stdout + r.stderr).strip()     # (its configure's words, at the version we pin)
+        check("%s is under the LGPL 2.1" % name, [] if license == "LGPL version 2.1 or later" else [license[-200:] or "?"])
 
 
 def check_package(archive, work):
@@ -236,12 +271,22 @@ def check_package(archive, work):
         for name in binaries:
             if "." not in name:
                 r = subprocess.run(["ldd", os.path.join(folder, name)], capture_output=True, text=True)
-                check("%s finds its libraries" % name, [line.strip() for line in r.stdout.splitlines() if "not found" in line] or
+                check("%s finds its libraries" % name, [line.strip() for line in r.stdout.splitlines()
+                                                        if "not found" in line or STATIC.match(line.strip())] or
                       ([r.stderr.strip()] if r.returncode else []))
     here = {"nt": "windows"}.get(os.name) or sys.platform.rstrip("0123456789")
     bits = ctypes.sizeof(ctypes.c_void_p) * 8
-    if here in system and here != "darwin" and bits == 64 and not x86:
-        check_loading(folder, [name for name in binaries if re.search(r"\.(dll|so)(\.\d+)?$", name)], wanted)
+    if not x86 and (here in system or here == "darwin" and system == "macos" and
+                    match.group(2) == {"x86_64": "x64"}.get(os.uname().machine, os.uname().machine)):
+        check_functions(folder, wanted)
+    if here in system and bits == 64 and not x86:
+        check_loading(folder, [name for name in binaries if re.search(r"\.(dll|so)(\.\d+)?$", name)])
+        engine = next((name for name in binaries if re.fullmatch(r"(lib)?ls3df\.\w+", name, re.I)), None)
+        if engine:
+            r = subprocess.run([sys.executable, "-c", START, os.path.join(folder, engine)], capture_output=True, text=True,
+                               timeout=120, cwd=folder, env=environment(folder))
+            check("%s: SDL3 inside it starts" % engine, [(r.stdout + r.stderr).strip().splitlines()[-1]]
+                  if (r.stdout + r.stderr).strip() else ["exit %d" % r.returncode] if r.returncode else [])
     else:
         print("  (its libraries are not loaded here)")
 
