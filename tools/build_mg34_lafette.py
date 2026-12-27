@@ -151,10 +151,10 @@ def minus(p, q):
 
 # ---- the belt ----------------------------------------------------------------------------------------------
 
-def along_belt(s):
+def along_belt(s, way=WAY):
     """The place `s` metres along the belt: source (z, y) and the turn downwards."""
     z, y, t = 0.0, FEED_Y, 0.0
-    for size, degrees in WAY:
+    for size, degrees in way:
         turn = math.radians(degrees)
         length = size * turn if degrees else size
         part = min(s, length)
@@ -172,11 +172,11 @@ def along_belt(s):
     return z, y - s, t
 
 
-def round_pose(s):
-    """Position in BARREL00_00's space, and rotation, of the round `s` along the belt."""
-    z, y, t = along_belt(s)
+def round_pose(s, way=WAY, hinge=(VERT[2] - AHEAD, VERT[1] - UP)):
+    """Position in BARREL00_00's space, and rotation, of the round `s` along the belt. `hinge`: VERT00's source x and y."""
+    z, y, t = along_belt(s, way)
     c, d = math.cos(t), math.sin(t)
-    return (z, y + UP - VERT[1], FEED_X + AHEAD - VERT[2]), h5.matrix_quat([[c, d, 0], [-d, c, 0], [0, 0, 1]])
+    return (z, y - hinge[1], FEED_X - hinge[0]), h5.matrix_quat([[c, d, 0], [-d, c, 0], [0, 0, 1]])
 
 
 def load_round(a):
@@ -271,10 +271,10 @@ def build_belt(a):
     return low, far
 
 
-def strip(o):
+def strip(o, count=HANGING):
     """The hanging rounds as one mesh, about the topmost of them: source y down, turned as they hang."""
     copies = []
-    for i in range(HANGING):
+    for i in range(count):
         x = b.duplicate(o)
         for v in x.data.vertices:                        # as along_belt's quarter turn: the belt's -z becomes -y
             p, y, z = v.co.x, v.co.z, -v.co.y
@@ -477,15 +477,15 @@ def layout(o):
     o.data.attributes['part'].data.foreach_set('value', [v // 100 * len(GROUPS) + v % 100 for v in kept])
 
 
-def build_shot(a, frames, belt):
-    """One shot: the gun recoils in the cradle, the belt moves on by a round.
+def build_shot(a, frames, belt, model='Crouch', recoil=RECOIL, shake=SHAKE, place=round_pose):
+    """One shot: the gun recoils in the cradle, the belt moves on by a round. `place`: of a round, by its metres along the belt.
 
     The donor's first-person camera also tips up by 2 degrees. It has no sights to look over, only a crosshair; here that
     put the top of the rear sight in the middle of the picture, where the front sight's tip belongs, for as long as the
     gun fires. So this eye stays where it is while the gun comes back, along the line of the sights, and only SHAKEs. (No
     roll: the game takes only the direction from the camera's frame.)
     """
-    path = os.path.join(a.game, 'w_mg42Crouch_f00_00.5DS')
+    path = os.path.join(a.game, 'w_mg42%s_f00_00.5DS' % model)
     donor = h5.load(path)
     info = {o['name']: h5.tracks(donor, o) for o in donor['objects']}
 
@@ -495,21 +495,22 @@ def build_shot(a, frames, belt):
     still = (0.0, 0.0, 0.0, 1.0)
     rest = frames['BARREL00_00']['pos']
     objects = [('BARREL00_00', {'rot': [(0, still), (FRAMES, still)],
-                                'pos': [(0, rest), (1, (0.0, 0.0, -RECOIL)), (5, rest), (FRAMES, rest)]})]
+                                'pos': [(0, rest), (1, (rest[0], rest[1], rest[2] - recoil)), (5, rest), (FRAMES, rest)]})]
     eye = frames['CAMERAFPV']['pos']
 
     def turned(up, side):
         x, y = (math.sin(math.radians(v) / 2) for v in (up, side))
         return (x, y, 0.0, math.sqrt(1 - x * x - y * y))
 
-    objects.append(('CAMERAFPV', {'rot': [(t, turned(up, side)) for t, up, side in SHAKE],
-                                  'pos': [(0, eye), (1, (eye[0], eye[1], eye[2] + RECOIL)), (5, eye), (FRAMES, eye)]}))
-    moves = values('CAMERA3RD', 'pos')
-    eye, first = frames['CAMERA3RD']['pos'], moves[0][1]
-    objects.append(('CAMERA3RD', {'rot': values('CAMERA3RD', 'rot'),
-                                  'pos': [(t, tuple(e + p - q for e, p, q in zip(eye, v, first))) for t, v in moves]}))
+    objects.append(('CAMERAFPV', {'rot': [(t, turned(up, side)) for t, up, side in shake],
+                                  'pos': [(0, eye), (1, (eye[0], eye[1], eye[2] + recoil)), (5, eye), (FRAMES, eye)]}))
+    if 'CAMERA3RD' in info:
+        moves = values('CAMERA3RD', 'pos')
+        eye, first = frames['CAMERA3RD']['pos'], moves[0][1]
+        objects.append(('CAMERA3RD', {'rot': values('CAMERA3RD', 'rot'),
+                                      'pos': [(t, tuple(e + p - q for e, p, q in zip(eye, v, first))) for t, v in moves]}))
     for name, s in belt.items():
-        steps = [(t, round_pose(s - PITCH * u)) for t, u in ((0, 0), (1, 0.3), (2, 0.65), (3, 0.9), (4, 1), (5, 0), (FRAMES, 0))]
+        steps = [(t, place(s - PITCH * u)) for t, u in ((0, 0), (1, 0.3), (2, 0.65), (3, 0.9), (4, 1), (5, 0), (FRAMES, 0))]
         keys = {'pos': [(t, p) for t, (p, _) in steps]}
         if name != 'ammo07':
             keys['rot'] = [(t, q) for t, (_, q) in steps]
@@ -519,7 +520,7 @@ def build_shot(a, frames, belt):
                            for t, u in ((0, 0), (1, 0.3), (2, 0.65), (3, 0.9), (4, 1), (5, 0), (FRAMES, 0))]
         objects.append((name, keys))
     data = h5.build(FRAMES, objects, donor['raw'][6:14])
-    with open(os.path.join(a.out, 'Models', 'w_mg34Crouch_f00_00.5DS'), 'wb') as f:
+    with open(os.path.join(a.out, 'Models', 'w_mg34%s_f00_00.5DS' % model), 'wb') as f:
         f.write(data)
 
 
