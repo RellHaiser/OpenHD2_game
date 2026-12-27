@@ -169,6 +169,21 @@ void TestOriginal()
     for (int i = 0; i < 9; ++i)
         CHECK(files[i] == FILES[i]);
 
+    // GetHitActivity (human_work.cpp)
+    const anim_table::S_HitReactions &hits = anim_table::Get().hits;
+    CHECK(AnimsOf(hits.head.front) == Anims({0x1E}) && AnimsOf(hits.head.behind) == Anims({0x1F}));
+    CHECK(AnimsOf(hits.leftArm.front) == Anims({0x20}) && AnimsOf(hits.leftArm.behind) == Anims({0x22}));
+    CHECK(AnimsOf(hits.rightArm.front) == Anims({0x24}) && AnimsOf(hits.rightArm.behind) == Anims({0x26}));
+    CHECK(AnimsOf(hits.body.front) == Anims({0x30}) && AnimsOf(hits.body.behind) == Anims({0x31}));
+    CHECK(AnimsOf(hits.bodyLeft) == Anims({0x32}) && AnimsOf(hits.bodyRight) == Anims({0x33}));
+    CHECK(AnimsOf(hits.leftLeg.front) == Anims({0x28}) && AnimsOf(hits.leftLeg.behind) == Anims({0x2A}));
+    CHECK(AnimsOf(hits.rightLeg.front) == Anims({0x2C}) && AnimsOf(hits.rightLeg.behind) == Anims({0x2E}));
+    // GetReloadAnim: the second for the kinds 3 and 4
+    const anim_table::S_Reloads &reloads = anim_table::Get().reloads;
+    CHECK(reloads.mag1 == 0 && reloads.mag2 == 1 && reloads.mag3 == 1);
+    for (int kind = 0; kind < 8; ++kind)
+        CHECK(reloads.Get(kind) == (kind == 2 || (kind != 3 && kind != 4) ? 0 : 1));
+
     std::vector<uint8_t> records = Records();
     anim_table::ChangeSoldiers(records.data());
     CHECK(records == Records());

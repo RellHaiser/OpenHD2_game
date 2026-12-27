@@ -26,6 +26,7 @@
 #include "game/human_internal.h"
 #include "game/ladder.h"
 #include "game/pending.h"
+#include "game/soldier_tables.h"
 #include "game/world.h"
 #include "ls3d/i3d.h"
 #include "common/ms_rand.h"
@@ -498,6 +499,7 @@ bool C_HumanSpecialMoves::TryClimbOver(S_HumanAnimState *next)
 
     // The top of the obstacle: spheres dropped from 2.3 m up, from 0.4 m ahead on in 0.15 m
     // steps.
+    const soldier_tables::S_Climbs &climbs = soldier_tables::Soldiers().climbs;
     bool found = false;
     float ground = MOVE_NO_VALUE;
     S_vector probe(facing.x * 0.4f + lowest.x, foot + radius + 2.3f, lowest.z + facing.z * 0.4f);
@@ -515,7 +517,7 @@ bool C_HumanSpecialMoves::TryClimbOver(S_HumanAnimState *next)
             }
             if (AngleToUnrounded(normal, S_vector(0.0f, 1.0f, 0.0f)) < 0.5235988f)   // (unrounded: 0x0074ad9b)
                 ground = hitPos.y;
-            if (foot + 2.5f < ground)
+            if (foot + climbs.highest < ground)
                 break;
             if (foot + 0.25f < ground) {
                 // Higher than a step: an obstacle. Ground just behind it?
@@ -533,7 +535,7 @@ bool C_HumanSpecialMoves::TryClimbOver(S_HumanAnimState *next)
         probe.x = facing.x * 0.15f + probe.x;
         probe.z = facing.z * 0.15f + probe.z;
     } while (!found);
-    if (top == MOVE_NO_VALUE || ((top - radius) - foot <= 0.45f && m_locomotion->m_unknown0F0 == 0)) {
+    if (top == MOVE_NO_VALUE || ((top - radius) - foot <= climbs.lowest && m_locomotion->m_unknown0F0 == 0)) {
         movement->RestoreCollision(false);
         return false;
     }
@@ -619,14 +621,14 @@ bool C_HumanSpecialMoves::TryClimbOver(S_HumanAnimState *next)
         movement->m_unknown958 = height;
         if (movement->m_useState == MOVE_NO_TIME) {
             const float h = movement->m_unknown958;
-            if (h < 0.45f) {
+            if (h < climbs.lowest) {
                 movement->RestoreCollision(false);
                 return false;
             }
-            next->anim.anim = h < 0.6f     ? HUMAN_ANIM_STEP_UP
-                              : h < 1.078f ? HUMAN_ANIM_CLIMB_LOW
-                              : h < 1.55f  ? HUMAN_ANIM_CLIMB_MEDIUM
-                                           : HUMAN_ANIM_CLIMB_HIGH;
+            next->anim.anim = h < climbs.step     ? HUMAN_ANIM_STEP_UP
+                              : h < climbs.low    ? HUMAN_ANIM_CLIMB_LOW
+                              : h < climbs.medium ? HUMAN_ANIM_CLIMB_MEDIUM
+                                                  : HUMAN_ANIM_CLIMB_HIGH;
         } else {
             next->anim.anim = HUMAN_ANIM_LADDER_TOP_LEAVE;
         }

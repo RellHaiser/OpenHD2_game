@@ -105,6 +105,29 @@ void TestPlanes()
 }
 
 // What counts in a network game is in the checksum, what does not is not.
+// supply_box.cpp
+void TestSupplies()
+{
+    const combat_tables::S_Supplies &table = combat_tables::Supplies();
+    CHECK(table.box.health == 6000 && table.box.charges == 20 && table.box.mostCarried == 5);
+    CHECK(table.drop.firstAfter == 3000 && table.drop.height == 85.0f && table.drop.landed == 2000 && table.drop.fade == 1000);
+    CHECK(table.plane.ahead == 5001 && table.plane.distance == 150.0f && table.plane.height == 20.0f);
+    // (In a millisecond, to the bit: the original's 0x3ba3d70b is not the float of 0.005.)
+    const auto bits = [](float value) {
+        uint32_t word;
+        std::memcpy(&word, &value, sizeof word);
+        return word;
+    };
+    CHECK(bits(table.drop.SpeedPerMs()) == 0x3ba3d70b && bits(table.plane.SpeedPerMs()) == bits(0.03f));
+    CHECK(table.look.crate == "cratedummy" && table.look.parachute == "parachute" && table.look.flying == "#cratefly" && table.look.dropped == "#cratedrop");
+    CHECK(table.look.opening == "#crateopen" && table.look.closing == "#crateclosed" && table.look.flyingRate == 1.5f && table.look.blend == 350);
+    CHECK(table.sounds.plane == 8 && table.sounds.landed == 9 && table.sounds.opening == 10 && table.sounds.closing == 11 && table.sounds.destroyed == 12);
+    CHECK(g_reported.empty());
+    Use("supplies", "[box]\ncharges = 3\n[look]\ncrate = \"box\"\n");
+    CHECK(combat_tables::Supplies().box.charges == 3 && combat_tables::Supplies().look.crate == "box" && combat_tables::Supplies().box.health == 6000);
+    Use();
+}
+
 void TestChecksum()
 {
     Use();
@@ -188,6 +211,7 @@ int main()
     TestVehicles();
     TestShots();
     TestPlanes();
+    TestSupplies();
     TestChecksum();
     TestProblems();
     std::puts(g_failed ? "FAILED" : "all right");

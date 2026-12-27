@@ -10,6 +10,8 @@
 #include "common/config_file.h"
 #include "common/os_files.h"
 #include "game/campaign.h"
+#include "game/media_tables.h"
+#include "game/menu_tables.h"
 #include "game/profile.h"
 #include "game/sound_module.h"
 #include "game/text_box.h"
@@ -23,9 +25,8 @@ int g_creditsIntro;
 
 namespace {
 
-// The credits' music (track 37); the music's fades (ms); the movies' volumes under a briefing and others.
-constexpr int CREDITS_MUSIC = 37, MUSIC_FADE = 2000;
-constexpr float BRIEFING_MUSIC_VOLUME = 0.05f, MOVIE_MUSIC_VOLUME = 0.011f;
+// (The credits' music, its fades and its volumes under a movie: music.toml.)
+const media_tables::S_Music &Music() { return media_tables::Music(); }
 // The keys (DirectInput's codes).
 constexpr int KEY_ESCAPE = 1, KEY_SPACE = 0x39;
 // "Press space to continue ..."; the subtitles' styles.
@@ -33,37 +34,14 @@ constexpr int TEXT_PRESS_SPACE = 0x7F8;
 constexpr uint8_t SUBTITLE_STYLE = 8, SUBTITLE_UNICODE_STYLE = 0x1A;
 // The stream's open flags (a movie).
 constexpr uint32_t STREAM_VIDEO = 0x400;
-// The credits' end: their last line gone (ms); D_Outro's fade (ms) and its end.
-constexpr uint32_t CREDITS_END_WAIT = 3000, OUTRO_END = 1200;
 // The box's depth.
 constexpr float BOX_DEPTH = 0.764355f;
 
 const char *const CREDITS_INTROS[2] = {"IntroAlps.bik", "IntroBurma.bik"};   // 0x008415a0
 
-// The credits' styles (0x008412c8): title, name, small, EL, ES, the Czech title, name and small, the
-// small columns (Czech, then not) at a quarter, half and three quarters of the box.
-S_TextStyleDesc Style(int font, float size, float x, bool joins, uint32_t flags)
-{
-    S_TextStyleDesc desc = {};
-    desc.font = font;
-    desc.color = 0xFFFFFFFF;
-    desc.size = size;
-    desc.width = 0.0f;
-    desc.x = x;
-    desc.y = -1.0f;
-    desc.align = 2;
-    desc.valign = 1;
-    desc.joins = joins ? 1 : 0;
-    desc.flags30 = flags;
-    return desc;
-}
-const S_TextStyleDesc CREDITS_STYLE_DESCS[CREDITS_STYLES] = {
-    Style(2, 0.06f, -1.0f, false, 0),  Style(3, 0.04f, -1.0f, false, 0),  Style(3, 0.022f, -1.0f, false, 0),
-    Style(3, 0.04f, -1.0f, false, 0),  Style(3, 0.025f, -1.0f, false, 0), Style(5, 0.06f, -1.0f, false, 0),
-    Style(6, 0.04f, -1.0f, false, 0),  Style(6, 0.022f, -1.0f, false, 0), Style(6, 0.022f, 0.25f, true, 0x18),
-    Style(6, 0.022f, 0.5f, true, 0x10), Style(6, 0.022f, 0.75f, true, 0x10), Style(3, 0.022f, 0.25f, true, 0x18),
-    Style(3, 0.022f, 0.5f, true, 0x10), Style(3, 0.022f, 0.75f, true, 0x10),
-};
+// The credits' styles (0x008412c8; [credits] in text_styles.toml): title, name, small, EL, ES, the Czech title, name and
+// small, the small columns (Czech, then not) at a quarter, half and three quarters of the box.
+static_assert(menu_tables::CREDIT_STYLES == CREDITS_STYLES);
 // The credits' tags' styles (indices into g_creditsStyles).
 enum : int {
     STYLE_TITLE = 0, STYLE_NAME = 1, STYLE_SMALL = 2, STYLE_EL = 3, STYLE_ES = 4, STYLE_TITLE_CZ = 5, STYLE_NAME_CZ = 6,
@@ -91,9 +69,11 @@ bool C_VideoState::Start(void *arg)
     m_video = static_cast<C_CampaignVideo *>(arg);
     m_textStyle = g_gameProfile.UsesUnicodeFont() ? SUBTITLE_UNICODE_STYLE : SUBTITLE_STYLE;
     const char *file = NodeFile(m_video);
-    m_credits = std::strstr(file, "credits") == file;
-    m_outro2 = std::strstr(file, "Outro2") == file;
-    m_dataDiskOutro = std::strstr(file, "D_Outro") == file;
+    // (The original's: the names that begin with "credits", "Outro2" and "D_Outro".)
+    const media_tables::S_FilmKinds &kinds = media_tables::Films().kinds;
+    m_credits = media_tables::IsOneOf(kinds.text, file);
+    m_outro2 = media_tables::IsOneOf(kinds.music, file);
+    m_dataDiskOutro = media_tables::IsOneOf(kinds.textOver, file);
     if (m_credits || m_dataDiskOutro)
         m_scrolling = true;
     C_SoundModule *sound = GetSoundModule();
@@ -101,8 +81,8 @@ bool C_VideoState::Start(void *arg)
     if (m_credits) {
         m_musicTrack = sound->GetBackgroundMusic();
         m_musicPosition = sound->GetBackgroundMusicPosition();
-        if (m_musicTrack != CREDITS_MUSIC)
-            sound->CrossfadeMusic(CREDITS_MUSIC, MUSIC_FADE, 0);
+        if (m_musicTrack != Music().tracks.credits)
+            sound->CrossfadeMusic(Music().tracks.credits, Music().fades.film, 0);
         const int width = graph->ScrnX(), height = graph->ScrnY();
         m_time = 0;
         MakeCreditsBox(width, height);
@@ -124,9 +104,9 @@ bool C_VideoState::Start(void *arg)
                     m_musicPosition = sound->GetBackgroundMusicPosition();
                 }
             }
-            sound->CrossfadeMusic(CREDITS_MUSIC, MUSIC_FADE, 0);
+            sound->CrossfadeMusic(Music().tracks.credits, Music().fades.film, 0);
         } else {
-            sound->FadeBackgroundMusic(m_video->IsBriefing() ? BRIEFING_MUSIC_VOLUME : MOVIE_MUSIC_VOLUME, MUSIC_FADE);
+            sound->FadeBackgroundMusic(m_video->IsBriefing() ? Music().volumes.briefing : Music().volumes.film, Music().fades.film);
         }
         if (m_stream->IsPlaying()) {
             const int width = graph->ScrnX(), height = graph->ScrnY();
@@ -164,9 +144,9 @@ bool C_VideoState::Stop()
     if (!m_video->IsBriefing())
         g_gameProfile.GetPlayerProfile()->SetMovieSeen(NodeFile(m_video), true);
     if (m_musicTrack == -1 || m_musicPosition == -1)
-        GetSoundModule()->FadeBackgroundMusic(1.0f, MUSIC_FADE);
+        GetSoundModule()->FadeBackgroundMusic(1.0f, Music().fades.film);
     else
-        GetSoundModule()->CrossfadeMusic(m_musicTrack, MUSIC_FADE, m_musicPosition);
+        GetSoundModule()->CrossfadeMusic(m_musicTrack, Music().fades.film, m_musicPosition);
     if (m_stream) {
         m_stream->Close();
         m_stream->Release();
@@ -259,7 +239,7 @@ void C_VideoState::Update(int timeDelta)
             bool counting = false;
             if (m_credits && static_cast<C_VideoTextBox *>(m_box)->Finished()) {
                 m_fadeTime += static_cast<uint32_t>(timeDelta);
-                done = m_fadeTime >= CREDITS_END_WAIT;
+                done = m_fadeTime >= static_cast<uint32_t>(media_tables::Films().rollingText.end);
                 counting = true;
             } else if (m_dataDiskOutro && m_ending) {
                 m_fadeTime += static_cast<uint32_t>(timeDelta);
@@ -268,7 +248,7 @@ void C_VideoState::Update(int timeDelta)
                     faded = 1.0f;
                 const uint32_t shade = static_cast<uint32_t>(static_cast<int>(faded * 255.0f)) & 0xFF;
                 m_box->SetColour(static_cast<uint32_t>(-static_cast<int>(shade + 1)) << 24 | 0xFFFFFF);
-                done = m_fadeTime >= OUTRO_END;
+                done = m_fadeTime >= static_cast<uint32_t>(media_tables::Films().rollingText.filmEnd);
                 counting = true;
             }
             if (counting && done)
@@ -372,10 +352,11 @@ void C_VideoState::MakeSubtitleBox(int width, int height)
     // (The fractions are doubles, the products the rectangle's floats.)
     const double w = width, h = height;
     float rect[7];
-    rect[0] = static_cast<float>(w * 0.125);
-    rect[1] = static_cast<float>(h * 0.98);
-    rect[2] = static_cast<float>(w - w * 0.125);
-    rect[3] = static_cast<float>(h * 0.82);
+    const double (&box)[3] = media_tables::Films().subtitles.filmBox;
+    rect[0] = static_cast<float>(w * box[0]);
+    rect[1] = static_cast<float>(h * box[2]);
+    rect[2] = static_cast<float>(w - w * box[0]);
+    rect[3] = static_cast<float>(h * box[1]);
     rect[4] = rect[2] - rect[0];
     rect[5] = rect[1] - rect[3];
     rect[6] = BOX_DEPTH;
@@ -397,11 +378,11 @@ void C_VideoState::MakeCreditsBox(int width, int height)
     m_box = new C_VideoTextBox();
     m_box->SetRect(rect);
     const float w = static_cast<float>(width);
-    m_scrollSpeed = w * 0.0009765625f * 50.0f * 0.001f;
+    m_scrollSpeed = w * 0.0009765625f * media_tables::Films().rollingText.speed * 0.001f;
     m_scroll = -(w * 0.0009765625f * static_cast<float>(height + 100));
     m_box->ScrollTo(static_cast<int>(m_scroll));
     for (int i = 0; i < CREDITS_STYLES; ++i)
-        g_creditsStyles[i] = CreateTextStyle(CREDITS_STYLE_DESCS[i]);
+        g_creditsStyles[i] = CreateTextStyle(menu_tables::TextStyles().credits[i]);
 }
 
 void C_VideoState::LoadScript(const char *file)

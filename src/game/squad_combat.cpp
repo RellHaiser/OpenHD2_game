@@ -213,6 +213,7 @@ void C_SquadController::CoverStance(bool firing)
 S_HumanEvent *C_SquadController::HandleEvent(S_HumanEvent *event)
 {
     const soldier_tables::S_SquadAlerts &rules = soldier_tables::Squad().alerts;   // (squad.toml)
+    const soldier_tables::S_SquadAttention &attention = soldier_tables::Squad().attention;
     switch (event->type) {
     case AI_EVENT_ENEMY_SEEN:
         m_alertTime = rules.enemySeen;
@@ -226,19 +227,19 @@ S_HumanEvent *C_SquadController::HandleEvent(S_HumanEvent *event)
         return event;
     case AI_EVENT_ENEMY_LOST:
         m_alertTime = rules.enemyLost;
-        m_events->AddStimulus(3000, event, false);
+        m_events->AddStimulus(attention.enemyLost, event, false);
         return nullptr;
     case AI_EVENT_KILLED_ENEMY:
         m_alertTime = rules.enemyKilled;
         event->actorId = -1;
         event->sourceId = -1;
-        m_events->AddStimulus(2000, event, false);
+        m_events->AddStimulus(attention.enemyKilled, event, false);
         return nullptr;
     case AI_EVENT_SHOT_AT:
         if (m_combatMode == 0)
             SetCombatOrder(SQUAD_ORDER_MODE1);
         m_alertTime = rules.shotAt;
-        m_events->AddStimulus(1000, event, false);
+        m_events->AddStimulus(attention.shotAt, event, false);
         return nullptr;
     case AI_EVENT_SOUND_0:
     case AI_EVENT_SOUND_2: {
@@ -263,7 +264,7 @@ S_HumanEvent *C_SquadController::HandleEvent(S_HumanEvent *event)
         // Tracked while its source is not seen.
         C_Actor *source = IdToActor(event->sourceId);
         if (source && !m_human->HasSeenEnemy(static_cast<C_Human *>(source))) {
-            m_events->AddStimulus(10000, event, false);
+            m_events->AddStimulus(attention.sound, event, false);
             return nullptr;
         }
         return event;
@@ -273,7 +274,7 @@ S_HumanEvent *C_SquadController::HandleEvent(S_HumanEvent *event)
             SetCombatOrder(SQUAD_ORDER_MODE1);
         C_Actor *source = IdToActor(event->sourceId);
         if (source && !m_human->HasSeenEnemy(static_cast<C_Human *>(source))) {
-            m_events->AddStimulus(10000, event, false);
+            m_events->AddStimulus(attention.sound, event, false);
             m_alertTime = rules.bulletHit;
             return nullptr;
         }
@@ -286,9 +287,9 @@ S_HumanEvent *C_SquadController::HandleEvent(S_HumanEvent *event)
             g_teamManager.GetPlayerTeam()->ReleaseHoldingMembers(m_human);
         if (m_combatMode == 0 || m_combatMode == 2)
             SetCombatOrder(SQUAD_ORDER_MODE1);
-        SayReply(SENTENCE_ENEMY_HIT, true, 2000, false);
+        SayReply(SENTENCE_ENEMY_HIT, true, soldier_tables::Squad().speech.enemyHit, false);
         m_alertTime = rules.hit;
-        m_events->AddStimulus(6000, event, false);
+        m_events->AddStimulus(attention.hit, event, false);
         return nullptr;
     }
     default:
@@ -395,10 +396,11 @@ bool C_SquadController::ReactToStimuli()
                 return false;
         }
     }
+    const soldier_tables::S_SquadAttention &attention = soldier_tables::Squad().attention;
     if ((m_move->flags & S_AIMoveOrder::FLAG_ROUTE) && m_alert->Is1()) {
         // Walking: only the head turns.
         m_facing->SetLookAt(lookAt);
-        m_eventTime = static_cast<int>(RandFloat() * 1000.0f + 2500.0f);
+        m_eventTime = static_cast<int>(RandFloat() * attention.head.more + attention.head.least);
         GetGame()->Print("%s : Checking event by head for 3 s.", m_human->GetLastName());
         return true;
     }
@@ -410,7 +412,7 @@ bool C_SquadController::ReactToStimuli()
     m_facing->SetFacing(dir4);
     m_facing->SetView(dir4);
     GetGame()->Print("%s : Checking event and turning body for 3.5 s.", m_human->GetLastName());
-    m_eventTime = static_cast<int>(RandFloat() * 1000.0f + 3000.0f);
+    m_eventTime = static_cast<int>(RandFloat() * attention.body.more + attention.body.least);
     return true;
 }
 
@@ -453,7 +455,7 @@ void C_SquadController::TakeHit(int type, int zone, int health, C_Actor *attacke
                 const int carryMode = m_handsItem->GetDef()->GetCarryMode();
                 if (carryMode == 1 || (carryMode > 2 && carryMode < 5)) {
                     m_human->DropItem(m_handsItem->GetUid(), m_human->GetViewDir());
-                    SayReply(SENTENCE_WEAPON_DROPPED, false, 500, false);
+                    SayReply(SENTENCE_WEAPON_DROPPED, false, soldier_tables::Squad().speech.weaponLost, false);
                 }
             }
         }
@@ -948,7 +950,7 @@ void C_SquadController::AimAt(C_Actor *target)
             m_action.delay = S_HumanBody::GetCarryAnimLength(CARRY_ANIM_THROW_BELT, (~m_moveFlags >> 2) & 1, 0);
             return;
         }
-        SayReply(SENTENCE_CANNOT, true, 300, false);
+        SayReply(SENTENCE_CANNOT, true, ReplyTime(), false);
         m_action.completed = true;
         return;
     }

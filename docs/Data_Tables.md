@@ -9,7 +9,7 @@ every value of the original table they belong to.
 | Holsters | [`data/tables/holsters.toml`](../data/tables/holsters.toml) | none | The pouches and holsters on every soldier's model |
 | Materials | [`data/tables/materials.toml`](../data/tables/materials.toml) | `Tables\hdmaterials.def` | What surfaces do: water, minefields, deadly ground, borders, footprints, dust, the sound of rooms. It can give any value of `hdmaterials.def` too |
 | Difficulty | [`data/tables/difficulty.toml`](../data/tables/difficulty.toml) | none | What the four difficulty levels change |
-| Missions | [`data/tables/missions.toml`](../data/tables/missions.toml) | none | Cold, face paint, light and dust, by the mission's folder |
+| Missions | [`data/tables/missions.toml`](../data/tables/missions.toml) | none | Cold, face paint, light, dust and how long it goes on at its end, by the mission's folder |
 | Campaigns | [`data/tables/campaigns.toml`](../data/tables/campaigns.toml) | none | What is special about the missions and operations of the game's campaigns: medals, end screens, missions for one soldier |
 | Fire support | [`data/tables/fire_support.toml`](../data/tables/fire_support.toml) | `Tables\airsupport.tbl`, which the game reads but does not have | The air attacks and the artillery that a radio calls |
 | Effects | [`data/tables/effects.toml`](../data/tables/effects.toml) | none | Which effects of `Tables\effects.def` the game itself starts |
@@ -19,10 +19,16 @@ every value of the original table they belong to.
 | Attacking planes | [`data/tables/planes.toml`](../data/tables/planes.toml) | none | How the planes of some missions fly and fire at the player's soldiers |
 | Soldiers | [`data/tables/soldiers.toml`](../data/tables/soldiers.toml) | none | What hits and falls do, stamina, speeds, how long actions take, the disguise; experience, skills, ranks and medals |
 | AI | [`data/tables/ai.toml`](../data/tables/ai.toml) | none | How the computer's soldiers see, hear, search, aim and fight, and when they give up; how the dogs do |
-| Animations | [`data/tables/animations.toml`](../data/tables/animations.toml) | `Tables\anim.sav` and `Tables\dog_anim.sav` | How soldiers and dogs die, what soldiers do while they wait, the soldier in the menus. It can change every slot of the two tables too |
-| Squad | [`data/tables/squad.toml`](../data/tables/squad.toml) | none | How the player's squad sees, chooses weapons, heals and follows in single player |
-| Formations | [`data/tables/formations.toml`](../data/tables/formations.toml) | none | The places of soldiers who walk together |
-| Multiplayer | [`data/tables/multiplayer.toml`](../data/tables/multiplayer.toml) | none | The rules a network game starts with, and how far its host can change them; the master server |
+| Supply boxes | [`data/tables/supplies.toml`](../data/tables/supplies.toml) | none | The boxes that a plane drops: what they hold, how they fall, their models, animations and sounds |
+| Animations | [`data/tables/animations.toml`](../data/tables/animations.toml) | `Tables\anim.sav` and `Tables\dog_anim.sav` | How soldiers and dogs die, how soldiers take hits and reload, what they do while they wait, the soldier in the menus. It can change every slot of the two tables too |
+| Squad | [`data/tables/squad.toml`](../data/tables/squad.toml) | none | How the player's squad sees, chooses weapons, heals, follows, speaks and carries out orders in single player |
+| Formations | [`data/tables/formations.toml`](../data/tables/formations.toml) | none | The places of soldiers who walk together, and how far apart the squad's are |
+| Multiplayer | [`data/tables/multiplayer.toml`](../data/tables/multiplayer.toml) | none | The rules a network game starts with, and how far its host can change them; rounds, points and ranks; the master server |
+| Music | [`data/tables/music.toml`](../data/tables/music.toml) | none | The tracks of the menus, the debriefing and the credits, how loud music is, and how fast it changes |
+| Films | [`data/tables/films.toml`](../data/tables/films.toml) | none | The films before the menu and among the extras, subtitles, the rolling credits |
+| Keys | [`data/tables/keys.toml`](../data/tables/keys.toml) | none | The two sets of keys that the options offer |
+| Options | [`data/tables/options.toml`](../data/tables/options.toml) | none | The options of a new player |
+| Text styles | [`data/tables/text_styles.toml`](../data/tables/text_styles.toml) | none | Font, colour, size and place of the texts in the menus, on the display and in the credits |
 
 The files in this repository have only what the original tables have not. They never have the game's own data: see
 [Converting an original table](#converting-an-original-table).
@@ -99,6 +105,7 @@ Under `[items.<number>]` alone:
 | `camera` | true, false | false | It is a photo camera |
 | `equip_in_hands` | true, false | true | The equipment screen puts it into the soldier's hands |
 | `fallback_model` | a model file's name | none | The model where the file of `model` is missing |
+| `reload_animation` | `reload_1`, `reload_2`, `reload_3` | by its magazine | How the arms reload it: `[reloads]` in [animations.toml](#animationstoml) says which by the magazine |
 
 A model is the mesh with the name of its file. Headgear whose file has none of that name gets the file's first mesh.
 
@@ -319,6 +326,7 @@ by value. A custom campaign's file can say `cold` and `camouflage` of its missio
 | `soldier_light` | 0 to 1 | 0 | How far soldiers in the dark are lit up, for levels with snow |
 | `footprint_light` | 0 to 1 | 1.0 | The brightest a footprint gets |
 | `wheel_effects` | true, false | true | Wheels raise dust. In network games they always do |
+| `end_wait` | 0 to 600000 | 4000 | Single player: how long the mission goes on after it is won or lost, in ms |
 
 ## campaigns.toml
 
@@ -463,6 +471,12 @@ The planes that attack in some missions; the built-in file says what each value 
 In network games a plane flies at most 110 metres a second, and is not seen beyond 1000 metres outside the level: what machines send each
 other has no room for more.
 
+## supplies.toml
+
+The supply boxes of the original's missions, single player's and network games'. `[box]` has what a box holds and takes, for one about which the
+mission says nothing, `[drop]` and `[plane]` how it comes, `[look]` its models and animations, `[sounds]` the groups of its sounds in the
+first chapter of the sound table.
+
 ## soldiers.toml
 
 What every soldier can do. The built-in file says what each value is; times are in milliseconds, distances in metres.
@@ -475,6 +489,7 @@ What every soldier can do. The built-in file says what each value is; times are 
 | `[actions]` | How long it takes to pick a lock, lay a mine, heal, tie somebody up ... |
 | `[disguise]` | What an enemy's uniform is worth after a shot or another deed, and how it recovers |
 | `[speeds.<way>]` | How fast a soldier moves: `forward`, `back`, `left`, `right`, `forward_left`, `forward_right`, `back_left`, `back_right`, `jump`, `jump_up`, `jump_crouched`, `swim`, `dive` |
+| `[landings]`, `[climbs]` | After how deep a fall which landing is seen, and how high obstacles each way of climbing is for |
 | `[experience]` | Single player: the points for what a soldier does |
 | `[training]` | Single player: what the skills gain, and the most in one mission |
 | `[ranks]`, `[medals]` | Single player's campaigns: the experience for each rank, and what brings a medal |
@@ -523,7 +538,21 @@ How the computer's soldiers behave, the enemies and their opponents, and the dog
 ## squad.toml
 
 How the player's squad behaves in single player; the built-in file says what each value is. `[sight]` has how it sees, `[alerts]` how long
-something keeps it alert, `[healing]` when a soldier heals himself, `[following]` how the squad follows and makes room.
+something keeps it alert, `[healing]` when a soldier heals himself, `[following]` how the squad follows and makes room, `[attention]` how long
+he can still turn to what he noticed.
+
+The squad's orders:
+
+| Table | What it holds |
+|---|---|
+| `[commands]` | How near the soldiers have to be, from how far they throw grenades, how long they fire at a place |
+| `[move_to]` | Where each goes when all are sent to a place |
+| `[cover]` | Where they look for cover, and what they do without any |
+| `[bounds]` | Going on in bounds, one after the other |
+| `[doors]`, `[ladders]` | Where they wait at them, and in which order they go |
+| `[speech]` | How long until the same sentence is said again |
+
+Which sentence is said, and what each order does step by step, is in the code.
 
 `[weapons]` has lists: a soldier takes the first weapon he has of the list for his target and the distance.
 
@@ -539,7 +568,8 @@ and `sidearm_silenced`. A weapon whose name a list leaves out is not taken there
 ## formations.toml
 
 `[formations.0]` to `[formations.10]` each have `place_1` to `place_6`, the first the leader's: metres to his right and before him, then the
-direction to face, to the right and ahead. `[rules]` has how near two may come to each other. 0, 1 and 3 are the squad's orders, 5 to 10
+direction to face, to the right and ahead. `[rules]` has how near two may come to each other, `[squad]` how far apart the player can make his
+squad. 0, 1 and 3 are the squad's orders, 5 to 10
 those of the missions' scripts (`FORMATION_SetTypeLine`, `Column`, `Quad2X3`, `Quad3X2`, `ArrowSharp`, `ArrowInvert`).
 
 ## multiplayer.toml
@@ -555,9 +585,13 @@ The rules of network games. They have the names and values of the [server's comm
 | `[master_server]` | Where a player's game asks for the list of Internet servers (`list`, `list_port`), and where a server reports (`heartbeats`, `heartbeats_port`): names or addresses |
 | `[screen]` | From where to where each number can be set on the Create Server screen |
 | `[commands]` | How far a server's commands can go. The game takes the nearest value for one beyond |
+| `[rounds]` | How long the ends of a round take, until when one can join it, when zones can be taken |
+| `[points]` | What brings and costs points, a player's and a team's; the points for each rank; how many team kills are one too many |
 
 - **Only the host's file counts.** The players get the server's rules when they join, so their files may be others, and nothing of it is
   compared.
+- **`[points]` are counted by the server.** A client with others shows its own numbers only until the server's next message with the scores
+  (`rounds.send_scores`).
 - **`[master_server]` counts on each machine.** A player with another one sees the servers that report there, and a server with another one is
   seen by the players who look there. Joining by address needs none.
 - **Rules that a host has set go before these:** the Create Server screen keeps its rules in the player's profile (`MPSetings.sav`), and a
@@ -575,9 +609,11 @@ What the game's code had of the animations, and changes of the tables that have 
 |---|---|
 | `[deaths]`, `[dog_deaths]` | The animations of each way to die. Soldiers take the next one of the list each time, dogs one by chance |
 | `[fidgets]` | What soldiers do who stand or crouch still, and after how long, in ms: from and to |
+| `[hits]` | How a soldier takes a hit, by where it lands and where it comes from. One of the list by chance |
+| `[reloads]` | How the arms reload, by the magazine that the weapon's model has: `mag1`, `mag2` or `mag3` |
 | `[menu_soldier]` | The files of the soldier in the menus |
 
-A soldier's deaths have to be names that begin with `death_`, his fidgets those with `_fidget_`.
+A soldier's deaths have to be names that begin with `death_`, his fidgets those with `_fidget_`, and hits those with `hit_`.
 
 ### Slots
 
@@ -615,8 +651,73 @@ file = "!mybark"
   `guard` or `sprint`.
 - `[seat_weapons]` have `file` alone, `[dogs]` have `file` and `blend`.
 - **A slot that was empty** begins at its start, with 200 ms and the weight 1, where the file does not say otherwise.
-- What a name is for is fixed in the code: a file cannot add an animation, or let soldiers do something else at a time. First-person animations
-  are in `Tables\FpvAnims.sav`.
+- What a name is for is fixed in the code, but for the lists above: a file cannot add an animation, or let soldiers do something else at a
+  time. First-person animations are in `Tables\FpvAnims.sav`.
+
+## music.toml
+
+The numbers of `[tracks]` are the groups of the sound table's chapter `Music`; -1 is no music. The music of the missions is in the missions.
+`[fades]` has the times in ms, `[volumes]` how loud the music is under something else, from 0 to 1, and `[sounds]` what changes how loud all
+sounds are.
+
+## films.toml
+
+```toml
+[films]
+start = ["Logo1.bik", "MyIntro.bik"]      # [] for none
+
+[extras]
+18 = {title = 24900, file = "MyFilm.bik"} # the next one of the extras' list: the number of its name in the text files
+```
+
+- The files are in the folder `GameMovie`. A mod's film can also be in an archive.
+- `[extras.1]` to `[extras.60]`: the list ends before the first one without a file. A player sees an extra once the game has played it, or from
+  the start when it is in `films.seen`.
+- `[kinds]` says what is special about films, by how their names begin.
+- `[subtitles]` and `[rolling_text]` have how long the texts stay, where they are and how fast they roll.
+- The films of the campaigns are in `Tables\campaigns.def` or a custom campaign's file, those of the scripts in the missions.
+
+## keys.toml
+
+`[arrows.game]` and `[arrows.command_map]` are the set with the arrow keys, `[wasd.game]` and `[wasd.command_map]` the one with W, A, S and D. The
+options' keys page has a button for each. A new player gets the first set in the 32-bit Windows version, the second one in the others.
+
+```toml
+[wasd.game]
+crouch = "c"
+quick_save = "f6"             # not in the options' lists: here alone
+quick_load = "none"
+```
+
+- **Who has played already keeps his keys.** They are saved in his profile; one of the two buttons takes the new ones.
+- The built-in file has the names of the actions and of all keys. A key's name is that of its place on an American keyboard, whatever is
+  printed on it.
+- `"none"` is no key. For an action of the options' lists that is of little use: the keys page is only left once each of them has a key.
+- The mouse's motion and its clicks on the maps stay as they are.
+
+## options.toml
+
+What the options are for a new player: `[options]`, and what each level of detail switches on in `[detail.low]` to `[detail.custom]`. Values in
+`settings.ini` go before them, and so does what a player has saved. OpenHD2's own options are not here:
+[Features.md](Features.md) has them with their defaults.
+
+## text_styles.toml
+
+| Table | What it holds |
+|---|---|
+| `[menu]` | `0` to `89`: the game's own styles. The menus, the display and the subtitles use them by their numbers, one often in several places |
+| `[scores]` | `0` to `72`: the mission's information and the scores |
+| `[credits]` | The rolling credits |
+| `[server]`, `[session]` | The page about a server, and the lines while a game is joined or started |
+
+```toml
+[menu.8]                      # the subtitles
+size = 0.04
+color = 0xFFFFFF80
+```
+
+The built-in file says what each value and each number is for. Where the menus' buttons and lists are is not here: it is in the menus' models,
+and which of them a page has is in the code.
 
 ## Converting an original table
 
@@ -646,9 +747,10 @@ each of these when it joins, and the server refuses a player with others and say
 | items | `Tables\items.sav` and `items.toml` | What changes the play, not names, texts, models, pictures, sounds, effects and holster slots |
 | materials | `Tables\hdmaterials.def` and `materials.toml` | What changes the play, not names, sounds, effects, marks, dust and footprints |
 | tyres | `Tables\tyres.bin` | The whole file |
-| rules | `difficulty.toml`, `Tables\airsupport.tbl`, `fire_support.toml`, `soldiers.toml`, `ai.toml`, `formations.toml`, `vehicles.toml`, `shots.toml`, `planes.toml` and `animations.toml` | What counts in network games; of the fire support not the models, sounds and the number of blasts, of vehicles and planes not what is only seen or heard, of the animations only the slots' files |
+| rules | `difficulty.toml`, `Tables\airsupport.tbl`, `fire_support.toml`, `soldiers.toml`, `ai.toml`, `formations.toml`, `vehicles.toml`, `shots.toml`, `planes.toml` and `animations.toml` | What counts in network games; of the fire support not the models, sounds and the number of blasts, of vehicles and planes not what is only seen or heard, of the formations not how far apart the squad is, of the animations only the slots' files |
 
-- `multiplayer.toml` is not among them: the players get the server's rules when they join.
+- `multiplayer.toml` is not among them: the players get the server's rules when they join, and the server counts the points.
+- `supplies.toml` is not among them either: the server says what is in a box and where it is. With other times a client only sees it fall otherwise.
 - It is the host's to decide: `[Game] CheckTables=0`, **MATCHING MODS ONLY** on the Create Server screen, or the server command `checktables 0`
   lets everybody in. It is on by default.
 - The server's console names the players it refused, and the tables.
@@ -668,7 +770,8 @@ each of these when it joins, and the server refuses a player with others and say
   `MissionLook(folder)`. `game_tables.cpp` lists their keys with the smallest and largest value. A table is read when it is asked for the
   first time.
 - `src/game/soldier_tables.h` has those of the soldiers in the same way: `soldier_tables::Soldiers()`, `Ai()`, `Squad()`, `Formations()`.
-  `src/game/combat_tables.h` has `combat_tables::Vehicles()`, `Shots()` and `Planes()`, `src/game/mp_table.h` the rules of network games.
+  `src/game/combat_tables.h` has `combat_tables::Vehicles()`, `Shots()`, `Planes()` and `Supplies()`, `src/game/mp_table.h` the rules of network
+  games, `src/game/media_tables.h` `media_tables::Music()` and `Films()`, and `src/game/menu_tables.h` the keys, options and text styles.
 - `src/game/anim_table.h` has the animations, and changes the records of `anim.sav` and `dog_anim.sav` after they are read. The code and the files
   have the animations' numbers and names from one list, `src/game/human_anim_ids.inc`.
 - **No constructor of a global object may ask for a table:** it runs before the game's folder and archives can be read, and a table is read
@@ -677,9 +780,9 @@ each of these when it joins, and the server refuses a player with others and say
   `ReadFile` in it reads a file whose sections are structs; it needs the table's `ForEach`, which names them.
 - `src/game/table_check.h` has what the checks of the layers have in common.
 - `src/game/table_checksums.h` has the checksums. A table that changes what machines compute belongs there.
-- `test_item_table`, `test_material_table`, `test_game_tables`, `test_soldier_tables`, `test_combat_tables`, `test_mp_table` and `test_anim_table`
-  (ctest) check all of it without game files, also that the built-in values are the original's. With files, three compare a table with a converted
-  one:
+- `test_item_table`, `test_material_table`, `test_game_tables`, `test_soldier_tables`, `test_combat_tables`, `test_mp_table`, `test_anim_table`,
+  `test_media_tables` and `test_menu_tables` (ctest) check all of it without game files, also that the built-in values are the original's.
+  With files, three compare a table with a converted one:
 
 ```bash
 test_item_table items.sav items.toml [stock.sav]

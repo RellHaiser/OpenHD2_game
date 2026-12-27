@@ -53,6 +53,22 @@ struct S_Falls {
     float waterDamage = 0.0f;
     float mostDamage = 0.0f;
 };
+// What is seen of a landing (m).
+struct S_Landings {
+    float low = 0.0f;                                   // falls from there on bend the knees (HUMAN_ANIM_LAND_LOW)
+    float high = 0.0f;                                  // LAND_HIGH
+    float longFall = 0.0f;                              // FALLING
+    float lowAhead = 0.0f;                              // the animation starts so far over the ground
+    float highAhead = 0.0f;
+};
+// How high the obstacles are that can be climbed, and that each way of it is for (m): up to its height.
+struct S_Climbs {
+    float lowest = 0.0f;
+    float step = 0.0f;                                  // HUMAN_ANIM_STEP_UP
+    float low = 0.0f;                                   // CLIMB_LOW
+    float medium = 0.0f;                                // CLIMB_MEDIUM
+    float highest = 0.0f;                               // CLIMB_HIGH
+};
 // Under water. The times are in ms.
 struct S_Breath {
     int gaspAfter = 0;                                  // gasps for air when he comes up
@@ -147,6 +163,8 @@ struct S_MedalRules {
 struct S_Soldiers {
     S_Hits hits;
     S_Falls falls;
+    S_Landings landings;
+    S_Climbs climbs;
     S_Breath breath;
     S_Stamina stamina;
     S_ActionTimes actions;
@@ -528,12 +546,95 @@ struct S_SquadFollowing {
     float releaseRange = 0.0f;                          // m to one who is hit: those who hold their fire fight
     float grenadeRange = 0.0f;                          // m to a grenade thrown at him: he runs
 };
+// Where the soldiers go who are sent to a place, one after the other: m to its right and beyond it.
+constexpr int SQUAD_PLACES = 16;
+struct S_SquadPlaces {
+    float places[SQUAD_PLACES][2] = {};
+};
+// The orders of the squad's commander.
+struct S_SquadCommands {
+    float range = 0.0f;                                 // m to the selected soldier
+    S_Span idleGap;                                     // ms between two who say that they are done
+    int traitorTime = 0;                                // ms the squad fires at the player's soldier who has hit it
+    int formationWait = 0;                              // ms until they go back to their places
+    float throwLeast = 0.0f;                            // m to the place a grenade is thrown at
+    S_Span engage;                                      // ms they fire at a place
+};
+// How long until one with the same voice says the same sentence again (ms).
+struct S_SquadSpeech {
+    int enemySeen = 0;
+    int enemyLost = 0;
+    int underFire = 0;
+    int noise = 0;
+    int enemyHit = 0;
+    int inTheWay = 0;                                   // a friend in the line of fire
+    int weaponLost = 0;
+    int other = 0;                                      // answers to orders and the like
+    int leader = 0;                                     // the player's own soldier: an enemy seen or lost
+    float farEnemy = 0.0f;                              // m from which on a new enemy is said to be far
+};
+// Taking cover in a direction: five places in a wedge, for each the cover nearest to it.
+constexpr int COVER_PLACES = 5;
+struct S_SquadCover {
+    float places[COVER_PLACES][2] = {};                 // m to the right and ahead
+    float ahead = 0.0f;                                 // m from the selected soldier to the wedge
+    float range = 0.0f;                                 // m from the wedge to a cover
+    float rise = 0.0f;                                  // m up or down
+    float apart = 0.0f;                                 // m between two covers
+    float walkRange = 0.0f;                             // m to the walking point taken for a missing one
+    float aim = 0.0f;                                   // m ahead: what they look at
+    int crouchOneIn = 0;                                // of those who find none
+};
+// Going on in bounds.
+struct S_SquadBounds {
+    float distance = 0.0f;                              // m
+    int hops = 0;
+    float least = 0.0f;                                 // m that are worth a hop
+    int apart = 0;                                      // ms between two soldiers
+    int wait = 0;                                       // ms before each hop but the first, for each soldier but two
+    float part = 0.0f;                                  // (of the distance, a hop's)
+};
+// Doors: the first of two soldiers waits right before it, the second beside him. (m, ms)
+struct S_SquadDoors {
+    float first = 0.0f;
+    float second = 0.0f;                                // back and to the side
+    float through = 0.0f;                               // beyond it: the second to the side too
+    int secondAfter = 0;
+    float throwerBefore = 0.0f, throwerBeside = 0.0f;   // who throws a grenade into the room
+    float throwerNear = 0.0f;                           // m to that place
+    float throwAhead = 0.0f;
+};
+// Ladders: up to three. (m, ms)
+struct S_SquadLadders {
+    float firstBefore = 0.0f, firstBeside = 0.0f;
+    float second = 0.0f;                                // before it
+    float third = 0.0f;                                 // before and beside it
+    float beyond = 0.0f;                                // the top
+    int secondAfter = 0, thirdAfter = 0;
+};
+// How long a soldier can still look for what he noticed (ms), and how long he then looks there.
+struct S_SquadAttention {
+    int enemyLost = 0;
+    int enemyKilled = 0;
+    int shotAt = 0;
+    int sound = 0;
+    int hit = 0;
+    S_Span head, body;                                  // who walks turns the head alone
+};
 struct S_Squad {
     S_SquadSight sight;
     S_SquadWeapons weapons;
     S_SquadAlerts alerts;
     S_SquadHealing healing;
     S_SquadFollowing following;
+    S_SquadAttention attention;
+    S_SquadCommands commands;
+    S_SquadSpeech speech;
+    S_SquadPlaces moveTo;
+    S_SquadCover cover;
+    S_SquadBounds bounds;
+    S_SquadDoors doors;
+    S_SquadLadders ladders;
 };
 const S_Squad &Squad();
 
@@ -547,8 +648,16 @@ struct S_Formation {
 struct S_FormationRules {
     float apart = 0.0f;                                 // m: two are no nearer to each other
 };
+// How far apart the squad's formation is: its places times `nearest` and `step` for each of the player's steps.
+struct S_FormationSpread {
+    int start = 0;
+    int most = 0;
+    float nearest = 0.0f;
+    float step = 0.0f;
+};
 struct S_Formations {
     S_FormationRules rules;
+    S_FormationSpread squad;
     S_Formation types[FORMATIONS];
 };
 const S_Formations &Formations();

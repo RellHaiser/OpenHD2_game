@@ -47,6 +47,32 @@ car = ["death_in_car_1", "death_in_car_2", "death_in_car_3"]
 tied_up = ["death_tied_up"]
 drowned = ["death_drowned"]
 
+# How soldiers react to a hit of a part of the body, by where it came from: one by chance. The names are those of [activities],
+# where each zone's own have "hit_" before the name here. The slots "hit_left_arm_front_2" and the like, one for each side of the
+# arms and legs, are empty in the game's table: they are for more animations.
+[hits]
+head_front = ["hit_head_front"]
+head_behind = ["hit_head_behind"]
+left_arm_front = ["hit_left_arm_front"]
+left_arm_behind = ["hit_left_arm_behind"]
+right_arm_front = ["hit_right_arm_front"]
+right_arm_behind = ["hit_right_arm_behind"]
+body_front = ["hit_body_front"]
+body_behind = ["hit_body_behind"]
+body_left = ["hit_body_left"]
+body_right = ["hit_body_right"]
+left_leg_front = ["hit_left_leg_front"]
+left_leg_behind = ["hit_left_leg_behind"]
+right_leg_front = ["hit_right_leg_front"]
+right_leg_behind = ["hit_right_leg_behind"]
+
+# How the arms reload a weapon, by the magazine that its model has: "reload_1", "reload_2" or "reload_3" of [carry]. The game has
+# files for the third too, but never plays it. An item can have its own: reload_animation in items.toml.
+[reloads]
+mag1 = "reload_1"         # also "projectile", and a model that has none of them
+mag2 = "reload_2"         # rockets and shells
+mag3 = "reload_2"
+
 # And dogs: one by chance.
 [dog_deaths]
 standing = ["death_1", "death_2", "death_3"]

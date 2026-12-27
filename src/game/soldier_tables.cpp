@@ -53,6 +53,34 @@ const Fields<S_Falls> &FallsFields()
     return fields;
 }
 
+const Fields<S_Landings> &LandingsFields()
+{
+    using T = S_Landings;
+    static const Fields<T> fields = {
+        Field("low", &T::low, 0.0f, 1000.0f, USE_RULE),
+        Field("high", &T::high, 0.0f, 1000.0f, USE_RULE),
+        Field("long", &T::longFall, 0.0f, 1000.0f, USE_RULE),
+        Field("low_ahead", &T::lowAhead, 0.0f, 100.0f, USE_RULE),
+        Field("high_ahead", &T::highAhead, 0.0f, 100.0f, USE_RULE),
+    };
+    return fields;
+}
+
+const Fields<S_Climbs> &ClimbsFields()
+{
+    using T = S_Climbs;
+    // (From a step on, to where the search for the obstacle's top ends: C_HumanSpecialMoves::TryClimbOver.)
+    constexpr float STEP = 0.25f, TOP = 2.5f;
+    static const Fields<T> fields = {
+        Field("lowest", &T::lowest, STEP, TOP, USE_RULE),
+        Field("step", &T::step, STEP, TOP, USE_RULE),
+        Field("low", &T::low, STEP, TOP, USE_RULE),
+        Field("medium", &T::medium, STEP, TOP, USE_RULE),
+        Field("highest", &T::highest, STEP, TOP, USE_RULE),
+    };
+    return fields;
+}
+
 const Fields<S_Breath> &BreathFields()
 {
     using T = S_Breath;
@@ -668,6 +696,145 @@ const Fields<S_SquadFollowing> &SquadFollowingFields()
     return fields;
 }
 
+// The places place_1 and so on: `at(object, i)` is the first of the numbers of one.
+template <class T, class F> void AddPlaces(Fields<T> &fields, int count, size_t numbers, E_Use use, F at)
+{
+    static const char *const KEYS[] = {"place_1", "place_2",  "place_3",  "place_4",  "place_5",  "place_6",  "place_7",  "place_8",
+                                       "place_9", "place_10", "place_11", "place_12", "place_13", "place_14", "place_15", "place_16"};
+    static_assert(sizeof KEYS / sizeof *KEYS >= SQUAD_PLACES && SQUAD_PLACES >= FORMATION_PLACES && SQUAD_PLACES >= COVER_PLACES);
+    for (int i = 0; i < count; ++i) {
+        S_Field<T> field;
+        field.key = KEYS[i];
+        field.kind = FIELD_FLOAT;
+        field.count = numbers;
+        field.smallest = -100.0f;
+        field.largest = 100.0f;
+        field.use = use;
+        field.place = [at, i](T &object) -> void * { return at(object, i); };
+        fields.push_back(field);
+    }
+}
+
+const Fields<S_SquadPlaces> &SquadPlacesFields()
+{
+    static const Fields<S_SquadPlaces> fields = [] {
+        Fields<S_SquadPlaces> places;
+        AddPlaces(places, SQUAD_PLACES, 2, USE_LOOK, [](S_SquadPlaces &object, int i) { return object.places[i]; });
+        return places;
+    }();
+    return fields;
+}
+
+const Fields<S_SquadCommands> &SquadCommandsFields()
+{
+    using T = S_SquadCommands;
+    static const Fields<T> fields = {
+        Field("range", &T::range, 0.0f, 10000.0f),
+        Field("idle_gap", &T::idleGap, 0.0f, MANY),
+        Field("traitor_time", &T::traitorTime, 1.0f, MANY),
+        Field("formation_wait", &T::formationWait, 0.0f, MANY),
+        Field("throw_least", &T::throwLeast, 0.0f, 100.0f),
+        Field("engage", &T::engage, 0.0f, MANY),
+    };
+    return fields;
+}
+
+const Fields<S_SquadSpeech> &SquadSpeechFields()
+{
+    using T = S_SquadSpeech;
+    static const Fields<T> fields = {
+        Field("enemy_seen", &T::enemySeen, 0.0f, MANY),
+        Field("enemy_lost", &T::enemyLost, 0.0f, MANY),
+        Field("under_fire", &T::underFire, 0.0f, MANY),
+        Field("noise", &T::noise, 0.0f, MANY),
+        Field("enemy_hit", &T::enemyHit, 0.0f, MANY),
+        Field("in_the_way", &T::inTheWay, 0.0f, MANY),
+        Field("weapon_lost", &T::weaponLost, 0.0f, MANY),
+        Field("other", &T::other, 0.0f, MANY),
+        Field("leader", &T::leader, 0.0f, MANY),
+        Field("far_enemy", &T::farEnemy, 0.0f, 10000.0f),
+    };
+    return fields;
+}
+
+const Fields<S_SquadCover> &SquadCoverFields()
+{
+    using T = S_SquadCover;
+    static const Fields<T> fields = [] {
+        Fields<T> all = {
+            Field("ahead", &T::ahead, 0.0f, 100.0f),
+            Field("range", &T::range, 0.0f, 99.0f),
+            Field("rise", &T::rise, 0.0f, 100.0f),
+            Field("apart", &T::apart, 0.0f, 100.0f),
+            Field("walk_range", &T::walkRange, 0.0f, 99.0f),
+            Field("aim", &T::aim, 1.0f, 1000.0f),
+            Field("crouch_one_in", &T::crouchOneIn, 1.0f, 32767.0f),
+        };
+        AddPlaces(all, COVER_PLACES, 2, USE_LOOK, [](T &object, int i) { return object.places[i]; });
+        return all;
+    }();
+    return fields;
+}
+
+const Fields<S_SquadBounds> &SquadBoundsFields()
+{
+    using T = S_SquadBounds;
+    static const Fields<T> fields = {
+        Field("distance", &T::distance, 1.0f, 1000.0f),
+        Field("hops", &T::hops, 1.0f, 100.0f),
+        Field("least", &T::least, 0.0f, 100.0f),
+        Field("apart", &T::apart, 0.0f, MANY),
+        Field("wait", &T::wait, 0.0f, MANY),
+    };
+    return fields;
+}
+
+const Fields<S_SquadDoors> &SquadDoorsFields()
+{
+    using T = S_SquadDoors;
+    static const Fields<T> fields = {
+        Field("first", &T::first, 0.0f, 10.0f),
+        Field("second", &T::second, 0.0f, 10.0f),
+        Field("through", &T::through, 0.0f, 10.0f),
+        Field("second_after", &T::secondAfter, 0.0f, MANY),
+        Field("thrower_before", &T::throwerBefore, 0.0f, 10.0f),
+        Field("thrower_beside", &T::throwerBeside, 0.0f, 10.0f),
+        Field("thrower_near", &T::throwerNear, 0.05f, 10.0f),
+        Field("throw_ahead", &T::throwAhead, 0.0f, 100.0f),
+    };
+    return fields;
+}
+
+const Fields<S_SquadLadders> &SquadLaddersFields()
+{
+    using T = S_SquadLadders;
+    static const Fields<T> fields = {
+        Field("first_before", &T::firstBefore, 0.0f, 10.0f),
+        Field("first_beside", &T::firstBeside, 0.0f, 10.0f),
+        Field("second", &T::second, 0.0f, 10.0f),
+        Field("third", &T::third, 0.0f, 10.0f),
+        Field("beyond", &T::beyond, 0.0f, 10.0f),
+        Field("second_after", &T::secondAfter, 0.0f, MANY),
+        Field("third_after", &T::thirdAfter, 0.0f, MANY),
+    };
+    return fields;
+}
+
+const Fields<S_SquadAttention> &SquadAttentionFields()
+{
+    using T = S_SquadAttention;
+    static const Fields<T> fields = {
+        Field("enemy_lost", &T::enemyLost, 0.0f, MANY),
+        Field("enemy_killed", &T::enemyKilled, 0.0f, MANY),
+        Field("shot_at", &T::shotAt, 0.0f, MANY),
+        Field("sound", &T::sound, 0.0f, MANY),
+        Field("hit", &T::hit, 0.0f, MANY),
+        Field("head", &T::head, 0.0f, MANY),
+        Field("body", &T::body, 0.0f, MANY),
+    };
+    return fields;
+}
+
 const Fields<S_MoveSpeeds> &SpeedFields()
 {
     using T = S_MoveSpeeds;
@@ -685,22 +852,23 @@ const Fields<S_FormationRules> &FormationRulesFields()
     return fields;
 }
 
+const Fields<S_FormationSpread> &FormationSpreadFields()
+{
+    using T = S_FormationSpread;
+    static const Fields<T> fields = {
+        Field("start", &T::start, 0.0f, 100.0f),
+        Field("most", &T::most, 0.0f, 100.0f),
+        Field("nearest", &T::nearest, 0.1f, 100.0f),
+        Field("step", &T::step, 0.0f, 100.0f),
+    };
+    return fields;
+}
+
 const Fields<S_Formation> &FormationFields()
 {
     static const Fields<S_Formation> fields = [] {
-        static const char *const KEYS[FORMATION_PLACES] = {"place_1", "place_2", "place_3", "place_4", "place_5", "place_6"};
         Fields<S_Formation> places;
-        for (int i = 0; i < FORMATION_PLACES; ++i) {
-            S_Field<S_Formation> field;
-            field.key = KEYS[i];
-            field.kind = FIELD_FLOAT;
-            field.count = 4;
-            field.smallest = -100.0f;
-            field.largest = 100.0f;
-            field.use = USE_RULE;
-            field.place = [i](S_Formation &object) -> void * { return object.places[i]; };
-            places.push_back(field);
-        }
+        AddPlaces(places, FORMATION_PLACES, 4, USE_RULE, [](S_Formation &object, int i) { return object.places[i]; });
         return places;
     }();
     return fields;
@@ -714,6 +882,8 @@ template <class F> static void ForEach(S_Soldiers &table, F section)
 {
     section("hits", table.hits, HitsFields());
     section("falls", table.falls, FallsFields());
+    section("landings", table.landings, LandingsFields());
+    section("climbs", table.climbs, ClimbsFields());
     section("breath", table.breath, BreathFields());
     section("stamina", table.stamina, StaminaFields());
     section("actions", table.actions, ActionTimesFields());
@@ -763,10 +933,19 @@ template <class F> static void ForEach(S_Squad &table, F section)
     section("alerts", table.alerts, SquadAlertsFields());
     section("healing", table.healing, SquadHealingFields());
     section("following", table.following, SquadFollowingFields());
+    section("attention", table.attention, SquadAttentionFields());
+    section("commands", table.commands, SquadCommandsFields());
+    section("speech", table.speech, SquadSpeechFields());
+    section("move_to", table.moveTo, SquadPlacesFields());
+    section("cover", table.cover, SquadCoverFields());
+    section("bounds", table.bounds, SquadBoundsFields());
+    section("doors", table.doors, SquadDoorsFields());
+    section("ladders", table.ladders, SquadLaddersFields());
 }
 template <class F> static void ForEach(S_Formations &table, F section)
 {
     section("rules", table.rules, FormationRulesFields());
+    section("squad", table.squad, FormationSpreadFields());
     for (int i = 0; i < FORMATIONS; ++i)
         section("formations." + std::to_string(i), table.types[i], FormationFields());
 }
@@ -789,6 +968,7 @@ void ReadSquad(S_Squad &squad, Problems &problems)
 {
     ReadFile("squad", squad, problems);
     squad.sight.dogHalfAngle = Radians(squad.sight.dogHalfAngle);
+    squad.bounds.part = 1.0f / static_cast<float>(squad.bounds.hops);
 }
 
 void ReadFormations(S_Formations &formations, Problems &problems) { ReadFile("formations", formations, problems); }

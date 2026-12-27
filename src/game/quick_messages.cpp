@@ -1,9 +1,11 @@
 // The dialogue subtitles and the quick chat's texts (C_QuickMessages, C_game +0x60; 0x0048eb70..0x004900e0).
 // Text<language>\Dialogs.bin and Dialogs_DD.bin: chunk 0x9C4 of 0x9C5 (the version, 1) and 0x9C6 (a dialogue: 0x9C7 its id, 0x9C8 its text).
+#include <algorithm>
 #include <cstring>
 
 #include "common/chunk.h"
 #include "game/game.h"
+#include "game/media_tables.h"
 #include "game/pending.h"
 #include "game/profile.h"
 #include "game/text_box.h"
@@ -58,7 +60,7 @@ static bool LoadDialog(C_chunk &chunk, std::vector<S_QuickDialog *> &dialogs)
     S_QuickDialog *const dialog = new S_QuickDialog();
     dialog->id = dialogId;
     S_QuickDialog::S_Line line;
-    line.time = static_cast<int>(std::strlen(buffer)) * 200;
+    line.time = static_cast<int>(std::strlen(buffer)) * media_tables::Films().subtitles.perLetter;
     line.text = buffer;
     dialog->lines.push_back(line);
     dialogs.push_back(dialog);
@@ -138,10 +140,11 @@ void C_QuickMessages::ShowSubtitles(bool on)
         const double height = graph->ScrnY();
         m_layer = 0;
         float rect[7];
-        rect[0] = static_cast<float>(width * (1.0 / 15.0));
+        const double (&box)[3] = media_tables::Films().subtitles.box;   // (the original's sides: 1.0 / 15.0)
+        rect[0] = static_cast<float>(width * box[0]);
         rect[2] = static_cast<float>(width - rect[0]);
-        rect[1] = static_cast<float>(height * 0.85);
-        rect[3] = static_cast<float>(height * 0.74);
+        rect[1] = static_cast<float>(height * box[2]);
+        rect[3] = static_cast<float>(height * box[1]);
         rect[4] = rect[2] - rect[0];
         rect[5] = rect[1] - rect[3];
         rect[6] = SUBTITLE_DEPTH;
@@ -184,8 +187,7 @@ void C_QuickMessages::SetSubtitle(int text)
         m_current = -1;
         return;
     }
-    if (m_timeLeft < 1001)
-        m_timeLeft = 1000;
+    m_timeLeft = std::max(m_timeLeft, media_tables::Films().subtitles.least);
     m_box->SetText(m_text, m_style, 0);
     m_current = index;
 }
@@ -201,9 +203,8 @@ void C_QuickMessages::ShowDubbing(int dubbing, int length)
         return;
     }
     if (length != -1)
-        m_timeLeft = static_cast<int>(static_cast<int64_t>(static_cast<float>(static_cast<double>(static_cast<uint32_t>(length)) * 1.2f)));
-    if (m_timeLeft < 1501)
-        m_timeLeft = 1500;
+        m_timeLeft = static_cast<int>(static_cast<int64_t>(static_cast<float>(static_cast<double>(static_cast<uint32_t>(length)) * media_tables::Films().subtitles.speech)));
+    m_timeLeft = std::max(m_timeLeft, media_tables::Films().subtitles.leastSpeech);
     m_box->SetText(m_text, m_style, 0);
     m_current = index;
 }

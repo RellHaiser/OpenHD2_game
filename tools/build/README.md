@@ -79,7 +79,7 @@ This runs the tests that need no game files. Each preset has it, except `windows
 | `test_update_check`, `test_downloads` | What the update check makes of the update file (not in 32-bit Windows builds), and the file and tag check themselves |
 | `test_frame_pacer` | `LowLatency`'s frame pacing: the frames and the delay on a made-up CPU and GPU |
 | `test_hud_shape` | Where the unstretched HUD's edges are for each shape of screen, and the limits of its size |
-| `test_item_table`, `test_material_table` | The [data tables](../../docs/Data_Tables.md): the built-in files have the original's values, and what changed, wrong and new values do |
+| `test_item_table` and the other `test_*_table`, `test_*_tables` | The [data tables](../../docs/Data_Tables.md): the built-in files have the original's values, and what changed, wrong and new values do |
 | `test_crash_report` | The crash report's signal handler (not on Windows) |
 | `ls3df_boundaries`, `ls3drf_boundaries` | Each engine's Windows, Direct3D and other system calls stay in their backends (`tools/check.py` of each) |
 

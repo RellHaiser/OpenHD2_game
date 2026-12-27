@@ -1,6 +1,6 @@
 // The text styles (game/text_style.cpp, original source 0x00641fe0..0x00643c20, part 9a-iv): the
 // list the text boxes' runs name by index (its object 0x008ae3f8). The first use adds the game's
-// 90 own styles (0 .. 89, the menus' and the HUD's); CreateTextStyle adds one in the first free
+// 90 own styles (0 .. 89, the menus' and the HUD's: [menu] in text_styles.toml); CreateTextStyle adds one in the first free
 // place, ReleaseTextStyle frees one (the free places at the end given back).
 #pragma once
 
@@ -31,6 +31,7 @@ struct S_TextStyleDesc {                                // 0x34 bytes
 constexpr uint32_t STYLE_PASSWORD = 0x04;               // drawn (and measured) as '*'
 constexpr uint32_t STYLE_NEW_LINE = 0x08;               // a joined run starts a new line
 constexpr uint32_t STYLE_AT_X = 0x10;                   // a word placed at the style's x (its line not aligned)
+constexpr uint32_t STYLE_NEW_PAGE = 0x20;               // starts a new page (the paged box's; its page not empty)
 constexpr uint32_t STYLE_CENTRED = 0x80;                // a word drawn up by half its line's largest font size over its own
 
 // A new style (a copy of `desc`): its index.

@@ -167,8 +167,8 @@ python rw_data/tools/dta_pack.py MyMod Mods/MyMod.dta --key blank
 ```
 
 More in [rw_data's documentation](rw_data/README.md#mods), and in the
-[mission scripting reference](docs/HD2_Mission_Scripting_Language.md) for missions of your own. Values of items, holsters and materials can be
-changed in text files: [data tables](docs/Data_Tables.md).
+[mission scripting reference](docs/HD2_Mission_Scripting_Language.md) for missions of your own. Items, surfaces, soldiers,
+the rules, music, films, text styles and more can be changed in text files: [data tables](docs/Data_Tables.md).
 
 ### Custom campaigns
 
@@ -244,7 +244,7 @@ Paths under `_re/` in comments and documents are in [HD2_SabreSquadron](https://
 **Working on the code**
 
 - [Known bugs and quirks of the game](docs/HD2_Known_Bugs_and_Quirks.md) and [of the server](docs/HD2DS_Known_Bugs_and_Quirks.md)
-- [Data tables: items, holsters and materials](docs/Data_Tables.md)
+- [Data tables](docs/Data_Tables.md): what can be changed in text files
 - [Game data that is fixed in the code](docs/HD2_Hardcoded_Game_Data.md)
 - [64-bit and other systems](docs/Cross_Platform_64bit_Plan.md)
 - [Renderers](ls3df/docs/render_device.md), [sound](ls3df/docs/sound_device.md), [video](ls3df/docs/video_device.md) and

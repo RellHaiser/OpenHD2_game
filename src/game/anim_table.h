@@ -28,6 +28,9 @@ struct S_Choice {
 struct S_DeathChoice : S_Choice {
     S_DeathChoice() : S_Choice(HUMAN_ANIM_FIRST_DEATH) {}
 };
+struct S_HitChoice : S_Choice {
+    S_HitChoice() : S_Choice(ACTIVITY_FIRST_HIT) {}
+};
 struct S_DogDeathChoice : S_Choice {
     S_DogDeathChoice() : S_Choice(DOG_ANIM_DEATH_LYING_1) {}
 };
@@ -45,6 +48,23 @@ struct S_Deaths {
 };
 struct S_DogDeaths {
     S_DogDeathChoice standing, lying;
+};
+
+// The reactions to hits, by where they came from. (The body's: from a side before from ahead or behind.)
+struct S_HitSides {
+    S_HitChoice front, behind;
+};
+struct S_HitReactions {
+    S_HitSides head, leftArm, rightArm, body, leftLeg, rightLeg;
+    S_HitChoice bodyLeft, bodyRight;
+};
+
+// How the arms reload, by the magazine that the weapon's model has (C_WeaponItem::GetProjectileKind): the places of
+// CARRY_ANIM_RELOAD_1 to _3. An item can have its own (S_ItemRules::reloadAnimation).
+struct S_Reloads {
+    int mag1 = 0, mag2 = 0, mag3 = 0;
+
+    int Get(int projectileKind) const { return projectileKind == 3 ? mag2 : projectileKind == 4 ? mag3 : mag1; }
 };
 
 // What a soldier does who stands or crouches still for a while.
@@ -70,6 +90,8 @@ enum E_CarryTable { CARRY_TABLES = 6 };                 // (nothing reads the se
 struct S_Animations {
     S_Deaths deaths;
     S_DogDeaths dogDeaths;
+    S_HitReactions hits;
+    S_Reloads reloads;
     S_Fidgets fidgets;
     S_MenuSoldier menuSoldier;
     std::vector<S_SlotChange> movement[2], carry[CARRY_TABLES], activities, seatWeapons, dogs;

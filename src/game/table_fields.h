@@ -36,6 +36,8 @@ enum E_FieldKind {
     FIELD_NAME,                                         // one of `names`: an int, its place there
     FIELD_LIST,         // any number of whole ones: std::vector<int>
     FIELD_NAMES,        // the same, in the file by their names: std::vector<int> of places in `names`
+    FIELD_TEXTS,        // any number of texts: std::vector<std::string>
+    FIELD_COLOR,        // uint32_t, in the file as 0xAARRGGBB
 };
 
 // A member of T, or some of one kind one after the other.
@@ -67,6 +69,8 @@ template <class M> constexpr E_FieldKind KindOf()
         return FIELD_TEXT;
     else if constexpr (std::is_same_v<M, std::vector<int>>)
         return FIELD_LIST;
+    else if constexpr (std::is_same_v<M, std::vector<std::string>>)
+        return FIELD_TEXTS;
     else
         return FIELD_WHOLE;
 }
@@ -104,6 +108,26 @@ template <class T> S_Field<T> Text(const char *key, std::string T::*member, int 
     field.key = key;
     field.kind = FIELD_TEXT;
     field.smallest = static_cast<float>(least);
+    field.largest = most;
+    field.place = [member](T &object) -> void * { return &(object.*member); };
+    return field;
+}
+// (What only this machine shows.)
+template <class T> S_Field<T> Color(const char *key, uint32_t T::*member)
+{
+    S_Field<T> field;
+    field.key = key;
+    field.kind = FIELD_COLOR;
+    field.place = [member](T &object) -> void * { return &(object.*member); };
+    return field;
+}
+// Texts of one character at least, any number of them. (Files too.)
+template <class T> S_Field<T> Texts(const char *key, std::vector<std::string> T::*member, float most = 63.0f)
+{
+    S_Field<T> field;
+    field.key = key;
+    field.kind = FIELD_TEXTS;
+    field.smallest = 1.0f;
     field.largest = most;
     field.place = [member](T &object) -> void * { return &(object.*member); };
     return field;
@@ -158,10 +182,20 @@ template <class T> bool IsFieldValue(const S_Field<T> &field, const toml_file::S
         wanted = "true or false";
         return value.kind == toml_file::FLAG;
     }
+    if (field.kind == FIELD_COLOR) {
+        wanted = "a colour, as 0xFF000000: how solid it is, red, green, blue";
+        return value.kind == toml_file::INTEGER && value.integer >= 0 && value.integer <= 0xFFFFFFFFll;
+    }
     if (field.kind == FIELD_TEXT) {
         wanted = "a text of " + (field.smallest > 0.0f ? NumberText(field.smallest) + " to " : std::string("at most ")) +
                  NumberText(field.largest) + " plain characters";
         return IsName(value, static_cast<size_t>(field.largest)) && value.text.size() >= static_cast<size_t>(field.smallest);
+    }
+    if (field.kind == FIELD_TEXTS) {
+        wanted = "texts of " + NumberText(field.smallest) + " to " + NumberText(field.largest) + " plain characters, as [\"one\", \"two\"]";
+        return value.kind == toml_file::ARRAY && std::all_of(value.elements.begin(), value.elements.end(), [&](const toml_file::S_Value &one) {
+                   return IsName(one, static_cast<size_t>(field.largest)) && one.text.size() >= static_cast<size_t>(field.smallest);
+               });
     }
     if (field.kind == FIELD_NAME || field.kind == FIELD_NAMES) {
         wanted = field.kind == FIELD_NAME ? "one of these:" : field.smallest > 0.0f ? "one or more of these, each once:" : "some of these, each once:";
@@ -236,8 +270,15 @@ template <class T> void Apply(T &object, const toml_file::S_Value *table, const 
         void *const place = field.place(object);
         if (field.kind == FIELD_FLAG) {
             *static_cast<bool *>(place) = value.flag;
+        } else if (field.kind == FIELD_COLOR) {
+            *static_cast<uint32_t *>(place) = static_cast<uint32_t>(value.integer);
         } else if (field.kind == FIELD_TEXT) {
             *static_cast<std::string *>(place) = value.text;
+        } else if (field.kind == FIELD_TEXTS) {
+            std::vector<std::string> &list = *static_cast<std::vector<std::string> *>(place);
+            list.clear();
+            for (const toml_file::S_Value &one : value.elements)
+                list.push_back(one.text);
         } else if (field.kind == FIELD_SPAN) {
             const double from = value.elements[0].number;
             *static_cast<S_Span *>(place) = {static_cast<float>(from), static_cast<float>(value.elements[1].number - from)};
@@ -276,6 +317,8 @@ template <class T> void AddTo(C_Fnv &sum, const T &object, const Fields<T> &fiel
         } else if (field.kind == FIELD_TEXT) {
             for (const char c : *static_cast<const std::string *>(place) + '\0')
                 sum.Add(static_cast<uint32_t>(static_cast<unsigned char>(c)));
+        } else if (field.kind == FIELD_TEXTS) {
+            // (None is of a rule: see Texts.)
         } else if (field.kind == FIELD_LIST || field.kind == FIELD_NAMES) {
             const std::vector<int> &list = *static_cast<const std::vector<int> *>(place);
             sum.Add(static_cast<uint32_t>(list.size()));

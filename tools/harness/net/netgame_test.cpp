@@ -388,7 +388,7 @@ void gcd_compute_response(const char *cdKey, const char *challenge, char *respon
 {
     std::sprintf(response, "%s+%s", cdKey, challenge);
 }
-// (Port) The master server of multiplayer.toml.
+// (Port) The master server and the points of multiplayer.toml.
 S_GameSpyMaster g_gameSpyMaster;
 const mp_table::S_Multiplayer &mp_table::Get()
 {
@@ -398,6 +398,11 @@ const mp_table::S_Multiplayer &mp_table::Get()
         made.masterServer.listPort = 28910;
         made.masterServer.heartbeats = "beats.example";
         made.masterServer.heartbeatsPort = 27900;
+        made.points.kill = made.points.enemy = made.points.teamObjectiveKill = 1;
+        made.points.suicide = -1;
+        made.points.teamKill = made.points.friendKilled = -10;
+        made.points.ranks = {10, 20, 30, 40, 50, 60, 70};
+        made.points.kickAfter = 3;
         return made;
     }();
     return table;

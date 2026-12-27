@@ -24,6 +24,22 @@ water_height = 6          # the same into water
 water_damage = 60
 most_damage = 1000
 
+# What is seen of a landing, by how high one fell, in metres.
+[landings]
+low = 1.3                 # the knees bend from there on,
+high = 2.5                # and more from there on (the animations "land_low" and "land_high", crouching "land_crouched")
+long = 5                  # from there on one flails until the ground is near ("falling")
+low_ahead = 1.6           # the animation starts so far over the ground
+high_ahead = 2.9
+
+# Obstacles that one can climb, by how high they are, in metres. Each way of climbing is for those up to its height.
+[climbs]
+lowest = 0.45             # lower ones are walked over
+step = 0.6                # "step_up"
+low = 1.078               # "climb_low"
+medium = 1.55             # "climb_medium"
+highest = 2.5             # "climb_high". 2.5 is the most
+
 # Under water.
 [breath]
 gasp_after = 7500         # ms under water after which one gasps for air

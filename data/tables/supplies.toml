@@ -1,0 +1,47 @@
+# OpenHD2: the supply boxes, which soldiers take weapons and ammunition from: ready ones in a level, and those that a plane drops.
+# (What is in a box is the mission's.)
+#
+# The game reads what is built into the program, which is this file, and then Tables\OpenHD2\supplies.toml. The later one
+# counts, value by value: that file may be this one with changes, or have the changed values alone. What is wrong in a file is
+# in Tables\OpenHD2\errors.log.
+#
+# In a network game every player needs the server's values, but for [look] and [sounds] (the server's option "checktables").
+
+[box]
+health = 6000
+charges = 20              # one can take so many things until it closes, and a new one comes if the mission has it so. This and
+most_carried = 5          # how many of a kind one can have are for a box for which the mission says nothing
+
+# A box from a plane.
+[drop]
+first_after = 3000        # ms from when a script asks for the box until it falls
+height = 85               # it starts so far above its place, in metres. In network games not above the level's top
+speed = 5                 # it falls so fast, in metres a second
+landed = 2000             # ms on the ground until the parachute vanishes,
+fade = 1000               # which takes so many ms. Then the box opens
+
+# The plane, which is only heard.
+[plane]
+ahead = 5001              # it comes so many ms before the box falls,
+distance = 150            # from so far behind the box, in metres
+height = 20               # and so far above its place
+speed = 30                # in metres a second
+
+# The models and animations: files without their endings. "" is none.
+[look]
+crate = "cratedummy"      # what the box hangs from: its part "letibedna"
+parachute = "parachute"
+flying = "#cratefly"      # the crate's animation while it falls,
+flying_rate = 1.5         # so much faster than it is made
+dropped = "#cratedrop"    # the box's: it has landed,
+opening = "#crateopen"    # opens
+closing = "#crateclosed"  # and closes
+blend = 350               # ms from one to the next
+
+# The groups of these in the sound table's first chapter.
+[sounds]
+plane = 8
+landed = 9
+opening = 10
+closing = 11
+destroyed = 12

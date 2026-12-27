@@ -30,9 +30,6 @@ struct S_TextPage {                                     // 0x20 bytes
     std::vector<S_TextLine *> lines;                    // +0x0C
 };
 
-// S_TextStyleDesc::flags30: a run starting a new page (the paged box's; its page not empty).
-constexpr uint32_t STYLE_NEW_PAGE = 0x20;
-
 class C_PagedTextBox : public C_TextBox {               // 0xC8 bytes, vtable 0x008154a4
 public:
     C_PagedTextBox() = default;                         // (inline in 0x00662160)

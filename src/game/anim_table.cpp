@@ -179,6 +179,39 @@ const Fields<S_DogDeaths> &DogDeathFields()
     return fields;
 }
 
+const Fields<S_HitReactions> &HitReactionFields()
+{
+    static const NameList NAMES = NamesOf("ACTIVITY", ACTIVITY_FIRST_HIT, ACTIVITY_LAST_HIT - ACTIVITY_FIRST_HIT + 1);
+    const auto field = [](const char *key, auto choice) { return Choice<S_HitReactions>(key, NAMES, choice); };
+#define HIT(KEY, MEMBER) field(KEY, [](S_HitReactions &hits) -> S_Choice & { return hits.MEMBER; })
+    static const Fields<S_HitReactions> fields = {
+        HIT("head_front", head.front),
+        HIT("head_behind", head.behind),
+        HIT("left_arm_front", leftArm.front),
+        HIT("left_arm_behind", leftArm.behind),
+        HIT("right_arm_front", rightArm.front),
+        HIT("right_arm_behind", rightArm.behind),
+        HIT("body_front", body.front),
+        HIT("body_behind", body.behind),
+        HIT("body_left", bodyLeft),
+        HIT("body_right", bodyRight),
+        HIT("left_leg_front", leftLeg.front),
+        HIT("left_leg_behind", leftLeg.behind),
+        HIT("right_leg_front", rightLeg.front),
+        HIT("right_leg_behind", rightLeg.behind),
+    };
+#undef HIT
+    return fields;
+}
+
+const Fields<S_Reloads> &ReloadFields()
+{
+    using T = S_Reloads;
+    static const NameList NAMES = NamesOf("CARRY_ANIM", CARRY_ANIM_RELOAD_1, 3);
+    static const Fields<T> fields = {Name("mag1", &T::mag1, NAMES), Name("mag2", &T::mag2, NAMES), Name("mag3", &T::mag3, NAMES)};
+    return fields;
+}
+
 const Fields<S_Fidgets> &FidgetFields()
 {
     using T = S_Fidgets;
@@ -326,6 +359,8 @@ template <class F> void ForEachStruct(S_Animations &table, F section)
 {
     section("deaths", table.deaths, DeathFields());
     section("dog_deaths", table.dogDeaths, DogDeathFields());
+    section("hits", table.hits, HitReactionFields());
+    section("reloads", table.reloads, ReloadFields());
     section("fidgets", table.fidgets, FidgetFields());
     section("menu_soldier", table.menuSoldier, MenuSoldierFields());
 }

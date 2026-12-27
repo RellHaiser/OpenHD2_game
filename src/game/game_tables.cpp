@@ -63,6 +63,7 @@ const Fields<S_MissionLook> &MissionFields()
         Field("soldier_light", &T::soldierLight, 0.0f, 1.0f),
         Field("footprint_light", &T::footprintLight, 0.0f, 1.0f),
         Flag("wheel_effects", &T::wheelEffects),
+        Field("end_wait", &T::endWait, 0.0f, 600000.0f),
     };
     return fields;
 }

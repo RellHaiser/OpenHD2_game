@@ -10,6 +10,7 @@
 #include "common/chunk.h"
 #include "game/game.h"
 #include "game/human.h"
+#include "game/anim_table.h"
 #include "game/human_anim_tables.h"
 #include "game/human_controller.h"
 #include "game/human_internal.h"
@@ -18,6 +19,7 @@
 #include "game/pending.h"
 #include "game/world.h"
 #include "ls3d/i3d.h"
+#include "common/ms_rand.h"
 
 namespace {
 
@@ -48,33 +50,44 @@ enum : uint16_t {
 
 bool InRange(int value, int low, int high) { return value >= low && value <= high; }
 
-// The dying animations.
-
-// The reaction (activity) to a hit of a zone from a side (ACTIVITY_NONE: none).
-int GetHitActivity(uint32_t hit)
+// The reactions to a hit of a zone from a side (null: none).
+const anim_table::S_HitChoice *GetHitReactions(uint32_t hit)
 {
-    const bool front = (hit & WORK_HIT_FROM_FRONT) != 0;
-    const bool behind = (hit & WORK_HIT_FROM_BEHIND) != 0;
+    const anim_table::S_HitReactions &hits = anim_table::Get().hits;
+    const auto side = [hit](const anim_table::S_HitSides &sides) {
+        return hit & WORK_HIT_FROM_FRONT ? &sides.front : hit & WORK_HIT_FROM_BEHIND ? &sides.behind : nullptr;
+    };
     switch (hit & WORK_HIT_ZONES) {
     case 0x01:
-        return front ? ACTIVITY_HIT_HEAD_FRONT : behind ? ACTIVITY_HIT_HEAD_BEHIND : ACTIVITY_NONE;
+        return side(hits.head);
     case 0x02:
-        return front ? ACTIVITY_HIT_LEFT_ARM_FRONT : behind ? ACTIVITY_HIT_LEFT_ARM_BEHIND : ACTIVITY_NONE;
+        return side(hits.leftArm);
     case 0x04:
-        return front ? ACTIVITY_HIT_RIGHT_ARM_FRONT : behind ? ACTIVITY_HIT_RIGHT_ARM_BEHIND : ACTIVITY_NONE;
+        return side(hits.rightArm);
     case 0x08:
-        if (hit & WORK_HIT_FROM_LEFT)
-            return ACTIVITY_HIT_BODY_LEFT;
-        if (hit & WORK_HIT_FROM_RIGHT)
-            return ACTIVITY_HIT_BODY_RIGHT;
-        return front ? ACTIVITY_HIT_BODY_FRONT : behind ? ACTIVITY_HIT_BODY_BEHIND : ACTIVITY_NONE;
+        return hit & WORK_HIT_FROM_LEFT ? &hits.bodyLeft : hit & WORK_HIT_FROM_RIGHT ? &hits.bodyRight : side(hits.body);
     case 0x10:
-        return front ? ACTIVITY_HIT_LEFT_LEG_FRONT : behind ? ACTIVITY_HIT_LEFT_LEG_BEHIND : ACTIVITY_NONE;
+        return side(hits.leftLeg);
     case 0x20:
-        return front ? ACTIVITY_HIT_RIGHT_LEG_FRONT : behind ? ACTIVITY_HIT_RIGHT_LEG_BEHIND : ACTIVITY_NONE;
+        return side(hits.rightLeg);
     default:
-        return ACTIVITY_NONE;
+        return nullptr;
     }
+}
+
+// One of them (ACTIVITY_NONE: none). (By chance where there are more; the original has one of each, and draws no number.)
+int GetHitActivity(uint32_t hit)
+{
+    const anim_table::S_HitChoice *reactions = GetHitReactions(hit);
+    return reactions ? reactions->Get(reactions->list.size() > 1 ? MsRand() : 0) : ACTIVITY_NONE;
+}
+
+// How the item in the hands is reloaded.
+int GetReloadAnim(C_ItemContainer *hands, int projectileKind)
+{
+    const C_Item *item = hands->GetItem();
+    const int own = item && item->GetDef() ? item->GetDef()->GetRules().reloadAnimation : -1;
+    return CARRY_ANIM_RELOAD_1 + (own >= 0 ? own : anim_table::Get().reloads.Get(projectileKind));
 }
 
 }  // namespace
@@ -353,7 +366,7 @@ void C_HumanWork::Update(int time)
                     if (m_request.stance == HUMAN_STANCE_PRONE && !standing)
                         break;
                     const int kind = (*m_owner)->GetEquipment()->GetHandsProjectileKind();
-                    carry = kind == 2 || (kind != 3 && kind != 4) ? CARRY_ANIM_RELOAD_1 : CARRY_ANIM_RELOAD_2;
+                    carry = GetReloadAnim((*m_owner)->GetContainer(ITEM_CONTAINER_HANDS), kind);
                     if (m_request.anim == HUMAN_ANIM_NONE || m_request.anim == HUMAN_ANIM_STAND)
                         m_request.anim = HUMAN_ANIM_STAND_READY;
                     set = 0;

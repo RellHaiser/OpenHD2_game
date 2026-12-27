@@ -279,11 +279,59 @@ void TestSquad()
     Use();
 }
 
+// (C_HumanLocomotion's falls, C_Human::FindObstacle.)
+void TestLandings()
+{
+    const S_Landings &landings = Soldiers().landings;
+    CHECK(landings.low == 1.3f && landings.high == 2.5f && landings.longFall == 5.0f && landings.lowAhead == 1.6f && landings.highAhead == 2.9f);
+    const S_Climbs &climbs = Soldiers().climbs;
+    CHECK(climbs.lowest == 0.45f && climbs.step == 0.6f && climbs.low == 1.078f && climbs.medium == 1.55f && climbs.highest == 2.5f);
+}
+
+// The squad's commander, and what the soldiers notice and say.
+void TestCommander()
+{
+    // MoveNear's places (0x0089ac30) and TakeCover's (0x0089ace0): m to the right and ahead.
+    static const float PLACES[SQUAD_PLACES][2] = {{0.0f, 0.0f}, {-4.0f, -2.0f}, {4.0f, -2.0f}, {-2.0f, -8.0f}, {2.0f, -8.0f}, {0.0f, 0.0f}, {-7.0f, 10.0f}, {7.0f, 10.0f},
+                                                  {4.0f, 3.0f}, {-7.0f, -6.0f}, {7.0f, -6.0f}, {-10.0f, 15.0f}, {10.0f, 15.0f}, {4.0f, 3.0f}, {-10.0f, -6.0f}, {10.0f, -6.0f}};
+    const S_Squad &table = Squad();
+    for (int i = 0; i < SQUAD_PLACES; ++i)
+        CHECK(Is(table.moveTo.places[i], PLACES[i][0], PLACES[i][1]));
+    const S_SquadCover &cover = table.cover;
+    for (int i = 0; i < COVER_PLACES; ++i)
+        CHECK(Is(cover.places[i], PLACES[11 + i][0], PLACES[11 + i][1]));
+    CHECK(cover.ahead == 2.0f && cover.range == 20.0f && cover.rise == 2.0f && Squared(cover.apart, 4.0f) && cover.walkRange == 10.0f && cover.aim == 30.0f && cover.crouchOneIn == 3);
+    const S_SquadAttention &attention = table.attention;
+    CHECK(attention.enemyLost == 3000 && attention.enemyKilled == 2000 && attention.shotAt == 1000 && attention.sound == 10000 && attention.hit == 6000);
+    CHECK(Is(attention.head, 1000.0f, 2500.0f) && Is(attention.body, 1000.0f, 3000.0f));
+    const S_SquadCommands &commands = table.commands;
+    CHECK(commands.range == 40.0f && Squared(commands.range, 1600.0f) && Is(commands.idleGap, 200.0f, 300.0f) && commands.traitorTime == 4000);
+    CHECK(commands.formationWait == 2200 && Squared(commands.throwLeast, 36.0f) && Is(commands.engage, 2000.0f, 8000.0f));
+    const S_SquadSpeech &speech = table.speech;
+    CHECK(speech.enemySeen == 2000 && speech.enemyLost == 2000 && speech.underFire == 5000 && speech.noise == 5000 && speech.enemyHit == 2000);
+    CHECK(speech.inTheWay == 7000 && speech.weaponLost == 500 && speech.other == 300 && speech.leader == 5000 && Squared(speech.farEnemy, 400.0f));
+    const S_SquadBounds &bounds = table.bounds;
+    CHECK(bounds.distance == 24.0f && bounds.part == 0.33333334f && bounds.hops == 3 && Squared(bounds.least, 4.0f) && bounds.apart == 800 && bounds.wait == 500);
+    const S_SquadDoors &doors = table.doors;
+    CHECK(doors.first == 1.0f && doors.second == 1.5f && doors.through == 1.5f && doors.secondAfter == 3000);
+    CHECK(doors.throwerBefore == 0.5f && doors.throwerBeside == 0.6f && doors.throwerNear == 0.2f && doors.throwAhead == 7.0f);
+    const S_SquadLadders &ladders = table.ladders;
+    CHECK(ladders.firstBefore == 1.5f && ladders.firstBeside == 1.6f && ladders.second == 2.5f && ladders.third == 2.5f && ladders.beyond == 2.0f);
+    CHECK(ladders.secondAfter == 4000 && ladders.thirdAfter == 8000);
+
+    Use("squad", "[bounds]\nhops = 4\n[move_to]\nplace_2 = [1, 2]\n[cover]\nplace_5 = [3, 4]\n[commands]\nidle_gap = [10, 20]\n");
+    CHECK(Squad().bounds.part == 0.25f && Is(Squad().moveTo.places[1], 1.0f, 2.0f) && Is(Squad().cover.places[4], 3.0f, 4.0f) && Is(Squad().commands.idleGap, 10.0f, 10.0f));
+    CHECK(Is(Squad().moveTo.places[2], 4.0f, -2.0f) && Is(Squad().moveTo.places[15], 10.0f, -6.0f) && g_reported.empty());
+    Use();
+}
+
 // --- formations.toml
 
 void TestFormations()
 {
     CHECK(Formations().rules.apart == 1.2f);
+    // C_SquadCommander's spacing
+    CHECK(Formations().squad.start == 3 && Formations().squad.most == 7 && Formations().squad.nearest == 1.5f && Formations().squad.step == 0.75f);
     for (int type = 0; type < FORMATIONS; ++type) {
         for (int i = 0; i < FORMATION_PLACES; ++i) {
             const float *const original = FORMATION_TABLE[type][i];
@@ -313,7 +361,7 @@ void TestChecksum()
     };
     for (const char *rule : {"[hits]\nhead = 4", "[hits]\nlegs = 0.34", "[hits]\nweapon_drop = 21", "[falls]\ndamage = 239", "[breath]\ndrown_after = 1",
                              "[stamina]\ndive = 11", "[actions]\npick_lock = [500, 5000]", "[actions]\ntie_up = 1", "[disguise]\ngain = 1",
-                             "[speeds.swim]\nstanding = [1, 1, 1, 1, 1, 1]", "[speeds.forward]\nlying = [0.2, 0.476, 0.8, 0.2, 0.476, 0.9]"})
+                             "[speeds.swim]\nstanding = [1, 1, 1, 1, 1, 1]", "[landings]\nlow = 1.4", "[climbs]\nhighest = 2.4", "[speeds.forward]\nlying = [0.2, 0.476, 0.8, 0.2, 0.476, 0.9]"})
         CHECK(differs("soldiers", rule));
     for (const char *look : {"[experience]\nkill = 1", "[training]\nshooting_most = 9", "[ranks]\nothers_more = 0", "[medals]\nvictoria_cross = 1", "[hits]\nhead = 5"})
         CHECK(!differs("soldiers", look));
@@ -325,7 +373,8 @@ void TestChecksum()
                              "[fixed_gun]\nreach = 1", "[sniper]\nwait = [1, 2]", "[dog]\nnear = 1", "[dog_sight]\nrun = 1", "[dog_hearing]\nattack = 1"})
         CHECK(differs("ai", rule));
     CHECK(!differs("ai", "[aim]\nsquad = 1\n"));
-    CHECK(!differs("squad", "[sight]\nrange = 2\n[weapons]\nindoors = []\n[following]\ndelay = 1\n"));
+    CHECK(!differs("squad", "[sight]\nrange = 2\n[weapons]\nindoors = []\n[following]\ndelay = 1\n[commands]\nrange = 50\n[bounds]\nhops = 2\n"));
+    CHECK(!differs("formations", "[squad]\nmost = 9\n"));
     CHECK(differs("formations", "[rules]\napart = 1\n") && differs("formations", "[formations.6]\nplace_2 = [0, 0, 0, 1]\n"));
     Use();
 }
@@ -378,6 +427,8 @@ int main()
     TestTasks();
     TestDogs();
     TestSquad();
+    TestLandings();
+    TestCommander();
     TestFormations();
     TestChecksum();
     TestProblems();
