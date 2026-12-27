@@ -31,8 +31,9 @@ macOS:
     (macos_bundle.sh): nothing in the package may come from Homebrew, which players do not have. Every file is checked for
     that and for its architecture, and signed ad hoc, which Apple silicon asks of all code.
 
-Every package has THIRD-PARTY-NOTICES.txt and a licenses folder, with the licence of all third-party code in it: the
-bundle's, and the repository's own licenses folder. It is not made when one is missing (third_party.py).
+Every package has THIRD-PARTY-NOTICES.txt: the notices, and after them the licence texts of all third-party code in the
+package, from the bundle's and the repository's licenses folders. It is not made when one is missing (third_party.py).
+tools/checks/check_package.py has the list of every package's files, and checks them.
 """
 import argparse
 import glob
@@ -65,7 +66,7 @@ OpenGL 3.3 driver. SDL3 3.x and FFmpeg 7 are here when the package brings them (
 Mods: every .dta archive in a Mods folder beside the executable is mounted ahead of the game's own, so its
 files replace the game's (Mods/load_order.txt sets the order; RW_DATA_MODS_DIR names another folder).
 
-Third-party code and its licences: THIRD-PARTY-NOTICES.txt and the licenses folder.
+Third-party code and its licences: THIRD-PARTY-NOTICES.txt.
 """
 README_MACOS = """\
 Hidden & Dangerous 2: Sabre Squadron, the port (macOS, {arch})
@@ -87,7 +88,7 @@ When something goes wrong, please send log.txt, OpenHD2.RPT (after a crash) and 
 Mods: every .dta archive in a Mods folder beside the executable is mounted ahead of the game's own, so its
 files replace the game's (Mods/load_order.txt sets the order; RW_DATA_MODS_DIR names another folder).
 
-Third-party code and its licences: THIRD-PARTY-NOTICES.txt and the licenses folder.
+Third-party code and its licences: THIRD-PARTY-NOTICES.txt.
 """
 README_SERVER = """\
 Hidden & Dangerous 2: Sabre Squadron, the port's dedicated server ({os}, {arch})
@@ -99,7 +100,7 @@ Only the dedicated server is packaged for this system: the game itself has not b
 Mods: every .dta archive in a Mods folder beside the executable is mounted ahead of the game's own, so its
 files replace the game's (Mods/load_order.txt sets the order; RW_DATA_MODS_DIR names another folder).
 
-Third-party code and its licences: THIRD-PARTY-NOTICES.txt and the licenses folder.
+Third-party code and its licences: THIRD-PARTY-NOTICES.txt.
 """
 
 
@@ -202,16 +203,20 @@ def finish_macos(folder, machine):
 
 
 def add_licenses(folder, bundle, windows=False, x86=False):
-    """The notices, and the licence of all third-party code in the package's `folder`, from the bundle or the repository."""
+    """THIRD-PARTY-NOTICES.txt: the notices, then the licence of all third-party code in the package's `folder`, each text
+    from the bundle or the repository."""
     sources = [third_party.KEPT] + ([os.path.join(bundle, "licenses")] if bundle else [])
     names = third_party.needed(sorted(os.listdir(folder)), windows, x86)
-    os.makedirs(os.path.join(folder, "licenses"))
+    with open(third_party.NOTICES, encoding="utf-8") as fh:
+        text = fh.read()
     for name in names:
         found = [os.path.join(d, name) for d in sources if os.path.exists(os.path.join(d, name))]
         if not found:
             sys.exit("package: no licenses/%s in the bundle, whose libraries need it" % name)
-        shutil.copy2(found[0], os.path.join(folder, "licenses"))
-    shutil.copy2(third_party.NOTICES, os.path.join(folder, "THIRD-PARTY-NOTICES.txt"))
+        with open(found[0], encoding="utf-8") as fh:
+            text += third_party.heading(name) + fh.read().strip("\n") + "\n"
+    with open(os.path.join(folder, "THIRD-PARTY-NOTICES.txt"), "w", encoding="utf-8") as fh:
+        fh.write(text)
 
 
 def add_tables(folder):

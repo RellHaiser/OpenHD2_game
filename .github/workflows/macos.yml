@@ -82,6 +82,8 @@ jobs:
         run: ctest --preset macos-${{ matrix.arch }}
       - name: Package
         run: python tools/build/package.py build/macos-${{ matrix.arch }} --bundle "$RUNNER_TEMP/bundle"
+      - name: Its files and licences
+        run: python tools/checks/check_package.py build/macos-${{ matrix.arch }}/package/*.tar.gz
       - name: Upload the package
         uses: actions/upload-artifact@v4
         with:

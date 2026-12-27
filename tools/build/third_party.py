@@ -83,6 +83,11 @@ https://github.com/kcat/openal-soft/releases/tag/%s
 """
 
 
+def heading(name):
+    """What stands before the licence text `name` in a package's THIRD-PARTY-NOTICES.txt."""
+    return "\n%s\n%s\n%s\n\n" % ("#" * 78, name, "#" * 78)
+
+
 def tag(name):
     """A version engine_headers.sh pins (SDL3_TAG, OPENAL_TAG, FFMPEG_TAG): one place for all of them."""
     with open(os.path.join(HERE, "engine_headers.sh"), encoding="utf-8") as fh:

@@ -164,9 +164,16 @@ python3 tools/checks/macos_package.py build/macos-arm64/package/OpenHD2-macos-ar
 
 The last line loads every library of the package and starts the server and the game without data.
 
+CI checks every package with [`check_package.py`](../checks/check_package.py): its files, its licences, and that its libraries
+load and have the functions the engine calls. It has the list of each package's files: a new one goes in there.
+
+```bash
+python tools/checks/check_package.py build/linux/package/OpenHD2-linux-x64.tar.gz
+```
+
 ### Licences
 
-Each package has `THIRD-PARTY-NOTICES.txt` and a `licenses` folder with the licence of all third-party code in it.
+Each package has `THIRD-PARTY-NOTICES.txt`: the notices, and after them the licence texts of all third-party code in it.
 `package.py` stops when one is missing, or when a library is not in the list of `third_party.py`. For a new library:
 
 1. Add it to `LICENSES` in `third_party.py`, and have the script that gathers it put its licence into the bundle's
