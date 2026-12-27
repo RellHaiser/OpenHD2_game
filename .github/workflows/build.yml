@@ -46,6 +46,25 @@ jobs:
           compression-level: 0
           retention-days: 14
 
+  # The LGPL lets players change FFmpeg: the archive alone must be enough to build one. (No release waits for this job.)
+  third-party-sources-build:
+    name: FFmpeg from the third-party sources
+    runs-on: ubuntu-24.04
+    needs: third-party-sources
+    continue-on-error: true
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: OpenHD2-third-party-sources
+      - name: Build it, with a change
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq nasm > /dev/null
+          tar -xzf OpenHD2-third-party-sources.tar.gz && cd OpenHD2-third-party-sources
+          mkdir changed && tar -xzf ffmpeg-*.tar.gz -C changed --strip-components=1
+          sed -i 's/"LGPL version 2.1 or later"/"LGPL version 2.1 or later, changed"/' changed/configure
+          FFMPEG_SOURCE=changed sh ffmpeg.sh linux out
+          python3 -c "import ctypes; f = ctypes.CDLL('out/libopenhd2_ffmpeg.so').avutil_license; f.restype = ctypes.c_char_p; print(f()); assert b'changed' in f()"
+
   # The DLLs the Windows packages bring along that have no release to take them from (MinGW-w64, cross-compiled): FFmpeg's.
   # Kept in the cache until the script or a pinned tag changes.
   windows-dlls:
@@ -66,13 +85,13 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/windows-dlls
-          key: windows-dlls-${{ matrix.arch }}-${{ hashFiles('tools/build/ffmpeg_windows.sh', 'tools/build/engine_headers.sh') }}
+          key: windows-dlls-${{ matrix.arch }}-${{ hashFiles('tools/build/ffmpeg.sh', 'tools/build/third_party.py', 'tools/build/engine_headers.sh', 'ls3df/src/video/ffmpeg/video_ffmpeg.cpp') }}
       - name: MinGW-w64
         if: steps.cache.outputs.cache-hit != 'true'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ${{ matrix.compiler }} > /dev/null
       - name: FFmpeg
         if: steps.cache.outputs.cache-hit != 'true'
-        run: sh tools/build/ffmpeg_windows.sh ${{ matrix.arch }} "$RUNNER_TEMP/windows-dlls/ffmpeg"
+        run: sh tools/build/ffmpeg.sh windows-${{ matrix.arch }} "$RUNNER_TEMP/windows-dlls/ffmpeg"
       - name: Upload
         uses: actions/upload-artifact@v4
         with:
@@ -214,7 +233,7 @@ jobs:
         run: ctest --preset linux
       # The tarball: the game, the server, their libraries, and FFmpeg 7 built here.
       - name: FFmpeg to bring along
-        run: sh tools/build/linux_bundle.sh "$RUNNER_TEMP/bundle"
+        run: sh tools/build/ffmpeg.sh linux "$RUNNER_TEMP/bundle"
       - name: Package
         run: python tools/build/package.py build/linux --bundle "$RUNNER_TEMP/bundle"
       - name: Check the package

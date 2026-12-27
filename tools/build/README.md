@@ -157,7 +157,7 @@ It makes `build/linux/package/OpenHD2-linux-x64.tar.gz`, or `OpenHD2-windows-x86
 `build/windows-x86-clang` and `OpenHD2-windows-x64.7z` from `build/windows-x64-clang`. Each has the game and the
 dedicated server. The 64-bit Windows build's `.pdb` files, for the function names in a crash report, go into
 `OpenHD2-windows-x64-symbols.7z`; the 32-bit package has them in it.
-`--bundle DIR` adds the libraries that `linux_bundle.sh`, `windows_bundle.py` or `macos_bundle.sh` gathered (FFmpeg, OpenAL
+`--bundle DIR` adds the libraries that `ffmpeg.sh` (Linux), `windows_bundle.py` or `macos_bundle.sh` gathered (FFmpeg, OpenAL
 Soft but on Linux, and SDL3 for 32-bit Windows). The build of a 64-bit package needs `STATIC_LIBS_DIR` ([above](#building-the-port)):
 `package.py` takes the licences of SDL3 and Vorbis from there, and stops without them.
 
@@ -204,7 +204,8 @@ python tools/build/third_party.py sources OpenHD2-third-party-sources.tar.gz
 |---|---|
 | `package.py` | Makes the packages. |
 | `static_libs.py` | Builds SDL3 and Vorbis as static libraries, for LS3DF in the 64-bit packages. |
-| `linux_bundle.sh`, `macos_bundle.sh`, `windows_bundle.py`, `ffmpeg_windows.sh` | Gather or build the libraries a package brings along. |
+| `ffmpeg.sh` | Builds FFmpeg for a package: one library with what LS3DF calls, or five DLLs for 32-bit Windows. |
+| `macos_bundle.sh`, `windows_bundle.py` | Gather or build the libraries a package brings along. |
 | `third_party.py` | The licences a package needs, and the archive of the LGPL libraries' sources. |
 | `downloads.py` | Fills the download table and the symbols' link of the main README from the published releases, and makes the update file, `updates.json`. |
 | `check_tag.py` | Checks that a release's tag has the version of its code. |

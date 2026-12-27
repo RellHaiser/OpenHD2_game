@@ -71,7 +71,7 @@ jobs:
           path: |
             ${{ runner.temp }}/bundle
             ${{ runner.temp }}/static-libs
-          key: macos-bundle-${{ matrix.arch }}-${{ hashFiles('tools/build/macos_bundle.sh', 'tools/build/static_libs.py', 'tools/build/engine_headers.sh', 'tools/build/third_party.py') }}
+          key: macos-bundle-${{ matrix.arch }}-${{ hashFiles('tools/build/macos_bundle.sh', 'tools/build/ffmpeg.sh', 'tools/build/static_libs.py', 'tools/build/engine_headers.sh', 'tools/build/third_party.py', 'ls3df/src/video/ffmpeg/video_ffmpeg.cpp') }}
       - name: Libraries to bring along
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
