@@ -33,6 +33,8 @@ import package       # noqa: E402
 import third_party   # noqa: E402
 
 # A package's own files besides the notices and the tables, and the libraries of others: by what the engine takes from them.
+# (FFmpeg's names have its versions, as in video_ffmpeg.cpp, linux_bundle.sh, macos_bundle.sh, ffmpeg_windows.sh and
+# windows_bundle.py.)
 FFMPEG_WINDOWS = ["avutil-59.dll", "avcodec-61.dll", "avformat-61.dll", "swscale-8.dll", "swresample-5.dll"]
 FFMPEG_LINUX = ["libavutil.so.59", "libavcodec.so.61", "libavformat.so.61", "libswscale.so.8", "libswresample.so.5"]
 FFMPEG_MACOS = ["libavutil.59.dylib", "libavcodec.61.dylib", "libavformat.61.dylib", "libswscale.8.dylib",
@@ -50,7 +52,8 @@ SYSTEMS = {
                "Vorbis": ["libvorbisfile.3.dylib"]}),
     "server-freebsd": (["OpenHD2DS", "libls3drf.so", "librw_data.so", "README-port.txt"], {}),
 }
-# Where the engine names each library and its functions: the file with the names, the file with the lists, the lists.
+# Where the engine names each library and its functions: the file with the names, the file with the lists, the lists. (Also
+# the functions it can do without: a package's SDL3 is our own choice of version, and has them.)
 SOURCES = {
     "SDL3": ("platform/sdl3/sdl3_api.cpp", "platform/sdl3/sdl3_api.h",
              ["LS3D_SDL_FUNCTIONS", "LS3D_SDL_GPU_FUNCTIONS", "LS3D_SDL_OPTIONAL_FUNCTIONS"]),
@@ -152,7 +155,9 @@ def check_notices(folder, files, windows, x86):
     with open(os.path.join(folder, "THIRD-PARTY-NOTICES.txt"), encoding="utf-8") as fh:
         text = fh.read()
     names = third_party.needed(files, windows, x86)
-    check("the %d licence texts" % len(names), [name for name in names if third_party.heading(name) not in text])
+    # (With a text under the heading: the shortest, FFMPEG-BUILD.txt, has about 400 characters.)
+    texts = {name: text.partition(third_party.heading(name))[2].partition("#" * 78)[0].strip() for name in names}
+    check("the %d licence texts" % len(names), [name for name in names if len(texts[name]) < 200])
 
 
 def check_windows(folder, binaries, wanted, x86):

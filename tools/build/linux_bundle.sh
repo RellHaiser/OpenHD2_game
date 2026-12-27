@@ -35,6 +35,7 @@ tar -xzf "$work/ffmpeg.tar.gz" -C "$work"
 python3 "$here/third_party.py" licenses FFmpeg "$work/ffmpeg.tar.gz" "$out/licenses"
 # shellcheck disable=SC2086
 (cd "$work"/FFmpeg-* && ./configure --prefix="$work/ff-install" $CONFIGURE > "$work/ff.log" && make -j "$jobs" > /dev/null && make install > /dev/null)
+# (The names LS3DF loads: video_ffmpeg.cpp, and FFMPEG_LINUX in tools/checks/check_package.py.)
 for name in avutil.so.59 avcodec.so.61 avformat.so.61 swscale.so.8 swresample.so.5; do
     cp -L "$work/ff-install/lib/lib$name" "$out"
 done
