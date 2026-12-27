@@ -1,8 +1,8 @@
 # LS3DF.ini — optional graphics improvements
 
-The port can do a few things the original engine cannot. They are **off by default** (but for `NearPortalDistance` and `DdsTextures`, below): without
-its settings file the DLL behaves exactly like the original (the differential tests run this way), with the original's files:
-`DdsTextures` is on even then, but the original has none of the files it looks for.
+The port can do a few things the original engine cannot. They are **off by default** (but for `NearPortalDistance` and `DdsTextures`,
+below): without its settings file the DLL behaves exactly like the original (the differential tests run this way), with the original's
+files: `DdsTextures` is on even then, but the original has none of the files it looks for.
 
 > **Which file.** The 64-bit `OpenHD2.exe`, and the game for Linux and macOS, keep all their settings in `settings.ini`: in the game's
 > folder when it can write there, else in `%APPDATA%\HD2SabreSquadron`, `~/.local/share/HD2SabreSquadron` or
@@ -27,10 +27,9 @@ DdsTextures=1
 NearPortalDistance=100
 ```
 
-A missing key is off, except `NearPortalDistance`, which is 100 when the file is there without it (0 turns it
-off), `DdsTextures`, which is on, and where a key's description says otherwise. The DLL reads the file once, at start-up. The `[Sound]`, `[Video]` and
-`[Platform]` sections ([below](#sound)) choose the new cross-platform backends instead of
-Windows' own APIs.
+A missing key is off, except `NearPortalDistance`, which is 100 when the file is there without it (0 turns it off), `DdsTextures`, which is
+on, and where a key's description says otherwise. The DLL reads the file once, at start-up. The `[Sound]`, `[Video]` and `[Platform]`
+sections ([below](#sound)) choose the new cross-platform backends instead of Windows' own APIs.
 
 ## Options
 
@@ -106,15 +105,16 @@ texture, stays as it is.
 - **Size:** both sides of a compressed file are multiples of 4, and no larger than the graphics card takes.
 - **Mip levels** are the file's. A file with none shimmers at a distance: save all of them.
 - **Transparency.** A texture with a color key (leaves, fences: the first color of an 8-bit picture's palette is not drawn) has it as alpha
-  in the file: 0 where nothing is drawn, 255 elsewhere. It is drawn as the picture's would be: with a hard edge, also where the
-  file's alpha is smooth, or blended where the material asks for mip maps without `ColorKeyMipmaps`. A material that asks for the alpha of a 24-bit picture gets none, as with the picture.
+  in the file: 0 where nothing is drawn, 255 elsewhere. It is drawn as the picture's would be: with a hard edge, also where the file's alpha
+  is smooth, or blended where the material asks for mip maps without `ColorKeyMipmaps`. A material that asks for the alpha of a 24-bit
+  picture gets none, as with the picture.
 - **A file that cannot be used** (broken, cut short, another format) is as good as none: the picture is loaded, and `log.txt` says why.
 - **Never replaced:** pictures the game makes a texture of its own from and paints on, such as the blood and camouflage on soldiers.
 - An animated texture's pictures (`fire00.bmp`, `fire01.bmp` ...) are replaced one by one: `fire00.dds`, `fire01.dds` ...
-- **A `.dds` wins** over a picture of the same folder and name, loose or in any archive, whichever mod comes first. Two mods that change one texture,
-  one as `.dds` and one as a picture: the `.dds` is shown.
-- One file stands for every use of the picture, and for both where there is a `wall.bmp` and a `wall.tga` (16 of the original's names, such as
-  `X_WE` and `B_grass`).
+- **A `.dds` wins** over a picture of the same folder and name, loose or in any archive, whichever mod comes first. Two mods that change one
+  texture, one as `.dds` and one as a picture: the `.dds` is shown.
+- One file stands for every use of the picture, and for both where there is a `wall.bmp` and a `wall.tga` (16 of the original's names, such
+  as `X_WE` and `B_grass`).
 - The picture need not be there, but the original game, and this one with `DdsTextures=0`, needs it.
 
 ## Sound

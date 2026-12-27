@@ -82,9 +82,10 @@ At most 6,000 (more: I3DERR_LIMITEXCEEDED, nothing else is read). Each material:
 
 File names have no directory: the engine looks for them in the game's texture folders, then in
 `Maps\`. A `.dds` file keeps its own format and mip levels; BMP and TGA files are converted to the
-device's formats, or a `.dds` beside them takes their place ([DdsTextures](ls3df_ini.md#ddstextures)).
-An animated material with 2 or more frames loads the numbered files of its sequence: the two characters before the extension are replaced by `00`, `01`, … (`fire00.bmp`,
-`fire01.bmp`, …; the opacity map's name too with flag 0x02000000).
+device's formats, or a `.dds` beside them takes their place
+([DdsTextures](ls3df_ini.md#ddstextures)). An animated material with 2 or more frames loads the
+numbered files of its sequence: the two characters before the extension are replaced by `00`, `01`,
+… (`fire00.bmp`, `fire01.bmp`, …; the opacity map's name too with flag 0x02000000).
 
 Material flags:
 

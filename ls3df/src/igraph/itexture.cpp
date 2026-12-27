@@ -843,7 +843,7 @@ HRESULT ITexture::CreateReplacement(const char *picture, const char *opacity, ui
         if (hr >= 0) {
             // (BC1 has one bit of alpha: enough for a map that is only black and white.)
             if (opacity && !dds::HasAlpha(dds) && dds.pixels != dds::PIXELS_BC1)
-                EnhancementLog("DdsTextures: %s has no alpha, but its picture an opacity map: it is drawn solid", name);
+                EnhancementLog("DdsTextures: %s has no alpha, but its picture has an opacity map: it is drawn solid", name);
             return hr;
         }
         Close();
