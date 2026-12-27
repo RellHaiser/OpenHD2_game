@@ -326,6 +326,7 @@ struct S_frame {
     // into the back buffer; the rest (the HUD, after a clear of the whole depth) are drawn on it. 0: all of
     // them are drawn on the back buffer.
     uint32_t scaledEnd = 0;
+    bool readBack = false;      // run to be read back, not presented next
     S_occlusion occlusion;
     S_sunShadows sun;
     S_reflection reflection;
@@ -437,6 +438,13 @@ enum E_presentMode {
     PRESENT_IMMEDIATE,      // no waiting: shown at once, tearing if need be
 };
 E_presentMode ChoosePresentMode(const D3DPRESENT_PARAMETERS &present);
+
+// (Port enhancement, LS3DF.ini LowLatency) With vsync, a renderer waits after a present until a refresh after the frame's
+// start (this) for the GPU to have drawn it. Drawn by then, only the display is left to wait for: it waits for the picture
+// too, which costs no frames, and none queues for a refresh of its own. Not drawn, the CPU's and the GPU's work together
+// take longer than a refresh: the next frame is begun while the GPU draws this one.
+std::chrono::steady_clock::time_point OneRefreshAfter(void *window, std::chrono::steady_clock::time_point start);
+
 // The samples a pixel wanted, 1, 2, 4 or 8: what the game asks for or LS3DF.ini's MSAA, the more of them.
 // (A renderer settles on as many as the GPU can do.)
 int SamplesWanted(const D3DPRESENT_PARAMETERS &present);
