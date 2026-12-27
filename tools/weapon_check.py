@@ -186,23 +186,37 @@ class Checker:
                 self.info('seat %s: no visual "VIEW%s" (gunsight)' % (seat, seat))
         if not any(re.match(r'SEAT\d', f['name'] + f['params'], re.I) for f in self.frames):
             self.warn('no "SEAT" frame: nobody can man it')
+        self.reaches_ground()
         if len(seats) == 1:                              # (a vehicle's gunner sees much more than the gun)
             for f in self.frames:
                 if f['type'] == h.FRAME_DUMMY and f['name'].lower().startswith('camerafpv'):
                     self.cut_open(f['name'])
 
-    def cut_open(self, camera):
-        """Whether the seat's camera sees into a part: the game draws nothing nearer than 0.1 m, and no back faces."""
-        near, columns, rows = 0.1, 64, 48
-        half_width = math.tan(math.radians(40))          # 80 degrees on a 4:3 picture
-        half_height = half_width * 0.75
-        place = []                                       # of each frame: its axes and its position in the model
+    def places(self):
+        """Of each frame: its axes and its position in the model."""
+        place = []
         for f in self.frames:
             axes, pos = h5.quat_matrix(f['rot']), f['pos']
             if f['parent']:
                 above, base = place[f['parent'] - 1]
                 axes, pos = [turned(a, above) for a in axes], [a + b for a, b in zip(turned(pos, above), base)]
             place.append((axes, pos))
+        return place
+
+    def reaches_ground(self):
+        """The game keeps soldiers out of one box about all of a static gun's meshes: they get stuck under one that ends above the ground."""
+        lowest = min((turned([a * b for a, b in zip(v, f['scale'])], axes)[1] + pos[1]
+                      for f, (axes, pos) in zip(self.frames, self.places()) if f['type'] == h.FRAME_VISUAL and f.get('lods')
+                      for v in struct.iter_unpack('<3f20x', f['lods'][0]['vertices'])), default=0.0)
+        if lowest > 0.1:
+            self.warn('nothing of it is lower than %.2f m above its origin: a soldier who leaves the gun gets stuck under it' % lowest)
+
+    def cut_open(self, camera):
+        """Whether the seat's camera sees into a part: the game draws nothing nearer than 0.1 m, and no back faces."""
+        near, columns, rows = 0.1, 64, 48
+        half_width = math.tan(math.radians(40))          # 80 degrees on a 4:3 picture
+        half_height = half_width * 0.75
+        place = self.places()
         look, eye = place[next(i for i, f in enumerate(self.frames) if f['name'] == camera)]
         # What each ray meets first beyond the cut: its nearest front and its nearest back.
         front, back = {}, {}

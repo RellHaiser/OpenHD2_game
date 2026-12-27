@@ -20,6 +20,7 @@ the inventory's picture, on the Degtyarev's rig. It runs in Blender without the 
 `tools/build_mg34_lafette.py` is the example of B2.
 `tools/build_mg42.py` is one of A2 (the game's stationary MG 42s with new models) and of B1 (a carried MG 42). It uses the MG 34's scripts and only sets
 what is different about the gun: a second weapon of a kind needs a page of numbers, not another script.
+`tools/build_m1919.py` is the example of A2 with a vehicle: the game's Browning on its tripod, and the one on the SAS Jeep ([A gun on a vehicle](#a-gun-on-a-vehicle)).
 
 Much of the advice on textures, checks and grips comes from Readher's remakes of the Colt M1911A1, the Parabellum P08 and the Tokarev TT-33. The scripts made
 for them are in `tools/` too, and take a weapon from a description in Python to finished models: [With the scripts](#with-the-scripts). The steps below also say
@@ -30,6 +31,7 @@ what they do, so that it can be done by hand.
 - [Hullyeah](#hullyeah): checks, repairs, lower levels
 - [With the scripts](#with-the-scripts): Readher's tools from the shape to the model
 - [Frame names: carried weapons](#frame-names-carried-weapons), [static and vehicle guns](#frame-names-static-and-vehicle-guns)
+- [A gun on a vehicle](#a-gun-on-a-vehicle)
 - [Animations](#animations)
 - [Textures](#textures)
 - [The tables](#the-tables)
@@ -63,7 +65,7 @@ serrations, hammer or bolt, trigger guard, muzzle, the edges of the grips. Keep 
 | … 5 to 12 m | 80 to 180 | 800 triangles | pistols 720 to 786 |
 | … 12 to 25 m | 40 to 115 | 250 to 300 triangles | pistols 312 to 336 |
 | … beyond 25 m | | 100 to 130 triangles | pistols 104 to 132 |
-| Static or vehicle gun, nearest level | 1,070 to 2,880 vertices | up to 25,000, 30,000 at most | MG 34 on its Lafette 17,942, up to 6 m |
+| Static or vehicle gun, nearest level | 1,070 to 2,880 vertices | up to 25,000, 30,000 at most | MG 34 on its Lafette 17,942, up to 6 m; M1919A4 on its tripod 24,491, on the Jeep 27,098 |
 | … next levels | | about a half, an eighth and a twentieth of it | 8,546 up to 15 m, 2,209 up to 32 m, 774 beyond |
 
 Every soldier in view draws a carried model, while only one first-person model is ever drawn: spend the vertices and the texture there. A static gun is
@@ -428,7 +430,7 @@ Only `fpv_weapon`, its **direct** children and `magazine` are animated: a part b
   where the stock feet are: in the trenches of Africa 1 it is from 10 cm below to 4 cm above them, on Africa 3's wall 10 cm above. Legs that dig in by a few
   centimetres look right on all of them. `tools/build_mg34_ground.py` makes a gun on its bipod, standing and prone, and one on a tripod.
 - **Look at the farthest level of a mount.** Simplifying tears thin parts (a fork, a bipod's legs) to pieces, and the gun floats above its mount: take boxes
-  or hulls about them there, as `far_shape` in that script.
+  or hulls about them there, as `far_shape` in that script, or plain rods for a tripod's legs (`far_tripod` in `tools/build_m1919.py`).
 - **What does not turn with the gun** goes under other frames: a visual below `HORTNN` only turns to the sides, one below `VERTNN` turns and
   elevates but stays behind when the barrel recoils. The hands' `LWS` and `RWS` may be there too.
 - **Files that go with it:** `<model>_fNN_MM.5DS` (a shot: the game plays it on the whole model, so it also moves the belt and the camera; the
@@ -436,9 +438,45 @@ Only `fpv_weapon`, its **direct** children and `magazine` are animated: a part b
   for a vehicle `DM<model>` (damage zones). A model with a new name needs its own. `tools/build_shadows.py` makes shadows.
 - **Clearance:** `tools/gun_clearance.py` finds the angles at which gun, mount and vehicle touch. It is slow with more than a few thousand triangles;
   `BVHTree.overlap` in Blender does the same for a detailed gun in seconds.
+- **The model must reach the ground.** The game keeps soldiers out of one box about all meshes of a static gun (`GetWeaponBox` in `src/game/static_weapon.cpp`). A gunner
+  who leaves stands half a metre behind the model's origin, or at the mission's checkpoint for the gun. If the box ends above the ground, the soldier's legs get under it, and
+  they are stuck. The stock Browning's feet stand on a wall 40 cm up, and only its `stupacka01`, a triangle of a few centimetres on the ground, brings the box down:
+  keep it. `weapon_check.py` warns. The box also grows with a wide tripod: compare it with the donor's, above all behind the gun.
+- **A belt that hangs free** must end above the legs. It turns and tilts with the gun and they do not: the M1919A4's could hang down 6 to 10 cm below the pivot
+  before a rear leg of its tripod came through it. Measure that over the limits before choosing the number of rounds.
+- **Look through the sights once with a narrow picture** (a field of view of 14 degrees, from `cameraFPV`): the front blade's tip belongs in the middle of the
+  notch or peep. In the wide picture a blade that is an inch too high goes unnoticed. The Browning's was, because its script had taken over the MG 34's
+  correction of the front post: when a script builds on another gun's, go through every value that it does not set.
 - **A new gun on a map** needs a mission that places it: an actor in the mission's `actors.bin`. The halftrack script replaces the model name
   of actors that are there with one of the same length, the easiest way to try a gun. The gun's ammunition is in the mission's `items.dat`,
   by the actor's name. `tools/add_mounted_mg34.py place` changes both. (Rotations in the mission files have w first, those in a `.4ds` last.)
+
+## A gun on a vehicle
+
+The gun is a part of the vehicle's model, a rig as above on a seat of its own: in the SAS Jeep `SEAT01` > `HORT01` > `VERT01` > `BARREL01_00`. To give
+a vehicle a new gun, change those frames and leave the rest of the file alone (`build_jeep` in `tools/build_m1919.py`):
+
+1. **Take the file that the game loads.** A vehicle can be in more than one archive, and the last one wins: `la_Jeepsas.4ds` is in `models.dta` and,
+   with other values, in `Patch.dta`. An unpacked copy of `models.dta` alone gives the old one.
+2. **List what belongs to the gun:** the seat's frames, the mount (here `Box04`, which hangs under the root and has no telling name), and the materials that only these
+   use. Put the new textures into those materials: the numbers of all others stay right, and no old texture is loaded for nothing.
+3. **Do not remove or reorder frames.** Parents are numbers, and the vehicle's animations find frames by name. Give the gun's frames new meshes and places, and
+   **append** new ones (fork, ammunition box, rounds) at the end. Give no name twice, and look up what a name already is: `Object01` in the Jeep is the old gun's
+   round, but `Object03` its bonnet, which the new gun's third round replaced at first. Afterwards compare the file with the original frame by
+   frame: only the gun's own frames and its mount may differ.
+4. **Fit the mount to the vehicle, and the gun to the gunner.** The grip and the bore stay where the old gun has them, because the gunner's pose does not follow. From there the
+   mount goes down to the sheet it stands on. Measure that sheet in the vehicle's nearest level: the Jeep's cowl is at y 0.913 and ends at z 0.33.
+5. **Three kinds of parts:** the bracket is fixed to the vehicle; the fork is under `HORTNN` and turns; an ammunition box beside the gun is under `VERTNN`. There it tilts with the gun, so
+   the belt between the two keeps its shape, and it does not jump at the shot as it would under the barrel.
+6. **The shot is the vehicle's animation**, `<vehicle>_fSS_BB.5DS`: seat, then barrel. It is played on the whole model, so it must only have tracks for the gun's
+   frames. The names must be the vehicle's, which can differ from a static gun's: the Jeep's eye is `CAMERAFPVStatic`, and its `CAMERAFPV` the driver's.
+7. **Turn the gun through its limits against the whole vehicle,** not only its mount: bonnet, windscreen, steering wheel, spare cans and the seats beside it.
+   Compare with the old gun: what touched before may touch now. The Jeep's ammunition box went through the cowl from 17 degrees up and through the bracket's
+   clamp to the left, until it was raised by 16 mm and the clamp moved to the front.
+8. **The companions:** the wreck (`c<vehicle>`) has a gun of its own, which needs the new shape from a coarser level and a burnt texture, or the old gun appears when the vehicle
+   blows up. Look into `DM<vehicle>` and `s<vehicle>` too. The Jeep's have no gun, so they stay.
+
+A new gun on a vehicle that has none needs the frames too: `tools/build_halftrack_mg42.py` makes them.
 
 ## Animations
 
@@ -601,7 +639,7 @@ Begin with the meshes on a donor (A1), before any table is changed: if that look
 
 ## What is not known yet
 
-- Tried so far: 23,000 to 28,000 vertices with textures of 2048×2048 (the MG 34s and MG 42s) in the original game, and about 11,000 with 2048×2048 (Readher's
+- Tried so far: 23,000 to 28,000 vertices with textures of 2048×2048 (the MG 34s and MG 42s) in the original game; the M1919A4 too, on its tripod and on the Jeep, and about 11,000 with 2048×2048 (Readher's
   pistols) in OpenHD2.
 - Hullyeah's lower levels were made for three models, but none has been textured and seen in the game.
 - Readher's scripts were run from the shape to the checked models with a simple trial pistol, in Blender 4.1. How the three pistols were built with them is not in

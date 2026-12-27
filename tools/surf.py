@@ -127,10 +127,10 @@ def _studio_spec(n, rough):
     return broad * (1.0 - 0.45 * rough) + crisp * (1.0 - 0.70 * rough)
 
 
-def metal(c, p, n, AO, d, noise, m, sheen=1.0, nicks=1.0):
+def metal(c, p, n, AO, d, noise, m, sheen=1.0, nicks=1.0, wear=1.0):
     """Finished gunmetal: multi-scale bluing/oil patina, organically broken silver edge wear,
     machining grain, directional scratches, crevice grime, and baked overhead studio specular.
-    `nicks`: how strong the bright specks are, less for a surface close to the eye."""
+    `nicks`: how strong the bright specks are, less for a surface close to the eye. `wear`: the same for the worn edges."""
     macro = noise(p * (1.0, 1.0, 0.55), 26, 15)
     big = noise(p, 48, 0)
     mid = noise(p, 165, 1)
@@ -155,6 +155,7 @@ def metal(c, p, n, AO, d, noise, m, sheen=1.0, nicks=1.0):
     chip_mask = ss(0.22, 0.54, 0.48 * big + 0.32 * noise(p, 280, 12) + 0.20 * fine)
     worn = ss(wid + 0.18, wid - 0.05, mm) * chip_mask * m
     bright = np.array([186.0, 189.0, 192.0]) * (0.80 + 0.32 * grit)[:, None]
+    worn = worn * wear
     c = c * (1.0 - 0.82 * worn[:, None]) + bright * (0.82 * worn[:, None])
 
     # 3. Directional scratches & small bright nicks

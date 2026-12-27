@@ -408,11 +408,11 @@ def grown(mask):
     return mask
 
 
-def painted(baked, sources, mean, name, sharp=0.35, shade=0.0, halved=False, nicks=1.0):
+def painted(baked, sources, mean, name, sharp=0.35, shade=0.0, halved=False, nicks=1.0, wear=1.0):
     """The game's one texture from the sources' maps (docs/Weapon_Pipeline.md, "What to paint in"): the source's own colours,
     with uneven steel, broken wear, light from above and dark gaps. `mean`: how bright. `shade`: the darkest the covered
     places get, for what a reload shows. `halved`: baked at twice the size, for a texture whose texels are wider than the wear
-    on the edges, which would come out as dots. `nicks`: surf.metal's."""
+    on the edges, which would come out as dots. `nicks`, `wear`: surf.metal's."""
     maps, mask = baked
     size = mask.shape[0]
     used = grown(mask)
@@ -427,7 +427,7 @@ def painted(baked, sources, mean, name, sharp=0.35, shade=0.0, halved=False, nic
     noise = surf.par(paint.noise)
     d = np.asarray(surf.edges(None, [Edges(o) for o in sources], p), float)
     steel = metal > 0.5
-    colour = surf.metal(base, p, n, covered, d, noise, steel, nicks=0.0 if halved else nicks)
+    colour = surf.metal(base, p, n, covered, d, noise, steel, nicks=0.0 if halved else nicks, wear=wear)
     # Wood and bakelite: their own grain, rubbed lighter at the edges, a dull shine.
     other = base * (0.88 + 0.24 * noise(p, 60, 3))[:, None]
     rubbed = surf.ss(1.2, 0.1, d * 1e3) * surf.ss(0.28, 0.72, noise(p, 200, 1)) * 0.30
