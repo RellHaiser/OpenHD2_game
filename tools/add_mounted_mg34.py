@@ -1,14 +1,14 @@
-"""Puts the MG 34 on its Lafette (tools/build_mg34_lafette.py) into the game: its weapon item, and guns on a map.
+"""Puts the stationary MG 34s (tools/build_mg34_lafette.py, tools/build_mg34_ground.py) into the game: their weapon item, and guns on a map.
 
     python tools/add_mounted_mg34.py item FROM/Tables/items.sav TO/Tables/items.sav
     python tools/add_mounted_mg34.py place MISSION_FOLDER TO_FOLDER [GUN ...]
 
 item    adds item ITEM, "MG 34" on a mount: the mounted MG 42 (33) with the MG 34's name, picture, weight, sounds and
         ammunition. Not the tank's MG 34 (48) nor the carried one (309): the game takes the gunner's pose from the projectile
-        type, and only the MG 42's has the crouching gunner. The table keeps its size: its 500 slots are followed by filler.
-place   copies the mission's actors.bin and items.dat with the crouching MG 42s named (by default all of them) turned into
-        MG 34s, and the MG 42 belts stored at them into the MG 34's. Both models' names have the same length, so nothing
-        else in the files moves.
+        type, and only the MG 42's has a machine gunner, standing, crouching or lying by the model's seat. The table keeps its size: its 500 slots are followed by filler.
+place   copies the mission's actors.bin and items.dat with the stationary MG 42s named (by default all of them) turned into
+        MG 34s of the same kind (KINDS), and the MG 42 belts stored at them into the MG 34's. Both models' names have the
+        same length, so nothing else in the files moves.
 """
 import os
 import struct
@@ -17,7 +17,8 @@ import sys
 ITEM = 361
 MG42, TANK_MG34, CARRIED_MG34 = 33, 48, 309
 MG42_BELT, MG34_BELT = 216, 201
-OLD, NEW = b'w_mg42Crouch', b'w_mg34Crouch'
+OLD, NEW = b'w_mg42', b'w_mg34'
+KINDS = (b'Crouch', b'Stand', b'Lie', b'MP')          # on the Lafette, on the bipod, on the bipod and prone, on the tripod
 SLOTS, FULL = 500, 508
 # Offsets in a slot (8 + the record's, src/game/item_defs.cpp).
 NAME, NAME_SIZE = 88, 20
@@ -52,23 +53,25 @@ def add_item(data):
 def place(actors, items, guns):
     actors, items = bytearray(actors), bytearray(items)
     wanted = {g.lower() for g in guns}
-    done, belts, at = [], 0, 0
-    while True:
-        at = actors.lower().find(OLD.lower() + b'\0', at)
-        if at < 0:
-            break
-        # A model's name: chunk 0x2012 (u16 id, u32 size with this header). The object's own is the last chunk 0x0010
-        # before its position, chunk 0x0020.
-        if struct.unpack_from('<HI', actors, at - 6) == (0x2012, 6 + len(OLD) + 1):
-            pos = actors.rfind(b'\x20\x00\x12\x00\x00\x00', 0, at)
-            start = actors.rfind(b'\x10\x00', 0, pos)
-            while start + struct.unpack_from('<I', actors, start + 2)[0] != pos:
-                start = actors.rfind(b'\x10\x00', 0, start)
-            name = bytes(actors[start + 6:pos - 1])
-            if not wanted or name.decode('latin1').lower() in wanted:
-                actors[at:at + len(NEW)] = NEW
-                done.append(name)
-        at += 1
+    done, belts = [], 0
+    for kind in KINDS:
+        model, at = (OLD + kind).lower() + b'\0', 0
+        while True:
+            at = actors.lower().find(model, at)
+            if at < 0:
+                break
+            # A model's name: chunk 0x2012 (u16 id, u32 size with this header). The object's own is the last chunk 0x0010
+            # before its position, chunk 0x0020.
+            if struct.unpack_from('<HI', actors, at - 6) == (0x2012, 6 + len(model)):
+                pos = actors.rfind(b'\x20\x00\x12\x00\x00\x00', 0, at)
+                start = actors.rfind(b'\x10\x00', 0, pos)
+                while start + struct.unpack_from('<I', actors, start + 2)[0] != pos:
+                    start = actors.rfind(b'\x10\x00', 0, start)
+                name = bytes(actors[start + 6:pos - 1])
+                if not wanted or name.decode('latin1').lower() in wanted:
+                    actors[at:at + len(NEW)] = NEW
+                    done.append(name)
+            at += 1
     missing = wanted - {n.decode('latin1').lower() for n in done}
     assert done and not missing, 'no such MG 42: %s' % ', '.join(sorted(missing) or ['any'])
     at = 4

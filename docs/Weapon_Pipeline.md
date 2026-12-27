@@ -411,6 +411,15 @@ Only `fpv_weapon`, its **direct** children and `magazine` are animated: a part b
   under the eye is cut open there, and with less than about 7 cm between it and the line of the sights the hole is in the picture. The stock MG 42
   has 9 cm. Where the real sights are lower, put walls inside the receiver at that distance: `closed_inside` in
   `tools/build_mg34_lafette.py`. `weapon_check.py` looks for such holes.
+- **The gunner's body does not follow the gun.** The game puts it at the seat in the pose of its stance and only pulls the hands to `LWS` and `RWS`.
+  So keep the donor's bore, grip and butt where they are, to the centimetre, and fit bipod or mount to that. The wrist comes to 8 cm from these
+  dummies: look at the hands with the gunner's animation (`(mg42_stand.5DS`, `(mg42lie.5DS`, `(mg42crouch.5DS`; frames 2 and 3 are aimed ahead,
+  down and up). The stock MG 42's left hand is beside the feed, in the way of a belt that hangs there.
+- **A gun on its bipod** pivots at the legs' hinge: `HORT00` and `VERT00` are there, the legs a visual under the root that stands still. The ground is not
+  where the stock feet are: in the trenches of Africa 1 it is from 10 cm below to 4 cm above them, on Africa 3's wall 10 cm above. Legs that dig in by a few
+  centimetres look right on all of them. `tools/build_mg34_ground.py` makes a gun on its bipod, standing and prone, and one on a tripod.
+- **Look at the farthest level of a mount.** Simplifying tears thin parts (a fork, a bipod's legs) to pieces, and the gun floats above its mount: take boxes
+  or hulls about them there, as `far_shape` in that script.
 - **What does not turn with the gun** goes under other frames: a visual below `HORTNN` only turns to the sides, one below `VERTNN` turns and
   elevates but stays behind when the barrel recoils. The hands' `LWS` and `RWS` may be there too.
 - **Files that go with it:** `<model>_fNN_MM.5DS` (a shot: the game plays it on the whole model, so it also moves the belt and the camera; the
@@ -419,7 +428,7 @@ Only `fpv_weapon`, its **direct** children and `magazine` are animated: a part b
 - **Clearance:** `tools/gun_clearance.py` finds the angles at which gun, mount and vehicle touch.
 - **A new gun on a map** needs a mission that places it: an actor in the mission's `actors.bin`. The halftrack script replaces the model name
   of actors that are there with one of the same length, the easiest way to try a gun. The gun's ammunition is in the mission's `items.dat`,
-  by the actor's name. `tools/add_mounted_mg34.py place` changes both.
+  by the actor's name. `tools/add_mounted_mg34.py place` changes both. (Rotations in the mission files have w first, those in a `.4ds` last.)
 
 ## Animations
 
@@ -500,6 +509,7 @@ colours from 0 to 255.
 3. **Worn edges, broken up.** Along convex edges (from about 22°) a soft rubbed band of 0.1 to 1.4 mm (112, 115, 120), and bright steel on the crest itself
    (186, 189, 192), through a mask of chips. An even line looks like a cartoon. Add scratches, a hint of rust (96, 62, 40), and dark grime (18, 16, 14) where
    the occlusion is low. A mounted gun's cover is right before the eye, where bright specks look like snow: `surf.metal(..., nicks=0.2)`.
+   A tube of 14 sides has edges of 26° all along it and comes out striped: paint from one of 28 sides, and keep the 14 in the model.
 4. **Light from above.** Two soft lights, from (−0.28, 0.88, 0.38) and (0.42, 0.80, −0.42) in the gun's own axes, each with a broad and a narrow highlight. Rubbed metal
    and edges shine (roughness 0.1 to 0.3), dirt and parkerized steel hardly do (0.55 to 0.85), and gaps not at all.
 5. **Small relief as light and shadow.** Checkering, ribs, medallions and stamps: the side to the light 1.4 times as bright, the other half as bright.
