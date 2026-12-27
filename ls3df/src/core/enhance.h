@@ -40,8 +40,8 @@
 //   SDLGPUDriver=vulkan        ; SDL_GPU's API: direct3d12 or vulkan (empty: SDL's choice; macOS: always metal)
 //   PresentMode=vsync          ; how SDL_GPU and OpenGL show frames: vsync, mailbox or immediate
 //                              ; (empty: what the game asks for)
-//   LowLatency=1               ; SDL_GPU and OpenGL: one frame in flight, and after each present a wait until the next
-//                              ; frame can be shown without queueing, so the game reads its input as late as it can;
+//   LowLatency=1               ; SDL_GPU and OpenGL: after each present a wait until the GPU is nearly done and the next frame
+//                              ; can be shown, so the game reads its input as late as it can without losing frames;
 //                              ; OpenHD2.exe also draws each frame after the update that used its input
 //   MinimizeOnFocusLoss=1      ; SDL_GPU and OpenGL full screen: the window is minimised when another program takes the
 //                              ; focus, as Direct3D 8's is; 0 or missing: it stays on the display and only stops being

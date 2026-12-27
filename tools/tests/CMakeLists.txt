@@ -32,6 +32,9 @@ endif()
 port_test(test_frame_clock)
 # What is done once a frame, at more than 100 frames a second.
 port_test(test_frame_steps)
+# LowLatency's frame pacing, on a made-up CPU and GPU.
+port_test(test_frame_pacer SOURCES ../ls3df/src/gfx/fixed/frame_pacer.cpp)
+target_include_directories(test_frame_pacer PRIVATE "${PROJECT_SOURCE_DIR}/ls3df/src")
 # The HUD's shape on screens of every width.
 port_test(test_hud_shape)
 

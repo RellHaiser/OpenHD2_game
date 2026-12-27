@@ -254,6 +254,14 @@ E_presentMode ChoosePresentMode(const D3DPRESENT_PARAMETERS &present)
     return mode;
 }
 
+std::chrono::steady_clock::time_point OneRefreshAfter(void *window, std::chrono::steady_clock::time_point start)
+{
+    using namespace std::chrono;
+    const SDL_DisplayMode *mode = api.SDL_GetDesktopDisplayMode(api.SDL_GetDisplayForWindow(static_cast<SDL_Window *>(window)));
+    const double rate = mode && mode->refresh_rate > 0 ? mode->refresh_rate : 60.0;
+    return start + duration_cast<steady_clock::duration>(duration<double>(1.0 / rate));
+}
+
 S_rectangle PictureRectangle(int windowWidth, int windowHeight, UINT backWidth, UINT backHeight)
 {
     const S_enhancements &o = Enhancements();
@@ -3102,6 +3110,7 @@ private:
         if (g_frameObserver)
             g_frameObserver(frame, g_frameObserverContext);
         diag::Mark(diag::EV_RENDERER_RUN_BEGIN, job);
+        frame.readBack = readBack;
         const bool ok = renderer->Run(frame);
         diag::Mark(diag::EV_RENDERER_RUN_END, job);
         DropFrame();
