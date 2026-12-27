@@ -575,6 +575,46 @@ void TestClose()
     CHECK(!Logged("stop voice client") && !Logged("stop gamespy") && !Logged("server close 0"));
 }
 
+// The window closed (the engine's close handler, game/app.cpp): the other machines told, the game's state left alone.
+void TestCloseConnections()
+{
+    C_NetGame &net = Fresh();
+    T_Server server;
+    T_Client client;
+    // A client: its connection to the server closed. (The voice first: it runs over the session.)
+    net.m_client = &client;
+    net.m_joinStatus = 3;
+    net.m_players.push_back(Player(1, "x"));
+    g_gameRole = GAME_ROLE_CLIENT;
+    const uint8_t data[2] = {1, 2};
+    net.QueueReceived(data, 2, 0);
+    C_NetReplication replication;
+    replication.m_makeFactory = [](int) { return NetMessageFactory(nullptr); };
+    replication.m_makeStateReader = [](int) { return NetStateHandler(nullptr); };
+    replication.FindObject(1, true);
+    g_netReplication = &replication;
+    net.CloseConnections();
+    CHECK(net.m_client == nullptr);
+    CHECK(g_log == std::vector<std::string>({"stop voice client", "stop voice server", "client cancel 0 32768", "client close 0",
+                                             "client release"}));
+    CHECK(net.m_joinStatus == 3 && g_gameRole == GAME_ROLE_CLIENT && net.m_players.size() == 1 && net.m_received.size() == 1 &&
+          !replication.m_objects.empty());
+    // A host that is in GameSpy's list: its players' connections closed, the list told. Again: nothing is left to close.
+    g_log.clear();
+    net.m_server = &server;
+    net.m_reporting = true;
+    g_gameRole = GAME_ROLE_SERVER;
+    net.CloseConnections();
+    CHECK(net.m_server == nullptr && !net.m_reporting);
+    CHECK(g_log == std::vector<std::string>({"stop voice client", "stop voice server", "server cancel 0 32768", "server close 0",
+                                             "server release", "stop gamespy"}));
+    g_log.clear();
+    net.CloseConnections();
+    CHECK(!Logged("server close 0") && !Logged("client close 0") && !Logged("stop gamespy"));
+    g_netReplication = nullptr;
+    g_gameRole = GAME_ROLE_LOCAL;
+}
+
 void TestPlayers()
 {
     C_NetGame &net = Fresh();
@@ -1141,6 +1181,7 @@ void RunNetGameTests()
     TestVotes();
     std::printf("> Close\n");
     TestClose();
+    TestCloseConnections();
     std::printf("> Players\n");
     TestPlayers();
     std::printf("> FrameBounds\n");
