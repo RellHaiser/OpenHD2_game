@@ -40,7 +40,7 @@ void ChooseDevice()
     }
     if (Enhancements().lowLatency)
         EnhancementLog(g_pGfx == SdlGpuDevice() || g_pGfx == OpenGlDevice()
-                           ? "LS3DF.ini LowLatency: one frame in flight, each present waited for before the next frame's input"
+                           ? "LS3DF.ini LowLatency: after each present, the next frame's input waits until the GPU is nearly done"
                            : "LS3DF.ini LowLatency: for SDL_GPU and OpenGL only, Direct3D 8 presents as before");
     if (Enhancements().captureFrames) {
         g_pGfx = FrameRecorder(g_pGfx);

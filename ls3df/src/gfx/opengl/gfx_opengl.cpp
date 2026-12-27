@@ -36,6 +36,7 @@
 #include "core/enhance.h"
 #include "diag/events.h"
 #include "gfx/fixed/fixed_device.h"
+#include "gfx/fixed/frame_pacer.h"
 #include "gfx/gpu_report.h"
 #include "platform/sdl3/sdl3_api.h"
 #include "sdlgpu_shaders.h"
@@ -66,7 +67,7 @@ constexpr GLuint kNextFrameUnit = 4;
     X(glDepthMask) X(glDepthFunc) X(glDepthRange) X(glColorMask) X(glBlendFunc) X(glCullFace) X(glFrontFace) \
     X(glPolygonMode) X(glPolygonOffset) X(glPixelStorei) X(glReadPixels) X(glReadBuffer) X(glGenTextures)    \
     X(glDeleteTextures) X(glBindTexture) X(glTexImage2D) X(glTexParameteri) X(glDrawArrays) X(glDrawElements) \
-    X(glGetIntegerv) X(glGetString) X(glFinish) X(glDrawBuffer)
+    X(glGetIntegerv) X(glGetString) X(glFinish) X(glFlush) X(glDrawBuffer)
 
 #define LS3D_GL_LATER(X)                                                                                     \
     X(PFNGLACTIVETEXTUREPROC, glActiveTexture)                                                               \
@@ -446,6 +447,9 @@ public:
                     gl.glDeleteSync(fence);
                 fence = nullptr;
             }
+            presentIndex = 0;
+            if (drawnBefore)
+                gl.glDeleteSync(drawnBefore), drawnBefore = nullptr;
             if (vao)
                 gl.glDeleteVertexArrays(1, &vao), vao = 0;
             if (whiteTexture)
@@ -524,7 +528,8 @@ public:
         }
         // (OpenGL has no mailbox: without waiting, the driver and the compositor decide.)
         const E_presentMode mode = ChoosePresentMode(p);
-        api.SDL_GL_SetSwapInterval(mode == PRESENT_VSYNC ? 1 : 0);
+        vsync = mode == PRESENT_VSYNC;
+        api.SDL_GL_SetSwapInterval(vsync ? 1 : 0);
         Trace("present mode: %s", mode == PRESENT_VSYNC ? "vsync" : "no waiting");
         GpuCrumb("targets made: %ux%u, %d samples, %s", p.BackBufferWidth, p.BackBufferHeight, samples,
                  mode == PRESENT_VSYNC ? "vsync" : "no waiting");
@@ -1067,6 +1072,9 @@ public:
         api.SDL_GetWindowSizeInPixels(window, &w, &h);
         gl.glDisable(GL_SCISSOR_TEST);
         gl.glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+        // (LS3DF.ini LowLatency, WaitForDrawing: before anything touches the window's own buffer, which the display holds)
+        const bool paced = Enhancements().lowLatency && gl.glFenceSync && gl.glClientWaitSync && gl.glDeleteSync;
+        const GLsync drawn = paced ? gl.glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0) : nullptr;
         gl.glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
         gl.glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
         gl.glClearColor(0, 0, 0, 1);            // (black bars, a picture's shape kept)
@@ -1081,6 +1089,8 @@ public:
         }
         GpuEnd();
         const auto start = std::chrono::steady_clock::now();
+        auto before = start;
+        const bool busy = drawnBefore && gl.glClientWaitSync(drawnBefore, 0, 0) == GL_TIMEOUT_EXPIRED;
         diag::Mark(diag::EV_GL_SWAP_BEGIN);
         const bool swapped = api.SDL_GL_SwapWindow(window);
         diag::Mark(diag::EV_GL_SWAP_END);
@@ -1088,19 +1098,18 @@ public:
             GpuPresented();
         else
             GpuFailure("SDL_GL_SwapWindow", api.SDL_GetError());
-        // (Port enhancement, LS3DF.ini LowLatency) The driver lets swaps queue up, each frame then shown that much later:
-        // wait here for this one, before the game reads its next input (an emulator's "hard GPU sync"). Drivers whose
-        // swap call waits for the frame before it themselves (Intel's on Windows) keep that wait, between the input
-        // and its picture: there SDL_GPU waits before the input (gfx_sdlgpu.cpp, AcquireEarly).
-        if (Enhancements().lowLatency) {
-            diag::Mark(diag::EV_PRESENT_WAIT_BEGIN);
-            gl.glFinish();
-            diag::Mark(diag::EV_PRESENT_WAIT_END);
-        } else if (gl.glFenceSync && gl.glClientWaitSync && gl.glDeleteSync) {
+        if (busy) {
+            gl.glClientWaitSync(drawnBefore, GL_SYNC_FLUSH_COMMANDS_BIT, 1000000000ull);
+            before = std::chrono::steady_clock::now();
+        }
+        if (gl.glFenceSync && gl.glClientWaitSync && gl.glDeleteSync) {
             // At most kQueuedFrames frames handed over and not yet drawn, as SDL_GPU keeps them. Intel's driver on Windows
             // takes far more, and then holds one swap until the GPU has caught up: a frame of 100 ms after several of 10.
+            // (Port enhancement, LS3DF.ini LowLatency) One: before the game reads its next input, the frame before this one
+            // is done. Drivers whose swap call waits for the frame before it themselves (Intel's on Windows) keep that
+            // wait, between the input and its picture: there SDL_GPU waits before the input (gfx_sdlgpu.cpp, AcquireEarly).
             GLsync &fence = presentFences[presentIndex];
-            presentIndex = (presentIndex + 1) % kQueuedFrames;
+            presentIndex = (presentIndex + 1) % (Enhancements().lowLatency ? 1 : kQueuedFrames);
             if (fence) {
                 diag::Mark(diag::EV_PRESENT_WAIT_BEGIN);
                 // (A second at most: a GPU that is gone would never signal.)
@@ -1114,9 +1123,43 @@ public:
                 gl.glDeleteSync(fence);
             }
             fence = gl.glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+            if (paced) {
+                // (Sent now: else the driver may send it with the next frame's commands and signal it only after them, and
+                // the wait for the frame before is one for the last. Intel's does.)
+                gl.glFlush();
+                WaitForDrawing(pacer.Until(start, before - start), drawn, fence);
+                if (drawnBefore)
+                    gl.glDeleteSync(drawnBefore);
+                drawnBefore = drawn;
+                pacer.Begin(std::chrono::steady_clock::now());
+            }
+        } else if (Enhancements().lowLatency) {
+            diag::Mark(diag::EV_PRESENT_WAIT_BEGIN);
+            gl.glFinish();
+            diag::Mark(diag::EV_PRESENT_WAIT_END);
         }
         stats->acquire += std::chrono::steady_clock::now() - start;
         gl.glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    }
+
+    // (Port enhancement, LS3DF.ini LowLatency) After a swap, waits until the next frame may begin: for the frame just
+    // handed over to be drawn, until `until` (the pacer's, frame_pacer.h). With vsync until a refresh after the frame's
+    // start instead, and, drawn by then, for its swap (an emulator's "hard GPU sync"; OneRefreshAfter): the display holds up
+    // the drawing there too, on Intel's driver, which the pacer would take for the GPU's time. `drawn`: the frame's own
+    // drawing, `shown`: its swap. (Without vsync no swap waits for the display.)
+    void WaitForDrawing(FramePacer::Clock::time_point until, GLsync drawn, GLsync shown)
+    {
+        using namespace std::chrono;
+        if (vsync)
+            until = OneRefreshAfter(window, pacer.Started());
+        const auto left = duration_cast<nanoseconds>(until - steady_clock::now()).count();
+        diag::Mark(diag::EV_PRESENT_WAIT_BEGIN);
+        const GLenum waited = gl.glClientWaitSync(drawn, GL_SYNC_FLUSH_COMMANDS_BIT, left > 0 ? static_cast<GLuint64>(left) : 0);
+        if (waited == GL_CONDITION_SATISFIED)
+            pacer.Drawn(steady_clock::now());
+        if (vsync && (waited == GL_ALREADY_SIGNALED || waited == GL_CONDITION_SATISFIED))
+            gl.glClientWaitSync(shown, GL_SYNC_FLUSH_COMMANDS_BIT, 1000000000ull);  // (a second at most, as above)
+        diag::Mark(diag::EV_PRESENT_WAIT_END);
     }
 
     bool ReadBack(std::vector<uint8_t> *rows) override
@@ -1645,6 +1688,9 @@ private:
     GLsync presentFences[kQueuedFrames] = {};
     bool presentWaitLogged = false;
     int presentIndex = 0;
+    bool vsync = false;
+    GLsync drawnBefore = nullptr;           // the last frame's drawing (LowLatency)
+    FramePacer pacer;
     int streamRegion = 0;
     size_t vertexBase = 0, indexBase = 0, uniformBase = 0;  // this job's region in each buffer
     GLuint framebuffer = 0, colorTarget = 0, depthTarget = 0;
