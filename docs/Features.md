@@ -222,3 +222,8 @@ explains their numbers. Every renderer draws all four.
 | Ripples that bend the reflection on water. The material needs a texture and an environment texture, multiplied × 2 (operation 4) and read by the reflection vector (source 0 or 1); without these the key does nothing. Water Reflections does not mirror the scene in it | `ripples <bend> <growth> <speed>` | `ripples 0.1 0.1 -0.75` |
 | Trees and bushes that sway in the wind | `sway <x> <z> <bottom> <top> <path> <seconds>` | `sway 0.04 0.03 0 6 1 1.3` |
 | A reflection that stays in its place while the player looks around | the material's [flags](../ls3df/docs/4ds_format.md): environment coordinates from source 1 (the bits `0x00007000`) | `0x00001000` |
+
+**A vehicle with several guns:** every seated gunner holds his own. In the original all of them hold the first pair of grips in the vehicle, the dummies
+`LWS` and `RWS`. OpenHD2 takes the pair below the gunner's `SEAT<nn>` first, then `LWS<nn>` and `RWS<nn>` with the seat's number, then the original's. For
+a model that is also for the original, give one gun the plain names. The others get the numbered ones, and their seats leave out the digit 1 in their properties (`SEAT8`
+for `SEAT18`): in the original those gunners keep their hands in their laps, and in OpenHD2 they hold their guns.

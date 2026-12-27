@@ -37,6 +37,8 @@ port_test(test_frame_pacer SOURCES ../ls3df/src/gfx/fixed/frame_pacer.cpp)
 target_include_directories(test_frame_pacer PRIVATE "${PROJECT_SOURCE_DIR}/ls3df/src")
 # The HUD's shape on screens of every width.
 port_test(test_hud_shape)
+# Which grips a vehicle's gunner holds.
+port_test(test_seat_grips)
 
 # The version: the branch's own build, then both.
 port_test(test_version)
