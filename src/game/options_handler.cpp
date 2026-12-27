@@ -807,6 +807,7 @@ const S_PortLabel PORT_LABELS[] = {
     {"Graphics", "TrilinearFiltering", 24077},
     {"Graphics", "TrueColorTextures", 24078},
     {"Graphics", "TrueColorLightmaps", 24079},
+    {"Graphics", "DdsTextures", 24124},
     {"Graphics", "NearPortalDistance", 24080},
     {"Render", "OpenGLStreaming", 24081},
     {"Render", "AmbientOcclusionRadius", 24082},

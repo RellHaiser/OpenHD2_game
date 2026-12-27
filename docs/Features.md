@@ -122,6 +122,7 @@ Most settings are off by default, and off is how the original does it; the table
 
 | Setting | Key | What it does |
 |---|---|---|
+| DDS textures | `[Graphics] DdsTextures` | For mods: a `wall.dds` beside `wall.bmp` takes its place, with its own size, format and mip levels, and no model has to be changed ([how](../ls3df/docs/ls3df_ini.md#ddstextures)). On by default; the original game has no such files |
 | Near portal reach | `[Graphics] NearPortalDistance` | A camera just outside a room still draws it, for guns in embrasures. On by default at 100 (cm), which is enough for the game's bunkers; 0 turns it off |
 | OpenGL buffer streaming | `[Render] OpenGLStreaming` | Against stutter with some OpenGL drivers |
 

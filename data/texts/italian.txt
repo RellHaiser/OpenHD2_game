@@ -109,3 +109,4 @@
 24121    "pneumatici"
 24122    "SOLO MOD UGUALI"
 24123    "regole"
+24124    "TEXTURE DDS"

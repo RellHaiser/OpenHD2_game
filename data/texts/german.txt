@@ -109,3 +109,4 @@
 24121    "Reifen"
 24122    "NUR GLEICHE MODS"
 24123    "Regeln"
+24124    "DDS-TEXTUREN"

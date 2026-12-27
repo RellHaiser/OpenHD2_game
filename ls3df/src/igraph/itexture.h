@@ -41,6 +41,9 @@ enum : uint32_t {
 namespace ls3d::tex {
 struct S_streamRecord;
 }
+namespace ls3d::dds {
+struct S_file;
+}
 
 class ITexture {
 public:
@@ -73,9 +76,14 @@ public:
 
     ITexture();                                 // 0x10073720
 
+    // (Port enhancement, LS3DF.ini DdsTextures) Creates the texture from the .dds that takes the place of a picture, with the
+    // picture's names and flags; I3DERR_NOFILE when it has none (IGraph::LoadTexture).
+    HRESULT CreateReplacement(const char *picture, const char *opacity, uint32_t flags);
+
 private:
     // The two halves of Create (one function in the original).
     HRESULT CreateFromDds(const char *fileName);
+    HRESULT FillFromDds(int file, const ls3d::dds::S_file &dds, bool complete, const char **why);
     HRESULT CreateFromImage(const char *fileName, const char *alphaFileName, int width, int height, int levels);
 
 public:

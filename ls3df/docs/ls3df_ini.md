@@ -1,7 +1,8 @@
 # LS3DF.ini — optional graphics improvements
 
-The port can do a few things the original engine cannot. They are **off by default** (but for `NearPortalDistance`, below): without
-its settings file the DLL behaves exactly like the original (the differential tests run this way).
+The port can do a few things the original engine cannot. They are **off by default** (but for `NearPortalDistance` and `DdsTextures`, below): without
+its settings file the DLL behaves exactly like the original (the differential tests run this way), with the original's files:
+`DdsTextures` is on even then, but the original has none of the files it looks for.
 
 > **Which file.** The 64-bit `OpenHD2.exe`, and the game for Linux and macOS, keep all their settings in `settings.ini`: in the game's
 > folder when it can write there, else in `%APPDATA%\HD2SabreSquadron`, `~/.local/share/HD2SabreSquadron` or
@@ -22,11 +23,12 @@ ImprovedMipmaps=1
 ColorKeyMipmaps=1
 TrueColorTextures=1
 TrueColorLightmaps=1
+DdsTextures=1
 NearPortalDistance=100
 ```
 
 A missing key is off, except `NearPortalDistance`, which is 100 when the file is there without it (0 turns it
-off), and where a key's description says otherwise. The DLL reads the file once, at start-up. The `[Sound]`, `[Video]` and
+off), `DdsTextures`, which is on, and where a key's description says otherwise. The DLL reads the file once, at start-up. The `[Sound]`, `[Video]` and
 `[Platform]` sections ([below](#sound)) choose the new cross-platform backends instead of
 Windows' own APIs.
 
@@ -40,6 +42,7 @@ Windows' own APIs.
 | `ColorKeyMipmaps` | 0 / 1 | With `ImprovedMipmaps`: colour-keyed textures whose material has no mip maps, such as the palm leaves of Africa1, get them, which stops much of their shimmer at a distance (details below). |
 | `TrueColorTextures` | 0 / 1 | Textures loaded from image files are 32-bit (A8R8G8B8) instead of 16-bit or DXT. DDS files keep their own format, and textures the engine fills itself (shadow maps, video, lightmaps) are left alone. |
 | `TrueColorLightmaps` | 0 / 1 | Lightmaps are always 32-bit. |
+| `DdsTextures` | 0 / 1 | A `.dds` beside a BMP or TGA texture takes its place (details below). On by default. |
 | `NearPortalDistance` | 0–1000 (cm) | A camera standing just outside a room's opening (portal), looking away from it, still draws the room. Needed by gun cameras placed past an embrasure (details below). 100, the default when the key is missing, is enough for the game's bunkers; 0: off. |
 
 **NearPortalDistance** fixes cameras that sit just outside a sector (room). The engine draws the
@@ -86,6 +89,33 @@ such a texture far away samples a tiny, nearly random spot of it, leaf or gap, t
 - In the game (November 2026, Africa1 with a high-resolution texture pack, on Direct3D 12 with
   `AnisotropicFiltering=16`, `MSAA=4` and `AlphaToCoverage=1`): the palms no longer shimmer, keep their density near
   and far, and draw in the right order, with about 2.6 GB of address space free.
+
+### DdsTextures
+
+A model names its textures as `wall.bmp` or `wall.tga`. With `DdsTextures`, a `wall.dds` in the same place is loaded instead, as it is:
+its size, its format and its mip levels, with no conversion when the mission loads. The model, and everything else that names the
+texture, stays as it is.
+
+| The texture is | The file |
+|---|---|
+| `wall.bmp` or `wall.tga` alone | `wall.dds` |
+| `leaf.bmp` with the opacity map `leafA.bmp` | `leaf_leafA.dds`, its alpha the opacity map. A plain `leaf.dds` is not used then (`log.txt` says so) |
+
+- **Formats:** BC1 (DXT1), BC2 (DXT3), BC3 (DXT5), 32-bit BGRA or RGBA with or without alpha, and 16-bit 5:6:5, 5:5:5, 1:5:5:5 and 4:4:4:4.
+  Not BC7 yet, nor cube maps, volumes or bump maps.
+- **Size:** both sides of a compressed file are multiples of 4, and no larger than the graphics card takes.
+- **Mip levels** are the file's. A file with none shimmers at a distance: save all of them.
+- **Transparency.** A texture with a color key (leaves, fences: the first color of an 8-bit picture's palette is not drawn) has it as alpha
+  in the file: 0 where nothing is drawn, 255 elsewhere. It is drawn as the picture's would be: with a hard edge, or blended where the
+  material asks for mip maps without `ColorKeyMipmaps`. A material that asks for the alpha of a 24-bit picture gets none, as with the picture.
+- **A file that cannot be used** (broken, cut short, another format) is as good as none: the picture is loaded, and `log.txt` says why.
+- **Never replaced:** pictures the game makes a texture of its own from and paints on, such as the blood and camouflage on soldiers.
+- An animated texture's pictures (`fire00.bmp`, `fire01.bmp` ...) are replaced one by one: `fire00.dds`, `fire01.dds` ...
+- **A `.dds` wins** over a picture of the same folder and name, loose or in any archive, whichever mod comes first. Two mods that change one texture,
+  one as `.dds` and one as a picture: the `.dds` is shown.
+- One file stands for every use of the picture, and for both where there is a `wall.bmp` and a `wall.tga` (16 of the original's names, such as
+  `X_WE` and `B_grass`).
+- The picture need not be there, but the original game, and this one with `DdsTextures=0`, needs it.
 
 ## Sound
 

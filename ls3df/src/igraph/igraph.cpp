@@ -292,9 +292,15 @@ HRESULT __stdcall IGraph::LoadTexture(const char *fileName, const char *alphaFil
         alphaPath[0] = 0;
     }
 
-    const HRESULT hr = texture->Create((flags & ITC_FROM_MEMORY) ? fileName : path,
-                                     ((flags & ITC_USE_ALPHA) && alphaPath[0]) ? alphaPath : nullptr, flags, 0,
-                                     0, 0);
+    const char *const opacity = ((flags & ITC_USE_ALPHA) && alphaPath[0]) ? alphaPath : nullptr;
+    // (Port enhancement, LS3DF.ini DdsTextures: a .dds beside the picture takes its place, dds_file.h. Not for a texture of
+    // its caller's own: the game writes into its soldiers' stains, which are asked for so, and tells their format by the
+    // pitch, which is a 32-bit texture's with BC2 and BC3.)
+    HRESULT hr = I3DERR_NOFILE;
+    if (ls3d::Enhancements().ddsTextures && path[0] && !(flags & (ITC_NOCACHE | ITC_FROM_MEMORY | ITC_STREAMED | ITC_EMPTY)))
+        hr = texture->CreateReplacement(path, opacity, flags);
+    if (hr < 0)
+        hr = texture->Create((flags & ITC_FROM_MEMORY) ? fileName : path, opacity, flags, 0, 0, 0);
     if (hr < 0) {
         texture->Release();
         *out = nullptr;
