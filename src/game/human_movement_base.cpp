@@ -19,6 +19,7 @@
 #include "game/carry_bodies.h"
 #include "game/collision.h"
 #include "game/game.h"
+#include "game/game_tables.h"
 #include "game/human.h"
 #include "game/human_body.h"
 #include "game/human_equipment.h"
@@ -28,6 +29,7 @@
 #include "game/particles.h"
 #include "game/pending.h"
 #include "game/shots.h"
+#include "game/soldier_tables.h"
 #include "game/sound_module.h"
 #include "game/surface_marks.h"
 #include "game/world.h"
@@ -70,8 +72,6 @@ constexpr int CARRY_ANIM_NONE = 0x5B;
 constexpr int ACTIVITY_NONE = 0x4B;
 constexpr int ACTIVITY_GASP = 0x4C;                     // a work animation (surfacing)
 constexpr int ACTIVITY_DROWNING = 0x42;
-// Dust raised by the steps of remote humans on sand (particle effect).
-constexpr int PARTICLE_STEP_DUST = 0x2A;
 
 // Number of humans whose base part is initialised.
 int g_movementBases = 0;                                // 0x009832b0
@@ -1138,7 +1138,7 @@ void C_HumanMovement::Footstep(bool left)
         return;
     C_HumanWork *work = m_owner->GetWork();
     C_HumanMovement *movement = m_owner->GetMovement();
-    if ((movement->m_flags & MOVE_FLAG_FULL_DETAIL) && !m_owner->IsLocalPlayer() && (material == 0x29 || material == 0x2A)) {
+    if ((movement->m_flags & MOVE_FLAG_FULL_DETAIL) && !m_owner->IsLocalPlayer() && GetMaterialRules(material).stepDust) {
         // Dust of a remote human's step on sand, more often the faster it goes.
         float roll;
         switch (work->GetGait()) {
@@ -1158,7 +1158,7 @@ void C_HumanMovement::Footstep(bool left)
         if (roll > 0.85f) {
             const S_vector4 &facing = work->GetUnknown10();
             const S_vector back(-facing.x, -facing.y, -facing.z);
-            g_particlesModule.CreateAt(PARTICLE_STEP_DUST, footPos - dir * 0.3f, back, nullptr, true, false);
+            g_particlesModule.CreateAt(game_tables::Effects().stepDust, footPos - dir * 0.3f, back, nullptr, true, false);
         }
     }
 
@@ -1387,8 +1387,9 @@ void C_HumanMovement::UpdateSounds(bool stopAll)
 void C_HumanMovement::UpdateBreath(int time, bool underWater)
 {
     C_HumanWork *work = m_owner->GetWork();
+    const soldier_tables::S_Breath &rules = soldier_tables::Soldiers().breath;
     if (!underWater) {
-        if (m_breathTime > 7499) {
+        if (m_breathTime >= rules.gaspAfter && m_breathTime > 0) {
             PlaySound(MOVE_SOUND_GASP);
             work->PlayWorkAnimation(ACTIVITY_GASP, true);
         }
@@ -1405,17 +1406,17 @@ void C_HumanMovement::UpdateBreath(int time, bool underWater)
     }
     m_breathTime += time;
     m_gaspTime -= time;
-    if (m_breathTime <= 30000)
+    if (m_breathTime <= rules.drownAfter)
         return;
     if (IsServer()) {
-        m_owner->Hit(HIT_DROWNING, static_cast<float>(m_breathTime - 30000) * 0.08f, S_vector(0.0f, 0.0f, 0.0f),
+        m_owner->Hit(HIT_DROWNING, static_cast<float>(m_breathTime - rules.drownAfter) * rules.drownDamage, S_vector(0.0f, 0.0f, 0.0f),
                      S_vector(0.0f, 0.0f, 0.0f), nullptr, 0);
     }
     if (m_owner->IsLocalPlayer() && (m_gaspTime < 1 || m_owner->GetHealth() < 1)) {
         m_gaspTime = MsRand() % 1900 + 2000;
         PlaySound(MOVE_SOUND_DROWNING);
     }
-    m_breathTime = 30000;
+    m_breathTime = rules.drownAfter;
     if (m_animState.activity != ACTIVITY_DROWNING)
         work->PlayWorkAnimation(ACTIVITY_DROWNING, true);
 }
@@ -1447,32 +1448,25 @@ void C_HumanMovement::StopUseSound()
 void C_HumanMovement::DamageByMaterial(int material, int time)
 {
     const S_vector zero(0.0f, 0.0f, 0.0f);
-    if (material < 0x44)
+    if (material < 0)
         return;
-    switch (material) {
-    case 0x46:                                          // fire
-        m_owner->Hit(HIT_FIRE, static_cast<float>(time) * 0.12f, zero, zero, nullptr, 0);
+    // (Port) By the material's rules; the original's numbers: 0x46 cold water, 0x47 fire, 0x5A barbed wire, 0x48 and the
+    // swamp 0x5D, which kill.
+    const S_MaterialRules &rules = GetMaterialRules(material);
+    if (rules.groundDamage != 0.0f) {
+        const E_HitType type = rules.groundDamageKind == MATERIAL_DAMAGE_COLD_WATER ? HIT_COLD_WATER
+                               : rules.groundDamageKind == MATERIAL_DAMAGE_SWAMP    ? HIT_SWAMP
+                                                                                   : HIT_ENVIRONMENT;
+        const bool kills = rules.groundDamage < 0.0f;
+        m_owner->Hit(type, kills ? -1.0f : static_cast<float>(time) * rules.groundDamage, zero, zero, nullptr, 0);
+        // It goes on while the body rests there (cold water: while it swims, C_HumanMovement::Tick).
+        if (!kills && type != HIT_COLD_WATER)
+            m_damageMaterial = material;
         return;
-    case 0x47:
-        m_owner->Hit(HIT_ENVIRONMENT, static_cast<float>(time) * 0.16f, zero, zero, nullptr, 0);
-        m_damageMaterial = 0x47;
-        return;
-    case 0x5A:
-        m_owner->Hit(HIT_ENVIRONMENT, static_cast<float>(time) * 0.14f, zero, zero, nullptr, 0);
-        m_damageMaterial = 0x5A;
-        return;
-    case 0x48:
-        m_owner->Hit(HIT_ENVIRONMENT, -1.0f, zero, zero, nullptr, 0);
-        return;
-    case 0x5D:
-        m_owner->Hit(HIT_9, -1.0f, zero, zero, nullptr, 0);
-        return;
-    default:
-        break;
     }
     // Exploding ground (mines): with the body's dying animations only once a second.
     const bool allowed = m_animState.anim.anim < 0xBE || (GetGame()->GetMissionTime() / 100) % 10 == 0;
-    if ((material == 0x44 || material == 0x45 || material == 0x62) && allowed && IsServer())
+    if (rules.minefield && allowed && IsServer())
         SendExplosionMessage(m_owner->GetFrame()->GetWorldPos(), material);
 }
 

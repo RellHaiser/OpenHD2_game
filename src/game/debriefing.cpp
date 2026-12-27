@@ -1,6 +1,7 @@
 // The mission's debriefing (game/debriefing.h, part 9g-v).
 #include "game/debriefing.h"
 
+#include <algorithm>
 #include <cstdlib>
 
 #include "game/campaign.h"
@@ -9,9 +10,8 @@
 #include "game/profile.h"
 #include "game/screen.h"
 #include "game/soldier.h"
+#include "game/soldier_tables.h"
 #include "common/ms_rand.h"
-
-const int g_rankExperience[7] = {10000, 25000, 50000, 80000, 115000, 160000, 210000};
 
 namespace {
 
@@ -30,8 +30,8 @@ constexpr uint32_t TEXT_SURE = 0x7D4, TEXT_SAVE = 0x2533, TEXT_OVERWRITE = 0x253
 constexpr int MESSAGE_QUESTION = 1;
 // The campaign screen kind of the debriefing.
 constexpr int KIND_DEBRIEFING = 5;
-// The first campaign's operations with their medals; the medals.
-constexpr int FIRST_CAMPAIGN = 0;
+// The medal of an operation (S_CampaignOperation::medals) that needs a rank as well: the General Service Medal of Africa.
+constexpr int RANK_MEDAL = 3;
 constexpr int RANKS = 8;
 // The roster soldiers looked at (the first 30).
 constexpr int ROSTER_LIMIT = 30;
@@ -54,6 +54,13 @@ S_SquadSoldier *SquadSoldier(int index)
 
 // The rank at least `rank`.
 bool RankAtLeast(const S_SoldierProfile *profile, int rank) { return profile->unknown24 >= rank; }
+
+// Whether his rank is enough for a medal after `missions`: the first of `ranks` after `first` of them, the next after one
+// more (soldiers.toml).
+bool HasRankAfter(const S_SoldierProfile *profile, int missions, int first, const int (&ranks)[4])
+{
+    return missions >= first && missions - first < 4 && RankAtLeast(profile, ranks[missions - first]);
+}
 
 // A stat's gain added.
 void AddStat(S_SoldierProfile *profile, int stat, float gain)
@@ -202,43 +209,25 @@ void C_DebriefingMenu::FindMedal8(bool *alive, bool *dead)
 
 void C_DebriefingMenu::AwardMedal(S_SoldierProfile *profile, S_SquadSoldier *soldier)
 {
-    C_Campaign *campaign = g_gameProfile.m_campaign;
-    const int current = campaign->GetCurrentIndex();
-    const int operation = campaign->GetOperationIndex(current);
     int &medal = soldier->unknown38;
-    if (current == FIRST_CAMPAIGN && !profile->dead) {
-        if ((operation == 5 || operation == 6) && !profile->HasUnknown28(9)) {
-            medal = 9;
-            return;
-        }
-        if (operation == 4) {
-            if (!profile->HasUnknown28(11)) {
-                medal = 11;
-                return;
-            }
-        } else if (operation == 2) {
-            if (!profile->HasUnknown28(10)) {
-                medal = 10;
-                return;
-            }
-            if (!profile->HasUnknown28(3)) {
-                bool due = false;
-                switch (profile->unknown40) {
-                case 2: due = RankAtLeast(profile, 3); break;
-                case 3: due = RankAtLeast(profile, 2); break;
-                case 4: due = RankAtLeast(profile, 1); break;
-                case 5: due = RankAtLeast(profile, 0); break;
-                default: break;
-                }
-                if (due) {
-                    medal = 3;
-                    return;
-                }
-            }
-        }
+    const soldier_tables::S_MedalRules &points = soldier_tables::Soldiers().medals;
+    // The operation's (campaigns.toml).
+    const game_tables::S_CampaignOperation &rules = g_gameProfile.m_campaign->GetOperationRules();
+    for (const int own : rules.medals) {
+        if (profile->dead)
+            break;
+        if (profile->HasUnknown28(own) || (own == RANK_MEDAL && !HasRankAfter(profile, profile->unknown40, points.africaMedalMissions, points.africaMedalRanks)))
+            continue;
+        medal = own;
+        return;
     }
+    // The others.
+    const auto isGiven = [&](int other) {
+        return std::find(rules.withoutMedals.begin(), rules.withoutMedals.end(), other) == rules.withoutMedals.end();
+    };
+    const auto isMissing = [&](int other) { return !profile->HasUnknown28(other) && isGiven(other); };
     const int experience = soldier->progress.experience;
-    if (experience > 14999) {
+    if (experience >= points.victoriaCross && isGiven(8)) {
         // One living holder at a time (a dead soldier's: one dead holder).
         bool alive = false, dead = false;
         FindMedal8(&alive, &dead);
@@ -247,47 +236,27 @@ void C_DebriefingMenu::AwardMedal(S_SoldierProfile *profile, S_SquadSoldier *sol
     }
     if (profile->dead)
         return;
-    if (experience > 11999 && !profile->HasUnknown28(7)) {
+    if (experience >= points.militaryCross && isMissing(7)) {
         medal = 7;
         return;
     }
-    if (experience > 10999 && !profile->HasUnknown28(2)) {
+    if (experience >= points.militaryMedal && isMissing(2)) {
         medal = 2;
         return;
     }
-    if (experience > 9999 && !profile->HasUnknown28(0)) {
+    if (experience >= points.serviceOrder && isMissing(0)) {
         medal = 0;
         return;
     }
-    if (experience > 8999 && !profile->HasUnknown28(1)) {
+    if (experience >= points.conductMedal && isMissing(1)) {
         medal = 1;
         return;
     }
-    if (!profile->HasUnknown28(5)) {
-        bool due = false;
-        switch (profile->unknown40) {
-        case 1: due = RankAtLeast(profile, 3); break;
-        case 2: due = RankAtLeast(profile, 2); break;
-        case 3: due = RankAtLeast(profile, 1); break;
-        case 4: due = RankAtLeast(profile, 0); break;
-        default: break;
-        }
-        if (due)
-            medal = 5;
-    }
-    // (The first campaign's desert. Fix: not a custom campaign's third operation too.)
-    if ((operation != 2 || !campaign->GetKey(current).IsEmpty()) && !profile->HasUnknown28(4)) {
-        bool due = false;
-        switch (profile->unknown3C) {
-        case 5: due = RankAtLeast(profile, 3); break;
-        case 6: due = RankAtLeast(profile, 2); break;
-        case 7: due = RankAtLeast(profile, 1); break;
-        case 8: due = RankAtLeast(profile, 0); break;
-        default: break;
-        }
-        if (due)
-            medal = 4;
-    }
+    if (isMissing(5) && HasRankAfter(profile, profile->unknown40, points.warMedalMissions, points.warMedalRanks))
+        medal = 5;
+    // (Not in the first campaign's desert. Fix: in a custom campaign's third operation.)
+    if (isMissing(4) && HasRankAfter(profile, profile->unknown3C, points.serviceMedalMissions, points.serviceMedalRanks))
+        medal = 4;
 }
 
 void C_DebriefingMenu::ApplyResults()
@@ -305,10 +274,10 @@ void C_DebriefingMenu::ApplyResults()
         ++profile->unknown3C;
         ++profile->unknown40;
         const int next = profile->unknown24 + 1;
-        if (next < RANKS && g_rankExperience[profile->unknown24] < profile->unknown38)
+        if (next < RANKS && soldier_tables::Soldiers().ranks.experience[profile->unknown24] < profile->unknown38)
             soldier->unknown34 = next;
-        // (None for the tutorial, nor Sabre Squadron's first mission; a custom campaign's first is one like the others.)
-        if (mission > 0 || (mission == 0 && !campaign->GetKey(campaign->GetCurrentIndex()).IsEmpty()))
+        // (None for the tutorial, nor Sabre Squadron's first mission: campaigns.toml.)
+        if (mission >= 0 && campaign->GetMissionRules().medals)
             AwardMedal(profile, soldier);
     }
 }
@@ -382,10 +351,11 @@ void C_DebriefingMenu::StoreProgress()
     sum.stealth *= share;
     sum.firstAid *= share;
     sum.lockpick = share * sum.lockpick;
-    // A random 60 .. 140 % of it (the factor in the original's FPU precision: a float).
-    const auto factor = []() {
-        const float r = static_cast<float>(MsRand()) * RAND_SCALE * 0.8f;
-        return static_cast<float>(static_cast<double>(r) + 0.6);
+    // A random 60 .. 140 % of it (soldiers.toml; the factor in the original's FPU precision: a float).
+    const soldier_tables::S_Ranks &rules = soldier_tables::Soldiers().ranks;
+    const auto factor = [&rules]() {
+        const float r = static_cast<float>(MsRand()) * RAND_SCALE * rules.othersMore;
+        return static_cast<float>(static_cast<double>(r) + rules.othersLeast);
     };
     for (int i = 0; i < store->GetCount() && i < ROSTER_LIMIT; ++i) {
         if (store->Get(i)->dead)

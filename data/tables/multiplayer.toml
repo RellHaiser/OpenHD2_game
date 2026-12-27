@@ -1,0 +1,155 @@
+# OpenHD2: the rules of network games: what a server has while its host sets nothing else, and how far a host can go.
+#
+# The game reads what is built into the program, which is this file, and then Tables\OpenHD2\multiplayer.toml. The later one
+# counts, value by value: that file may be this one with changes, or have the changed values alone. What is wrong in a file is
+# in Tables\OpenHD2\errors.log.
+#
+# Only the host's file counts: the players get the server's rules when they join.
+#
+# The rules have the names and the values of the server's commands: "respawntime = 5" here is "respawntime 5" there.
+
+# --- The rules a game starts with ------------------------------------------------------------------
+#
+# By the type of the game: what the Create Server screen shows until it is used for the first time (it keeps its rules in the
+# player's profile from then on), and what a dedicated server has after its command "style".
+
+[deathmatch]
+maxclients = 32           # players, at most 32
+pointlimit = 20           # a round ends at so many points. 0: at none
+roundlimit = 0            # and after so many minutes. 0: after none
+roundcount = 3            # rounds on a map
+warmup = 10               # before the first round, in seconds
+respawntime = 5           # between two waves of respawns, in seconds
+allowrespawn = 1          # 1: the dead come back, 0: they do not
+friendlyfire = 0          # 1: hits hurt one's own side too, and the shooter by "inversedamage". 0: they do nothing to it
+autoteambalance = 0       # 1: the sides are kept even
+3rdpersonview = 0         # 1: one can look at one's soldier from behind
+spawnprotection = 5       # nothing hurts one for so many seconds after a respawn, and one cannot shoot
+inversedamage = 100       # with "friendlyfire": the part of such a hit that the shooter takes, in per cent
+fallingdmg = 1            # 1: falls hurt
+allowvehicles = 1         # 1: vehicles can be used
+autorestart = 0           # 1: a dedicated server that has crashed is started again (on Windows)
+coopdifficulty = 3        # cooperative games: 1 easy, 2 normal, 3 hard, 4 very hard
+cooplives = -1            # cooperative games: lives. -1: no end of them
+allowcrosshair = 1        # 1: there is a crosshair
+spawnonstart = 0          # cooperative games. 1: everybody starts in the first zone
+teamlives = 1             # cooperative games. 1: the lives are the team's, 0: each player's
+
+[occupation]
+maxclients = 32
+pointlimit = 0
+roundlimit = 30
+roundcount = 3
+warmup = 10
+respawntime = 30
+allowrespawn = 1
+friendlyfire = 1
+autoteambalance = 1
+3rdpersonview = 0
+spawnprotection = 5
+inversedamage = 100
+fallingdmg = 1
+allowvehicles = 1
+autorestart = 0
+coopdifficulty = 3
+cooplives = -1
+allowcrosshair = 1
+spawnonstart = 0
+teamlives = 1
+
+[objectives]
+maxclients = 32
+pointlimit = 0
+roundlimit = 5
+roundcount = 3
+warmup = 10
+respawntime = 0
+allowrespawn = 0
+friendlyfire = 1
+autoteambalance = 1
+3rdpersonview = 0
+spawnprotection = 5
+inversedamage = 100
+fallingdmg = 1
+allowvehicles = 1
+autorestart = 0
+coopdifficulty = 3
+cooplives = -1
+allowcrosshair = 1
+spawnonstart = 0
+teamlives = 1
+
+[cooperative]
+maxclients = 6
+pointlimit = 0
+roundlimit = 0
+roundcount = 3
+warmup = 10
+respawntime = 5
+allowrespawn = 1
+friendlyfire = 1
+autoteambalance = 0
+3rdpersonview = 0
+spawnprotection = 5
+inversedamage = 100
+fallingdmg = 1
+allowvehicles = 1
+autorestart = 0
+coopdifficulty = 3
+cooplives = 30
+allowcrosshair = 1
+spawnonstart = 0
+teamlives = 1
+
+# A dedicated server without the command "style", which plays deathmatch. What the Create Server screen has no row for is
+# from here too, whatever the type of the game: fallingdmg, allowvehicles, autorestart and spawnonstart.
+[server]
+maxclients = 32
+pointlimit = 20
+roundlimit = 0
+roundcount = 3
+warmup = 30
+respawntime = 10
+allowrespawn = 1
+friendlyfire = 1
+autoteambalance = 1
+3rdpersonview = 0
+spawnprotection = 1
+inversedamage = 100
+fallingdmg = 1
+allowvehicles = 1
+autorestart = 0
+coopdifficulty = 3
+cooplives = -1
+allowcrosshair = 1
+spawnonstart = 0
+teamlives = 1
+
+[network]
+port = 11001              # a server's, until its host sets another. The three after it are used too
+
+# --- How far a host can go -------------------------------------------------------------------------
+
+# On the Create Server screen: from the first number to the second.
+[screen]
+maxclients = [2, 32]
+maxclients_cooperative = [2, 6]     # in cooperative games
+pointlimit = [0, 999]
+roundlimit = [1, 99]
+roundcount = [1, 999]
+warmup = [0, 99]
+respawntime = [5, 99]
+spawnprotection = [0, 15]
+inversedamage = [0, 999]
+cooplives = [-1, 99]
+
+# With the server's commands. The game takes the nearest value for one beyond these. Two numbers: from the first to the
+# second. A single one: at most so much. The other rules have no limits there, but for "coopdifficulty".
+[commands]
+maxclients = 32
+maxclients_cooperative = 6          # in cooperative games
+roundlimit = [1, 99]
+warmup = [1, 5940]
+respawntime = [3, 5940]
+spawnprotection = 15
+cooplives = 99

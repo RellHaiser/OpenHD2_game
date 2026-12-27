@@ -3,6 +3,7 @@
 // by id. Part 9g-iii.
 #pragma once
 
+#include <string>
 #include <vector>
 
 #include "common/c_str.h"
@@ -26,6 +27,8 @@ public:
     // A text file's lines added (from the archives or the disk); not read, empty, UTF-16 (its message
     // "For your information ..." first): "Trying add file <..>; FAILED" ("Warning ..."), false.
     bool Load(const char *fileName);                    // 0x006e50c0
+    // (Port) The lines of a text file that is in memory added.
+    void AddLines(const std::string &lines) { Parse(lines.data(), static_cast<int>(lines.size())); }
     // The text's index (the last of the id; none: -1).
     int Find(int id) const;                             // 0x006e5330
     // Text `id`; "__undefined index <id> in all_txt __" if there is none.

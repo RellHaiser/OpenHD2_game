@@ -15,8 +15,11 @@
 #include "game/human.h"
 #include "game/item_defs.h"
 #include "game/items.h"
+#include "game/soldier_tables.h"
 #include "ls3d/i3d.h"
 #include "common/ms_rand.h"
+
+// (The distances and times are ai.toml's; the numbers in the comments are the original's, which that file has.)
 
 namespace {
 
@@ -90,6 +93,8 @@ void C_EnemyController::CombatEvent(S_HumanEvent *event)
 
 void C_EnemyController::UpdateCombat(int timeDelta)
 {
+    const soldier_tables::S_Ai &rules = soldier_tables::Ai();
+    const soldier_tables::S_Attack &attack = rules.attack;
     // The time spent off a route (in cover).
     if (!(m_move->flags & S_AIMoveOrder::FLAG_ROUTE))
         m_coverTime += timeDelta;
@@ -107,20 +112,20 @@ void C_EnemyController::UpdateCombat(int timeDelta)
         LookAround(0);
         m_target = PickTarget(nullptr);
         if (!m_target) {
-            task->unknown10 = 200;
+            task->unknown10 = rules.fight.searchAfter;
             task->unknown08 = COMBAT_LOOK;
         } else if (!IsShieldedInVehicle(m_target)) {
             task->unknown08 = COMBAT_MOVE;
         } else if (HasLauncher()) {
             // A target in a vehicle: the launcher.
-            m_task->unknown10 = 1000;
+            m_task->unknown10 = rules.launcher.takeTime;
             m_task->unknown08 = STATE_LAUNCHER;
         } else if (C_Human *other = NearestTargetOnFoot()) {
             // No launcher: an enemy on foot instead, else cover from the vehicle.
             m_target = other;
             task->unknown08 = COMBAT_MOVE;
         } else if (TakeCoverStance(m_currentCheckpoint, m_target)) {
-            m_task->unknown10 = 1000;
+            m_task->unknown10 = rules.hide.time;
             m_task->unknown08 = STATE_HIDING;
         } else {
             m_task->unknown08 = STATE_HIDE_FROM_VEHICLE;
@@ -152,7 +157,7 @@ void C_EnemyController::UpdateCombat(int timeDelta)
             ChooseCombatStance();
             m_alert->Set(2);
             task->unknown08 = COMBAT_FIRE;
-            task->unknown10 = 3000;
+            task->unknown10 = attack.fireTime;
             return;
         }
         if (IsInWeaponRange() && CanFireMoving()) {
@@ -183,11 +188,11 @@ void C_EnemyController::UpdateCombat(int timeDelta)
             // Every second on the way: within 10 m beyond the least distance, fires; in range,
             // to cover in range; still out of range, on toward the target, firing after 4..7 s.
             const float distance = GetDistanceTo(m_target);
-            if (GetMinDistance() + 10.0f > distance) {
+            if (GetMinDistance() + attack.runStop > distance) {
                 m_move->flags |= S_AIMoveOrder::FLAG_REROUTE;
                 m_alert->Set(2);
                 task->unknown08 = COMBAT_FIRE;
-                task->unknown10 = 3000;
+                task->unknown10 = attack.fireTime;
             } else if (CompareRange() != 0) {
                 task->unknown10 = 2000;
             } else {
@@ -216,7 +221,7 @@ void C_EnemyController::UpdateCombat(int timeDelta)
                     m_move->unknown54 = RunPace();
                 }
                 const float elapsed = static_cast<float>(task->unknown0C);
-                if (Rand01() * 3000.0f + 4000.0f <= elapsed) {
+                if (Rand01() * attack.runTime.more + attack.runTime.least <= elapsed) {
                     m_move->flags |= S_AIMoveOrder::FLAG_REROUTE;
                     m_alert->Set(2);
                     task->unknown08 = COMBAT_FIRE;
@@ -230,7 +235,7 @@ void C_EnemyController::UpdateCombat(int timeDelta)
         if (m_move->flags & S_AIMoveOrder::FLAG_DONE) {
             m_alert->Set(2);
             task->unknown08 = COMBAT_FIRE;
-            task->unknown10 = 3000;
+            task->unknown10 = attack.fireTime;
         }
     }
     if (task->unknown08 == COMBAT_TO_RANGE) {
@@ -238,7 +243,7 @@ void C_EnemyController::UpdateCombat(int timeDelta)
         if (m_move->flags & S_AIMoveOrder::FLAG_DONE) {
             m_alert->Set(2);
             task->unknown08 = COMBAT_FIRE;
-            task->unknown10 = 3000;
+            task->unknown10 = attack.fireTime;
         }
         if (m_target && m_target->GetHealth() > 0 && SeesEnemy(m_target))
             Attack(timeDelta);
@@ -246,7 +251,7 @@ void C_EnemyController::UpdateCombat(int timeDelta)
     if (task->unknown08 == COMBAT_TO_COVER && (m_move->flags & S_AIMoveOrder::FLAG_DONE)) {
         m_alert->Set(2);
         task->unknown08 = COMBAT_FIRE;
-        task->unknown10 = 3000;
+        task->unknown10 = attack.fireTime;
     }
     if (task->unknown08 == COMBAT_FIRE) {
         // Fires for the countdown, then picks a target again.
@@ -270,7 +275,7 @@ void C_EnemyController::UpdateCombat(int timeDelta)
             if (CompareRange() == 0) {
                 m_alert->Set(2);
                 m_task->unknown08 = STATE_LAUNCHER_FIRE;
-                task->unknown10 = 4000;
+                task->unknown10 = rules.launcher.fireTime;
                 return;
             }
             const int point = FindLauncherPoint(m_target);
@@ -284,7 +289,7 @@ void C_EnemyController::UpdateCombat(int timeDelta)
             }
             m_alert->Set(2);
             m_task->unknown08 = STATE_LAUNCHER_FIRE;
-            task->unknown10 = 4000;
+            task->unknown10 = rules.launcher.fireTime;
             return;
         }
         if (!m_target || m_target->GetHealth() < 1 || m_task->unknown10 == 0) {
@@ -301,7 +306,7 @@ void C_EnemyController::UpdateCombat(int timeDelta)
             // On the way, every second: given up within 8 m of the target.
             if (m_task->unknown10 != 0)
                 return;
-            if (GetDistanceTo(m_target) < 8.0f)
+            if (GetDistanceTo(m_target) < rules.launcher.giveUp)
                 m_task->unknown08 = COMBAT_PICK_TARGET;
             task->unknown10 = 1000;
             return;
@@ -309,7 +314,7 @@ void C_EnemyController::UpdateCombat(int timeDelta)
         if (CompareRange() == 0) {
             m_alert->Set(2);
             task->unknown08 = STATE_LAUNCHER_FIRE;
-            task->unknown10 = 3000;
+            task->unknown10 = rules.launcher.fireTimeMoved;
             return;
         }
         m_task->unknown08 = COMBAT_PICK_TARGET;
@@ -347,9 +352,9 @@ void C_EnemyController::UpdateCombat(int timeDelta)
             LowerWeapon();
             m_alert->Set(1);
             m_move->unknown54 = RunPace();
-            m_move->SetFlee(6, 40);
+            m_move->SetFlee(rules.hide.flee[0], rules.hide.flee[1]);
             m_task->unknown08 = STATE_HIDING;
-            m_task->unknown10 = 1000;
+            m_task->unknown10 = rules.hide.time;
             return;
         }
         break;
@@ -358,7 +363,7 @@ void C_EnemyController::UpdateCombat(int timeDelta)
             break;
         if (!(m_move->flags & S_AIMoveOrder::FLAG_ROUTE)) {
             if (TakeCoverStance(m_currentCheckpoint, m_target)) {
-                task->unknown10 = 2000;
+                task->unknown10 = rules.hide.timeMoved;
                 m_task->unknown08 = STATE_HIDING;
                 return;
             }
@@ -368,12 +373,12 @@ void C_EnemyController::UpdateCombat(int timeDelta)
         // within 10 m of the target picks again.
         if (m_task->unknown10 != 0)
             return;
-        if (GetDistanceTo(m_target) < 10.0f) {
+        if (GetDistanceTo(m_target) < rules.hide.nearRange) {
             m_task->unknown08 = COMBAT_PICK_TARGET;
             task->unknown10 = 1000;
             return;
         }
-        if (GetNearestEnemyDistance() < 20.0f) {
+        if (GetNearestEnemyDistance() < rules.hide.runRange) {
             if (IsOutdoors() && !(m_moveFlags & MOVE_PACE_MARCH))
                 m_move->unknown54 = PACE_RUN;
         } else if (m_moveFlags & MOVE_PACE_MARCH) {
@@ -422,57 +427,27 @@ int C_EnemyController::FindCombatPoint()
 
 void C_EnemyController::GetWeaponRange(float *nearest, float *farthest)
 {
-    // The distances (m) to fight at by the weapon in the hands (no weapon: 20..60).
+    // The distances (m) to fight at by the weapon in the hands (items.toml; no weapon: 20..60).
     if (!m_handsItem) {
         *nearest = 20.0f;
         *farthest = 60.0f;
         return;
     }
-    switch (BehaviourOf(m_handsItem)) {
-    case ITEM_BEHAVIOUR_SIDEARM: *nearest = 5.0f; *farthest = 20.0f; return;
-    case ITEM_BEHAVIOUR_SMG: *nearest = 6.0f; *farthest = 30.0f; return;
-    case ITEM_BEHAVIOUR_RIFLE: *nearest = 10.0f; *farthest = 60.0f; return;
-    case ITEM_BEHAVIOUR_LMG: *nearest = 15.0f; *farthest = 70.0f; return;
-    case ITEM_BEHAVIOUR_LAUNCHER: *nearest = 8.0f; *farthest = 35.0f; return;
-    case 7: *nearest = 5.0f; *farthest = 15.0f; return;
-    case ITEM_BEHAVIOUR_THROWN: *nearest = 12.0f; *farthest = 45.0f; return;
-    case ITEM_BEHAVIOUR_ASSAULT: *nearest = 10.0f; *farthest = 70.0f; return;
-    default: *nearest = 0.0f; *farthest = 2.0f; return;
-    }
+    const S_ItemRules &rules = RulesOf(m_handsItem);
+    *nearest = rules.enemyFightRange[0];
+    *farthest = rules.enemyFightRange[1];
 }
 
 float C_EnemyController::GetMinDistance()
 {
     // How near the enemies may come (no weapon: 20 m).
-    if (!m_handsItem)
-        return 20.0f;
-    switch (BehaviourOf(m_handsItem)) {
-    case ITEM_BEHAVIOUR_LAUNCHER: return 4.0f;
-    case 7: return 3.0f;
-    case ITEM_BEHAVIOUR_THROWN: return 12.0f;
-    case ITEM_BEHAVIOUR_ASSAULT: return 5.0f;
-    default: return 0.0f;
-    }
+    return m_handsItem ? RulesOf(m_handsItem).enemyFireRange[0] : 20.0f;
 }
 
 float C_EnemyController::GetMaxDistance()
 {
     // How far the weapon reaches.
-    if (m_handsItem) {
-        switch (BehaviourOf(m_handsItem)) {
-        case ITEM_BEHAVIOUR_MELEE: return 2.0f;
-        case ITEM_BEHAVIOUR_SIDEARM: return 30.0f;
-        case ITEM_BEHAVIOUR_SMG: return 70.0f;
-        case ITEM_BEHAVIOUR_RIFLE: return 250.0f;
-        case ITEM_BEHAVIOUR_LMG:
-        case ITEM_BEHAVIOUR_ASSAULT: return 300.0f;
-        case ITEM_BEHAVIOUR_LAUNCHER: return 50.0f;
-        case 7: return 25.0f;
-        case ITEM_BEHAVIOUR_THROWN: return 45.0f;
-        default: break;
-        }
-    }
-    return 0.0f;
+    return m_handsItem ? RulesOf(m_handsItem).enemyFireRange[1] : 0.0f;
 }
 
 bool C_EnemyController::IsInWeaponRange()
@@ -490,16 +465,7 @@ bool C_EnemyController::CanFireMoving()
     // Fix: the original read the behaviour of no item.
     if (!m_handsItem)
         return false;
-    switch (BehaviourOf(m_handsItem)) {
-    case ITEM_BEHAVIOUR_MELEE:
-    case ITEM_BEHAVIOUR_SIDEARM:
-    case ITEM_BEHAVIOUR_SMG:
-    case 7:
-    case ITEM_BEHAVIOUR_THROWN:
-        return true;
-    default:
-        return false;
-    }
+    return RulesOf(m_handsItem).enemyFiresWalking;
 }
 
 bool C_EnemyController::HasLineTo(const S_vector4 &from)
@@ -520,7 +486,7 @@ bool C_EnemyController::CanFireLying()
     const float dy = target.y - own.y;
     const float dz = target.z - own.z;
     const float square = dy * dy + dz * dz + dx * dx;
-    if (square < 1e-8f || std::fabs(square - 1.0f) < 1e-8f || std::sqrt(square) < 20.0f)
+    if (square < 1e-8f || std::fabs(square - 1.0f) < 1e-8f || std::sqrt(square) < soldier_tables::Ai().fight.lyingRange)
         return false;
     const float magnitude = MagnitudeBy(square);
     const float sine = dy / magnitude < 0.0f ? -(dy / magnitude) : dy / magnitude;
@@ -528,16 +494,8 @@ bool C_EnemyController::CanFireLying()
         return false;
     if (!m_handsItem)
         return false;
-    switch (BehaviourOf(m_handsItem)) {
-    case ITEM_BEHAVIOUR_MELEE:
-    case ITEM_BEHAVIOUR_SIDEARM:
-    case ITEM_BEHAVIOUR_LAUNCHER:
-    case 7:
-    case ITEM_BEHAVIOUR_THROWN:
+    if (!RulesOf(m_handsItem).enemyLiesDown)
         return false;
-    default:
-        break;
-    }
     if (!m_events->IsAwayFromNearbyActors(XYZ(own)) || !IsOutdoors())
         return false;
     S_vector ahead(dx, 0.0f, dz);
@@ -571,7 +529,8 @@ bool C_EnemyController::TakeCoverStance(const S_Checkpoint *cp, C_Human *target)
     const S_vector &own = m_human->GetFrame()->GetWorldPos();
     const S_vector &vehicle = target->GetVehicle()->GetFrame()->GetWorldPos();
     const S_vector d(own.x - vehicle.x, own.y - (vehicle.y + 1.0f), own.z - vehicle.z);
-    if (d.y * d.y + d.z * d.z + d.x * d.x < 100.0f)
+    const float coverRange = soldier_tables::Ai().hide.coverRange;
+    if (d.y * d.y + d.z * d.z + d.x * d.x < coverRange * coverRange)
         return false;
     if (cp->GetCoverStances(S_Checkpoint::GetDirectionBit(pos - cp->pos), 2)) {
         SetEnemyStance(MOVE_CROUCHING);
@@ -608,8 +567,9 @@ bool C_EnemyController::ShouldStay()
 {
     if (!m_target || !m_currentCheckpoint)
         return false;
+    const soldier_tables::S_Attack &rules = soldier_tables::Ai().attack;
     // Enemies in view for less than 2 s: stays (with friends near, unless rand() gives 0).
-    if (m_enemySeenTime < 2000) {
+    if (m_enemySeenTime < rules.stayTime) {
         if (HasFriendNearby()) {
             const float r = Rand01();
             if (r + r == 0.0f)
@@ -620,7 +580,7 @@ bool C_EnemyController::ShouldStay()
     // In cover lying from the target: stays up to 7 s.
     const S_Checkpoint *cp = m_currentCheckpoint;
     if (cp->cover1 & S_Checkpoint::GetDirectionBit(m_target->GetFrame()->GetWorldPos() - cp->pos)) {
-        if (m_coverTime < 7001)
+        if (m_coverTime <= rules.coverTime)
             return true;
         m_coverTime = 0;
     }
@@ -687,12 +647,13 @@ int C_EnemyController::FindRetreatPoint()
 {
     // Back from a target too near: the point reachable within 20 m, away from the target (not
     // straight away), with the most cover from the enemies in view: crouching 3, lying 2.
-    if (GetDistanceTo(m_target) < 12.0f && !CanFireMoving())
+    const soldier_tables::S_Attack &rules = soldier_tables::Ai().attack;
+    if (GetDistanceTo(m_target) < rules.retreatLeast && !CanFireMoving())
         return CHECKPOINT_NONE;
     if (!m_checkpoints || !m_currentCheckpoint)
         return CHECKPOINT_NONE;
     std::vector<uint16_t> points;
-    m_checkpoints->GetReachableCopy(m_currentCheckpoint, 20.0f, &points);
+    m_checkpoints->GetReachableCopy(m_currentCheckpoint, rules.retreatReach, &points);
     if (points.empty())
         return CHECKPOINT_NONE;
     const S_vector4 own = WorldPos4Of(m_human->GetFrame());
@@ -750,13 +711,15 @@ int C_EnemyController::FindApproachPoint(const S_Checkpoint *from, C_Human *targ
     // target is.
     if (!target)
         return CHECKPOINT_NONE;
+    const S_Span &reach = soldier_tables::Ai().attack.approachReach;
+    const float least = soldier_tables::Ai().fight.targetLeast;
     const int r = MsRand();
     const S_vector &own = m_human->GetFrame()->GetWorldPos();
     const S_vector &pos = target->GetFrame()->GetWorldPos();
     const S_vector away(own.x - pos.x, own.y - pos.y, own.z - pos.z);
     const float distance = MagnitudeBy(away.z * away.z + away.y * away.y + away.x * away.x);
     std::vector<uint16_t> points;
-    if (m_checkpoints->GetReachableCover(from, static_cast<float>(r) * (1.0f / 32767.0f) * 10.0f + 15.0f, &points)) {
+    if (m_checkpoints->GetReachableCover(from, static_cast<float>(r) * (1.0f / 32767.0f) * reach.more + reach.least, &points)) {
         if (points.empty())
             return CHECKPOINT_NONE;
         // (Only its filtering of the points is used.)
@@ -774,7 +737,7 @@ int C_EnemyController::FindApproachPoint(const S_Checkpoint *from, C_Human *targ
             const float fromTarget = MagnitudeBy(b.z * b.z + b.y * b.y + b.x * b.x) - static_cast<float>(point->radius) * 0.0625f;
             if (fromTarget > distance)
                 SwapRemove(points, size, i);
-            if (fromTarget < 6.0f)
+            if (fromTarget < least)
                 SwapRemove(points, size, i);
             else if (fromHuman > distance)
                 SwapRemove(points, size, i);
@@ -798,7 +761,7 @@ int C_EnemyController::FindFlankPoint(const S_vector4 &pos)
     if (!(m_moveFlags & MOVE_AI_AGGRESSIVE))
         points = m_homePoints;
     else
-        m_checkpoints->GetReachable(m_currentCheckpoint, 15.0f, &points);
+        m_checkpoints->GetReachable(m_currentCheckpoint, soldier_tables::Ai().attack.coverReach, &points);
     if (points.empty())
         return CHECKPOINT_NONE;
     // (The original then measures, for a point other than the current one, the angle at the
@@ -810,12 +773,13 @@ int C_EnemyController::FindCoverInRange()
 {
     // On the way to the target: a cover point reachable within 10 m, toward the target, with
     // the target within the weapon's range from it.
-    if (GetDistanceTo(m_target) < 12.0f && !CanFireMoving())
+    const soldier_tables::S_Attack &rules = soldier_tables::Ai().attack;
+    if (GetDistanceTo(m_target) < rules.retreatLeast && !CanFireMoving())
         return CHECKPOINT_NONE;
     if (!m_checkpoints || !m_currentCheckpoint)
         return CHECKPOINT_NONE;
     std::vector<uint16_t> points;
-    m_checkpoints->GetReachableCopy(m_currentCheckpoint, 10.0f, &points);
+    m_checkpoints->GetReachableCopy(m_currentCheckpoint, rules.runCoverReach, &points);
     if (points.empty())
         return CHECKPOINT_NONE;
     const S_vector own = m_human->GetFrame()->GetWorldPos();
@@ -848,12 +812,13 @@ int C_EnemyController::FindLauncherPoint(C_Human *target)
     // the points reachable within 15 m).
     if (!target || !target->GetVehicle())
         return CHECKPOINT_NONE;
+    const soldier_tables::S_LauncherRules &rules = soldier_tables::Ai().launcher;
     C_Actor *vehicle = target->GetVehicle();
     std::vector<uint16_t> points;
     if (!(m_moveFlags & MOVE_AI_AGGRESSIVE))
         points = m_homeCover;
     else
-        m_checkpoints->GetReachable(m_currentCheckpoint, 15.0f, &points);
+        m_checkpoints->GetReachable(m_currentCheckpoint, rules.reach, &points);
     const S_vector4 own = WorldPos4Of(m_human->GetFrame());
     const S_vector &vehiclePos = vehicle->GetFrame()->GetWorldPos();
     const S_vector center(vehiclePos.x, vehiclePos.y + 1.0f, vehiclePos.z);
@@ -873,13 +838,13 @@ int C_EnemyController::FindLauncherPoint(C_Human *target)
         const S_vector d(point->pos.x - center.x, point->pos.y - center.y, point->pos.z - center.z);
         const float distance2 = d.x * d.x + d.y * d.y + d.z * d.z;
         bool remove;
-        if (distance2 < 225.0f || distance2 > 1600.0f) {
+        if (distance2 < rules.range[0] * rules.range[0] || distance2 > rules.range[1] * rules.range[1]) {
             remove = true;
         } else {
             S_vector flat(d.x, 0.0f, d.z);
             NormalizeBy(flat, flat.z * flat.z + flat.x * flat.x);
             const float ahead = flat.z * front.z + flat.x * front.x + flat.y * front.y;
-            if (ahead > 0.707f && distance2 < 900.0f) {
+            if (ahead > 0.707f && distance2 < rules.frontRange * rules.frontRange) {
                 remove = true;
             } else {
                 S_vector away(own.x - center.x, 0.0f, own.z - center.z);
@@ -903,12 +868,13 @@ int C_EnemyController::FindPointBesideVehicle(C_Human *target)
     // 25 m).
     if (!target || !target->GetVehicle())
         return CHECKPOINT_NONE;
+    const soldier_tables::S_Hide &rules = soldier_tables::Ai().hide;
     C_Actor *vehicle = target->GetVehicle();
     std::vector<uint16_t> points;
     if (!(m_moveFlags & MOVE_AI_AGGRESSIVE))
         points = m_homeCover;
     else
-        m_checkpoints->GetReachable(m_currentCheckpoint, 25.0f, &points);
+        m_checkpoints->GetReachable(m_currentCheckpoint, rules.reach, &points);
     if (points.empty())
         return CHECKPOINT_NONE;
     const S_vector4 own = WorldPos4Of(m_human->GetFrame());
@@ -935,9 +901,9 @@ int C_EnemyController::FindPointBesideVehicle(C_Human *target)
         bool remove;
         if (ahead > 0.707f && distance2 < 1000.0f) {
             remove = true;
-        } else if (ahead > 0.0f && distance2 < ahead * 100.0f + 25.0f) {
+        } else if (ahead > 0.0f && distance2 < ahead * 100.0f + rules.least * rules.least) {
             remove = true;
-        } else if (distance2 < 25.0f) {
+        } else if (distance2 < rules.least * rules.least) {
             remove = true;
         } else {
             S_vector away(own.x - center.x, 0.0f, own.z - center.z);
@@ -986,7 +952,7 @@ int C_EnemyController::PickCoverAwayFrom(C_Human *target)
         const float dx = pos.x - point->pos.x;
         const float dy = pos.y - point->pos.y;
         const float dz = pos.z - point->pos.z;
-        if (MagnitudeBy(dx * dx + dy * dy + dz * dz) - static_cast<float>(point->radius) * 0.0625f < 6.0f)
+        if (MagnitudeBy(dx * dx + dy * dy + dz * dz) - static_cast<float>(point->radius) * 0.0625f < soldier_tables::Ai().fight.targetLeast)
             points.erase(points.begin() + static_cast<std::ptrdiff_t>(i));
     }
     if (points.empty())

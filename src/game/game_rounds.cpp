@@ -11,6 +11,7 @@
 #include "game/actors_module.h"
 #include "game/car_effects.h"
 #include "game/collision.h"
+#include "game/compat_112.h"
 #include "game/console.h"
 #include "game/first_person_view.h"
 #include "game/game_internal.h"
@@ -21,6 +22,7 @@
 #include "net/bitstream.h"
 #include "game/interface.h"
 #include "game/particles.h"
+#include "game/soldier_tables.h"
 #include "game/world.h"
 #include "ls3d/i3d.h"
 #ifdef HD2_DEDICATED
@@ -132,7 +134,7 @@ bool IsSpawnBlocked(const S_vector4 &pos)           // 0x0069d970
             const S_FrameData *data = hit->frame->GetData();
             if (data && data->actor) {
                 const int type = data->actor->GetType();
-                if (type == ACTOR_HUMAN || type == ACTOR_CAR)
+                if (type == ACTOR_HUMAN || type == ACTOR_CAR || (ACTOR_SYNC_114 && type == ACTOR_SUBMARINE))   // (Port: the last)
                     return true;
             }
         }
@@ -513,12 +515,13 @@ void C_game::SetObjectiveStatus(int objective, int status)   // 0x0069bd30 (DS 0
             }
             bonus = target->bonus;
         }
-        // Experience for the squad's living members.
+        // Experience for the squad's living members (soldiers.toml).
+        const soldier_tables::S_Experience &points = soldier_tables::Soldiers().experience;
         C_Team *team = g_teamManager.GetPlayerTeam();
         for (int i = team->GetMemberCount(); i-- > 0;) {
             C_Human *member = team->GetMember(i);
             if (member->IsAlive())
-                member->AddExperience(bonus ? 1500 : 1000);
+                member->AddExperience(bonus ? points.bonusObjective : points.objective);
         }
     }
     ApplyObjectiveStatus(objective, status);

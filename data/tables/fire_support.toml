@@ -1,0 +1,52 @@
+# OpenHD2: the air attacks and the artillery that soldiers call with a radio.
+#
+# The game reads what is built into the program, which is this file, and then Tables\OpenHD2\fire_support.toml. The later one
+# counts, value by value: that file may be this one with changes, or have the changed values alone. docs/Data_Tables.md
+# describes every value. What is wrong in a file is in Tables\OpenHD2\errors.log.
+#
+# In a network game every player needs the server's values (the server's option "checktables").
+
+# height      how far above the target the planes fly, in metres
+# arrival     how long until they are over the target, in milliseconds
+# aftermath   how long from then until the team can call the next attack, in milliseconds
+[air_attack]
+height = 60
+arrival = 15000
+aftermath = 15000
+
+# The planes, of 16 kinds: the level says which one a team has, and in single player 0 are the Axis' and 1 the Allies'.
+# Every kind has the values of [planes.default]. A mod's Tables\airsupport.tbl, which the game itself does not have, changes
+# them, and so do [planes.0] to [planes.15] here, which go before it.
+#
+# model       their model
+# speed       in metres a second
+# sound       their engine: its group in the sound table's chapter of vehicles
+# bombs       how many blasts are seen for each plane
+# damage      of the one explosion that counts
+# range       its range in metres; the blasts are seen within it
+[planes.default]
+speed = 30
+sound = 0
+bombs = 2
+damage = 1000
+range = 10
+
+# height       the height in the level that the shells fall from
+# arrival      how long until the first one hits, in milliseconds
+# aftermath    how long from then until the team can call the next strike, in milliseconds
+# shells       how many. The last one has to hit within 20 seconds after the call: arrival + shells * gap
+# gap          a shell follows the one before it after less than this, in milliseconds
+# spread       how far to each side of the target all but the first one hit, in metres
+# damage       of each explosion
+# first_range  the range of the first one's explosion, in metres
+# range        the others'
+[artillery]
+height = 300
+arrival = 7000
+aftermath = 7000
+shells = 20
+gap = 650
+spread = 10
+damage = 1000
+first_range = 20
+range = 10

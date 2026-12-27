@@ -187,6 +187,7 @@ void C_ActorsModule::DestroyActor(C_Actor *actor, bool immediately)
         m_actors[id]->SetNetId(id);
         m_actors.pop_back();
     }
+    ForgetHuman(actor);
     if (!immediately) {
         ScheduleRemoval(actor, REMOVAL_DELAY);
         return;
@@ -465,6 +466,8 @@ void C_ActorsModule::TickRemovals(int timeDelta)
             actor->StopMission(true);
         if (IsClient())
             GetGame()->GetInterface()->OnActorEvent(INTERFACE_ACTOR_DELETED, actor);
+        // (Again: a shot or a hit in the meantime may have named it.)
+        ForgetHuman(actor);
         g_actorCreators[actor->GetType()]->Destroy(actor);
         // The last entry takes this place and is checked next (not reached yet,
         // so its time is decremented once, as in the original).
@@ -473,6 +476,16 @@ void C_ActorsModule::TickRemovals(int timeDelta)
             --i;
         }
         m_removed.pop_back();
+    }
+}
+
+void C_ActorsModule::ForgetHuman(const C_Actor *actor)
+{
+    if (actor->GetType() != ACTOR_HUMAN)
+        return;
+    for (C_Actor *other : m_actors) {
+        if (other)
+            other->ForgetHuman(actor);
     }
 }
 

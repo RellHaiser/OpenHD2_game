@@ -11,9 +11,11 @@
 #include <climits>
 #include <cmath>
 #include <cstring>
+#include <map>
 #include "common/crt.h"
 
 #include "common/c_str.h"
+#include "game/actor_net.h"
 #include "game/campaign.h"
 #include "game/controls.h"
 #include "game/cursor.h"
@@ -44,8 +46,6 @@ namespace {
 constexpr int SCREEN_INDEX_SHIFT = 26;
 constexpr uint32_t SCREEN_INDEX_MASK = 0x3F;
 constexpr uint32_t MESSAGE_BOX_SCREEN = 0;
-// (game_internal.h's, which needs more of the game than this file does.)
-constexpr int DIFFICULTY_NO_SAVES = 4;
 // The menu's screens (their indices): the main screen (opened first), the options (escape from them
 // goes back) and a network game's player screen (the equipment: drawn with the panel's soldier, the
 // others over the game behind; escape goes back too).
@@ -103,9 +103,7 @@ constexpr uint32_t STATS_BUTTON_STYLE = 0xC, TEXT_STATS_CONTINUE = 0x9E1, TEXT_S
 constexpr uint32_t SKILLS_PANEL = 0x0C400000;
 constexpr uint32_t SKILL_VALUE_STYLE = 0x17;
 constexpr int DEFAULT_STATS[12] = {800, 80, 80, 80, 80, 80, 50, 30, 20, 50, 0, 80};
-// The stocks: the item types, an unset count, the inventory group counted by ten, the item type a
-// weapon's ammunition is not counted for (a single-use launcher), the uniforms' behaviour, the items of no team.
-constexpr int STOCK_TYPES = 500;
+// The stocks: the inventory group counted by ten, the uniforms' behaviour, the items of no team.
 constexpr int STOCK_GROUP_BY_TEN = 5, BEHAVIOUR_UNIFORM = 15, ITEM_TEAM_NONE = 3;
 // A user preset's name as the menu writes it (29 characters), its belt's and backpack's item types
 // as the menu stores them (13 and 31: one less than the preset holds).
@@ -324,7 +322,10 @@ void C_GameMenu::OnUpdate(int timeDelta)
         UpdateNetStatus();
     }
 #ifndef HD2_DEDICATED   // the server has only the server's side
-    if ((g_gameRole & GAME_ROLE_CLIENT_TEST) && m_game)
+    // Fix: once a frame in a network game, which goes on behind the menu. The original updates it with each of
+    // C_MenuState::Update's two calls, so everything this machine moves runs twice as fast while the menu is open: a
+    // host's train or plane did so for every player.
+    if ((g_gameRole & GAME_ROLE_CLIENT_TEST) && m_game && !(m_updatedOnce && SyncsActors()))
         m_game->Update(timeDelta);
 #endif
 }
@@ -535,7 +536,7 @@ bool C_GameMenu::BuildMainScreen(S_ScreenDesc *desc, I3D_frame *)
         if (!game->CanQuickSave())
             AddDescMessage(control, 0, CONTROL_MSG_DEACTIVATE, 0);
         control = button("button03", 0x9D1, CLICK | GAME_MENU_MSG_QUICK_LOAD);
-        if (!game->HasQuickSave() || g_gameProfile.GetDifficulty() == DIFFICULTY_NO_SAVES)
+        if (!game->HasQuickSave() || g_gameProfile.GetDifficultyRules().saves == 0)
             AddDescMessage(control, 0, CONTROL_MSG_DEACTIVATE, 0);
         button("button04", 0x9D2, CLICK | OPTIONS_MSG_OPEN);
         button("button05", 0x9D4, CLICK | GAME_MENU_MSG_QUIT_QUESTION);
@@ -979,7 +980,7 @@ bool C_GameMenu::SetupStocks()
     g_itemsModule.EnsureItemsLoaded();
     m_stock1E4 = new C_ItemStock();
     m_stock1E8 = new C_ItemStock();
-    for (int type = 0; type < STOCK_TYPES; ++type) {
+    for (int type = 0; type < g_itemsModule.GetItemTypeEnd(); ++type) {
         m_stock1E4->Set(type, -1);
         m_stock1E8->Set(type, -1);
     }
@@ -994,7 +995,7 @@ bool C_GameMenu::SetupStocks()
     };
     for (const S_CampaignItem &item : items) {
         const int type = item.itemId;
-        C_ItemDef *def = type >= 0 && type < STOCK_TYPES ? GetItemDef(type) : nullptr;
+        C_ItemDef *def = GetItemDef(type);
         if (!def || def->GetTeam() == ITEM_TEAM_NONE)
             continue;
         const int team = def->GetTeam();
@@ -1263,7 +1264,7 @@ bool C_GameMenu::OnItemNotify60(void *, C_Control *control, uint32_t, uint32_t)
 
 bool C_GameMenu::FindSubstitute(int &type, int ammo)
 {
-    C_ItemDef *def = type >= 0 && type < STOCK_TYPES ? GetItemDef(type) : nullptr;
+    C_ItemDef *def = GetItemDef(type);
     // Fix (1.12-improved, U5): no definition, no substitute (the original read it unchecked).
     if (!def)
         return false;
@@ -1280,7 +1281,7 @@ bool C_GameMenu::FindSubstitute(int &type, int ammo)
                static_cast<const C_ScopeComp *>(scope)->GetAimMode() < RETICLE_MODES;
     };
     int best = -1, bestScore = INT_MIN;
-    for (int candidate = 0; candidate < STOCK_TYPES; ++candidate) {
+    for (const int candidate : g_itemsModule.GetItemTypes()) {
         if (stock->Get(candidate) <= 0)
             continue;
         C_ItemDef *other = GetItemDef(candidate);
@@ -1341,10 +1342,9 @@ bool C_GameMenu::FindSubstitute(int &type, int ammo)
 S_LoadoutPreset *C_GameMenu::MatchPreset(const S_LoadoutPreset &preset)
 {
     auto *match = new S_LoadoutPreset();
-    // Each type's replacement in the belt and the backpack (a swapped weapon's ammunition).
-    int remap[STOCK_TYPES];
-    for (int i = 0; i < STOCK_TYPES; ++i)
-        remap[i] = i;
+    // Each type's replacement in the belt and the backpack (a swapped weapon's ammunition). (The original: an array of
+    // every type's.)
+    std::map<int, int> remap;
     // A place: its substitute, else its own type (none: none).
     const auto place = [this](int from, int &to, int ammo) {
         int type = from;
@@ -1360,7 +1360,7 @@ S_LoadoutPreset *C_GameMenu::MatchPreset(const S_LoadoutPreset &preset)
     // or ammunition keeps the last one's).
     int ammo = 0, ammoType = -1;
     const auto weapon = [&](int from, int &to) {
-        if (C_ItemDef *def = from >= 0 && from < STOCK_TYPES ? GetItemDef(from) : nullptr) {
+        if (C_ItemDef *def = GetItemDef(from)) {
             if (def->GetAmmoItemId() < 0) {
                 ammo = 0;
             } else {
@@ -1375,7 +1375,7 @@ S_LoadoutPreset *C_GameMenu::MatchPreset(const S_LoadoutPreset &preset)
             return;
         }
         to = type;
-        if (ammoType >= 0 && type >= 0 && type < STOCK_TYPES && GetItemDef(type))
+        if (ammoType >= 0 && GetItemDef(type))
             remap[ammoType] = GetItemDef(type)->GetAmmoItemId();
     };
     if (preset.hands != -1)
@@ -1402,7 +1402,8 @@ S_LoadoutPreset *C_GameMenu::MatchPreset(const S_LoadoutPreset &preset)
     };
     const auto items = [&](const S_PresetItem *from, int count, S_PresetItem *to, int &n, int max) {
         for (int i = 0; i < count; ++i) {
-            int type = remap[from[i].typeId];
+            const auto swapped = remap.find(from[i].typeId);
+            int type = swapped != remap.end() ? swapped->second : from[i].typeId;
             if (type == from[i].typeId && !FindSubstitute(type, 0)) {
                 if (type >= 0)
                     add(to, n, max, from[i].typeId, from[i].count);

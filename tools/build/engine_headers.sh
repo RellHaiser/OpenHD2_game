@@ -12,7 +12,7 @@ set -eu
 SDL3_TAG=release-3.4.20
 OPENAL_TAG=1.24.3
 FFMPEG_TAG=n7.1.1
-# (Not fetched here: vorbis_win64.sh's, kept with the others.)
+# (Not fetched here: static_libs.py's, kept with the others.)
 OGG_TAG=v1.3.6
 VORBIS_TAG=v1.3.7
 
@@ -22,7 +22,7 @@ cd "$dir"
 
 fetch() {   # fetch URL FOLDER: the tarball's top folder renamed to FOLDER
     if [ ! -d "$2" ]; then
-        curl -fsSL "$1" -o "$2.tar.gz"
+        curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors "$1" -o "$2.tar.gz"
         mkdir "$2.tmp"
         tar -xzf "$2.tar.gz" -C "$2.tmp"
         mv "$2.tmp"/* "$2"

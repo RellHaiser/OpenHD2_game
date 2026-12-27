@@ -1,0 +1,57 @@
+# OpenHD2: what bullets, projectiles, minefields and grenades have in common. (A weapon's own values are in items.toml, what a
+# surface does to a bullet in materials.toml.)
+#
+# The game reads what is built into the program, which is this file, and then Tables\OpenHD2\shots.toml. The later one
+# counts, value by value: that file may be this one with changes, or have the changed values alone. What is wrong in a file is
+# in Tables\OpenHD2\errors.log.
+#
+# In a network game every player needs the server's values, but for flight.near_miss and for what counts in single player alone
+# (the server's option "checktables").
+
+# Bullets, and the projectiles of launchers. (Grenades that are thrown fall as other things do.)
+[flight]
+gravity = 9.8             # how fast they fall, in metres a second each second
+range = 600               # they are gone after so many metres
+own_body = 5              # for so many metres they pass through whoever fired
+near_miss = 3             # one that passes the player this near is heard, in metres
+
+# A bullet that is too weak for what it hits flies off again, once.
+[ricochet]
+head_on = 0.95            # not when it hits it straighter than this: 1 straight, 0 along the surface
+turn = [1.1, 1.2]         # where to: 1 is along the surface, 2 as from a mirror
+speed = 0.2               # what is left of its speed
+damage = 0.3              # and of its damage
+
+# The explosion of a launcher's projectile: how much of its damage it has, by what the projectile hits.
+[explosions]
+level = 0.5               # the ground, a wall; also something that moves, right behind one that it flew through
+human = 1
+vehicle = 0.1             # which also takes the projectile's whole damage as a hit
+
+# What a minefield does. (Which surfaces are one: materials.toml. Mines that soldiers lay: items.toml.)
+[minefields]
+range = 5                 # under a soldier: in metres
+damage = 1000             # in the middle; evenly less to none at the range
+vehicle_range = 3         # under a wheel, in single player
+vehicle_damage = 5000
+
+# A mine that a soldier lays.
+[mines]
+arming = 2000             # in ms, until it can go off
+
+# What a soldier throws.
+[throwing]
+charge = 1000             # the longer the key is held, the farther he throws: in ms, until it is as far as he can
+crouching = 0.85          # the most of it when he crouches
+lying = 0.7               # and when he lies
+least_speed = 5           # it flies at least so fast, in metres a second
+hands = 1500              # his hands are busy for so many ms then
+hands_belt = 1000         # after a grenade from the belt
+wait = 2500               # and he can throw the next one after so many
+bounce = 1                # the damage of a grenade that bounces off somebody
+friends = 200             # the squad's grenades pass everything for so many ms (single player)
+longest = 15000           # a grenade that has not gone off is gone after so many ms
+
+# How a shot moves the player's aim: the weapon's recoil (items.toml), times this through its sights.
+[recoil]
+aimed = 0.5

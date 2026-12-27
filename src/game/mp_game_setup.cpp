@@ -12,6 +12,7 @@
 #include "common/chunk.h"
 #include "game/controls.h"
 #include "game/game_texts.h"
+#include "game/mp_table.h"
 #include "game/profile.h"
 #include "game/xml_node.h"
 #include "net/bitstream.h"
@@ -36,15 +37,8 @@ constexpr float OLD_ITEMS_VERSION = 1e-8f;
 constexpr float ITEMS_VERSION = 0.1f;
 constexpr double VERSION_TOLERANCE = 1e-8;
 
-// The defaults after the list (each game type's rules).
-const S_MpGameRules DEFAULT_RULES[MP_GAME_TYPES] = {
-    {32, 20, 0, 3, 10, 5, 1, 0, 0, 0, 5, 100, 1, 1, 1, 1, 0, 3, -1, 1, 0, 1},
-    {32, 0, 30, 3, 10, 30, 1, 1, 1, 0, 5, 100, 1, 1, 1, 1, 0, 3, -1, 1, 0, 1},
-    {32, 0, 5, 3, 10, 0, 0, 1, 1, 0, 5, 100, 1, 1, 1, 1, 0, 3, -1, 1, 0, 1},
-    {6, 0, 0, 3, 10, 5, 1, 1, 0, 0, 5, 100, 1, 1, 1, 1, 0, 3, 30, 1, 0, 1},
-};
+// (The defaults after the list, each game type's rules and the port: mp_table.h.)
 constexpr int TEXT_SERVER_NAME = 0x7E9;             // "H&D 2 SERVER"
-constexpr int DEFAULT_PORT = 11001;
 
 // The set-up's chunks (in 0x44D).
 enum : uint16_t {
@@ -303,11 +297,12 @@ void C_MpGameSetup::LoadMapList()
         }
     }
 
+    const mp_table::S_Multiplayer &table = mp_table::Get();
     for (int type = 0; type < MP_GAME_TYPES; ++type)
-        rules[type] = DEFAULT_RULES[type];
+        rules[type] = table.types[type];
     serverName = g_texts.Get(TEXT_SERVER_NAME);
     password = C_str("");
-    port = DEFAULT_PORT;
+    port = table.network.port;
     gameType = 0;
     voiceCodec = 0;
     internet = 0;

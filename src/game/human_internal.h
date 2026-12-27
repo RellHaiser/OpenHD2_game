@@ -13,9 +13,6 @@ inline bool IsClient() { return (g_gameRole & GAME_ROLE_CLIENT_TEST) != 0; }
 // Single player: server and client in one.
 inline bool IsLocalGame() { return (g_gameRole & GAME_ROLE_LOCAL) == GAME_ROLE_LOCAL; }
 
-// Morale factor of enemies on the second difficulty level (0x00810544).
-constexpr float DIFFICULTY_NORMAL_MORALE = 0.95f;
-
 // Material id of helmets (hit effects of HIT_ZONE_HELMET).
 constexpr int HELMET_MATERIAL = 12;
 

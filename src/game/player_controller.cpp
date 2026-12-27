@@ -14,6 +14,7 @@
 #include <cstring>
 
 #include "common/chunk.h"
+#include "game/actor_net.h"
 #include "game/actors_module.h"
 #include "game/campaign.h"
 #include "game/collision.h"
@@ -21,6 +22,7 @@
 #include "game/controller_messages.h"
 #include "game/controller_net.h"
 #include "game/game.h"
+#include "game/game_tables.h"
 #include "game/heavy_fire_support.h"
 #include "game/human.h"
 #include "game/human_internal.h"
@@ -32,9 +34,11 @@
 #include "game/pending.h"
 #include "game/player_internal.h"
 #include "game/profile.h"
+#include "game/soldier_tables.h"
 #include "game/sound_module.h"
 #include "game/sound_table.h"
 #include "game/squad_commander.h"
+#include "game/submarine.h"
 #include "game/team.h"
 #include "game/world.h"
 #include "ls3d/i3d.h"
@@ -131,12 +135,8 @@ constexpr int BREATH_AFTER_RELEASE = 2000;
 // The commands whose sentence has a whispered variant (the next one).
 constexpr int FIRST_WHISPERED_COMMAND = 0x15;
 constexpr int LAST_WHISPERED_COMMAND = 0x20;
-// The radios (item types "Radio-AirAttack", "Radio-Artillery") and how far they reach.
-constexpr int ITEM_RADIO_AIR_ATTACK = 0xF3;
-constexpr int ITEM_RADIO_ARTILLERY = 0xF4;
+// How far the radios reach.
 constexpr float RADIO_RANGE = 500.0f;
-// The planes come in this high above the target.
-constexpr float AIR_ATTACK_HEIGHT = 60.0f;
 
 // The squad commands' gestures (work animations; GESTURE_NONE none) and sentences, in pairs per
 // command (0x0083c358, commands 0..0x2A), followed by the sentences of SQUAD_COMMAND_ON_ACTOR
@@ -180,9 +180,6 @@ enum : int {
 };
 constexpr float NEAR_SQUARE = 400.0f;                   // 20 m
 
-// The player's sight: 1.4 times the target's visibility, a triangle 120 degrees wide.
-constexpr float PLAYER_SIGHT_FACTOR = 1.4f;
-constexpr double PLAYER_HALF_FOV = 1.0471975803375244;  // 60 degrees
 // TestSight's status (not read by the callers).
 constexpr int SIGHT_TESTED = 99;
 constexpr int SIGHT_SKIPPED = 500;
@@ -202,7 +199,6 @@ constexpr int HIT_ZONE_HEAD_ITEM = 0xB;
 constexpr int HIT_ZONE_WEAPON = 3;
 
 // The view kicks of a hit: single player on difficulty 1 (fixed), else by the endurance.
-constexpr int DIFFICULTY_EASY = 1;
 
 // The score of a medic per health given (network games).
 constexpr float MEDIC_SCORE_PER_HEALTH = 0.004f;
@@ -380,6 +376,8 @@ void C_PlayerController::Detach()
     C_Actor *vehicle = m_human->m_vehicle;
     if (vehicle && vehicle->GetType() == ACTOR_CAR && (m_human->m_seat == 0 || IsLocalGame()))
         static_cast<C_Car *>(vehicle)->SetInput(0.0f, 0.0f);
+    if (SyncsActors() && vehicle && vehicle->GetType() == ACTOR_SUBMARINE && m_human->m_seat == 0)   // (Port)
+        static_cast<C_Submarine *>(vehicle)->SetControls(0.0f, 0.0f, 0.0f);
     if (!IsLocalGame()) {
         // (The base's Detach is not called: the human's net object stays, without handlers.)
         m_netObject->SetMessageFactory(NetCreateMessage, nullptr);
@@ -422,6 +420,8 @@ void C_PlayerController::OnKilled()
     C_Actor *vehicle = m_human->m_vehicle;
     if (!IsLocalGame() && vehicle && vehicle->GetType() == ACTOR_CAR && vehicle->GetSeatOccupant(0) == m_human)
         static_cast<C_Car *>(vehicle)->GetVehicle()->SetThrottle(0.0f, true);
+    if (SyncsActors() && vehicle && vehicle->GetType() == ACTOR_SUBMARINE && vehicle->GetSeatOccupant(0) == m_human)   // (Port)
+        static_cast<C_Submarine *>(vehicle)->SetControls(0.0f, 0.0f, 0.0f);
     m_holdingBreath = false;
     m_breath = 0;
     m_human->SetActionProgress(0, 0);
@@ -853,7 +853,8 @@ bool C_PlayerController::DesignateTarget(int command, const S_vector &origin, co
     // The radio's target: where the view meets the ground within 500 m.
     if (command != SQUAD_COMMAND_ARTILLERY && command != SQUAD_COMMAND_AIR_ATTACK)
         return false;
-    if (!m_human->FindItem(command == SQUAD_COMMAND_ARTILLERY ? ITEM_RADIO_ARTILLERY : ITEM_RADIO_AIR_ATTACK))
+    // (The original's radios are the item types 0xF3 and 0xF4; `support` in items.toml.)
+    if (!m_human->FindItemOfKind(command == SQUAD_COMMAND_ARTILLERY ? IsArtilleryRadioType : IsAirAttackRadioType))
         return false;
     const S_vector ray(dir.x * RADIO_RANGE, dir.y * RADIO_RANGE, dir.z * RADIO_RANGE);
     S_vector hit;
@@ -879,7 +880,7 @@ bool C_PlayerController::DesignateTarget(int command, const S_vector &origin, co
     request.kind = IsLocalGame() ? (team != TEAM_AXIS ? 1 : 0) : AircraftAttackKind(team);
     const float r = RandFloat();
     request.planes = static_cast<int>(r + r + 1.0f);
-    request.height = hit.y + AIR_ATTACK_HEIGHT;
+    request.height = hit.y + game_tables::FireSupport().airAttack.height;
     request.caller = m_human;
     request.team = team;
     GetHeavyFireSupport()->RequestAirAttack(request);
@@ -958,7 +959,9 @@ void C_PlayerController::TestSightOfHuman(C_Human *target, int *status, float *v
         return;
     }
     *status = SIGHT_TESTED;
-    float range = target->GetVisibility() * PLAYER_SIGHT_FACTOR;
+    // (ai.toml: the original's sight reaches 1.4 times the target's visibility, 60 degrees to each side.)
+    const soldier_tables::S_Sight &sight = soldier_tables::Ai().sight;
+    float range = target->GetVisibility() * sight.playerRange;
     const float viewDistance = GetGame()->GetCameraModule()->GetViewDistance();
     if (viewDistance < range)
         range = viewDistance;
@@ -971,7 +974,7 @@ void C_PlayerController::TestSightOfHuman(C_Human *target, int *status, float *v
         *visibility = 0.0f;
         return;
     }
-    // A triangle ahead of the body in the xz plane: `range` deep, tan(60 degrees) * range to
+    // A triangle ahead of the body in the xz plane: `range` deep, tan(half the angle) * range to
     // each side.
     const S_matrix &body = m_human->GetBodyFrame()->GetMatrix();
     S_vector axis(body.m[2][0], body.m[2][1], body.m[2][2]);
@@ -979,7 +982,7 @@ void C_PlayerController::TestSightOfHuman(C_Human *target, int *status, float *v
     S_vector forward(axis.x, 0.0f, axis.z);
     NormalizeBy(forward, forward.z * forward.z + forward.x * forward.x);
     const S_vector side = forward.Cross(S_vector(0.0f, -1.0f, 0.0f));
-    const float halfWidth = static_cast<float>(std::tan(PLAYER_HALF_FOV) * range);
+    const float halfWidth = static_cast<float>(std::tan(static_cast<double>(sight.playerHalfAngle)) * range);
     const S_vector &pos = m_human->GetBodyFrame()->GetWorldPos();
     const float sideX = side.x * halfWidth;
     const float sideZ = side.z * halfWidth;
@@ -1049,7 +1052,7 @@ void C_PlayerController::OnHit(int type, int zone, int health, C_Actor *attacker
         C_ItemContainer *head = m_human->GetContainer(ITEM_CONTAINER_HEAD);
         if (C_Item *helmet = head ? head->GetItem() : nullptr)
             m_human->DropItem(helmet->GetUid(), away);
-    } else if (!seated && zone == HIT_ZONE_WEAPON && MsRand() % 20 == 0) {
+    } else if (!seated && zone == HIT_ZONE_WEAPON && MsRand() % soldier_tables::Soldiers().hits.weaponDrop == 0) {
         // Sometimes the weapon falls out of the hands.
         UpdateHandsItem();
         if (m_handsItem) {
@@ -1077,9 +1080,9 @@ void C_PlayerController::OnHit(int type, int zone, int health, C_Actor *attacker
 
 void C_PlayerController::OnDamaged(int /*type*/, int /*zone*/, const S_vector & /*dir*/)
 {
-    // The view kicks: a little on difficulty 1 of single player, else by the endurance.
+    // The view kicks: in single player a little where the difficulty says so, else by the endurance.
     S_vector4 view = m_viewDir;
-    if (IsLocalGame() && g_gameProfile.GetDifficulty() == DIFFICULTY_EASY) {
+    if (IsLocalGame() && g_gameProfile.GetDifficultyRules().steadyView) {
         view.x = (RandFloat() - 0.5f) * 0.01f + view.x;
         view.y = (RandFloat() - 0.5f) * 0.02f + view.y;
         view.z = (RandFloat() - 0.5f) * 0.01f + view.z;
@@ -1265,11 +1268,11 @@ bool C_PlayerController::UseMedkit(int humanId, int itemUid)
         health = static_cast<int>(medkit->GetCharges());
     if (patient->m_stats[STAT_HEALTH] + health > patient->m_initialStats[STAT_HEALTH])
         health = patient->m_initialStats[STAT_HEALTH] - patient->m_stats[STAT_HEALTH];
-    medkit->Consume(((100.0f - static_cast<float>(firstAid)) * 0.01f + 1.0f) * static_cast<float>(health));
+    medkit->Consume(soldier_tables::MedkitUse(firstAid, health));
     patient->m_stats[STAT_HEALTH] += health;
     const bool used = static_cast<int>(medkit->GetCharges()) == 0;
     if (IsLocalGame()) {
-        m_human->AddFirstAid(0.1f);
+        m_human->AddFirstAid(soldier_tables::Soldiers().training.firstAidUse);
         Heal(humanId, itemUid, health, false);
     } else {
         S_MsgHeal *message = new S_MsgHeal;

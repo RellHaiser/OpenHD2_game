@@ -20,6 +20,7 @@
 #include "game/items.h"
 #include "game/items_module.h"
 #include "game/pending.h"
+#include "game/soldier_tables.h"
 #include "game/soldier.h"
 #include "game/squad_commander.h"
 #include "game/squad_internal.h"
@@ -933,9 +934,9 @@ void C_SquadController::SetFollow(bool follow, bool quiet)
     }
     SetStatusIcon(m_quiet ? 1 : 0);
     m_flags &= ~(FLAG_1 | FLAG_HOLDING);
-    // Starting to follow again while idle, the member waits 4.5 s.
+    // Starting to follow again while idle, the member waits 4.5 s (squad.toml).
     if (m_action.finished && m_orders.empty() && !quiet && wasFollowing)
-        m_followDelay = 4500;
+        m_followDelay = soldier_tables::Squad().following.delay;
     // Quiet: sneaking; else walking, running when 10 m or more behind.
     m_stateFlags = MOVE_PACE_3;
     if (C_Human *leader = m_human->GetLeader()) {
@@ -947,7 +948,8 @@ void C_SquadController::SetFollow(bool follow, bool quiet)
             const float dx = to.x - from.x;
             const float dy = to.y - from.y;
             const float dz = to.z - from.z;
-            if (100.0f <= dx * dx + dy * dy + dz * dz)
+            const float behind = soldier_tables::Squad().following.runDistance;
+            if (behind * behind <= dx * dx + dy * dy + dz * dz)
                 m_stateFlags = MOVE_PACE_4;
         }
     }

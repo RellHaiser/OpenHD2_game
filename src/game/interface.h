@@ -541,8 +541,8 @@ public:
     bool Init(I3D_scene *scene);                        // 0x004a8c10
     void Done();                                        // 0x004a8d50
     // A scope's aim mode (C_ScopeComp::GetAimMode): 0..3 a rifle's reticle, 4 the binoculars, 6
-    // none (5: nothing changes).
-    void SetMode(int mode);                             // 0x004a8cc0
+    // none (5: nothing changes). (Port) `own`: the frame of an item's own reticle, instead of the rifle's; "" none.
+    void SetMode(int mode, const char *own = "");       // 0x004a8cc0
     // (Port) Whether a mask covers the screen around what they show.
     bool IsMaskShown() const;
 
@@ -550,7 +550,9 @@ private:
     I3D_frame *m_mask = nullptr;                        // "sniper" (around the reticles)
     I3D_frame *m_reticles[4] = {};                      // +0x04 "arisaka", "k98", "springfield", "lee_enfield"
     I3D_frame *m_binoculars = nullptr;                  // +0x14 "scope"
-    uint8_t m_unused18[8] = {};
+    // (Port) Switches the items' own reticles off.
+    void HideOwn();
+    I3D_scene *m_scene = nullptr;                       // (Port) the HUD's, for them
 };
 
 class C_SignalsPanel {                                  // +0x2E80, 0x80 bytes ("signals": the squad commands menu)

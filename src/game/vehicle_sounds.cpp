@@ -15,6 +15,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "game/combat_tables.h"
 #include "game/pending.h"                               // g_carScene, g_carSurfaces
 #include "game/resource_cache.h"                        // g_soundCache
 #include "ls3d/i3d.h"
@@ -195,7 +196,9 @@ bool C_Vehicle::LoadSounds(const S_VehicleParams &params)                      /
     }
     one(params.sound1_AF4, 0x25, 0, false, false);
     one(params.sound1_B04, 0x26, 0, false, false);
-    LoadSound("PNEU_PUNC.WAV", m_sounds1[0x27], 0xB, 6.0f, 30.0f, 0.3f, 0.2f, true, false);
+    const combat_tables::S_RimSound &rim = combat_tables::Vehicles().rimSound;
+    LoadSound(rim.sound.c_str(), m_sounds1[0x27], 0xB, rim.insideRange[0], rim.insideRange[1], rim.insideVolume[0],
+              rim.insideVolume[1], true, false);
 
     // Group 2: the engine's at +0xEE8's range, the rolling sound at +0xF10's, the rest at +0x95C's.
     const auto two = [&](const char *name, int slot, uint32_t flags, const float *range, bool loop,
@@ -230,7 +233,7 @@ bool C_Vehicle::LoadSounds(const S_VehicleParams &params)                      /
     }
     two(params.sound2_F90, 0x26, 0, other, false, false);
     two(params.sound2_FA0, 0x27, 0, other, false, false);
-    two("PNEU_PUNC.WAV", 0x28, 8, other, true, false);
+    two(rim.sound.c_str(), 0x28, 8, other, true, false);
     return true;
 }
 

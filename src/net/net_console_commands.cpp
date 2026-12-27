@@ -8,6 +8,7 @@
 
 #include "net/net_game.h"
 
+#include <algorithm>
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
@@ -24,6 +25,7 @@
 #include "game/game_texts.h"
 #include "game/host_options.h"
 #include "game/mp_game_setup.h"
+#include "game/mp_table.h"
 #include "game/pending.h"
 #include "game/profile.h"
 #include "ls3d/igraph.h"
@@ -80,15 +82,16 @@ enum E_Keyword : int {
     KEY_VR12 = 0x39,
     KEY_NONE = 0x40,
 #if !HD2_COMPAT_112
-    KEY_COMPASS = 0x42,                         // (Port) .. 0x47: the host's options (game/host_options.h)
+    KEY_COMPASS = 0x42,                         // (Port) .. 0x48: the host's options (game/host_options.h)
     KEY_KNIFE_TAKEDOWNS = 0x43,
     KEY_CARRY_BODIES = 0x44,
     KEY_COOP_DISGUISE = 0x45,
     KEY_SIMULATION_FIXES = 0x46,
     KEY_CLIMB_VEHICLES = 0x47,
+    KEY_CHECK_TABLES = 0x48,
 #endif
 #ifdef HD2_DEDICATED
-    KEY_RPC_TOKEN = HD2_COMPAT_112 ? 0x42 : 0x48,   // (the port's: the management protocol's token, net/rpc_game.h)
+    KEY_RPC_TOKEN = HD2_COMPAT_112 ? 0x42 : 0x49,   // (the port's: the management protocol's token, net/rpc_game.h)
 #endif
 };
 
@@ -114,6 +117,7 @@ const char *const KEYWORDS[] = {
     "gsm", "adpcm", "pcm", "none", "dumpentity",
 #if !HD2_COMPAT_112
     "compass", "knifetakedowns", "carrybodies", "coopdisguise", "simulationfixes", "climbvehicles",
+    "checktables",
 #endif
 #ifdef HD2_DEDICATED
     "rpctoken",
@@ -124,7 +128,7 @@ constexpr int KEYWORD_COUNT = sizeof KEYWORDS / sizeof KEYWORDS[0];
 static_assert(KEYWORD_COUNT == KEY_RPC_TOKEN + 1, "rpctoken is the table's last keyword");
 #endif
 #if !HD2_COMPAT_112
-static_assert(KEY_NONE == 0x40 && KEY_CLIMB_VEHICLES == 0x47, "the port's keywords follow the original's 0x42");
+static_assert(KEY_NONE == 0x40 && KEY_CHECK_TABLES == 0x48, "the port's keywords follow the original's 0x42");
 #endif
 constexpr int EMPTY_KEYWORD = 14;                       // (its id 0)
 
@@ -175,28 +179,17 @@ char *CommandText(const char *text)
 // A rule's value within what the game takes.
 int ClampRule(int keyword, int value)
 {
-    const auto atLeastOne = [](int v) { return v < 1 ? 1 : v; };
+    // (The limits: multiplayer.toml's. Difficulties are 1 .. 4.)
+    const mp_table::S_CommandLimits &limits = mp_table::Get().commands;
+    const bool cooperative = g_gameProfile.m_mpSettings->gameType == MP_GAME_COOPERATIVE;
     switch (keyword) {
-    case KEY_COOP_LIVES:
-        return value > 99 ? 99 : value;
-    case KEY_ROUND_LIMIT:
-        return value < 100 ? atLeastOne(value) : 99;
-    case KEY_RESPAWN_TIME:
-        return value < 0x1735 ? (value < 3 ? 3 : value) : 0x1734;
-    case KEY_WARMUP:
-        return value < 0x1735 ? atLeastOne(value) : 0x1734;
-    case KEY_MAX_CLIENTS:
-        if (value > 0x20)
-            value = 0x20;
-        if (g_gameProfile.m_mpSettings->gameType == MP_GAME_COOPERATIVE && value > 6)
-            value = 6;
-        return value;
-    case KEY_SPAWN_PROTECTION:
-        return value > 0xF ? 0xF : value;
-    case KEY_COOP_DIFFICULTY:
-        if (g_gameProfile.m_mpSettings->gameType != MP_GAME_COOPERATIVE)
-            return value;
-        return atLeastOne(value > 4 ? 4 : value);
+    case KEY_COOP_LIVES: return std::min(value, limits.coopLives);
+    case KEY_ROUND_LIMIT: return limits.roundLimit.Keep(value);
+    case KEY_RESPAWN_TIME: return limits.respawnTime.Keep(value);
+    case KEY_WARMUP: return limits.warmup.Keep(value);
+    case KEY_MAX_CLIENTS: return std::min(value, cooperative ? limits.maxClientsCooperative : limits.maxClients);
+    case KEY_SPAWN_PROTECTION: return std::min(value, limits.spawnProtection);
+    case KEY_COOP_DIFFICULTY: return cooperative ? S_Limits{1, 4}.Keep(value) : value;
     default:
         return value;
     }
@@ -212,6 +205,7 @@ host_options::E_HostOption HostOption(int keyword)
     case KEY_COOP_DISGUISE: return host_options::DISGUISE;
     case KEY_SIMULATION_FIXES: return host_options::SIMULATION_FIXES;
     case KEY_CLIMB_VEHICLES: return host_options::CLIMB_VEHICLES;
+    case KEY_CHECK_TABLES: return host_options::CHECK_TABLES;
     default: return host_options::COMPASS;
     }
 }
@@ -678,12 +672,13 @@ bool C_CommandProcessor::Execute(const char *command)
         case KEY_CARRY_BODIES:
         case KEY_COOP_DISGUISE:
         case KEY_SIMULATION_FIXES:
-        case KEY_CLIMB_VEHICLES: {
-            // (Port) A host's: the compass and climbing at any time, the others only before a session. Else what
-            // the game has is shown, a value or not.
+        case KEY_CLIMB_VEHICLES:
+        case KEY_CHECK_TABLES: {
+            // (Port) A host's: the compass, climbing and the tables' check (of who joins from then on) at any time,
+            // the others only before a session. Else what the game has is shown, a value or not.
             const host_options::E_HostOption option = HostOption(keyword);
             if (ReadConsoleToken(&command, word, &value, nullptr) == TOKEN_NUMBER && server &&
-                (local || keyword == KEY_COMPASS || keyword == KEY_CLIMB_VEHICLES)) {
+                (local || keyword == KEY_COMPASS || keyword == KEY_CLIMB_VEHICLES || keyword == KEY_CHECK_TABLES)) {
                 host_options::Set(option, value != 0);
                 GetGameApp()->SendGameMessage(0x12, 0, 0, 0, false);
             } else {

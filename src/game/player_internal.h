@@ -24,9 +24,6 @@ constexpr int WORK_ANIMATION_BINOCULARS_AWAY = 0x18;
 constexpr int BODY_ACTION_STAB = 8;
 constexpr int BODY_ACTION_STAB_2 = 0xB;
 
-// The dive costs that much stamina (the network's dive message needs more).
-constexpr float DIVE_STAMINA_NEEDED = 10.0f;
-
 // Two directions across `dir`: `side` = (dir x y) x dir and `up` = side x dir, each
 // normalized (the player's spread; also 0x004c4440).
 void BuildBasis(const S_vector &dir, S_vector &side, S_vector &up);   // 0x00544d20 (__fastcall)

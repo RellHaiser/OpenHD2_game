@@ -17,17 +17,6 @@
 #include "ls3d/i3d.h"
 #include "common/ms_rand.h"
 
-const int g_operationMedalSoldiers[8][10] = {
-    {-1},
-    {-1},
-    {7, 9, 11, 16, 17, -1},
-    {2, 5, 8, 12, 19, 22, -1},
-    {4, 10, 23, 24, 28, 29, -1},
-    {3, 6, 13, 21, 25, -1},
-    {14, 15, 18, 20, -1},
-    {0, 1, 26, 27, -1},
-};
-
 namespace {
 
 // The squad screen's messages (target 0).
@@ -128,18 +117,10 @@ bool C_SquadMenu::OnStart(void *)
     if (store->GetCount() == 0 && !store->Load(C_str("tables\\HumanStore.def")))
         return false;
     if (g_gameProfile.m_playMode->singleMission == 0 && m_mode == KIND_OPERATION) {
-        C_Campaign *campaign = g_gameProfile.m_campaign;
-        const int operation = campaign->GetOperationIndex(campaign->GetCurrentIndex());
-        // (The first campaign's operations; the second's take them by number too, as the original.)
-        // Fix: none for other campaigns or operations; the original read past the table.
-        const bool medals = campaign->GetCurrentIndex() < 2 && operation >= 0 &&
-                            operation < static_cast<int>(std::size(g_operationMedalSoldiers));
-        for (int i = 0; medals && i < 10; ++i) {
-            const int index = g_operationMedalSoldiers[operation][i];
-            if (index < 0)
-                break;
-            S_SoldierProfile *profile = store->Get(index);
-            if (!profile->dead && !profile->HasUnknown28(DEFENCE_MEDAL))
+        // (The original's table is 0x00841cb8.)
+        for (const int index : g_gameProfile.m_campaign->GetOperationRules().medalSoldiers) {
+            S_SoldierProfile *profile = index < store->GetCount() ? store->Get(index) : nullptr;
+            if (profile && !profile->dead && !profile->HasUnknown28(DEFENCE_MEDAL))
                 profile->unknown28.push_back(DEFENCE_MEDAL);
         }
         for (S_SquadSoldier *soldier : Squad())
@@ -332,14 +313,18 @@ void OwnMesh(I3D_frame *frame)
 
 uintptr_t Callback(ControlCallback function) { return reinterpret_cast<uintptr_t>(function); }
 
+bool HasSelectionScreen()
+{
+    return g_gameProfile.m_campaign->GetOperationRules().selectionScreen && g_gameProfile.m_playMode->mode != PLAY_MODE_LONE_WOLF;
+}
+
 }   // namespace
 
 bool C_SquadMenu::BuildScreens()
 {
     auto *menu = new S_MenuDesc();
     menu->AddScreen("team members selection", "team members selection");
-    C_Campaign *campaign = g_gameProfile.m_campaign;
-    if (campaign->GetOperationIndex(campaign->GetCurrentIndex()) == 0 && g_gameProfile.m_playMode->mode != PLAY_MODE_LONE_WOLF)
+    if (HasSelectionScreen())
         menu->AddScreen("SELECTION SCREEN", "selection screen");
     RemoveDeadSoldiers();
     for (S_ScreenDesc *desc : menu->screens) {
@@ -769,13 +754,11 @@ bool C_SquadMenu::DescribeButtons(S_ScreenDesc *desc, I3D_frame *)
     S_ControlDesc *autoSelect = desc->AddControl(CONTROL_BUTTON, "baccept and continue");
     AddDescMessage(autoSelect, 0, CONTROL_MSG_SET_TEXT_ID, BUTTON_STYLE, TEXT_AUTO_SELECT);
     AddDescMessage(autoSelect, 0, CONTROL_MSG_ADD_CALLBACK, CONTROL_NOTIFY_CLICK, self, Callback(&C_SquadMenu::OnAutoSelect));
-    // Continue: the first operation (but the lone wolf's): the selection screen; else the squad kept, the
+    // Continue: the selection screen where the operation has it; else the squad kept, the
     // next step.
     S_ControlDesc *autoAssign = desc->AddControl(CONTROL_BUTTON, "bauto assign");
     AddDescMessage(autoAssign, 0, CONTROL_MSG_SET_TEXT_ID, BUTTON_STYLE, TEXT_CONTINUE);
-    C_Campaign *campaign = g_gameProfile.m_campaign;
-    if (campaign->GetCurrentIndex() == 0 && campaign->GetOperationIndex(0) == 0 &&
-        g_gameProfile.m_playMode->mode != PLAY_MODE_LONE_WOLF) {
+    if (HasSelectionScreen()) {
         AddDescMessage(autoAssign, 0, CONTROL_NOTIFY_CLICK | MENU_MSG_OPEN_POPUP, SELECTION_SCREEN);
     } else {
         AddDescMessage(autoAssign, 0, CONTROL_MSG_ADD_CALLBACK, CONTROL_NOTIFY_CLICK, self, Callback(&C_SquadMenu::SyncSquad));

@@ -17,6 +17,7 @@
 #include "game/first_person_view.h"
 #include "game/frame_steps.h"
 #include "game/game.h"
+#include "game/game_tables.h"
 #include "game/human.h"
 #include "game/human_movement.h"
 #include "game/human_pose_internal.h"
@@ -172,7 +173,7 @@ void C_CameraModule::StartMission(bool server)
         return;
     m_scriptedViewOn = false;
     m_scriptedView = nullptr;
-    m_turnSpeed = 6.0f;
+    m_turnSpeed = game_tables::Camera().slowTurnSpeed;
     m_cut = false;
     LoadSettings();
     m_gameCamera = static_cast<I3D_camera *>(I3DGetDriver()->CreateFrame(FRAME_CAMERA));
@@ -188,7 +189,7 @@ void C_CameraModule::StartMission(bool server)
         m_gameCamera->SetPosInline(m_sceneCamera->GetPos());
         m_gameCamera->SetRot(m_sceneCamera->GetRot());
         m_gameCamera->SetName("GameCamera");
-        m_gameCamera->SetNearSectorFOV(1.1344640f);     // 65 degrees
+        m_gameCamera->SetNearSectorFOV(game_tables::Camera().weaponFov);
         m_gameCamera->SetNearSectorRange(0.01f, 10.0f);
         m_gameCamera->Update();
         m_dir = m_wantedDir = WorldDir(m_gameCamera);
@@ -265,6 +266,7 @@ void C_CameraModule::LoadSettings()
         chunk.Ascend();
     }
     chunk.Close();
+    game_tables::ChangeCameraViews(m_settings, CAMERA_VIEW_COUNT);
     m_unknown2AC = m_settings[1].distance;
 }
 
@@ -970,7 +972,6 @@ namespace {
 const int ACTION_LOOK_X = 0x34;
 const int ACTION_LOOK_Y = 0x35;
 const int ACTION_DEBUG_SPEED = 0x36;
-const float LOOK_TURN = 0.9424779f;                     // radians per unit of a look action
 // The debug camera's speeds (m/s; 0x0080feac).
 const float DEBUG_CAMERA_SPEEDS[10] = {0.2f, 0.5f, 1.0f, 2.0f, 5.0f, 10.0f, 20.0f, 50.0f, 100.0f, 200.0f};
 const float PI_F = 3.1415927f;
@@ -1140,20 +1141,21 @@ void C_CameraModule::UpdateCarCamera(int timeDelta)
         ((flags & SEAT_FLAG_ARMED) && player->IsLocalPlayer())) {
         m_wantedDir = reinterpret_cast<const S_vector4 &>(player->GetViewDir());   // (an S_vector4)
     } else {
-        // Turned from the camera dummy's view: 30 degrees aside, 25 up or down.
+        // Turned from the camera dummy's view, so far aside, up or down.
+        const game_tables::S_Camera &rules = game_tables::Camera();
         if (lookX != 0.0f) {
-            m_carYaw = lookX * LOOK_TURN + m_carYaw;
-            if (m_carYaw > 0.5235988f)
-                m_carYaw = 0.5235988f;
-            else if (m_carYaw < -0.5235988f)
-                m_carYaw = -0.5235988f;
+            m_carYaw = lookX * rules.lookTurn + m_carYaw;
+            if (m_carYaw > rules.vehicleYaw)
+                m_carYaw = rules.vehicleYaw;
+            else if (m_carYaw < -rules.vehicleYaw)
+                m_carYaw = -rules.vehicleYaw;
         }
         if (lookY != 0.0f) {
-            m_carPitch = m_carPitch - lookY * LOOK_TURN;
-            if (m_carPitch > 0.43633232f)
-                m_carPitch = 0.43633232f;
-            else if (m_carPitch < -0.43633232f)
-                m_carPitch = -0.43633232f;
+            m_carPitch = m_carPitch - lookY * rules.lookTurn;
+            if (m_carPitch > rules.vehiclePitch)
+                m_carPitch = rules.vehiclePitch;
+            else if (m_carPitch < -rules.vehiclePitch)
+                m_carPitch = -rules.vehiclePitch;
         }
         const S_vector view = m_camera->GetMatrix()(2).NormalizedGame();
         const float viewPitch = static_cast<float>(
@@ -1170,10 +1172,10 @@ void C_CameraModule::UpdateCarCamera(int timeDelta)
             elevation = elevation + PI_F;
         else if (elevation > PI_F)
             elevation = elevation - PI_F;
-        if (elevation > 0.5235988f)
-            elevation = 0.5235988f;
-        else if (elevation < -0.5235988f)
-            elevation = -0.5235988f;
+        if (elevation > rules.vehicleElevation)
+            elevation = rules.vehicleElevation;
+        else if (elevation < -rules.vehicleElevation)
+            elevation = -rules.vehicleElevation;
         const double cosElevation = std::cos(static_cast<double>(elevation));
         m_wantedDir.x = static_cast<float>(cosElevation * std::sin(static_cast<double>(heading)));
         m_wantedDir.z = static_cast<float>(std::cos(static_cast<double>(heading)) * cosElevation);
@@ -1278,9 +1280,9 @@ void C_CameraModule::UpdateDebugCamera(int timeDelta)
         double elevation = std::atan2(static_cast<double>(m_wantedDir.y),
                                       static_cast<double>(std::sqrt(m_wantedDir.z * m_wantedDir.z + m_wantedDir.x * m_wantedDir.x)));
         if (lookX != 0.0f)
-            heading = lookX * LOOK_TURN + heading;
+            heading = lookX * game_tables::Camera().lookTurn + heading;
         if (lookY != 0.0f)
-            elevation = static_cast<float>(elevation - static_cast<double>(lookY * LOOK_TURN));
+            elevation = static_cast<float>(elevation - static_cast<double>(lookY * game_tables::Camera().lookTurn));
         // (Quirk kept: out of -pi .. pi by pi, not 2 pi.) At most 85 degrees up or down.
         if (elevation < -PI_F)
             elevation = static_cast<float>(elevation + PI_F);
@@ -1391,10 +1393,10 @@ void C_CameraModule::PlaceCamera(int timeDelta)
     // (The angle unrounded: the original divides by it as the FPU holds it.)
     const double turn = AngleToUnrounded(dir, wanted);
     if (m_view != 7)
-        m_turnSpeed = 16.0f;
+        m_turnSpeed = game_tables::Camera().turnSpeed;
     const float t = static_cast<float>(timeDelta);
     const float step = t * m_turnSpeed * 0.0031415930f;
-    m_turnSpeed = 6.0f;
+    m_turnSpeed = game_tables::Camera().slowTurnSpeed;
     float ratio = 0.0f;
     if (turn != 0.0) {
         ratio = static_cast<float>(static_cast<double>(step) / turn);
@@ -1999,17 +2001,16 @@ void C_CameraModule::SpecialMode(int mode, bool on, bool value, I3D_frame *frame
     }
     case CAMERA_MODE_EXPLOSION: {
 #ifndef HD2_DEDICATED   // no camera shake on the server
-        // A client: the shake (2 s) when the game camera is within `value` metres (2.5 times
-        // that in the scripted view).
+        // A client: the shake when the game camera is within `value` metres (farther in the scripted view).
         if (!(g_gameRole & GAME_ROLE_CLIENT_TEST))
             break;
         float radius = number;
         if (m_scriptedView)
-            radius = radius * 2.5f;
+            radius = radius * game_tables::Camera().cutsceneShake;
         const S_vector &at = m_gameCamera->GetMatrix()(3);
         const S_vector way(vector->x - at.x, vector->y - at.y, vector->z - at.z);
         if (SummedLength((way.y * way.y + way.x * way.x) + way.z * way.z) < radius)
-            m_shakeTime = 2000;
+            m_shakeTime = game_tables::Camera().shakeTime;
 #endif
         break;
     }

@@ -134,10 +134,9 @@ enum : int {
     SPECIAL_FROM_BELT_19 = -5,          // FindBeltItem(19)
     SPECIAL_FROM_THROWN = -6,           // a thrown item of the belt or the backpack contents
     SPECIAL_FROM_BELT_14 = -7,          // FindBeltItem(14)
-    SPECIAL_FROM_BELT_TYPE_E5 = -8,     // the belt item of type 0xE5
+    SPECIAL_FROM_BELT_CAMERA = -8,      // the belt's camera
     SPECIAL_FROM_SCENE_PICKED_UP = -9,  // the scene frame, taken with both hands (place 4)
 };
-constexpr int SPECIAL_ITEM_TYPE_E5 = 0xE5;
 
 // A model's link, local position and rotation in a save game.
 struct S_SavedModel {
@@ -331,9 +330,6 @@ void C_HumanEquipment::InitHolsters()
     for (S_HolsterSlot &slot : m_holsters)
         slot = S_HolsterSlot();
     S_PoseParams params;
-    I3D_frame *jointC = body->FindChildFrame(JOINT_C, FRAME_MASK_ANY);
-    I3D_frame *jointD = body->FindChildFrame(JOINT_D, FRAME_MASK_ANY);
-    I3D_frame *jointO = body->FindChildFrame(JOINT_O, FRAME_MASK_ANY);
     if (!g_holsterAnimation)
         g_animationCache.Get(HOLSTER_POSE_ANIMATION, &g_holsterAnimation);
     body->SetAnimation(g_holsterAnimation, HOLSTER_POSE_STAGE, 1.0f, 2);
@@ -351,21 +347,22 @@ void C_HumanEquipment::InitHolsters()
     // (A model missing from the list builds the message "HolsterInit chyba - panak '<model>'
     // nenalezen v seznamu. Oznamte skutecnost TS." -- not in the list, tell the team -- that
     // is never shown.)
-    if (model && model->set >= 0) {
+    if (model && !model->set.empty()) {
+        const std::vector<I3D_frame *> joints = FindHolsterJoints(body, *model);
         I3D_model *holsters = static_cast<I3D_model *>(I3DGetDriver()->CreateFrame(FRAME_MODEL));
-        if (g_modelCache.OpenInto(holsters, g_holsterSets[model->set]) == I3D_OK) {
+        if (g_modelCache.OpenInto(holsters, model->set.c_str()) == I3D_OK) {
             holsters->LinkTo(body, 0);
-            for (const S_HolsterDummy *dummy = g_holsterDummies; dummy->slot != HOLSTER_SLOT_COUNT; ++dummy) {
-                I3D_frame *frame = holsters->FindChildFrame(dummy->name, FRAME_MASK_ANY);
+            for (std::size_t i = 0; i < model->frames.size(); ++i) {
+                I3D_frame *frame = holsters->FindChildFrame(model->frames[i].name.c_str(), FRAME_MASK_ANY);
                 if (!frame)
                     continue;
-                S_HolsterSlot &slot = m_holsters[dummy->slot];
+                S_HolsterSlot &slot = m_holsters[model->frames[i].slot];
                 if (slot.frameCount >= 4)
                     continue;
                 slot.frames[slot.frameCount++] = frame;
                 frame->AddRef();
                 holsters->RemoveModelFrame(frame);
-                frame->LinkTo(HolsterJoint(*dummy, *model, jointC, jointD, jointO), LINK_1);
+                frame->LinkTo(joints[i], LINK_1);
                 frame->SetOn(false);
             }
         }
@@ -954,47 +951,17 @@ void C_HumanEquipment::DetachModel(int place)
 
 // ------------------------------------------------------------------ holsters
 
+static_assert(ITEM_HOLSTER_LAST == HOLSTER_SLOT_COUNT - 1, "items.toml's holster slots");
+
 int C_HumanEquipment::GetHolsterSlot(int typeId)
 {
     C_ItemDef *def = GetItemDef(typeId);
     // Fix: the original reads the definition of an unknown type id (null).
     if (!def)
         return HOLSTER_SLOT_COUNT;
-    switch (def->GetBehaviour()) {
-    case 0:
-        return 1;
-    case ITEM_BEHAVIOUR_SIDEARM:
-        return HOLSTER_SLOT_SIDEARM;
-    case ITEM_BEHAVIOUR_THROWN:
-        if (typeId == 0x3D)
-            return 7;
-        return typeId == 0x3F ? 8 : 6;
-    case ITEM_BEHAVIOUR_MINE:
-    case ITEM_BEHAVIOUR_STICKY_CHARGE:
-    case ITEM_BEHAVIOUR_MISSION_EXPLOSIVE:
-        if (typeId == 0x42 || typeId == 0xFB)
-            return 10;
-        return typeId == 0x43 ? 11 : 9;
-    case ITEM_BEHAVIOUR_MEDKIT:
-        if (typeId == 0x35)
-            return 12;
-        if (typeId == 0x36)
-            return 13;
-        return HOLSTER_SLOT_COUNT;
-    case 14:
-        return 4;
-    default:
-        break;
-    }
-    if (def->GetRecordType() == ITEM_AMMO) {
-        // Ammunition by its pouch kind.
-        if (def->GetUnknown0C() == 0)
-            return 2;
-        return def->GetUnknown0C() == 1 ? 3 : HOLSTER_SLOT_COUNT;
-    }
-    if (typeId < 0xEF || typeId == 0xFB || typeId == 0xFD)
-        return 5;
-    return HOLSTER_SLOT_COUNT;
+    // (The original's slots by behaviour and by item type: items.toml, item_table.cpp.)
+    const int slot = def->GetRules().holsterSlot;
+    return slot == ITEM_HOLSTER_NONE ? HOLSTER_SLOT_COUNT : slot;
 }
 
 // Items per holster frame: pouches (slots 2 and 3) show one frame per three items.
@@ -2031,7 +1998,7 @@ bool C_HumanEquipment::LoadGame(C_chunk &chunk)
                 AttachModel(EQUIPMENT_PLACE_SPECIAL_FIRST);
             }
             break;
-        case SPECIAL_FROM_BELT_TYPE_E5: {
+        case SPECIAL_FROM_BELT_CAMERA: {
             C_ItemContainer *belt = m_owner->GetContainer(ITEM_CONTAINER_BELT);
             const int count = belt->GetUsedSlotCount();
             // (With no used belt slot the hands item is taken.)
@@ -2039,7 +2006,7 @@ bool C_HumanEquipment::LoadGame(C_chunk &chunk)
             for (int i = count; i-- > 0;) {
                 const std::vector<C_Item *> &slot = belt->GetSlots()[i];
                 if (!slot.empty() && slot.front()->GetTime() <= GetGame()->GetMissionTime() &&
-                    slot.front()->GetTypeId() == SPECIAL_ITEM_TYPE_E5) {
+                    slot.front()->GetDef()->GetRules().camera) {
                     found = slot.front();
                     break;
                 }

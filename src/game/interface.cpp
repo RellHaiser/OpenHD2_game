@@ -95,7 +95,6 @@ constexpr float PICK_USE_RANGE = 0.2f;
 constexpr float PICK_HUMAN_BEHIND_RANGE = 2.0f;
 
 // The compass item.
-constexpr int ITEM_COMPASS = 9;
 // GetBehaviour() of the scoped rifles (inferred).
 constexpr int ITEM_BEHAVIOUR_SCOPED = 4;
 // C_ScopeComp::GetAimMode() 0..3: the reticles.
@@ -1059,7 +1058,7 @@ void C_Interface::Update(int timeDelta)
         // (Port) The host may switch the compass on or off while the game runs.
         UpdateCompassShown();
         if (C_Radar *radar = m_compass.GetRadar())
-            s_spotter.Update(*radar, human, human && human->FindItem(ITEM_COMPASS),
+            s_spotter.Update(*radar, human, human && human->FindItemOfKind(IsCompassType),
                              GetGame()->GetCameraModule()->GetViewDistance());
     }
     if (m_flags & (INTERFACE_PANEL_UP | INTERFACE_PANEL_LOW))
@@ -1288,7 +1287,7 @@ void C_Interface::UpdateCompassShown()
         !(m_flags & (INTERFACE_SCREEN_1 | INTERFACE_SCREEN_2 | INTERFACE_PANEL_DOWN)) &&
         !m_inventory.IsShown() && m_messages.GetMode() != 1 && !m_commandPanel.IsOpen()) {
         C_Human *human = PlayerTeam()->GetActivePlayer();
-        show = human && human->FindItem(ITEM_COMPASS) != nullptr;
+        show = human && human->FindItemOfKind(IsCompassType) != nullptr;
     }
     m_compass.Show(show);
 }
@@ -1664,7 +1663,8 @@ void C_Interface::SetViewMode(int viewMode)
         break;
     case VIEW_SCOPE: {
         C_WeaponItem *weapon = PlayerTeam()->GetActivePlayer()->GetHandsWeapon();
-        m_reticle.SetMode(static_cast<C_ScopeComp *>(weapon->GetDef()->GetSecondaryComponent())->GetAimMode());
+        m_reticle.SetMode(static_cast<C_ScopeComp *>(weapon->GetDef()->GetSecondaryComponent())->GetAimMode(),
+                          weapon->GetDef()->GetRules().reticle.c_str());
         break;
     }
     default:

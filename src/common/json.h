@@ -1,5 +1,6 @@
-// A small JSON reader and writer (RFC 8259) for the dedicated server's management protocol (net/rpc_protocol.h): one
-// value from a text, one text from a value. Not the original game's: the port's own, built only with HD2_DEDICATED.
+// A small JSON reader and writer (RFC 8259) for the dedicated server's management protocol (net/rpc_protocol.h) and the
+// update check (game/update_check.h): one value from a text, one text from a value. Not the original game's: the port's
+// own, built only for those two (HD2_DEDICATED, and the portable builds).
 //
 // - Numbers: a whole number that fits 64 bits is kept as one (a request's id comes back as it was sent), any other as
 //   a double.
@@ -9,7 +10,9 @@
 // - Nesting is limited to kMaxDepth.
 #pragma once
 
-#ifdef HD2_DEDICATED
+#include "ls3d/win_types.h"
+
+#if defined(HD2_DEDICATED) || LS3D_PORTABLE
 
 #include <cstddef>
 #include <cstdint>
@@ -86,4 +89,4 @@ bool IsUtf8(const char *text, size_t length);
 
 }  // namespace json
 
-#endif  // HD2_DEDICATED
+#endif  // HD2_DEDICATED, LS3D_PORTABLE

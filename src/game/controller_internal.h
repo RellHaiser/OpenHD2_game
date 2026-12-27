@@ -28,9 +28,6 @@ enum : int {
     ANIM_WALK_BACK_LEFT = 0xC4,
     ANIM_WALK_BACK_RIGHT = 0xC5,
 };
-// The disguise a noisy action costs (C_Human::SetDisguise).
-constexpr float DISGUISE_LOSS_SHOT = -30.0f;
-constexpr float DISGUISE_LOSS_ACTION = -10.0f;
 
 // BODY_COMMAND_WORK_ANIMATION of the photo camera.
 constexpr int WORK_ANIMATION_PHOTO = 0x49;
@@ -179,6 +176,18 @@ inline C_Item *HandsItemOf(const C_Human *human)
 inline int BehaviourOf(const C_Item *item)
 {
     return item->GetDef()->GetBehaviour();
+}
+
+// (Port) What items.toml says of it.
+inline const S_ItemRules &RulesOf(const C_Item *item)
+{
+    return item->GetDef()->GetRules();
+}
+
+// (Port) How the item is fired: ITEM_STANCE_* (the LMGs only lying still, the launchers only standing still).
+inline int StanceOf(const C_Item *item)
+{
+    return RulesOf(item).stance;
 }
 
 // The frame the controls fire from: the weapon's shot dummy, else its model. (Hands items are

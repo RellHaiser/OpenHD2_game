@@ -14,6 +14,7 @@
 
 #include "common/c_str.h"
 #include "common/win_shim.h"
+#include "game/game_tables.h"
 #include "game/key_bindings.h"
 #include "game/soldier.h"
 
@@ -486,6 +487,10 @@ void ScanProfiles(void (*callback)(const char *name, intptr_t context), intptr_t
 // Loads text\<language>\*.txt but dialogs.txt (a __thiscall method of the player profile in
 // the original, which does not use `this`).
 void LoadGameTexts(const char *language);               // 0x006b13b0
+#if LS3D_PORTABLE && !defined(HD2_DEDICATED)
+// (Port) The languages: the folders of Text with the game's texts (TEXTY.txt), english first, the others by name.
+std::vector<std::string> InstalledLanguages();
+#endif
 
 // ---------------------------------------------------------------------------
 // The play mode (C_GameProfile +0x28, vtable 0x008159f4; 0x14 bytes)
@@ -520,7 +525,8 @@ public:
     C_GameProfile(const C_GameProfile &) = delete;
     C_GameProfile &operator=(const C_GameProfile &) = delete;
 
-    // The text language: the registry's "language" value (english when there is none);
+    // The text language: the registry's "language" value (english when there is none; the portable builds:
+    // settings.ini's, or an installed one when the game has not its texts);
     // also decides whether the menus use the unicode font (Japanese, Russian, or a
     // Text\<language>\FontConfig.hxml).
     virtual C_str GetLanguage();                        // 0x00 0x006b6ad0
@@ -548,6 +554,8 @@ public:
     bool IsCooperativeGame() const;                     // 0x006b69d0
     // Single player: the player's; multiplayer: 3, co-op: the session's.
     int GetDifficulty() const;                          // 0x006b6a20
+    // (Port) What it changes (difficulty.toml).
+    const game_tables::S_Difficulty &GetDifficultyRules() const { return game_tables::Difficulty(GetDifficulty()); }
     C_PlayerOptions *GetDetailSettings();               // 0x006b6a60
     // Single player: the player's option; multiplayer: the session's allowcrosshair.
     bool IsCrosshairAllowed() const;                    // 0x006b69f0

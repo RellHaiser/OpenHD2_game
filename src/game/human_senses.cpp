@@ -13,14 +13,13 @@
 #include "game/human_body.h"
 #include "game/human_internal.h"
 #include "game/pending.h"
+#include "game/soldier_tables.h"
 #include "game/sound_module.h"
 #include "game/sound_table.h"
 #include "game/world.h"
 
 namespace {
 
-// Sounds are remembered this long.
-constexpr int SOUND_MEMORY_TIME = 3000;
 // Kinds of sight module targets (C_SightTarget::GetKind()).
 enum : int {
     SIGHT_KIND_HUMAN = 0,
@@ -167,7 +166,7 @@ void C_Human::UpdateSeenHumans()
             bool visible = false;
             g_sightModule.CanSee(m_sightId, traitor->m_sightTargetId, nullptr, &visible);
             if (visible)
-                traitor->UpdateDisguise(-1.0f);
+                traitor->UpdateDisguise(-soldier_tables::Soldiers().disguise.watched);
         }
     }
     for (size_t i = changed.size(); i-- > 0;) {
@@ -183,7 +182,7 @@ void C_Human::ForgetOldSounds()
     const uint32_t now = timeGetTime();
     for (size_t i = m_heardSounds.size(); i-- > 0;) {
         S_RememberedSound *sound = m_heardSounds[i];
-        if (static_cast<int>(now - sound->time) > SOUND_MEMORY_TIME) {
+        if (static_cast<int>(now - sound->time) > soldier_tables::Ai().hearing.memory) {
             if (sound)
                 FreeRememberedSound(sound);
             m_heardSounds.erase(m_heardSounds.begin() + static_cast<std::ptrdiff_t>(i));
@@ -213,7 +212,8 @@ void __stdcall C_Human::OnSoundHeard(const S_HeardSound *sound)
     if ((controller->GetMoveFlags() & MOVE_DEAF) != 0)
         return;
     // Right after making noise themselves, humans may miss quieter sounds.
-    if (controller->GetQuietTime() < 251 && sound->intensity < RandFloat() * 0.7f)
+    const soldier_tables::S_Hearing &hearing = soldier_tables::Ai().hearing;   // (ai.toml)
+    if (controller->GetQuietTime() <= hearing.deafenedTime && sound->intensity < RandFloat() * hearing.deafenedShare)
         return;
     const S_vector delta = sound->pos - human->m_frame->GetWorldPos();
     if (static_cast<float>(human->m_stats[STAT_HEARING_RANGE]) < delta.Magnitude())
@@ -244,7 +244,7 @@ void __stdcall C_Human::OnSoundHeard(const S_HeardSound *sound)
         break;
     case SOUND_CHAPTER_BULLET_HIT:
         // Only bullets striking close by count (they are not remembered).
-        if (sound->intensity <= 0.95f)
+        if (sound->intensity <= hearing.bulletHit)
             return;
         controller->OnLoudSound(source);
         return;

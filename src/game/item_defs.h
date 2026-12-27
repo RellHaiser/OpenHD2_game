@@ -7,6 +7,9 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
+
+#include "game/compat_112.h"                            // MAX_ITEM_TYPES
 
 class I3D_frame;
 class IImage;
@@ -82,6 +85,70 @@ enum : uint32_t {
     ITEM_FITS_LONG_GUN = 0x10,
     ITEM_FITS_BELT = 0x20,
     ITEM_FITS_BACKPACK_CONTENTS = 0x40,
+};
+
+// ---------------------------------------------------------------- the port's own values
+// (Port) S_ItemRules' values.
+enum : int {
+    ITEM_HOLSTER_NONE = -1,
+    ITEM_HOLSTER_LAST = 13,
+};
+enum : int {
+    ITEM_STANCE_ANY = 0,
+    ITEM_STANCE_STILL = 1,          // fired only by who stands or crouches and does not move
+    ITEM_STANCE_PRONE = 2,          // fired only by who lies and does not move
+};
+enum : int { ITEM_TRIGGER_ANY = 0, ITEM_TRIGGER_HUMANS = 1, ITEM_TRIGGER_VEHICLES = 2 };
+enum : int { ITEM_SUPPORT_NONE = 0, ITEM_SUPPORT_AIR_ATTACK = 1, ITEM_SUPPORT_ARTILLERY = 2 };
+
+// (Port) What items.sav has no room for and the original has in its code, by item type or by behaviour. The values are in
+// data/tables/items.toml (docs/Data_Tables.md); those here are of an item that file says nothing about.
+struct S_ItemRules {
+    int holsterSlot = ITEM_HOLSTER_NONE;                // a slot of holsters.toml
+    float recoil = 1.0f;
+    float recoilThroughReticle = -1.0f;                 // instead of it, with a scope that has a reticle; -1: the same
+    bool automatic = true;                              // the held fire key goes on firing
+    int stance = ITEM_STANCE_ANY;
+    float reach = 1.2f;                                 // melee: m
+    float backstabReach = 0.5f;
+    bool takedown = true;                               // melee: a knife, which the takedown is done with
+    bool compass = false;
+    bool camera = false;
+    bool equipInHands = true;                           // the equipment screen puts it into the hands
+    std::string fallbackModel;                          // the model file to take where the item's own is missing
+    // The components'.
+    int mineTrigger = ITEM_TRIGGER_ANY;
+    float mineTriggerRadius = 0.15f;                    // m: the sphere a wheel has to touch
+    float mineStepRadius = 0.5f;                        // m: how near its middle a human has to step
+    float mineSinkDepth = 0.0f;                         // m into the ground
+    bool flare = false;                                 // a firearm whose bullets are signal flares
+    std::string reticle;                                // a scope's, by its frame's name; empty: the aim mode's
+    float frontSight = 0.0f;                            // m from the eye to the front sight's tip, aimed; 0: not tilted
+    float sightTilt = 3.0f;                             // degrees (improved::SightsTilt)
+    bool bareHeaded = false;                            // a uniform worn without headgear
+    int support = ITEM_SUPPORT_NONE;                    // what a radio calls
+    float helmetPassChance = 0.3f;                      // of a bullet through the helmet
+    float helmetPassDamage = 5.0f;                      // the damage of one that goes through, times this
+    float helmetStopDamage = 0.2f;                      // of one that does not
+    // How the computer's soldiers fight with it (burst_times.h has what the bursts are). The enemies:
+    float enemyFightRange[2] = {0.0f, 2.0f};            // m: nearer they fall back, farther they come closer
+    float enemyFireRange[2] = {0.0f, 0.0f};             // m: they fire only within it
+    bool enemyFiresWalking = false;
+    bool enemyLiesDown = true;                          // they may lie down to fire with it
+    int enemyBurst[2] = {-1, -1};
+    float enemyBurstRange[2] = {5.0f, 50.0f};
+    int enemyPause[2] = {-1, -1};
+    float enemyPauseRange[2] = {5.0f, 50.0f};
+    // The player's squad:
+    float squadAttackRange = 25.0f;                     // m: how near the order to attack takes them
+    int squadStopTime[2] = {1500, 2500};                // ms: the halts to fire on the way last from .. to
+    int squadWalkTime[2] = {1500, 2500};                // and the walks between them
+    bool squadCrouches = true;                          // they crouch to fire with it
+    bool squadLiesDown = true;                          // and lie down with one that is only fired prone
+    int squadBurst[2] = {-1, -1};
+    float squadBurstRange[2] = {5.0f, 50.0f};
+    int squadPause[2] = {-1, -1};
+    float squadPauseRange[2] = {5.0f, 50.0f};
 };
 
 // ---------------------------------------------------------------- components
@@ -171,7 +238,7 @@ public:
     void Load(int size, const void *data) override;     // 0x007df370 (DS 0x0081ac70)
 
 private:
-    float m_idealRange = 0.0f;                          // +0x24 (MeleeAttack uses a fixed 1.2 m reach)
+    float m_idealRange = 0.0f;                          // +0x24 (the reach of the knife is S_ItemRules::reach)
 };
 
 class C_MineComp : public C_WeaponComp {                // vtable 0x0081737c
@@ -400,6 +467,10 @@ public:
     // (Left null by Load; the inventory check prints it.)
     const char *GetDisplayName() const { return m_displayName; }
 
+    // (Port) Its values that items.sav does not have.
+    const S_ItemRules &GetRules() const { return m_rules; }
+    void SetRules(const S_ItemRules &rules) { m_rules = rules; }
+
     // Model of the item: the frame named like the model file inside it, loaded on first
     // use (through g_modelCache) and kept; null if the file has none.
     I3D_frame *GetModel();                              // 0x007dfbb0
@@ -437,6 +508,9 @@ protected:
     C_ItemComponent *m_component = nullptr;             // +0x48
     C_ItemComponent *m_secondaryComponent = nullptr;    // +0x4C C_ScopeComp on aimable weapons
     I3D_frame **m_divingGear = nullptr;                 // +0x50
+
+private:
+    S_ItemRules m_rules;                                // (Port) (the derived classes' offsets are the original's)
 };
 
 class C_AmmoItemDef : public C_ItemDef {                // vtable 0x008173e4, 0x58 bytes; deleting dtor 0x007e08a0 (DS 0x0081c7e0), dtor 0x007e08c0 (DS 0x0081c810)
@@ -494,10 +568,10 @@ private:
     int m_unknown64 = 0;                                // +0x64 uniforms only: -1..3
 };
 
-constexpr int MAX_ITEM_TYPES = 500;
+static_assert(MAX_ITEM_TYPES - 1 <= INT16_MAX, "S_SoldierItem and the network messages have a signed 16-bit type");
 
-// Definition of item type `typeId` (g_itemsModule.m_items), null outside
-// 0..MAX_ITEM_TYPES-1 or for an empty slot.
+// Definition of item type `typeId` (g_itemsModule.m_items), null for a type that does not exist
+// (0..MAX_ITEM_TYPES-1 can; -1: no item).
 C_ItemDef *GetItemDef(int typeId);                      // inline in the original (0x007df190)
 
 // The C_ItemDef kind tests by item type (false for a type with no definition).
@@ -505,3 +579,8 @@ bool IsSilencedType(int typeId);
 bool IsSupportRadioType(int typeId);
 bool IsAqualungType(int typeId);
 bool IsSingleUseLauncherType(int typeId);
+// (Port) The compass and the camera (S_ItemRules); a radio that calls the air attack, the artillery.
+bool IsCompassType(int typeId);
+bool IsCameraType(int typeId);
+bool IsAirAttackRadioType(int typeId);
+bool IsArtilleryRadioType(int typeId);

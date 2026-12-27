@@ -22,6 +22,7 @@ FRAME_VISUAL, FRAME_SECTOR, FRAME_DUMMY, FRAME_TARGET, FRAME_JOINT, FRAME_OCCLUD
 MTL_ENVMAP = 0x00080000
 MTL_ALPHAMAP = 0x40000000
 MTL_ANIMATED = 0x04000000
+MTL_OWN_ALPHA = 0x01000000 | 0x20000000 | 0x80000000
 
 
 class Stream:
@@ -114,7 +115,8 @@ def material(s, m):
         s.f32(m, 'env_ratio')
         s.str8(m, 'env')
     s.str8(m, 'diffuse_map')
-    if m['diffuse_map'] and m['flags'] & MTL_ALPHAMAP:
+    # No opacity map when the alpha is the texture's own, a colour key or additive (ls3df/docs/4ds_format.md).
+    if m['diffuse_map'] and m['flags'] & MTL_ALPHAMAP and not m['flags'] & MTL_OWN_ALPHA:
         s.str8(m, 'alpha_map')
     if m['flags'] & MTL_ANIMATED:
         s.u32(m, 'anim_frames')

@@ -13,13 +13,12 @@
 #include "game/controls.h"
 #include "game/host_options.h"
 #include "game/mp_game_setup.h"
+#include "game/mp_table.h"
 #include "game/profile.h"
 #include "net/bitstream.h"
 
 namespace {
 
-// The session's defaults: port 11001, the rules'.
-constexpr int DEFAULT_PORT = 11001;
 const char *const DEFAULT_ADMIN_PASSWORD = "\x01\x02\x03";
 // The game types the set-up knows (E_MpGameType 0 .. 3).
 constexpr int GAME_TYPES = 4;
@@ -119,6 +118,15 @@ void S_MultiplayerSettings::Clear()
 
 void S_MultiplayerSettings::Reset()
 {
+    ResetWithoutRules();
+    // (The rules and the port: multiplayer.toml's.)
+    const mp_table::S_Multiplayer &table = mp_table::Get();
+    port = table.network.port;
+    SetRules(table.server);
+}
+
+void S_MultiplayerSettings::ResetWithoutRules()
+{
     sessionType = SESSION_NONE;
     password = "";
     adminPassword = DEFAULT_ADMIN_PASSWORD;
@@ -131,32 +139,9 @@ void S_MultiplayerSettings::Reset()
 #endif
     reinterpret_cast<S_ServerEntry *>(unknown17C)->Reset();
     std::memset(sessionName, 0, sizeof sessionName);
-    S_MpGameRules rules = {};
-    rules.maxClients = 32;
-    rules.pointLimit = 20;
-    rules.roundLimit = 0;
-    rules.roundCount = 3;
-    rules.warmup = 30;
-    rules.respawnTime = 10;
-    rules.allowRespawn = 1;
-    rules.friendlyFire = 1;
-    rules.autoTeamBalance = 1;
-    rules.thirdPersonView = 0;
-    rules.spawnProtection = 1;
-    rules.inverseDamage = 100;
-    rules.fallingDamage = 1;
-    rules.unknown34 = 1;
-    rules.unknown38 = 1;
-    rules.allowVehicles = 1;
-    rules.autoRestart = 0;
-    rules.coopDifficulty = 3;
-    rules.coopLives = -1;
-    rules.allowCrosshair = 1;
-    rules.spawnOnStart = 0;
-    rules.teamLives = 1;
     gameType = 0;
-    port = DEFAULT_PORT;
-    SetRules(rules);
+    port = 0;
+    SetRules(S_MpGameRules{});
     currentMap = 0;
     for (size_t i = maps.size(); i-- > 0;)
         delete maps[i];
@@ -324,7 +309,8 @@ void S_MultiplayerSettings::WriteDescription(const char *fileName)
         {"carrybodies", host_options::CARRY_BODIES},
         {"coopdisguise", host_options::DISGUISE},
         {"simulationfixes", host_options::SIMULATION_FIXES},
-        {"climbvehicles", host_options::CLIMB_VEHICLES}};
+        {"climbvehicles", host_options::CLIMB_VEHICLES},
+        {"checktables", host_options::CHECK_TABLES}};
     for (const auto &option : options)
         std::fprintf(file, "%s %d\n", option.first, host_options::GetOwn(option.second) ? 1 : 0);
 #endif

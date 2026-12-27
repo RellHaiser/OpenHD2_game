@@ -24,6 +24,7 @@
 #include "game/human_movement.h"
 #include "game/items.h"
 #include "game/pending.h"
+#include "game/soldier_tables.h"
 #include "game/soldier.h"
 #include "game/squad_commander.h"
 #include "game/squad_internal.h"
@@ -538,10 +539,11 @@ void C_SquadController::Tick(int timeDelta)
 void C_SquadController::SelfHeal(int /*timeDelta*/)
 {
     // A calm member not lying, with nothing to do (or walking an order), heals itself now and
-    // then with a medkit; the better its first aid, the sooner.
+    // then with a medkit; the better its first aid, the sooner. (squad.toml)
+    const soldier_tables::S_SquadHealing &rules = soldier_tables::Squad().healing;
     if (m_selfHealTime != 0)
         return;
-    if ((m_moveFlags & MOVE_LYING) || m_quietTime <= 4999
+    if ((m_moveFlags & MOVE_LYING) || m_quietTime < rules.calmTime
         || (m_action.type != SQUAD_ACTION_ORDER_MOVE && !m_action.completed)) {
         m_selfHealTime = 2000;
         return;
@@ -549,11 +551,11 @@ void C_SquadController::SelfHeal(int /*timeDelta*/)
     if (m_human && m_human->m_carried)
         return;
     const int firstAid = m_human->GetStat(STAT_FIRST_AID);
-    if (firstAid < 10) {
+    if (firstAid < rules.leastSkill) {
         m_selfHealTime = 60000;
         return;
     }
-    if (m_human->GetHealthPercent() > 94) {
+    if (m_human->GetHealthPercent() >= rules.belowHealth) {
         m_selfHealTime = 5000;
         return;
     }
@@ -563,7 +565,7 @@ void C_SquadController::SelfHeal(int /*timeDelta*/)
     if (!medkit)
         return;
     C_HumanController::IssueCommand(MakeCommand(HUMAN_COMMAND_HEAL_SELF, medkit->GetUid(), 0));
-    m_selfHealTime = static_cast<int>(RandFloat() * 4000.0f + static_cast<float>((100 - firstAid) * 200));
+    m_selfHealTime = static_cast<int>(RandFloat() * rules.waitMore + static_cast<float>((100 - firstAid) * rules.wait));
 }
 
 void C_SquadController::UpdateIdle(int /*timeDelta*/)
@@ -721,7 +723,7 @@ void C_SquadController::UpdateIdle(int /*timeDelta*/)
                 LowerWeapon();
             return;
         }
-    } else if (BehaviourOf(m_handsItem) == ITEM_BEHAVIOUR_LMG) {
+    } else if (StanceOf(m_handsItem) == ITEM_STANCE_PRONE) {
         return;
     }
     if (m_human->m_role != HUMAN_ROLE_NPC_TEAM_5)

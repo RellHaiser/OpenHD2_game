@@ -128,6 +128,8 @@ public:
     void ClearMessages(bool release, bool outgoing, bool force);  // 0x0073ea30
     // Counts `seconds` up to a second, then forgets which players were written to.
     void Tick(float seconds);                                     // 0x0073eaf0
+    // (Port) How far into the second it is, after which each player gets the whole values again: see C_ActorPlace::Start.
+    void SetSecond(float seconds) { m_second = seconds; }
     void SetPropertyField2(int value);                            // 0x0073ed40 (every property's field 2)
     void SetLag(float lag);                                       // 0x0073ed80 (every property's)
     // Whether there is anything to send (a mask; only messages: when some are queued).

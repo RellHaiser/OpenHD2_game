@@ -327,6 +327,8 @@ public:
     virtual bool UseActor(const S_HumanCommand &command);                   // 0xE0 0x00585d10 (DS 0x0058cbf0)
     // Leaves the vehicle (else drops a carried body, or ends the interaction).
     virtual void LeaveVehicle();                                            // 0xE4 0x00585a60
+    // Its network part: the replicated position is where the human stands now.
+    void JumpNetPosition();
     virtual int UnknownE8();                                                // 0xE8 0x00524d90 (DS 0x00512a40)
     // Accuracy bonus of the human's aim (added to the weapon's, in %).
     virtual float GetAimBonus();                                            // 0xEC 0x00524da0 (DS 0x00512a60)

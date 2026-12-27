@@ -18,6 +18,7 @@
 #include "game/campaign.h"
 #include "game/game_app.h"
 #include "game/pending.h"
+#include "game/port_texts.h"
 #include "game/sound_module.h"
 #include "ls3d/i3d.h"
 #include "ls3d/igraph.h"
@@ -305,6 +306,7 @@ void LoadGameTexts(const char *language)                // 0x006b13b0
         if (!known && !std::strchr(name, '\\') && _stricmp(name, "dialogs.txt") != 0)
             g_texts.Load(file.name.c_str());
     }
+    port_texts::AddTo(g_texts, language, g_gameProfile.UsesUnicodeFont());
 }
 
 // ---------------------------------------------------------------------------

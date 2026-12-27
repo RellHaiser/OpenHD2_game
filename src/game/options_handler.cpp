@@ -40,11 +40,6 @@
 #include <string>
 #endif
 
-C_str PortText(int id, const char *english)
-{
-    return g_texts.Has(id) ? g_texts.Get(id) : C_str(english);
-}
-
 namespace {
 
 // A screen's index: its id's top 6 bits.
@@ -733,7 +728,7 @@ namespace {
 constexpr int CONTROL_TITLED_EDIT = 0xE, CONTROL_SPIN = 0x10, CONTROL_HIDING_LIST = 0x23;
 constexpr uint32_t VALUE_STYLE = 0xD;
 constexpr uint32_t CHILD_PART_MASK = 0xF;
-// The port's texts (24000..24999: the companion mod's text files; without them, English).
+// The port's texts (24000..24999: data/texts, see port_texts.h).
 constexpr int TEXT_DISPLAY_BUTTON = 24000, TEXT_DISPLAY_TITLE = 24001, TEXT_GRAPHICS_BUTTON = 24006,
               TEXT_GRAPHICS_TITLE = 24007, TEXT_CHOICE_OFF = 24009;
 // The display page's choices.
@@ -747,81 +742,82 @@ struct S_PortLabel {
     const char *section;
     const char *name;
     int textId;
-    const char *english;
 };
 const S_PortLabel PORT_LABELS[] = {
-    {"Port", "Renderer", 24050, "RENDERER"},
-    {"Port", "Resolution", 24051, "RESOLUTION"},
-    {"Port", "WindowMode", 24052, "WINDOW MODE"},
-    {"Port", "Widescreen", 24053, "WIDESCREEN"},
-    {"Port", "Monitor", 24076, "MONITOR"},
-    {"Render", "Stretch", 24054, "STRETCH TO THE SCREEN"},
-    {"Render", "PresentMode", 24055, "VSYNC"},
-    {"Graphics", "FrameLimit", 24110, "FRAME LIMIT"},
-    {"Render", "LowLatency", 24056, "LOW LATENCY"},
-    {"Render", "MinimizeOnFocusLoss", 24057, "MINIMIZE ON ALT-TAB"},
-    {"Display", "WaitInactive", 24058, "PAUSE IN THE BACKGROUND"},
-    {"Profile", "Gamma", 24059, "GAMMA CORRECTION"},
-    {"Graphics", "FieldOfView", 24002, "FIELD OF VIEW"},
-    {"Graphics", "WeaponFieldOfView", 24003, "WEAPON FOV"},
-    {"Graphics", "OriginalSightsFov", 24004, "ORIGINAL SIGHTS ZOOM"},
-    {"Graphics", "SightsTilt", 24091, "AIMED WEAPON TILT"},
-    {"Graphics", "HudShape", 24111, "UNSTRETCHED HUD"},
-    {"Graphics", "HudSize", 24112, "HUD SIZE %"},
-    {"Graphics", "CutsceneFill", 24005, "CUTSCENES FILL THE SCREEN"},
-    {"Graphics", "VehicleLighting", 24020, "VEHICLE LIGHTING"},
-    {"Graphics", "SoldierLighting", 24021, "SOLDIER LIGHTING"},
-    {"Graphics", "SeatedShadows", 24022, "SEATED SOLDIERS' SHADOWS"},
-    {"Graphics", "AnisotropicFiltering", 24023, "ANISOTROPIC FILTERING"},
-    {"Graphics", "ImprovedMipmaps", 24024, "IMPROVED MIPMAPS"},
-    {"Graphics", "ColorKeyMipmaps", 24025, "COLOR KEY MIPMAPS"},
-    {"Render", "MSAA", 24026, "ANTI-ALIASING"},
-    {"Render", "AlphaToCoverage", 24027, "ALPHA TO COVERAGE"},
-    {"Render", "AmbientOcclusion", 24028, "AMBIENT OCCLUSION"},
-    {"Render", "AmbientOcclusionStrength", 24029, "OCCLUSION STRENGTH %"},
-    {"Render", "AmbientOcclusionFast", 24114, "FAST OCCLUSION"},
-    {"Render", "BicubicLightmaps", 24030, "SMOOTH LIGHTMAPS"},
-    {"Render", "SoftParticles", 24031, "SOFT PARTICLES"},
-    {"Render", "PerPixelLighting", 24032, "PER-PIXEL LIGHTING"},
-    {"Render", "SunShadows", 24033, "SUN SHADOWS"},
-    {"Render", "DetailedShadows", 24034, "DETAILED SHADOWS"},
-    {"Render", "WaterReflections", 24035, "WATER REFLECTIONS"},
-    {"Render", "WaterReflectionStrength", 24036, "REFLECTIONS %"},
-    {"Render", "WaterShoreline", 24037, "SOFT SHORELINES"},
-    {"Render", "WaterMotion", 24038, "MOVING WATER"},
-    {"Render", "WaterGlint", 24039, "SUN GLINT ON WATER"},
-    {"Render", "WaterFrameBlend", 24040, "SMOOTH WATER ANIMATION"},
-    {"Render", "LodFades", 24041, "DETAIL LEVEL FADES"},
-    {"Render", "RenderScale", 24042, "RENDER SCALE %"},
-    {"Render", "Sharpening", 24043, "SHARPENING %"},
-    {"Render", "Bloom", 24044, "BLOOM"},
-    {"Render", "BloomStrength", 24045, "BLOOM STRENGTH %"},
-    {"Render", "ToneCurve", 24046, "TONE CURVE"},
-    {"Render", "ToneCurveStrength", 24047, "TONE CURVE %"},
-    {"Sound", "Disabled", 24069, "SOUND OFF"},
-    {"Sound", "WallMuffling", 24092, "WALLS MUFFLE SOUNDS"},
-    {"Sound", "RoomReverb", 24093, "ROOM REVERB"},
-    {"Mouse", "SensitivityPercent", 24071, "SENSITIVITY SCALE %"},
-    {"Mouse", "FullTurns", 24072, "FULL FAST TURNS"},
-    {"Mouse", "ZoomMatched", 24073, "MOUSE SPEED FOLLOWS ZOOM"},
-    {"Fixes", "Simulation", 24074, "SIMULATION FIXES"},
-    {"Game", "Language", 24075, "LANGUAGE"},
-    {"Game", "KnifeTakedown", 24096, "KNIFE TAKEDOWNS"},
-    {"Game", "TakedownCue", 24097, "TAKEDOWN CUE"},
-    {"Game", "SkipIntro", 24108, "SKIP INTRO MOVIES"},
-    {"Graphics", "TrilinearFiltering", 24077, "TRILINEAR FILTERING"},
-    {"Graphics", "TrueColorTextures", 24078, "32-BIT IMAGE TEXTURES"},
-    {"Graphics", "TrueColorLightmaps", 24079, "32-BIT LIGHTMAPS"},
-    {"Graphics", "NearPortalDistance", 24080, "NEAR PORTAL REACH CM"},
-    {"Render", "OpenGLStreaming", 24081, "OPENGL BUFFER STREAMING"},
-    {"Render", "AmbientOcclusionRadius", 24082, "OCCLUSION RADIUS CM"},
-    {"Render", "SoftParticlesDistance", 24083, "PARTICLE FADE CM"},
-    {"Render", "WaterShorelineDistance", 24084, "SHORELINE FADE CM"},
-    {"Render", "LodFadeTime", 24085, "DETAIL FADE TIME MS"},
-    {"Render", "BloomThreshold", 24086, "BLOOM THRESHOLD %"},
-    {"Display", "TrueColorTextures", 24087, "32-BIT TEXTURES"},
-    {"Display", "HalfSizeTextures", 24088, "HALF-SIZE TEXTURES"},
-    {"Display", "CompressedTextures", 24089, "COMPRESSED TEXTURES"},
+    {"Port", "Renderer", 24050},
+    {"Port", "Resolution", 24051},
+    {"Port", "WindowMode", 24052},
+    {"Port", "Widescreen", 24053},
+    {"Port", "Monitor", 24076},
+    {"Render", "Stretch", 24054},
+    {"Render", "PresentMode", 24055},
+    {"Graphics", "FrameLimit", 24110},
+    {"Render", "LowLatency", 24056},
+    {"Render", "MinimizeOnFocusLoss", 24057},
+    {"Display", "WaitInactive", 24058},
+    {"Profile", "Gamma", 24059},
+    {"Graphics", "FieldOfView", 24002},
+    {"Graphics", "WeaponFieldOfView", 24003},
+    {"Graphics", "OriginalSightsFov", 24004},
+    {"Graphics", "SightsTilt", 24091},
+    {"Graphics", "HudShape", 24111},
+    {"Graphics", "HudSize", 24112},
+    {"Graphics", "CutsceneFill", 24005},
+    {"Graphics", "VehicleLighting", 24020},
+    {"Graphics", "SoldierLighting", 24021},
+    {"Graphics", "SeatedShadows", 24022},
+    {"Graphics", "AnisotropicFiltering", 24023},
+    {"Graphics", "ImprovedMipmaps", 24024},
+    {"Graphics", "ColorKeyMipmaps", 24025},
+    {"Render", "MSAA", 24026},
+    {"Render", "AlphaToCoverage", 24027},
+    {"Render", "AmbientOcclusion", 24028},
+    {"Render", "AmbientOcclusionStrength", 24029},
+    {"Render", "AmbientOcclusionFast", 24114},
+    {"Render", "BicubicLightmaps", 24030},
+    {"Render", "SoftParticles", 24031},
+    {"Render", "PerPixelLighting", 24032},
+    {"Render", "SunShadows", 24033},
+    {"Render", "DetailedShadows", 24034},
+    {"Render", "WaterReflections", 24035},
+    {"Render", "WaterReflectionStrength", 24036},
+    {"Render", "WaterShoreline", 24037},
+    {"Render", "WaterMotion", 24038},
+    {"Render", "WaterGlint", 24039},
+    {"Render", "WaterFrameBlend", 24040},
+    {"Render", "LodFades", 24041},
+    {"Render", "RenderScale", 24042},
+    {"Render", "Sharpening", 24043},
+    {"Render", "Bloom", 24044},
+    {"Render", "BloomStrength", 24045},
+    {"Render", "ToneCurve", 24046},
+    {"Render", "ToneCurveStrength", 24047},
+    {"Sound", "Disabled", 24069},
+    {"Sound", "WallMuffling", 24092},
+    {"Sound", "RoomReverb", 24093},
+    {"Mouse", "SensitivityPercent", 24071},
+    {"Mouse", "FullTurns", 24072},
+    {"Mouse", "ZoomMatched", 24073},
+    {"Fixes", "Simulation", 24074},
+    {"Game", "Language", 24075},
+    {"Game", "KnifeTakedown", 24096},
+    {"Game", "TakedownCue", 24097},
+    {"Game", "SkipIntro", 24108},
+    {"Game", "UpdateCheck", 24115},
+    {"Graphics", "TrilinearFiltering", 24077},
+    {"Graphics", "TrueColorTextures", 24078},
+    {"Graphics", "TrueColorLightmaps", 24079},
+    {"Graphics", "DdsTextures", 24124},
+    {"Graphics", "NearPortalDistance", 24080},
+    {"Render", "OpenGLStreaming", 24081},
+    {"Render", "AmbientOcclusionRadius", 24082},
+    {"Render", "SoftParticlesDistance", 24083},
+    {"Render", "WaterShorelineDistance", 24084},
+    {"Render", "LodFadeTime", 24085},
+    {"Render", "BloomThreshold", 24086},
+    {"Display", "TrueColorTextures", 24087},
+    {"Display", "HalfSizeTextures", 24088},
+    {"Display", "CompressedTextures", 24089},
 };
 // The display page's keys after its choices: the picture's and the window's ("Section/Name"), then (after the gamma)
 // the view's ([Graphics]).
@@ -923,7 +919,7 @@ C_str KeyLabel(const settings_keys::S_SettingKey &key)
 {
     for (const S_PortLabel &label : PORT_LABELS) {
         if (std::strcmp(label.section, key.section) == 0 && std::strcmp(label.name, key.name) == 0)
-            return PortText(label.textId, label.english);
+            return g_texts.Get(label.textId);
     }
     std::string name = key.name;
     for (char &c : name)
@@ -960,10 +956,9 @@ C_str ChoiceText(const settings_keys::S_SettingKey &key, const std::string &choi
 {
     const C_str label = RowText(key);
     if (choice == "0" || choice.empty())
-        return C_fstr("%s - %s", label.c_str(), PortText(TEXT_CHOICE_OFF, "OFF").c_str());
+        return C_fstr("%s - %s", label.c_str(), g_texts.Get(TEXT_CHOICE_OFF).c_str());
     if (std::strcmp(key.name, "RoomReverb") == 0) {
-        return C_fstr("%s - %s", label.c_str(),
-                      (choice == "1" ? PortText(TEXT_REVERB_MISSING, "ADD MISSING") : PortText(TEXT_REVERB_ALL, "REPLACE ALL")).c_str());
+        return C_fstr("%s - %s", label.c_str(), g_texts.Get(choice == "1" ? TEXT_REVERB_MISSING : TEXT_REVERB_ALL).c_str());
     }
     return C_fstr("%s - %sX", label.c_str(), choice.c_str());
 }
@@ -1133,36 +1128,14 @@ std::vector<C_OptionsHandler::S_PortChoice> MonitorChoices()
     return choices;
 }
 
-// The languages: the folders of Text with the game's texts, english first (the game's when the file names none), the
-// others by name.
+// The languages installed, in the order the game takes one when the file names none it has (C_GameProfile::GetLanguage).
 std::vector<C_OptionsHandler::S_PortChoice> LanguageChoices()
 {
     std::vector<C_OptionsHandler::S_PortChoice> choices;
     const settings_keys::S_SettingKey *key = settings_keys::Find(setup_settings::kGameSection, setup_settings::kLanguageKey);
     if (!key)
         return choices;
-    std::vector<std::string> names;
-    _finddata_t found;
-    const intptr_t find = FileFindFirst("Text\\*", &found);
-    if (find != -1) {
-        do {
-            const std::string name = found.name;
-            if ((found.attrib & _A_SUBDIR) && name != "." && name != ".." &&
-                FileExists(C_fstr("Text\\%s\\TEXTY.txt", name.c_str())))
-                names.push_back(name);
-        } while (FileFindNext(find, &found) == 0);
-        FileFindClose(find);
-    }
-    const auto lower = [](std::string text) {
-        for (char &c : text)
-            c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-        return text;
-    };
-    std::sort(names.begin(), names.end(), [&](const std::string &a, const std::string &b) {
-        const bool aFirst = settings::SameName(a, "english"), bFirst = settings::SameName(b, "english");
-        return aFirst != bFirst ? aFirst : lower(a) < lower(b);
-    });
-    for (const std::string &name : names) {
+    for (const std::string &name : InstalledLanguages()) {
         std::string text = name;
         for (char &c : text)
             c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
@@ -1241,8 +1214,8 @@ std::vector<C_OptionsHandler::S_PortChoice> WindowChoices()
     const settings_keys::S_SettingKey *full = settings_keys::Find("Display", "Fullscreen");
     if (!full)
         return {};
-    return {{PortText(TEXT_WINDOWED, "WINDOW").c_str(), {{full, "0", true}}},
-            {PortText(TEXT_FULL_SCREEN, "FULL SCREEN").c_str(), {{full, "1", true}}}};
+    return {{g_texts.Get(TEXT_WINDOWED).c_str(), {{full, "0", true}}},
+            {g_texts.Get(TEXT_FULL_SCREEN).c_str(), {{full, "1", true}}}};
 }
 
 // Widescreen: the view widened for the screen (HorPlus) with the menus kept 4:3 (MenuBars) or stretched across it, the
@@ -1256,22 +1229,22 @@ std::vector<C_OptionsHandler::S_PortChoice> WidescreenChoices()
     const settings_keys::S_SettingKey *bars = settings_keys::Find("Render", "Pillarbox");
     if (!view || !menus || !bars)
         return {};
-    const auto choice = [&](int text, const char *english, const char *v, const char *m, const char *b) {
+    const auto choice = [&](int text, const char *v, const char *m, const char *b) {
         const bool wide = *b == '0';
-        return C_OptionsHandler::S_PortChoice{PortText(text, english).c_str(),
+        return C_OptionsHandler::S_PortChoice{g_texts.Get(text).c_str(),
                                               {{view, v, wide}, {menus, m, wide}, {bars, b, true}}};
     };
-    return {choice(TEXT_MENU_BARS, "4:3 MENUS", "1", "1", "0"), choice(TEXT_STRETCHED_MENUS, "STRETCH MENUS", "1", "0", "0"),
-            choice(TEXT_CHOICE_OFF, "OFF", "0", "0", "0"), choice(TEXT_PILLARBOX, "4:3 WITH BARS", "0", "0", "1"),
-            choice(TEXT_4_3_STRETCHED, "4:3 STRETCHED", "0", "0", "2")};
+    return {choice(TEXT_MENU_BARS, "1", "1", "0"), choice(TEXT_STRETCHED_MENUS, "1", "0", "0"),
+            choice(TEXT_CHOICE_OFF, "0", "0", "0"), choice(TEXT_PILLARBOX, "0", "0", "1"),
+            choice(TEXT_4_3_STRETCHED, "0", "0", "2")};
 }
 
 // The presents: waiting for the display (vsync), the newest frame each refresh (mailbox), or at once.
 std::vector<C_OptionsHandler::S_PortChoice> PresentChoices(const settings_keys::S_SettingKey &present)
 {
-    return {{PortText(TEXT_ON, "ON").c_str(), {{&present, "vsync", true}}},
-            {PortText(TEXT_MAILBOX, "FAST (MAILBOX)").c_str(), {{&present, "mailbox", true}}},
-            {PortText(TEXT_CHOICE_OFF, "OFF").c_str(), {{&present, "immediate", true}}}};
+    return {{g_texts.Get(TEXT_ON).c_str(), {{&present, "vsync", true}}},
+            {g_texts.Get(TEXT_MAILBOX).c_str(), {{&present, "mailbox", true}}},
+            {g_texts.Get(TEXT_CHOICE_OFF).c_str(), {{&present, "immediate", true}}}};
 }
 
 void PostValues(uint32_t target, uint32_t id, uint32_t value, uintptr_t value2)
@@ -1453,7 +1426,8 @@ void C_OptionsHandler::BuildPageRows(S_ScreenDesc *desc, const S_PortTemplates &
     AddPageRows(desc, 0x800000, "keysscreen", CONTROLS_ROWS, "PC", {"scrollbar", "text_minimal normal maximal"},
                 {"Mouse/SensitivityPercent", "Mouse/FullTurns", "Mouse/ZoomMatched"}, t, false);
     AddPageRows(desc, 0xA00000, "gameoptions", GAME_ROWS, "PO", {"subtitles", "parental lock"},
-                {"Fixes/Simulation", "Game/KnifeTakedown", "Game/TakedownCue", "Game/SkipIntro"}, t, true);
+                {"Fixes/Simulation", "Game/KnifeTakedown", "Game/TakedownCue", "Game/SkipIntro",
+                 "Game/UpdateCheck"}, t, true);
 }
 
 void C_OptionsHandler::AddSliderBoxes(S_ScreenDesc *desc, const S_PortTemplates &t)
@@ -1465,15 +1439,12 @@ void C_OptionsHandler::AddSliderBoxes(S_ScreenDesc *desc, const S_PortTemplates 
     const struct {
         uint32_t page, slider;
         const char *pageName, *sliderName, *titleName, *boxName;
-        uint32_t textId;
-        const char *english;
+        int textId;                                     // (the original's)
     } sliders[] = {
-        {0x700000, SOUND_VOLUME, "sound setup", "scrollbar01", "text_sound volume", "PS_box_sound", 0x97A, "Sound level"},
-        {0x700000, MUSIC_VOLUME, "sound setup", "scrollbar02", "text_music volume", "PS_box_music", 0x97C, "Music level"},
-        {0x800000, MOUSE_SENSITIVITY, "keysscreen", "scrollbar", "text_mouse sensitivity", "PC_box_mouse", 0x98D,
-         "Mouse sensitivity"},
-        {0xB00000, VOICE_VALUE, "network settings", "scrollbar04", "text_voice-chat volume", "PM_box_voice", 0x980,
-         "Voice-chat volume"},
+        {0x700000, SOUND_VOLUME, "sound setup", "scrollbar01", "text_sound volume", "PS_box_sound", 0x97A},
+        {0x700000, MUSIC_VOLUME, "sound setup", "scrollbar02", "text_music volume", "PS_box_music", 0x97C},
+        {0x800000, MOUSE_SENSITIVITY, "keysscreen", "scrollbar", "text_mouse sensitivity", "PC_box_mouse", 0x98D},
+        {0xB00000, VOICE_VALUE, "network settings", "scrollbar04", "text_voice-chat volume", "PM_box_voice", 0x980},
     };
     for (const auto &entry : sliders) {
         I3D_frame *pageFrames = t.model->FindChildFrame(entry.pageName, FRAME_MASK_DUMMY);
@@ -1495,7 +1466,7 @@ void C_OptionsHandler::AddSliderBoxes(S_ScreenDesc *desc, const S_PortTemplates 
             if (std::strcmp(child->name.c_str(), entry.titleName) == 0)
                 AddDescMessage(child, 0, CONTROL_MSG_HIDE, 0);
         }
-        std::string label = PortText(static_cast<int>(entry.textId), entry.english).c_str();
+        std::string label = g_texts.Get(entry.textId).c_str();
         while (!label.empty() && (label.back() == ':' || label.back() == ' '))
             label.pop_back();
         label = UpperText(label);
@@ -1740,7 +1711,7 @@ bool C_OptionsHandler::BuildDisplayPage(S_ScreenDesc *desc, S_ControlDesc *butto
     }
     S_ControlDesc *page = AddPage(desc, "port display", DISPLAY_PAGE);
     AddDescMessage(page->AddChild(CONTROL_TEXT, "PD_title"), 0, CONTROL_MSG_SET_TEXT, TITLE_STYLE,
-                   PortText(TEXT_DISPLAY_TITLE, "Display options:  (R) = requires restart"));
+                   g_texts.Get(TEXT_DISPLAY_TITLE));
     S_PortList list;
     if (!AddList(desc, page, frames, "PD", t, list, Bound(t.title).min.y - LIST_GAP, LIST_LINES, true)) {
         dbgPrintf("Options: no display page (its list not made)");
@@ -1770,7 +1741,7 @@ bool C_OptionsHandler::BuildDisplayPage(S_ScreenDesc *desc, S_ControlDesc *butto
             AddKeyRow(list, *key, t, S_PortRow());
     }
     AddDescMessage(list.desc, 0, CONTROL_MSG_REFRESH, 0);
-    AddPageButton(buttons, "bport display", PortText(TEXT_DISPLAY_BUTTON, "DISPLAY SETUP"), DISPLAY_PAGE);
+    AddPageButton(buttons, "bport display", g_texts.Get(TEXT_DISPLAY_BUTTON), DISPLAY_PAGE);
     return true;
 }
 
@@ -1786,7 +1757,7 @@ bool C_OptionsHandler::BuildGraphicsPage(S_ScreenDesc *desc, S_ControlDesc *butt
     }
     S_ControlDesc *page = AddPage(desc, "port graphics", GRAPHICS_PAGE);
     AddDescMessage(page->AddChild(CONTROL_TEXT, "PG_title"), 0, CONTROL_MSG_SET_TEXT, TITLE_STYLE,
-                   PortText(TEXT_GRAPHICS_TITLE, "Graphics options:  (R) = requires restart"));
+                   g_texts.Get(TEXT_GRAPHICS_TITLE));
     S_PortList list;
     if (!AddList(desc, page, frames, "PG", t, list, Bound(t.title).min.y - LIST_GAP, LIST_LINES, true)) {
         dbgPrintf("Options: no graphics page (its list not made)");
@@ -1830,13 +1801,13 @@ bool C_OptionsHandler::BuildGraphicsPage(S_ScreenDesc *desc, S_ControlDesc *butt
     // them), OpenGL's buffers.
     if (const C_str name = AddLine(list, t.label, t.label->GetParent(), false); !name.IsEmpty())
         AddDescMessage(list.desc->AddChild(CONTROL_TEXT, name.c_str()), 0, CONTROL_MSG_SET_TEXT, TITLE_STYLE,
-                       PortText(TEXT_ADVANCED, "Advanced:"));
+                       g_texts.Get(TEXT_ADVANCED));
     for (const settings_keys::S_SettingKey &key : settings_keys::kKeys) {
         if (key.page == settings_keys::PAGE_ADVANCED && (key.backends & m_backend) != 0)
             AddKeyRow(list, key, t, S_PortRow());
     }
     AddDescMessage(list.desc, 0, CONTROL_MSG_REFRESH, 0);
-    AddPageButton(buttons, "bport graphics", PortText(TEXT_GRAPHICS_BUTTON, "GRAPHICS SETUP"), GRAPHICS_PAGE);
+    AddPageButton(buttons, "bport graphics", g_texts.Get(TEXT_GRAPHICS_BUTTON), GRAPHICS_PAGE);
     return true;
 }
 
@@ -1942,9 +1913,7 @@ void C_OptionsHandler::FillPortRows()
 
 void C_OptionsHandler::OfferRestart()
 {
-    m_menu->ShowMessage(MESSAGE_BOX_YES_NO,
-                        PortText(TEXT_RESTART_QUESTION, "Some changes take effect when the game starts again. Restart now?"),
-                        OPTIONS_MSG_RESTART, 0);
+    m_menu->ShowMessage(MESSAGE_BOX_YES_NO, g_texts.Get(TEXT_RESTART_QUESTION), OPTIONS_MSG_RESTART, 0);
 }
 
 bool C_OptionsHandler::SavePortRows()

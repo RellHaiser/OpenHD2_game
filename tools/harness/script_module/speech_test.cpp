@@ -20,8 +20,10 @@
 #define private public
 #include "game/car_effects.h"
 #include "game/checkpoints.h"
+#include "game/data_tables.h"
 #include "game/game.h"
 #include "game/human.h"
+#include "game/material_table.h"
 #include "game/pending.h"
 #include "game/shots.h"
 #include "game/world.h"
@@ -260,6 +262,21 @@ void C_QuickMessages::ShowDubbing(int dubbing, int length) { Log("subtitle %d %d
 void I3D_frame::UpdateWMatrixProc() {}
 S_MaterialDef *g_materials;
 uint32_t g_materialCount;
+S_MaterialRules g_materialRules[MAX_MATERIALS + 1];
+// (test_material_table has the table; here its records are the file's, with a rule for each number.)
+bool ReadGameMaterialTable(S_MaterialTable &table, std::vector<std::string> &problems)
+{
+    for (int i = 0; i <= MAX_MATERIALS; ++i)
+        table.rules[static_cast<size_t>(i)].groundDamage = static_cast<float>(i);
+    problems.push_back("wrong");
+    const auto file = g_files.find("tables\\hdmaterials.def");
+    if (file == g_files.end())
+        return false;
+    table.records.resize(file->second.size() / sizeof(S_MaterialDef));
+    std::memcpy(static_cast<void *>(table.records.data()), file->second.data(), table.records.size() * sizeof(S_MaterialDef));
+    return true;
+}
+void data_tables::Report(const std::vector<std::string> &problems) { Log("problems %d", static_cast<int>(problems.size())); }
 S_CarEffectDef *g_carEffects;
 uint32_t g_carEffectCount;
 
@@ -746,8 +763,12 @@ void TestTables()
     CHECK(g_materialCount == 3 && g_carEffectCount == 2 && *reinterpret_cast<char *>(g_materials) == 'm' && *reinterpret_cast<char *>(g_carEffects) == 'c');
     g_files.erase("tables\\effects_car.def");
     CHECK(!LoadMaterialTables());
+    // What is wrong in the port's files is said; the rules are there without a table too.
+    std::fill(g_materialRules, g_materialRules + MAX_MATERIALS + 1, S_MaterialRules());
+    TakeLog();
     g_files.clear();
     CHECK(!LoadMaterialTables());
+    CHECK(TakeLog() == "problems 1\n" && GetMaterialRules(70).groundDamage == 70.0f && GetMaterialRules(-1).groundDamage == 256.0f);
     // The lines: 15000 at most.
     const float from[3] = {1, 2, 3}, to[3] = {4, 5, 6};
     for (int i = 0; i < 15000; ++i)

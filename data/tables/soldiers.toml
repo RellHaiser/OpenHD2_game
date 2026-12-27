@@ -1,0 +1,190 @@
+# OpenHD2: what the soldiers can do: hits, falls, stamina, speeds, actions, experience and medals.
+#
+# The game reads what is built into the program, which is this file, and then Tables\OpenHD2\soldiers.toml. The later one
+# counts, value by value: that file may be this one with changes, or have the changed values alone. What is wrong in a file is
+# in Tables\OpenHD2\errors.log.
+#
+# In a network game every player needs the server's values (the server's option "checktables").
+# But [experience], [training], [ranks] and [medals] count in single player alone.
+
+# What a hit does, by where it lands. A hit that a helmet meets has its values in items.toml.
+[hits]
+body = 1                  # damage of a hit there, times this; also of an explosion or a fall
+head = 5
+arms = 0.2
+legs = 0.33
+crippling_leg_hits = 3    # after so many hits in the legs he only limps, but for the players; 0: never
+weapon_drop = 20          # one in so many hits on the lower left arm knocks a long gun out of the hands
+
+# Falling.
+[falls]
+safe_height = 3           # metres one falls unhurt
+damage = 240              # health lost for each metre more; soldiers have 800
+water_height = 6          # the same into water
+water_damage = 60
+most_damage = 1000
+
+# Under water.
+[breath]
+gasp_after = 7500         # ms under water after which one gasps for air
+drown_after = 30000       # ms until it hurts
+drown_damage = 0.08       # and the health lost in each ms from then on
+
+# How the stamina changes. What is gained is larger with less to carry, what is lost with more.
+[stamina]
+slow = 1.5                # gained in a second of walking slowly
+walk = 1
+run = 1                   # lost in a second of running
+sprint = 20
+standing = 2              # gained in a second without walking
+crouching = 4
+lying = 6
+dive = 10                 # a dive costs this, and needs more
+
+# How long an action takes, in ms. The animations stay as they are.
+[actions]
+photo = 2000
+defuse_mine = 4000
+lay_mine = 2000
+plant_explosive = 3000
+disarm_explosive = 4000
+pick_up_body = 1500
+pick_lock = [500, 5500]   # with all of the skill, and with none
+cut_wire = 3900
+heal = 3000               # another
+heal_self = 3000
+tie_up = 5000
+backstab = 1000
+
+# How well an enemy's uniform hides a soldier: from more than 0, up to 100.
+[disguise]
+shot = -30                # what it is after a shot or a grenade
+vehicle_shot = -10        # after a shot of a vehicle's or fixed gun
+action = -10              # after a stab, a photo, a lock picked, a wire cut or an explosive planted
+run_over = -30            # for all in a car that runs somebody over
+gain = 0.5                # gained in every tenth of a second
+watched = 1               # lost in every tenth of a second for each enemy who sees him
+
+# Single player: the points of experience for what a soldier does.
+[experience]
+kill = 100                # an enemy
+unnoticed_kill = 300      # one who has not noticed him
+unnoticed_time = 60000    # that is, who does not see him and has been quiet for so many ms
+guard_kill = 300          # one who still does what the mission's script says
+friend_kill = -1000       # a friend, or an unconscious one
+surrendered_kill = -500
+knock_out = 500
+vehicle = 600             # an enemy vehicle destroyed
+objective = 1000          # for every living soldier of the squad
+bonus_objective = 1500
+
+# Single player: what the skills, of 100, gain and the most they gain in one mission.
+[training]
+shooting_kill = 0.04       # shooting, for an enemy shot
+shooting_most = 2          # the most in one mission
+stealth_unnoticed = 0.02   # stealth, for one killed who has not noticed him
+stealth_guard = 0.03       # for one who still does what the script says
+stealth_sneaking = 0.05    # and for sneaking so many ms
+sneaking_time = 20000
+stealth_most = 2
+endurance_sprinting = 0.1  # endurance, for sprinting so many ms
+sprinting_time = 25000
+endurance_most = 5
+first_aid_use = 0.1        # first aid, for each use of a medkit
+first_aid_most = 5
+lockpick_use = 0.5         # lockpicking, for each lock
+lockpick_most = 5
+
+# Single player's campaigns. The ranks are 0 private, 1 lance corporal, 2 corporal, 3 sergeant, 4 warrant officer, 5 lieutenant,
+# 6 captain and 7 major.
+[ranks]
+# With more experience than this a soldier gets the next rank: the first number for rank 1, the last for rank 7.
+experience = [10000, 25000, 50000, 80000, 115000, 160000, 210000]
+# What the soldiers at home learn from a mission: this part of what those who were there learned, and up to so much more, by chance.
+others_least = 0.6
+others_more = 0.8
+
+# What brings a medal. campaigns.toml has the medals of an operation and those that it does not give.
+[medals]
+# The experience of one mission:
+victoria_cross = 15000          # one living and one dead soldier can have it
+military_cross = 12000
+military_medal = 11000
+service_order = 10000
+conduct_medal = 9000
+# Missions and rank: after so many missions with the first rank at least, after one more with the second, and so on.
+war_medal_missions = 1
+war_medal_ranks = [3, 2, 1, 0]
+service_medal_missions = 5
+service_medal_ranks = [3, 2, 1, 0]
+africa_medal_missions = 2       # in the operations that have this medal
+africa_medal_ranks = [3, 2, 1, 0]
+
+# How fast a soldier moves, by his pace: slow, walk, run, limping, as a mission's guards walk, sprint. In metres a second at the
+# animations' own speed; the game plays them 1.4 times as fast, and he moves with them.
+[speeds.forward]
+standing = [0.63, 1.3, 2.8, 0.781, 0.457, 4.1]
+crouching = [0.32, 0.65, 2, 0.32, 0.65, 2]
+lying = [0.2, 0.476, 0.8, 0.2, 0.476, 0.8]
+
+[speeds.back]
+standing = [0.63, 0.85, 0.85, 0.536, 0.85, 0.85]
+crouching = [0.29, 0.62, 0.62, 0.29, 0.62, 0.62]
+lying = [0.2, 0.3, 0.3, 0.2, 0.3, 0.3]
+
+[speeds.left]
+standing = [0.6, 1.3, 2.5, 0.568, 1.3, 2.5]
+crouching = [0.33, 0.72, 1.8, 0.33, 0.72, 1.8]
+lying = [0.2, 0.3, 0.55, 0.2, 0.3, 0.55]
+
+[speeds.right]
+standing = [0.6, 1.3, 2.5, 0.568, 1.3, 2.5]
+crouching = [0.33, 0.72, 1.8, 0.33, 0.72, 1.8]
+lying = [0.2, 0.3, 0.55, 0.2, 0.3, 0.55]
+
+[speeds.forward_left]
+standing = [0.63, 1.3, 2.8, 0.781, 0.457, 4.1]
+crouching = [0.32, 0.65, 2, 0.32, 0.65, 2]
+lying = [0.2, 0.476, 0.8, 0.2, 0.476, 0.8]
+
+[speeds.forward_right]
+standing = [0.63, 1.3, 2.8, 0.781, 0.457, 4.1]
+crouching = [0.32, 0.65, 2, 0.32, 0.65, 2]
+lying = [0.2, 0.476, 0.8, 0.2, 0.476, 0.8]
+
+[speeds.back_left]
+standing = [0.673, 0.85, 0.85, 0.536, 0.85, 0.85]
+crouching = [0.29, 0.62, 0.62, 0.29, 0.62, 0.62]
+lying = [0.2, 0.3, 0.3, 0.2, 0.3, 0.3]
+
+[speeds.back_right]
+standing = [0.673, 0.85, 0.85, 0.536, 0.85, 0.85]
+crouching = [0.29, 0.62, 0.62, 0.29, 0.62, 0.62]
+lying = [0.2, 0.3, 0.3, 0.2, 0.3, 0.3]
+
+# (Jumping up from a stand has no speed in the original.)
+[speeds.jump]
+standing = [0, 1.8, 3.5, 0, 5, 6]
+crouching = [0, 0, 0, 0, 2, 0]
+lying = [0, 0, 0, 0, 0, 0]
+
+[speeds.jump_up]
+standing = [0, 0, 0, 0, 0, 0]
+crouching = [0, 0, 0, 0, 0, 0]
+lying = [0, 0, 0, 0, 0, 0]
+
+[speeds.jump_crouched]
+standing = [0, 0, 0, 0, 0, 0]
+crouching = [0, 1.5, 2.5, 0, 1.5, 2.5]
+lying = [0, 0, 0, 0, 0, 0]
+
+# (Swimming and diving have one speed, the second, and a fast one, the third.)
+[speeds.swim]
+standing = [0.7, 0.7, 1.4, 0.7, 0.7, 1.4]
+crouching = [0.7, 0.7, 1.4, 0.7, 0.7, 1.4]
+lying = [0.7, 0.7, 1.4, 0.7, 0.7, 1.4]
+
+[speeds.dive]
+standing = [1.05, 1.05, 2.1, 1.05, 1.05, 2.1]
+crouching = [1.05, 1.05, 2.1, 1.05, 1.05, 2.1]
+lying = [1.05, 1.05, 2.1, 1.05, 1.05, 2.1]

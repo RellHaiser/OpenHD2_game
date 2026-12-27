@@ -217,6 +217,10 @@ int C_NetGame::Host(const S_NetSessionDesc &desc, bool firewall)
     if (transport.Missing())
         return -1;
     GetIGraph()->SetFlags(g_graphFlags & ~0x20u);
+    if (!HD2_COMPAT_112) {
+        m_ownTables = ReadTableChecksums();         // (before anybody can join)
+        UpdateTableCheck();
+    }
     // The server opened on the service provider's first device and the port; its timeouts.
     const char *error = nullptr;
     long hr = transport.OpenHost(desc.serviceProvider, port, &host, &error);
@@ -380,6 +384,9 @@ int C_NetGame::Connect(S_ServerEntry *server)
     // (Fix: the name within its room; the original's strcpy took any length.)
     std::strncpy(request.name, playerName, sizeof request.name - 1);
     request.name[sizeof request.name - 1] = 0;
+#if !HD2_COMPAT_112
+    request.tables = ReadTableChecksums();
+#endif
     // (DirectPlay: the server's addresses made, the timeouts set, Connect, the addresses released.)
     hr = transport.Connect({server->address, server->port}, &request, sizeof request);
     m_joinStatus = NET_JOIN_JOINING;

@@ -12,6 +12,7 @@
 #include "game/camera_module.h"
 #include "game/car_internal.h"
 #include "game/collision.h"
+#include "game/combat_tables.h"
 #include "game/game.h"
 #include "game/human.h"
 #include "game/improved_options.h"
@@ -144,7 +145,7 @@ bool C_Car::IsDrivable(uint32_t checks) const           // 0x004d5430
             if (v.m_wheels[i] && (v.m_wheels[i]->flags & WHEEL_ON_GROUND))
                 ++grounded;
         }
-        if (grounded < 2 || GetUprightness() < 0.6f)
+        if (grounded < 2 || GetUprightness() < combat_tables::Vehicles().rules.upright)
             return false;
     }
     if (checks & CAR_DRIVABLE_BOTH_SIDES) {
@@ -273,8 +274,9 @@ void C_Car::ForgetLeaving()
     // Fix: only while the mission's arrays exist (the original reads through null outside them).
     if (!m_seatLeftIds || !m_seatLeftTimes)
         return;
+    const int leaving = combat_tables::Vehicles().runOver.leaving;
     for (int i = 0; i < static_cast<int>(m_vehicle.m_seats.size()); ++i) {
-        if (m_seatLeftIds[i] != -1 && m_seatLeftTimes[i] + 3000 < static_cast<int>(GetPerfTimeMs()))
+        if (m_seatLeftIds[i] != -1 && m_seatLeftTimes[i] + leaving < static_cast<int>(GetPerfTimeMs()))
             m_seatLeftIds[i] = -1;
     }
 }
@@ -357,10 +359,10 @@ void C_Car::Tick(int timeDelta)                         // 0x004d2790
     }
     if (!IsLocalGame()) {
         // Network games: a seat weapon short of ammo in the vehicle's store gets more every 30 s
-        // (but in co-op); the clients are told.
+        // (vehicles.toml; but in co-op); the clients are told.
         for (int i = 10; i-- > 0;) {
             C_SeatWeapon *weapon = m_seatWeapons[i];
-            if (!weapon || !(weapon->GetRefillTime() + 30000 < GetGame()->GetMissionTime()))
+            if (!weapon || !(weapon->GetRefillTime() + combat_tables::Vehicles().guns.refill < GetGame()->GetMissionTime()))
                 continue;
             C_ItemDef *def = weapon->GetItemDef();
             if (!def)                                   // (Fix: the original calls through null)
@@ -387,7 +389,7 @@ void C_Car::Tick(int timeDelta)                         // 0x004d2790
     m_parts.Tick(timeDelta);
     // Single player: the crew bails out of a car stuck on its side.
     if (IsLocalGame() && !IsDestroyed() && m_vehicle.m_speed < 0.1f && !IsDrivable(CAR_DRIVABLE_ON_WHEELS) &&
-        GetUprightness() < 0.707f) {
+        GetUprightness() < combat_tables::Vehicles().rules.bailOut) {
         for (int i = GetSeatCount(); i-- > 0;) {
             if (GetSeatOccupant(i))
                 static_cast<C_Human *>(GetSeatOccupant(i))->RequestLeaveVehicle();

@@ -83,7 +83,7 @@ S_SoldierProfile *GetSoldierProfile(int index);         // 0x006a1f50
 struct S_SoldierProgress {                              // 0x24 bytes
     float unknown00 = 0.0f;                             // at most 30 (C_Human::AddUnknownProgress)
     float unknown04 = 0.5f;
-    float endurance = 0.0f;                             // gains, at most 5
+    float endurance = 0.0f;                             // gains, at most 5 (as the next: soldiers.toml's [training])
     float morale = 1.0f;                                // at most 1
     float shooting = 0.0f;                              // at most 2
     float stealth = 0.0f;                               // at most 2

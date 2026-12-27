@@ -30,6 +30,7 @@
 #include "game/item_defs.h"
 #include "game/items.h"
 #include "game/profile.h"
+#include "game/soldier_tables.h"
 #include "ls3d/i3d.h"
 #undef private
 #undef protected
@@ -78,6 +79,14 @@ int C_Human::GetSide() const
         return uniform->GetDef()->GetTeam();
     return m_role == HUMAN_ROLE_ENEMY || m_role == HUMAN_ROLE_NPC_TEAM_5 ? SIDE_AXIS : SIDE_NEUTRAL;
 }
+// (soldiers.toml's)
+const soldier_tables::S_Soldiers &soldier_tables::Soldiers()
+{
+    static S_Soldiers rules;
+    rules.disguise.shot = -30.0f;
+    rules.disguise.action = -10.0f;
+    return rules;
+}
 bool C_GameProfile::IsCooperativeGame() const { return g_cooperative; }
 C_game *GetGame() { return g_testGame; }
 void I3D_frame::UpdateWMatrixProc() {}
@@ -89,6 +98,7 @@ bool CoopDisguise() { return g_option; }
 bool Compass() { return false; }
 bool SimulationFixes() { return false; }
 bool ClimbVehicles() { return false; }
+bool CheckTables() { return false; }
 }
 
 namespace {
@@ -289,10 +299,10 @@ float After(int action, const std::function<void()> &change = [] {})
 
 void TestActions()
 {
-    CHECK(After(CONTROLLER_ACTION_FIRE) == DISGUISE_LOSS_SHOT);
+    CHECK(After(CONTROLLER_ACTION_FIRE) == -30.0f);
     for (const int action : {CONTROLLER_ACTION_8, CONTROLLER_ACTION_MELEE_2, CONTROLLER_ACTION_START_THROW,
                              CONTROLLER_ACTION_START_THROW_2, CONTROLLER_ACTION_START_BELT_THROW})
-        CHECK(After(action) == DISGUISE_LOSS_ACTION);
+        CHECK(After(action) == -10.0f);
     for (const int action : {CONTROLLER_ACTION_LOWER_WEAPON, CONTROLLER_ACTION_RAISE_WEAPON, CONTROLLER_ACTION_RELOAD,
                              CONTROLLER_ACTION_THROW, CONTROLLER_ACTION_EMPTY})
         CHECK(After(action) == 100.0f);

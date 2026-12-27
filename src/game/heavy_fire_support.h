@@ -2,7 +2,8 @@
 // game/heavy_fire_support.cpp, original source 0x00470500..0x004736d0): the air attacks and the
 // artillery strikes the player's radios call in (C_PlayerController::DesignateTarget). The server
 // runs them, one of each kind per team at a time, and sends them to the clients, which show the
-// planes, the blasts and the radio messages.
+// planes, the blasts and the radio messages. (Port) Their numbers are fire_support.toml's (game_tables.h); those in
+// the comments here are the original's.
 //
 // (Port) The original's artillery is one explosion at the target and blasts around it that only the clients show, some of
 // which its end cuts off. Here every shell is an explosion, where the clients show its blast (C_ArtilleryStrike).
@@ -12,7 +13,7 @@
 #include <vector>
 #include "common/crt.h"
 
-#include "common/c_str.h"
+#include "game/game_tables.h"
 #include "game/module.h"
 #include "ls3d/math.h"
 
@@ -25,9 +26,9 @@ class I3D_sound;
 struct S_AirAttackRequest {                             // 0x24 bytes
     float x, z;                                         // +0x00 the target: the ground hit along the designation
     float dirX, dirZ;                                   // +0x08 the way the planes fly (the designation reversed)
-    int kind;                                           // +0x10 S_AirSupportKind 0..15 (single player: 1 allies, 0 axis)
+    int kind;                                           // +0x10 game_tables::S_FireSupport::planes (single player: 1 allies, 0 axis)
     int planes;                                         // +0x14 1..3
-    float height;                                       // +0x18 the planes' height (60 m above the target)
+    float height;                                       // +0x18 the planes' height (S_AirAttack::height above the target)
     C_Human *caller;                                    // +0x1C
     int team;                                           // +0x20 E_HumanTeam
 };
@@ -39,19 +40,6 @@ struct S_ArtilleryRequest {                             // 0x14 bytes
     int team;                                           // +0x10 E_HumanTeam
 };
 
-// A kind of air attack (tables\airsupport.tbl: a chunk per kind, 1000 the model and then the
-// values 2000 speed, 3000 sound, 4000 bombs, 6000 damage, 5000 range).
-struct S_AirSupportKind {                               // 0x18 bytes (defaults 0x00472210)
-    C_str model;                                        // +0x00 the planes' model
-    float speed = 30.0f;                                // +0x04 m/s
-    int soundGroup = 0;                                 // +0x08 the engine (SOUND_CHAPTER_VEHICLE_NOT_CAR)
-    int bombsPerPlane = 2;                              // +0x0C the blasts each plane adds (clients)
-    float damage = 1000.0f;                             // +0x10 the explosion's (server)
-    float range = 10.0f;                                // +0x14 m: the explosion's; the blasts fall within it
-
-    void SetDefaults();                                 // 0x00472210 (__fastcall)
-};
-
 // An air attack under way (0x80 bytes, 16-byte aligned): the planes fly in along the direction
 // at the kind's speed and are over the target after 15 s, when the server sets off an
 // explosion on the ground below and the clients scatter the planes' blasts around it; it ends
@@ -59,7 +47,7 @@ struct S_AirSupportKind {                               // 0x18 bytes (defaults 
 // arrival when the first is over).
 class alignas(16) C_AirStrike {
 public:
-    C_AirStrike(const S_vector4 &target, const S_vector4 &dir, const S_AirSupportKind &kind, int planes, int team,
+    C_AirStrike(const S_vector4 &target, const S_vector4 &dir, const game_tables::S_Planes &kind, int planes, int team,
                 C_Human *caller);                       // 0x00470530
     ~C_AirStrike();                                     // 0x00471090 (__fastcall)
     C_AirStrike(const C_AirStrike &) = delete;
@@ -113,12 +101,6 @@ private:
 // blasts are the same shells without anything more in the message.
 class alignas(16) C_ArtilleryStrike {
 public:
-    static constexpr int SHELL_COUNT = 20;
-    // A shell follows the one before it after less than this (ms). (The original's blasts: 1000, and about 14 of them came
-    // before its end.) The last one hits within 19.4 s of the call: a caller who leaves the game is deleted after 20 s
-    // (C_ActorsModule::REMOVAL_DELAY), and without him an explosion would not know his team mates.
-    static constexpr int SHELL_GAP = 650;
-
     C_ArtilleryStrike(const S_vector4 &target, int team, C_Human *caller);   // 0x004719f0
     // (The destructor 0x00471b10 is empty.)
 
@@ -133,13 +115,12 @@ private:
     };
     void HitGround(const S_Shell &shell, float range);
 
-    // (The original's +0x18..+0x20 are the timer and the counts of the clients' blasts.)
+    // (The original's +0x18..+0x20 are the timer and the counts of the clients' blasts, +0x24 and +0x28 the range and the
+    // damage.)
     S_vector4 m_target = {};                            // +0x00 300 m above the ground
-    int64_t m_time = 7000;                              // +0x10 ms until the first shell hits
-    float m_range = 20.0f;                              // +0x24 m: the first shell's; the others hit within half of it
-    float m_damage = 1000.0f;                           // +0x28
-    S_Shell m_shells[SHELL_COUNT];                      // (Port)
-    int m_nextShell = 0;                                // (Port)
+    int64_t m_time = 0;                                 // +0x10 ms until the first shell hits
+    std::vector<S_Shell> m_shells;                      // (Port)
+    size_t m_nextShell = 0;                             // (Port)
     int m_team = 0;                                     // +0x2C (clients: 2)
     C_Human *m_caller = nullptr;                        // +0x30
     int m_speechTimer = 0;                              // +0x34 ms until the second radio message
@@ -165,10 +146,8 @@ protected:
 // The module (vtable 0x00810050 with the C_Module part's 0x00810010 at +4; 0x1B4 bytes).
 class C_HeavyFireSupport : public I_HeavyFireSupport, public C_Module {
 public:
-    static constexpr int KIND_COUNT = 16;
-
-    // (Reads tables\airsupport.tbl.)
-    C_HeavyFireSupport(int id, const char *name);       // 0x00471fc0
+    // (The original reads Tables\airsupport.tbl here, before the archives are open: 0x004732b0.)
+    C_HeavyFireSupport(int id, const char *name) : C_Module(id, name) {}   // 0x00471fc0
     // (The strikes left are not freed; StopMission frees them.)
     ~C_HeavyFireSupport() override = default;           // 0x004720d0 (deleting 0x00472080)
 
@@ -189,14 +168,12 @@ public:
     bool OnMessage(C_BitStream *msg) override;          // 0x00472590
 
 private:
-    bool LoadTable();                                   // 0x004732b0 (__fastcall)
     void RemoveAirStrike(int index);                    // 0x00472350
     void RemoveArtillery(int index);                    // 0x004723f0
     // The flag at m_busy[index]; null past the four (see m_busy).
     bool *BusyFlag(int index);
 
-    // (+0x04 the C_Module part.)
-    S_AirSupportKind m_kinds[KIND_COUNT];               // +0x10
+    // (+0x04 the C_Module part, +0x10 the planes' kinds.)
     std::vector<C_AirStrike *> m_airStrikes;            // +0x190
     std::vector<C_ArtilleryStrike *> m_artillery;       // +0x1A0
     // A strike of the team under way (the server's): [team] the air attacks of teams 0 / 1,

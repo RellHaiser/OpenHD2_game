@@ -7,6 +7,7 @@
 
 #include "common/c_str.h"
 #include "game/actor.h"
+#include "game/actor_net.h"
 #include "game/actors_module.h"
 #include "game/carry_bodies.h"
 #include "game/controller_messages.h"
@@ -19,6 +20,7 @@
 #include "game/items_module.h"
 #include "game/pending.h"
 #include "game/profile.h"
+#include "game/submarine.h"
 #include "game/team.h"
 #include "game/text_box.h"
 #include "game/world.h"
@@ -52,11 +54,6 @@ enum : int {
     TEXT_LOCKED = 0x1B8C,
     TEXT_SEATS = 0x1BBC,                                // + the seat
     TEXT_CANCEL = 0x1C6A,
-};
-
-// The item types the command map's capture needs (one of the three), and the camera.
-enum : int {
-    ITEM_CAMERA = 0xE5,
 };
 
 // The farthest the selected soldier may be from the actor, and the distance given to his vehicle
@@ -554,7 +551,7 @@ void C_RollMenu::BuildActions()
             break;
         case ACTOR_PHOTO_PLACE: {
             C_Human *member = PlayerTeam()->GetSelectedMember();
-            SetEntry(0, 0x1B6A, member && member->FindItem(ITEM_CAMERA) ? HUMAN_COMMAND_ENTER_VEHICLE : ROLL_DISABLED);
+            SetEntry(0, 0x1B6A, member && member->FindItemOfKind(IsCameraType) ? HUMAN_COMMAND_ENTER_VEHICLE : ROLL_DISABLED);
             break;
         }
         case ACTOR_STATIC_WEAPON: {
@@ -761,8 +758,13 @@ void C_RollMenu::BuildCommandMapActions()
             SetEntry(0, 0x1B70, HUMAN_COMMAND_LEAVE_VEHICLE);
             break;
         }
-        for (int seat = 0; seat < target->GetSeatCount(); ++seat)
-            SetEntry(seat, TEXT_SEATS + seat, target->GetSeatOccupant(seat) ? ROLL_DISABLED : ROLL_SEAT + seat);
+        for (int seat = 0; seat < target->GetSeatCount(); ++seat) {
+            // (Port: nobody gets in with enemies aboard, or where vehicles are not allowed.)
+            const bool open = !target->GetSeatOccupant(seat) &&
+                              !(SyncsActors() && (static_cast<C_Submarine *>(target)->HasEnemyAboard(commanded) ||
+                                                  target->IsSeatBlocked(seat)));
+            SetEntry(seat, TEXT_SEATS + seat, open ? ROLL_SEAT + seat : ROLL_DISABLED);
+        }
         break;
     case ACTOR_STATIC_WEAPON: {
         C_Human *member = PlayerTeam()->GetCommandedMember();

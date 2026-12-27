@@ -30,6 +30,7 @@
 #include "game/item_defs.h"
 #include "game/items_module.h"
 #include "game/mp_game_setup.h"
+#include "game/mp_table.h"
 #include "game/pending.h"
 #include "game/profile.h"
 #include "game/team.h"
@@ -134,6 +135,13 @@ char *C_Console::PopCommand()
 // The settings.
 alignas(16) static unsigned char g_mpStorage[sizeof(S_MultiplayerSettings)];
 S_MultiplayerSettings &g_mp = *reinterpret_cast<S_MultiplayerSettings *>(g_mpStorage);
+// The rules' limits (multiplayer.toml's: the original's).
+mp_table::S_Multiplayer g_mpTable = [] {
+    mp_table::S_Multiplayer table;
+    table.commands = {32, 6, {1, 99}, {1, 5940}, {3, 5940}, 15, 99};
+    return table;
+}();
+const mp_table::S_Multiplayer &mp_table::Get() { return g_mpTable; }
 void S_MultiplayerSettings::MakeSetup() { Log("make setup"); }
 void S_MultiplayerSettings::DeleteSetup() { Log("delete setup"); }
 void S_MultiplayerSettings::ApplySetupRules() { Log("apply rules %d", gameType); }
@@ -235,6 +243,13 @@ C_Human *C_Team::GetActivePlayer() const { return g_activePlayer; }
 void C_Team::HealMembers() { Log("heal"); }
 int g_difficulty;
 int C_GameProfile::GetDifficulty() const { return g_difficulty; }
+// (difficulty.toml's)
+const game_tables::S_Difficulty &game_tables::Difficulty(int level)
+{
+    static S_Difficulty rules;
+    rules.cheats = level != 4;
+    return rules;
+}
 C_Item *C_ItemsModule::GiveItem(int typeId, int, C_Actor *actor, int)
 {
     Log("give %d %d", typeId, actor == g_activePlayer);
@@ -250,6 +265,7 @@ bool CoopDisguise() { return g_iniOption; }
 bool Compass() { return g_iniOption; }
 bool SimulationFixes() { return g_iniOption; }
 bool ClimbVehicles() { return g_iniOption; }
+bool CheckTables() { return g_iniOption; }
 }
 #ifdef HD2_DEDICATED
 namespace rpc {
@@ -355,7 +371,7 @@ void TestTokens()
     // The table: names at 0x204 steps, the id at +0x200, the end -1.
     CHECK(std::strcmp(g_votableCommands[41], "kickplayer") == 0 && *reinterpret_cast<int *>(g_votableCommands[41] + 0x200) == 41);
     CHECK(*reinterpret_cast<int *>(g_votableCommands[14] + 0x200) == 0 && g_votableCommands[14][0] == 0);
-    int end = HD2_COMPAT_112 ? 66 : 72;                // (without the host's options in the 1.12-compatible build)
+    int end = HD2_COMPAT_112 ? 66 : 73;                // (without the host's options in the 1.12-compatible build)
 #ifdef HD2_DEDICATED
     ++end;                                              // (rpctoken)
 #endif
@@ -419,6 +435,22 @@ void TestRules()
     CHECK(g_mp.coopDifficulty == 4);
     Run("coopdifficulty 0");
     CHECK(g_mp.coopDifficulty == 1);
+    // A table's own limits: those of the players each for its games.
+    const mp_table::S_CommandLimits original = g_mpTable.commands;
+    g_mpTable.commands = {8, 12, {0, 200}, {0, 5}, {1, 2}, 30, 5};
+    const struct {
+        const char *line;
+        int gameType, field, stored;
+    } own[] = {{"maxclients 20", MP_GAME_COOPERATIVE, 0, 12}, {"maxclients 20", MP_GAME_DEATHMATCH, 0, 8},
+               {"roundlimit 150", 0, 2, 150}, {"roundlimit 0", 0, 2, 0},       {"warmup 9", 0, 4, 5},
+               {"respawntime 0", 0, 5, 1},    {"respawntime 3", 0, 5, 2},      {"spawnprotection 40", 0, 10, 30},
+               {"cooplives 6", 0, 18, 5},     {"cooplives -1", 0, 18, -1}};
+    for (const auto &one : own) {
+        g_mp.gameType = one.gameType;
+        Run(one.line);
+        CHECK((&g_mp.maxClients)[one.field] == one.stored);
+    }
+    g_mpTable.commands = original;
     g_mp.gameType = 0;
     // Autorestart: only in a local game (no limit; sent).
     g_mp.autoRestart = 0;
@@ -487,11 +519,13 @@ void TestHostOptions()
                    {"coopdisguise", host_options::DISGUISE},
                    {"simulationfixes", host_options::SIMULATION_FIXES},
                    {"climbvehicles", host_options::CLIMB_VEHICLES},
+                   {"checktables", host_options::CHECK_TABLES},
                    {"compass", host_options::COMPASS}};
     for (const auto &o : options) {
         const std::string word = o.word;
         const std::string off = "print " + word + "  0|", on = "print " + word + "  1|";
-        const bool live = o.option == host_options::COMPASS || o.option == host_options::CLIMB_VEHICLES;
+        const bool live = o.option == host_options::COMPASS || o.option == host_options::CLIMB_VEHICLES ||
+                          o.option == host_options::CHECK_TABLES;
         const bool every = live || o.option == host_options::SIMULATION_FIXES;
         // Before the session: the setting shown, then the console's before it.
         Reset(GAME_ROLE_LOCAL);
@@ -506,12 +540,12 @@ void TestHostOptions()
         CHECK(!host_options::IsOn(o.option));
         g_gameRole = GAME_ROLE_SERVER;
         CHECK(host_options::IsOn(o.option));
-        // Hosted: only the compass and climbing are still set; the others are shown.
+        // Hosted: only the compass, climbing and the tables' check are still set; the others are shown.
         CHECK(Run((word + " 0").c_str()) && All() == (live ? "send 18 0 0 0 0|" : on));
         CHECK(host_options::IsOn(o.option) == !live);
         g_gameRole = GAME_ROLE_LOCAL;
         CHECK(Run((word + " 1").c_str()));
-        // The other games have the compass, the simulation fixes and climbing alone, on the server and sent to the clients.
+        // The other games have those three and the simulation fixes alone, on the server and sent to the clients.
         g_gameRole = GAME_ROLE_SERVER;
         g_mp.gameType = MP_GAME_DEATHMATCH;
         CHECK(host_options::IsOn(o.option) == every);
@@ -657,7 +691,13 @@ void TestHelp()
     // Four keywords a line after the first five, then the rest.
     Reset(GAME_ROLE_LOCAL);
     CHECK(Run("help"));
-    CHECK(g_log.size() == (HD2_COMPAT_112 ? 18 : 19) && g_log[0] == "print Console keywords:");
+#if HD2_COMPAT_112
+    CHECK(g_log.size() == 18 && g_log[0] == "print Console keywords:");
+#elif defined(HD2_DEDICATED)
+    CHECK(g_log.size() == 20 && g_log[0] == "print Console keywords:");
+#else
+    CHECK(g_log.size() == 19 && g_log[0] == "print Console keywords:");
+#endif
     CHECK(g_log[1] == "print maxclients pointlimit roundlimit roundcount warmup ");
     CHECK(g_log[2] == "print respawntime allowrespawn friendlyfire autoteambalance ");
     CHECK(g_log[16] == "print gsm adpcm pcm none ");
@@ -670,9 +710,9 @@ void TestHelp()
 #else
     CHECK(g_log[17] == "print dumpentity compass knifetakedowns carrybodies ");
 #ifdef HD2_DEDICATED
-    CHECK(g_log.back() == "print coopdisguise simulationfixes climbvehicles rpctoken ");
+    CHECK(g_log.back() == "print rpctoken ");
 #else
-    CHECK(g_log.back() == "print coopdisguise simulationfixes climbvehicles ");
+    CHECK(g_log.back() == "print coopdisguise simulationfixes climbvehicles checktables ");
 #endif
 #endif
 }

@@ -167,6 +167,7 @@ bool CoopDisguise() { return false; }
 bool Compass() { return false; }
 bool SimulationFixes() { return false; }
 bool ClimbVehicles() { return false; }
+bool CheckTables() { return false; }
 }
 
 namespace {

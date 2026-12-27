@@ -194,4 +194,6 @@ other campaigns can come and go. See
 
 ## Not yet
 
-- How strongly footprints show (by the first letters of the mission's folder only), and a mission without the wheels' dust.
+- How strongly footprints show, and a mission without the wheels' dust. `Tables\OpenHD2\missions.toml` in the game's folder can say both, by the
+  mission's folder: [Data_Tables.md](Data_Tables.md#missionstoml).
+- Medals of an operation's own, and for certain soldiers.

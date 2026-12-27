@@ -23,6 +23,7 @@
 
 #include "common/object_pool.h"
 #include "game/frame_steps.h"
+#include "game/materials.h"
 #include "game/module.h"
 #include "game/sound_module.h"
 #include "game/world.h"
@@ -40,67 +41,6 @@ class C_WeaponItem;
 class I3D_frame;
 class I3D_sound;
 class IImage;
-
-// ---- materials -------------------------------------------------------------------
-
-// Record of tables\hdmaterials.def (0x100 bytes; only the fields the shots use are known).
-struct S_MaterialDef {
-    uint8_t unknown00[0x20];
-    int footstepSound;                                      // +0x20 sound group of footsteps (chapter 0), -1 none
-    uint8_t unknown24[4];
-    // Power a bullet loses on the surface: with less left it stops (or ricochets); a hit
-    // human takes the power above it as damage.
-    uint32_t absorption;                                    // +0x28
-    // Power a bullet or projectile spends to pass through; MATERIAL_IMPENETRABLE: none
-    // do. Grenades pass through materials cheaper than their damage.
-    uint32_t penetrationCost;                               // +0x2C
-    int hitSound;                                           // +0x30 sound group (chapter 4), -1 none
-    int hitSoundAlternate;                                  // +0x34 played instead when asked for
-    uint8_t unknown38[4];
-    int hitEffect;                                          // +0x3C particle effect, 0 none
-    uint8_t unknown40[0x0C];
-    int explosionEffect;                                    // +0x4C particle effect of explosions on it
-    int decal;                                              // +0x50 bullet hole texture (0..8), -1 none
-    // Scorch mark of explosions: 0 = x_expl00, 1..6 = x_blood00..05.
-    int explosionDecal;                                     // +0x54
-    uint8_t unknown58[0x80];
-    // The vehicles' values (InitCarSurfaces into S_CarSurface).
-    float carFriction;                                      // +0xD8
-    float carBounce;                                        // +0xDC
-    float carUnknownE0;                                     // +0xE0
-    float carUnknownE4;                                     // +0xE4
-    float carUnknownE8;                                     // +0xE8
-    float carUnknownEC;                                     // +0xEC
-    float carUnknownF0;                                     // +0xF0
-    int carDustEffect;                                      // +0xF4
-    int carSkidEffect;                                      // +0xF8
-    int carContactEffect;                                   // +0xFC
-};
-static_assert(sizeof(S_MaterialDef) == 0x100, "S_MaterialDef layout");
-
-constexpr uint32_t MATERIAL_IMPENETRABLE = 0xFFFFFFFF;
-
-// Material ids with a special meaning to the shots.
-enum : int {
-    MATERIAL_NONE = -1,
-    MATERIAL_HELMET = 12,                                   // what a bullet in a worn helmet hits
-    MATERIAL_FRAGILE = 62,                                  // destroyed outright by a grenade's touch (glass, inferred)
-    MATERIAL_STOP = 76,                                     // ends shots silently
-    MATERIAL_PASS = 77,                                     // ignored by shots
-};
-// Material ids the car's wheels and body treat specially (the table's names are Czech).
-enum : int {
-    MATERIAL_WADING_WATER = 0x1F,                           // "Voda brodící"
-    MATERIAL_SWIMMING_WATER = 0x20,                         // "Voda plavací"
-    MATERIAL_MINEFIELD = 0x44,                              // "Minové pole - neodstranitelné I" (a minefield that cannot be cleared)
-    MATERIAL_MINEFIELD_2 = 0x45,                            // (the same name)
-    MATERIAL_COLD_WATER = 0x46,                             // "Studená voda"
-    MATERIAL_62 = 0x62,                                     // (past the shipped table's last, 0x61; blows up as a minefield)
-};
-
-// tables\hdmaterials.def, loaded by LoadMaterialTables() (0x0071fd80, not ported).
-extern S_MaterialDef *g_materials;                          // 0x0097b9b4
-extern uint32_t g_materialCount;                            // 0x0097b9b8
 
 // Material id from a frame's user properties ("matid<n>", any case), -1 if there is none.
 // (A copy of GetFrameMaterialId() that lower-cases the properties first.)
