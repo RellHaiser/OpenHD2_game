@@ -13,6 +13,7 @@
 #include "game/human_internal.h"
 #include "game/item_defs.h"
 #include "game/items.h"
+#include "game/soldier_tables.h"
 #include "ls3d/i3d.h"
 
 namespace coop_disguise {
@@ -93,14 +94,14 @@ void OnAction(C_Human *soldier, int action)
     // (As C_PlayerController::RequestAction on the player's own machine.)
     switch (action) {
     case CONTROLLER_ACTION_FIRE:
-        soldier->SetDisguise(DISGUISE_LOSS_SHOT);
+        soldier->SetDisguise(soldier_tables::Soldiers().disguise.shot);
         break;
     case CONTROLLER_ACTION_8:
     case CONTROLLER_ACTION_MELEE_2:
     case CONTROLLER_ACTION_START_THROW:
     case CONTROLLER_ACTION_START_THROW_2:
     case CONTROLLER_ACTION_START_BELT_THROW:
-        soldier->SetDisguise(DISGUISE_LOSS_ACTION);
+        soldier->SetDisguise(soldier_tables::Soldiers().disguise.action);
         break;
     default:
         break;

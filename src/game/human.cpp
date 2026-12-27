@@ -22,6 +22,7 @@
 #include "game/items_module.h"
 #include "game/pending.h"
 #include "game/shots.h"
+#include "game/soldier_tables.h"
 #include "game/sound_module.h"
 #include "game/surface_marks.h"
 #include "game/world.h"
@@ -1091,7 +1092,7 @@ void C_Human::Tick(int timeDelta)
     UpdateSeenHumans();
     ForgetOldSounds();
     if ((IsLocalGame() && g_teamManager.GetPlayerTeam()->IsMember(this)) || coop_disguise::Counts(this))   // (Port: co-op's)
-        UpdateDisguise(0.5f);
+        UpdateDisguise(soldier_tables::Soldiers().disguise.gain);
     m_events->Tick(timeDelta);
     m_controller->Tick(timeDelta);
     if (IsServer() || IsLocalGame()) {
@@ -1137,19 +1138,20 @@ void C_Human::TrainSkills(int timeDelta)
 {
     if (GetMoveMode() == 0)
         return;
+    const soldier_tables::S_Training &training = soldier_tables::Soldiers().training;
     if ((GetStateFlags() & STATE_MARCHING) != 0 && (GetMoveMode() & MOVE_8) != 0) {
         m_enduranceTime += timeDelta;
-        if (m_enduranceTime < 25001)
+        if (m_enduranceTime <= training.sprintingTime)
             return;
-        m_enduranceTime -= 25000;
-        AddEndurance(0.1f);
+        m_enduranceTime -= training.sprintingTime;
+        AddEndurance(training.enduranceSprinting);
         return;
     }
     if ((GetStateFlags() & STATE_SNEAKING) != 0) {
         m_stealthTime += timeDelta;
-        if (m_stealthTime > 20000) {
-            m_stealthTime -= 20000;
-            AddStealth(0.05f);
+        if (m_stealthTime > training.sneakingTime) {
+            m_stealthTime -= training.sneakingTime;
+            AddStealth(training.stealthSneaking);
         }
     }
 }
@@ -1160,8 +1162,9 @@ void C_Human::AddEndurance(float amount)
     if (!IsLocalGame())
         return;
     m_progress.endurance += amount;
-    if (m_progress.endurance > 5.0f)
-        m_progress.endurance = 5.0f;
+    const float most = soldier_tables::Soldiers().training.enduranceMost;
+    if (m_progress.endurance > most)
+        m_progress.endurance = most;
     GetGame()->Print("%s Update Endurance by %.3f to %.3f", GetShortName(), amount, m_progress.endurance);
 }
 
@@ -1189,8 +1192,9 @@ void C_Human::AddShooting(float amount)
     if (!IsLocalGame())
         return;
     m_progress.shooting += amount;
-    if (m_progress.shooting > 2.0f)
-        m_progress.shooting = 2.0f;
+    const float most = soldier_tables::Soldiers().training.shootingMost;
+    if (m_progress.shooting > most)
+        m_progress.shooting = most;
     GetGame()->Print("%s Update Shooting by %.3f to %.3f", GetShortName(), amount, m_progress.shooting);
 }
 
@@ -1199,8 +1203,9 @@ void C_Human::AddStealth(float amount)
     if (!IsLocalGame())
         return;
     m_progress.stealth += amount;
-    if (m_progress.stealth > 2.0f)
-        m_progress.stealth = 2.0f;
+    const float most = soldier_tables::Soldiers().training.stealthMost;
+    if (m_progress.stealth > most)
+        m_progress.stealth = most;
     GetGame()->Print("%s Update Stealth by %.3f to %.3f", GetShortName(), amount, m_progress.stealth);
 }
 
@@ -1209,8 +1214,9 @@ void C_Human::AddFirstAid(float amount)
     if (!IsLocalGame())
         return;
     m_progress.firstAid += amount;
-    if (m_progress.firstAid > 5.0f)
-        m_progress.firstAid = 5.0f;
+    const float most = soldier_tables::Soldiers().training.firstAidMost;
+    if (m_progress.firstAid > most)
+        m_progress.firstAid = most;
     GetGame()->Print("%s Update FirstAid by %.3f to %.3f", GetShortName(), amount, m_progress.firstAid);
 }
 
@@ -1219,8 +1225,9 @@ void C_Human::AddLockpick(float amount)
     if (!IsLocalGame())
         return;
     m_progress.lockpick += amount;
-    if (m_progress.lockpick > 5.0f)
-        m_progress.lockpick = 5.0f;
+    const float most = soldier_tables::Soldiers().training.lockpickMost;
+    if (m_progress.lockpick > most)
+        m_progress.lockpick = most;
     GetGame()->Print("%s Update Lockpick by %.3f to %.3f", GetShortName(), amount, m_progress.lockpick);
 }
 

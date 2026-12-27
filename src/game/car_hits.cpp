@@ -19,6 +19,7 @@
 #include "game/items.h"
 #include "game/pending.h"                               // g_netGame
 #include "game/profile.h"                               // g_gameProfile, g_mpSettings
+#include "game/soldier_tables.h"
 #include "game/team.h"                                  // g_teamManager
 #include "ls3d/i3d.h"
 #include "net/bitstream.h"
@@ -365,7 +366,7 @@ void C_Car::Wreck(bool told)                            // 0x004dbf00
         ThrowWheel(i);
     }
     if (hostile && attacker)
-        static_cast<C_Human *>(attacker)->AddExperience(600);
+        static_cast<C_Human *>(attacker)->AddExperience(soldier_tables::Soldiers().experience.vehicle);
     if (!(g_gameRole & GAME_ROLE_CLIENT_TEST))
         m_wreckShown = true;
     BlastAround();

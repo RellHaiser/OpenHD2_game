@@ -17,6 +17,7 @@
 #include "game/items.h"
 #include "game/pending.h"
 #include "game/profile.h"
+#include "game/soldier_tables.h"
 #include "ls3d/i3d.h"
 
 namespace {
@@ -95,41 +96,42 @@ S_vector LobDirection(const S_vector &from, const S_vector &target, float speed)
 float C_AIController::GetAimSpread()
 {
     // Worse with less shooting skill, standing (better lying), moving fast, after a noise of
-    // its own, and with some weapons.
+    // its own, and with some weapons. (ai.toml: the least, and what chance adds.)
+    const soldier_tables::S_Aim &rules = soldier_tables::Ai().aim;
     float spread = 1.0f - static_cast<float>(m_human->m_stats[STAT_SHOOTING]) * 0.01f;
-    spread = spread + spread;
+    spread = spread * rules.skill;
     // (The stance asked again for the second test, as the original does.)
     if (m_human->GetStance() == 0)
-        spread = RandFloat() * 0.3f + spread + 0.7f;
+        spread = RandFloat() * rules.standing.more + spread + rules.standing.least;
     else if (m_human->GetStance() == 1)
-        spread = RandFloat() * 0.6f + spread + 0.3f;
+        spread = RandFloat() * rules.crouching.more + spread + rules.crouching.least;
     else
-        spread = RandFloat() * 0.4f + spread;
+        spread = RandFloat() * rules.lying.more + spread + rules.lying.least;
     switch (m_human->GetMoveSpeedClass()) {
     case 0:
-        spread = RandFloat() * 0.3f + spread + 0.2f;
+        spread = RandFloat() * rules.slow.more + spread + rules.slow.least;
         break;
     case 1:
-        spread = RandFloat() * 0.2f + spread + 0.3f;
+        spread = RandFloat() * rules.walk.more + spread + rules.walk.least;
         break;
     case 2:
-        spread = RandFloat() * 0.1f + spread + 0.4f;
+        spread = RandFloat() * rules.run.more + spread + rules.run.least;
         break;
     case 5:
-        spread = RandFloat() * 0.3f + spread + 0.5f;
+        spread = RandFloat() * rules.sprint.more + spread + rules.sprint.least;
         break;
     default:
-        spread = RandFloat() * 0.5f + spread;
+        spread = RandFloat() * rules.still.more + spread + rules.still.least;
         break;
     }
-    if (m_quietTime < 2500)
-        spread = RandFloat() * 0.6f + spread + 0.4f;
+    if (m_quietTime < rules.noisyTime)
+        spread = RandFloat() * rules.noisy.more + spread + rules.noisy.least;
     switch (m_handsItem->GetDef()->GetCarryMode()) {
     case ITEM_CARRY_SMG:
     case ITEM_CARRY_LMG:
-        return RandFloat() * 0.2f + spread + 0.3f;
+        return RandFloat() * rules.automatic.more + spread + rules.automatic.least;
     case ITEM_CARRY_SIDEARM:
-        return RandFloat() * 0.4f + spread + 1.0f;
+        return RandFloat() * rules.sidearm.more + spread + rules.sidearm.least;
     default:
         return spread;
     }
@@ -144,7 +146,7 @@ bool C_AIController::AdjustAim(S_vector *dir)
         float spread = GetAimSpread();
         if (m_type == HUMAN_CONTROLLER_SQUAD) {
             *dir *= 100.0f;
-            spread *= 0.4f;
+            spread *= soldier_tables::Ai().aim.squad;
         } else {
             spread *= g_gameProfile.GetDifficultyRules().enemySpread;
             *dir *= 100.0f;
@@ -163,13 +165,14 @@ bool C_AIController::AdjustAim(S_vector *dir)
         NormalizeBy(*dir, (dir->z * dir->z + dir->y * dir->y) + dir->x * dir->x);
         return true;
     }
-    // A projectile weapon lobs at the target, missing by up to 10 m with no shooting skill
+    // A projectile weapon lobs at the target, missing by up to 10 m (ai.toml) with no shooting skill
     // (the squad aims true).
     const float speed = static_cast<C_ProjectileWeaponComp *>(component)->C_ProjectileWeaponComp::GetMuzzleVelocity();   // (the original reads the field: no virtual call)
     S_vector eye = m_human->GetFrame()->GetWorldPos();
     S_vector target = m_fire.target->GetFrame()->GetWorldPos();
     if (m_type != HUMAN_CONTROLLER_SQUAD) {
-        const float error = 10.0f - static_cast<float>(m_human->m_stats[STAT_SHOOTING]) * 0.1f;
+        const soldier_tables::S_Aim &rules = soldier_tables::Ai().aim;
+        const float error = rules.launcher - static_cast<float>(m_human->m_stats[STAT_SHOOTING]) * rules.launcherSkill;
         const float r1 = RandFloat();
         const float r2 = RandFloat();
         const float r3 = RandFloat();

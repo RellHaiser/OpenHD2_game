@@ -15,6 +15,10 @@ every value of the original table they belong to.
 | Effects | [`data/tables/effects.toml`](../data/tables/effects.toml) | none | Which effects of `Tables\effects.def` the game itself starts |
 | Cameras | [`data/tables/cameras.toml`](../data/tables/cameras.toml) | `Tables\gamecam.set` | How the camera turns and shakes. It can give any value of `gamecam.set` too |
 | Vehicles | [`data/tables/vehicles.toml`](../data/tables/vehicles.toml) | none | The sound of a wheel without its tyre |
+| Soldiers | [`data/tables/soldiers.toml`](../data/tables/soldiers.toml) | none | What hits and falls do, stamina, speeds, how long actions take, the disguise; experience, skills, ranks and medals |
+| AI | [`data/tables/ai.toml`](../data/tables/ai.toml) | none | How the computer's soldiers see, hear, aim and fight, and when they give up |
+| Squad | [`data/tables/squad.toml`](../data/tables/squad.toml) | none | How the player's squad sees, chooses weapons, heals and follows in single player |
+| Formations | [`data/tables/formations.toml`](../data/tables/formations.toml) | none | The places of soldiers who walk together |
 
 The files in this repository have only what the original tables have not. They never have the game's own data: see
 [Converting an original table](#converting-an-original-table).
@@ -412,6 +416,77 @@ paused. The effects of weapons are in `items.toml`, those of surfaces in `materi
 `[rim_sound]` has the sound of a wheel whose tyre is gone; the built-in file says what each value is. A vehicle's own values are in its
 mission.
 
+## soldiers.toml
+
+What every soldier can do. The built-in file says what each value is; times are in milliseconds, distances in metres.
+
+| Table | What it holds |
+|---|---|
+| `[hits]` | The damage by where a hit lands, the hits in the legs that make one limp, how often a hit knocks a gun away |
+| `[falls]`, `[breath]` | How far one falls unhurt, on land and into water, and how long one can dive |
+| `[stamina]` | What each pace costs or gives back |
+| `[actions]` | How long it takes to pick a lock, lay a mine, heal, tie somebody up ... |
+| `[disguise]` | What an enemy's uniform is worth after a shot or another deed, and how it recovers |
+| `[speeds.<way>]` | How fast a soldier moves: `forward`, `back`, `left`, `right`, `forward_left`, `forward_right`, `back_left`, `back_right`, `jump`, `jump_up`, `jump_crouched`, `swim`, `dive` |
+| `[experience]` | Single player: the points for what a soldier does |
+| `[training]` | Single player: what the skills gain, and the most in one mission |
+| `[ranks]`, `[medals]` | Single player's campaigns: the experience for each rank, and what brings a medal |
+
+```toml
+[hits]
+head = 4                        # instead of 5 times the damage
+
+[speeds.forward]                # slow, walk, run, limping, as a guard, sprint
+standing = [0.63, 1.3, 3, 0.781, 0.457, 4.5]
+```
+
+- A way has six speeds for each of `standing`, `crouching` and `lying`. The game plays the animations 1.4 times as fast as they were made,
+  and the soldiers move that much faster than these numbers say.
+- What a hit on a helmet does is in `items.toml`, what the difficulty changes in `difficulty.toml`, and the medals of the operations in
+  `campaigns.toml`. A soldier's own health and skills are in the mission or in `Tables\HumanStore.def`.
+
+## ai.toml
+
+How the computer's soldiers behave, the enemies and their opponents; the built-in file says what each value is.
+
+| Table | What it holds |
+|---|---|
+| `[sight]`, `[visibility]` | How wide a soldier sees, and from how far one is seen by stance, pace and noise |
+| `[hearing]` | How long a sound is remembered, and what a soldier who has just fired misses |
+| `[targets]`, `[gun_targets]` | Points: which enemy he fires at, by hand and at a vehicle's or fixed gun |
+| `[aim]` | How far his shots scatter, by skill, stance, pace, noise and weapon |
+| `[fire_wait]` | How long he waits between two bursts, by the distance |
+| `[grenades]` | When he throws a grenade, and how far |
+| `[aggressive]`, `[defensive]`, `[passive]` | The three ways to fight that a mission's script can give him (`HUMAN_SETAIMODE_Aggressive`, `Defensive`, `Zombie`): how far he goes from his post, and what alerts him for how long |
+| `[morale]`, `[broken]` | What changes the morale, and what he does when it breaks |
+
+- Where the file has two numbers, as in `walk = [0.3, 0.5]`, a random one between them counts each time, unless its comment says otherwise.
+- `[sight]`'s values for the player are where the compass shows somebody whom he sees, and what his soldier reports.
+- `aim.squad` counts in single player alone.
+- The bursts, and how far he fires with a weapon, are in `items.toml`.
+
+## squad.toml
+
+How the player's squad behaves in single player; the built-in file says what each value is. `[sight]` has how it sees, `[alerts]` how long
+something keeps it alert, `[healing]` when a soldier heals himself, `[following]` how the squad follows and makes room.
+
+`[weapons]` has lists: a soldier takes the first weapon he has of the list for his target and the distance.
+
+```toml
+[weapons]
+soldier_far = ["rifle_scoped", "rifle", "lmg", "smg"]     # against soldiers farther than far_range
+far_range = 60
+```
+
+The names are `sidearm`, `smg`, `rifle` (assault rifles too), `lmg`, `launcher`, `grenade`, `rifle_scoped`, `rifle_silenced`, `smg_silenced`
+and `sidearm_silenced`. A weapon whose name a list leaves out is not taken there.
+
+## formations.toml
+
+`[formations.0]` to `[formations.10]` each have `place_1` to `place_6`, the first the leader's: metres to his right and before him, then the
+direction to face, to the right and ahead. `[rules]` has how near two may come to each other. 0, 1 and 3 are the squad's orders, 5 to 10
+those of the missions' scripts (`FORMATION_SetTypeLine`, `Column`, `Quad2X3`, `Quad3X2`, `ArrowSharp`, `ArrowInvert`).
+
 ## Converting an original table
 
 Each table has a script in [`tools/tables`](../tools/tables) (Python 3.11) that translates the unpacked original:
@@ -439,7 +514,7 @@ each of these when it joins, and the server refuses a player with others and say
 | items | `Tables\items.sav` and `items.toml` | What changes the play, not names, texts, models, pictures, sounds, effects and holster slots |
 | materials | `Tables\hdmaterials.def` and `materials.toml` | What changes the play, not names, sounds, effects, marks, dust and footprints |
 | tyres | `Tables\tyres.bin` | The whole file |
-| rules | `difficulty.toml`, `Tables\airsupport.tbl` and `fire_support.toml` | Of the difficulty what counts in network games, of the fire support all but models, sounds and the number of blasts |
+| rules | `difficulty.toml`, `Tables\airsupport.tbl`, `fire_support.toml`, `soldiers.toml`, `ai.toml` and `formations.toml` | What counts in network games; of the fire support not the models, sounds and the number of blasts |
 
 - It is the host's to decide: `[Game] CheckTables=0`, **MATCHING MODS ONLY** on the Create Server screen, or the server command `checktables 0`
   lets everybody in. It is on by default.
@@ -459,11 +534,12 @@ each of these when it joins, and the server refuses a player with others and say
 - `src/game/game_tables.h` has the other tables, each as a struct of its values: `game_tables::Difficulty(level)`, `Effects()`,
   `MissionLook(folder)`. `game_tables.cpp` lists their keys with the smallest and largest value. A table is read when it is asked for the
   first time.
+- `src/game/soldier_tables.h` has those of the soldiers in the same way: `soldier_tables::Soldiers()`, `Ai()`, `Squad()`, `Formations()`.
 - `src/game/table_fields.h` checks and applies such a list. A new value is a member of the struct, a line of the list and one of the file.
 - `src/game/table_check.h` has what the checks of the layers have in common.
 - `src/game/table_checksums.h` has the checksums. A table that changes what machines compute belongs there.
-- `test_item_table`, `test_material_table` and `test_game_tables` (ctest) check all of it without game files, also that the built-in values
-  are the original's. With files, the first two compare a table with a converted one:
+- `test_item_table`, `test_material_table`, `test_game_tables` and `test_soldier_tables` (ctest) check all of it without game files, also
+  that the built-in values are the original's. With files, the first two compare a table with a converted one:
 
 ```bash
 test_item_table items.sav items.toml [stock.sav]

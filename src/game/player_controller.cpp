@@ -34,6 +34,7 @@
 #include "game/pending.h"
 #include "game/player_internal.h"
 #include "game/profile.h"
+#include "game/soldier_tables.h"
 #include "game/sound_module.h"
 #include "game/sound_table.h"
 #include "game/squad_commander.h"
@@ -181,9 +182,6 @@ enum : int {
 };
 constexpr float NEAR_SQUARE = 400.0f;                   // 20 m
 
-// The player's sight: 1.4 times the target's visibility, a triangle 120 degrees wide.
-constexpr float PLAYER_SIGHT_FACTOR = 1.4f;
-constexpr double PLAYER_HALF_FOV = 1.0471975803375244;  // 60 degrees
 // TestSight's status (not read by the callers).
 constexpr int SIGHT_TESTED = 99;
 constexpr int SIGHT_SKIPPED = 500;
@@ -962,7 +960,9 @@ void C_PlayerController::TestSightOfHuman(C_Human *target, int *status, float *v
         return;
     }
     *status = SIGHT_TESTED;
-    float range = target->GetVisibility() * PLAYER_SIGHT_FACTOR;
+    // (ai.toml: the original's sight reaches 1.4 times the target's visibility, 60 degrees to each side.)
+    const soldier_tables::S_Sight &sight = soldier_tables::Ai().sight;
+    float range = target->GetVisibility() * sight.playerRange;
     const float viewDistance = GetGame()->GetCameraModule()->GetViewDistance();
     if (viewDistance < range)
         range = viewDistance;
@@ -975,7 +975,7 @@ void C_PlayerController::TestSightOfHuman(C_Human *target, int *status, float *v
         *visibility = 0.0f;
         return;
     }
-    // A triangle ahead of the body in the xz plane: `range` deep, tan(60 degrees) * range to
+    // A triangle ahead of the body in the xz plane: `range` deep, tan(half the angle) * range to
     // each side.
     const S_matrix &body = m_human->GetBodyFrame()->GetMatrix();
     S_vector axis(body.m[2][0], body.m[2][1], body.m[2][2]);
@@ -983,7 +983,7 @@ void C_PlayerController::TestSightOfHuman(C_Human *target, int *status, float *v
     S_vector forward(axis.x, 0.0f, axis.z);
     NormalizeBy(forward, forward.z * forward.z + forward.x * forward.x);
     const S_vector side = forward.Cross(S_vector(0.0f, -1.0f, 0.0f));
-    const float halfWidth = static_cast<float>(std::tan(PLAYER_HALF_FOV) * range);
+    const float halfWidth = static_cast<float>(std::tan(static_cast<double>(sight.playerHalfAngle)) * range);
     const S_vector &pos = m_human->GetBodyFrame()->GetWorldPos();
     const float sideX = side.x * halfWidth;
     const float sideZ = side.z * halfWidth;
@@ -1053,7 +1053,7 @@ void C_PlayerController::OnHit(int type, int zone, int health, C_Actor *attacker
         C_ItemContainer *head = m_human->GetContainer(ITEM_CONTAINER_HEAD);
         if (C_Item *helmet = head ? head->GetItem() : nullptr)
             m_human->DropItem(helmet->GetUid(), away);
-    } else if (!seated && zone == HIT_ZONE_WEAPON && MsRand() % 20 == 0) {
+    } else if (!seated && zone == HIT_ZONE_WEAPON && MsRand() % soldier_tables::Soldiers().hits.weaponDrop == 0) {
         // Sometimes the weapon falls out of the hands.
         UpdateHandsItem();
         if (m_handsItem) {
@@ -1269,11 +1269,11 @@ bool C_PlayerController::UseMedkit(int humanId, int itemUid)
         health = static_cast<int>(medkit->GetCharges());
     if (patient->m_stats[STAT_HEALTH] + health > patient->m_initialStats[STAT_HEALTH])
         health = patient->m_initialStats[STAT_HEALTH] - patient->m_stats[STAT_HEALTH];
-    medkit->Consume(((100.0f - static_cast<float>(firstAid)) * 0.01f + 1.0f) * static_cast<float>(health));
+    medkit->Consume(soldier_tables::MedkitUse(firstAid, health));
     patient->m_stats[STAT_HEALTH] += health;
     const bool used = static_cast<int>(medkit->GetCharges()) == 0;
     if (IsLocalGame()) {
-        m_human->AddFirstAid(0.1f);
+        m_human->AddFirstAid(soldier_tables::Soldiers().training.firstAidUse);
         Heal(humanId, itemUid, health, false);
     } else {
         S_MsgHeal *message = new S_MsgHeal;

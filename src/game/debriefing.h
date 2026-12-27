@@ -16,7 +16,6 @@ struct S_SquadSoldier;
 // The medals (S_SoldierProfile::unknown28's ids) and the ranks (unknown24) the debriefing shows.
 constexpr int DEBRIEF_MEDALS = 12, DEBRIEF_RANKS = 8;
 // The experience a rank needs (more than it: the next rank; ranks 0 .. 7).
-extern const int g_rankExperience[7];                   // 0x008423c8
 
 class C_DebriefingMenu : public C_MenuState {
 public:

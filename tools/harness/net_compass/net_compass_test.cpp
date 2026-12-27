@@ -26,6 +26,7 @@
 #include "game/interface.h"
 #include "game/net_compass.h"
 #include "game/profile.h"
+#include "game/soldier_tables.h"
 #include "game/sound_module.h"
 #include "game/sound_table.h"
 #include "ls3d/i3d.h"
@@ -86,6 +87,16 @@ const game_tables::S_Difficulty &game_tables::Difficulty(int level)
 {
     static S_Difficulty rules;
     rules.radar = level != 4;
+    return rules;
+}
+// (ai.toml's)
+const soldier_tables::S_Ai &soldier_tables::Ai()
+{
+    static S_Ai rules;
+    rules.sight.playerRange = 1.4f;
+    rules.sight.playerCosine = 0.5f;
+    rules.hearing.deafenedTime = 250;
+    rules.hearing.deafenedShare = 0.7f;
     return rules;
 }
 void C_Radar::ShowOnly(const std::vector<C_Human *> &humans) { g_blips = humans; }

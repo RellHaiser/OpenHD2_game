@@ -22,6 +22,7 @@
 #include "game/items.h"
 #include "game/pending.h"
 #include "game/profile.h"
+#include "game/soldier_tables.h"
 #include "game/world.h"
 #include "ls3d/i3d.h"
 #include "net/bitstream.h"
@@ -54,9 +55,6 @@ enum : uint16_t {
 constexpr uint32_t BODY_MOVEMENT_ENEMY = 2;
 constexpr uint32_t BODY_MOVEMENT_SQUAD = 1;
 constexpr uint32_t BODY_MOVEMENT_OTHER = 4;
-
-// The dive costs that much stamina (the network's dive message needs more).
-constexpr float DIVE_STAMINA_NEEDED = 10.0f;
 
 }  // namespace
 
@@ -196,7 +194,7 @@ void C_AIController::UpdateNetwork(int frameTime)
     // A dive.
     if (!m_buttons || m_buttons[BUTTON_DIVE] == 0.0f)
         return;
-    if (m_human->m_stamina <= DIVE_STAMINA_NEEDED)
+    if (m_human->m_stamina <= soldier_tables::Soldiers().stamina.dive)
         return;
     if (!(m_moveFlags & MOVE_MOVING_MASK))
         return;

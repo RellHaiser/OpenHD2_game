@@ -13,6 +13,7 @@
 #include "game/game.h"
 #include "game/human.h"
 #include "game/pending.h"
+#include "game/soldier_tables.h"
 #include "ls3d/i3d.h"
 #include "common/ms_rand.h"
 
@@ -1003,6 +1004,7 @@ void C_EnemyController::BrokenEvent(S_HumanEvent *event)
 
 void C_EnemyController::UpdateBroken(int timeDelta)
 {
+    const soldier_tables::S_Broken &rules = soldier_tables::Ai().broken;   // (ai.toml)
     S_AITask *task = m_task;
     if (task->unknown08 == BROKEN_CALM && SeesEnemies())
         task->unknown08 = BROKEN_START;
@@ -1014,7 +1016,7 @@ void C_EnemyController::UpdateBroken(int timeDelta)
             task->unknown08 = BROKEN_CALM;
         } else if (m_handsItem && (m_enemyFlags & FLAG_STEADY)) {
             task->unknown08 = BROKEN_FIGHT;
-        } else if ((m_moveFlags & MOVE_AI_ZOMBIE) || GetNearestEnemyDistance() < 15.0f) {
+        } else if ((m_moveFlags & MOVE_AI_ZOMBIE) || GetNearestEnemyDistance() < rules.surrenderRange) {
             m_alert->Set(0);
             m_fireOrder->SetTarget(nullptr);
             task->unknown08 = BROKEN_SURRENDER;
@@ -1079,7 +1081,7 @@ void C_EnemyController::UpdateBroken(int timeDelta)
         m_alert->Set(1);
         LowerWeapon();
         m_move->unknown54 = RunPace();
-        m_move->SetFlee(2, 40);
+        m_move->SetFlee(2, rules.fleeDistance);
         m_task->unknown08 = BROKEN_FLEEING;
         break;
     case BROKEN_FLEEING:
@@ -1090,8 +1092,8 @@ void C_EnemyController::UpdateBroken(int timeDelta)
         if (m_move->flags & S_AIMoveOrder::FLAG_DONE) {
             m_alert->Set(0);
             m_task->unknown08 = BROKEN_FLED;
-            task->unknown10 = 6000;
-        } else if (GetNearestEnemyDistance() < 20.0f) {
+            task->unknown10 = rules.calmTime;
+        } else if (GetNearestEnemyDistance() < rules.runRange) {
             // Runs (outdoors) while an enemy is within 20 m, walks again beyond.
             if (IsOutdoors() && !(m_moveFlags & MOVE_PACE_MARCH))
                 m_move->unknown54 = PACE_RUN;
@@ -1101,7 +1103,7 @@ void C_EnemyController::UpdateBroken(int timeDelta)
         break;
     case BROKEN_FLED:
         // Calm after 6 s with no enemy within 20 m; an enemy nearer: flees again.
-        if (GetNearestEnemyDistance() < 20.0f) {
+        if (GetNearestEnemyDistance() < rules.runRange) {
             m_task->unknown08 = BROKEN_FLEE;
         } else if (task->unknown10 == 0) {
             m_alert->Set(0);
@@ -1135,11 +1137,11 @@ void C_EnemyController::UpdateBroken(int timeDelta)
         if (!m_target) {
             m_fireOrder->SetTarget(nullptr);
             m_task->unknown08 = BROKEN_FIGHT_WAIT;
-            task->unknown10 = 6000;
+            task->unknown10 = rules.calmTime;
             return;
         }
         // A target farther than 10 m: walks toward it. 6 s at it.
-        if (GetDistanceTo(m_target) > 10.0f) {
+        if (GetDistanceTo(m_target) > rules.fightRange) {
             SetEnemyStance(MOVE_STANDING);
             m_move->SetPos(WorldPos4Of(m_target->GetFrame()));
             m_move->unknown54 = PACE_WALK;
@@ -1153,7 +1155,7 @@ void C_EnemyController::UpdateBroken(int timeDelta)
             return;
         }
         // An enemy within 10 m stops the walk.
-        if ((m_move->flags & S_AIMoveOrder::FLAG_ROUTE) && GetNearestEnemyDistance() < 10.0f)
+        if ((m_move->flags & S_AIMoveOrder::FLAG_ROUTE) && GetNearestEnemyDistance() < rules.fightRange)
             m_move->flags |= S_AIMoveOrder::FLAG_REROUTE;
         if (m_target && m_target->GetHealth() > 0 && task->unknown10 != 0 && SeesEnemy(m_target)) {
             Attack(timeDelta);

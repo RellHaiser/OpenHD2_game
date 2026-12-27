@@ -19,6 +19,7 @@
 #include "game/ladder.h"
 #include "game/particles.h"
 #include "game/pending.h"
+#include "game/soldier_tables.h"
 #include "game/sound_module.h"
 #include "game/world.h"
 #include "ls3d/i3d.h"
@@ -200,18 +201,18 @@ void C_HumanVisual::UpdateStandingFlag()
         switch (anim.anim) {
         case 0x12:
             if (anim.stance == HUMAN_STANCE_STAND) {
-                speed = g_moveSpeeds[8][anim.sub];
+                speed = soldier_tables::MoveSpeed(soldier_tables::MOVE_WAY_JUMP, anim.sub, HUMAN_STANCE_STAND);
                 known = true;
             }
             break;
         case 0x17:
             if (anim.stance != HUMAN_STANCE_STAND) {
-                speed = g_moveSpeeds[10][anim.sub + anim.stance * 6];
+                speed = soldier_tables::MoveSpeed(soldier_tables::MOVE_WAY_JUMP_CROUCHED, anim.sub, anim.stance);
                 known = true;
             }
             break;
         case 0x18:
-            speed = g_moveSpeeds[8][anim.sub + anim.stance * 6];
+            speed = soldier_tables::MoveSpeed(soldier_tables::MOVE_WAY_JUMP, anim.sub, anim.stance);
             known = true;
             break;
         case 0x59:

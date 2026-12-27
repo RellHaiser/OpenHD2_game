@@ -34,6 +34,7 @@
 #include "game/ladder.h"
 #include "game/pending.h"
 #include "game/physics.h"
+#include "game/soldier_tables.h"
 #include "game/world.h"
 #include "ls3d/i3d.h"
 #include "ls3d/layout.h"
@@ -257,22 +258,6 @@ T_ActorArg PointerArg(const void *p) { return reinterpret_cast<T_ActorArg>(p); }
 }  // namespace
 
 float g_moveIterations = 10.0f;                         // 0x008441e4
-
-const float g_moveSpeeds[13][18] = {
-    {0.63f, 1.3f, 2.8f, 0.781f, 0.457f, 4.1f, 0.32f, 0.65f, 2.0f, 0.32f, 0.65f, 2.0f, 0.2f, 0.476f, 0.8f, 0.2f, 0.476f, 0.8f},
-    {0.63f, 0.85f, 0.85f, 0.536f, 0.85f, 0.85f, 0.29f, 0.62f, 0.62f, 0.29f, 0.62f, 0.62f, 0.2f, 0.3f, 0.3f, 0.2f, 0.3f, 0.3f},
-    {0.6f, 1.3f, 2.5f, 0.568f, 1.3f, 2.5f, 0.33f, 0.72f, 1.8f, 0.33f, 0.72f, 1.8f, 0.2f, 0.3f, 0.55f, 0.2f, 0.3f, 0.55f},
-    {0.6f, 1.3f, 2.5f, 0.568f, 1.3f, 2.5f, 0.33f, 0.72f, 1.8f, 0.33f, 0.72f, 1.8f, 0.2f, 0.3f, 0.55f, 0.2f, 0.3f, 0.55f},
-    {0.63f, 1.3f, 2.8f, 0.781f, 0.457f, 4.1f, 0.32f, 0.65f, 2.0f, 0.32f, 0.65f, 2.0f, 0.2f, 0.476f, 0.8f, 0.2f, 0.476f, 0.8f},
-    {0.63f, 1.3f, 2.8f, 0.781f, 0.457f, 4.1f, 0.32f, 0.65f, 2.0f, 0.32f, 0.65f, 2.0f, 0.2f, 0.476f, 0.8f, 0.2f, 0.476f, 0.8f},
-    {0.673f, 0.85f, 0.85f, 0.536f, 0.85f, 0.85f, 0.29f, 0.62f, 0.62f, 0.29f, 0.62f, 0.62f, 0.2f, 0.3f, 0.3f, 0.2f, 0.3f, 0.3f},
-    {0.673f, 0.85f, 0.85f, 0.536f, 0.85f, 0.85f, 0.29f, 0.62f, 0.62f, 0.29f, 0.62f, 0.62f, 0.2f, 0.3f, 0.3f, 0.2f, 0.3f, 0.3f},
-    {0.0f, 1.8f, 3.5f, 0.0f, 5.0f, 6.0f, 0.0f, 0.0f, 0.0f, 0.0f, 2.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
-    {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
-    {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.5f, 2.5f, 0.0f, 1.5f, 2.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
-    {0.7f, 0.7f, 1.4f, 0.7f, 0.7f, 1.4f, 0.7f, 0.7f, 1.4f, 0.7f, 0.7f, 1.4f, 0.7f, 0.7f, 1.4f, 0.7f, 0.7f, 1.4f},
-    {1.05f, 1.05f, 2.1f, 1.05f, 1.05f, 2.1f, 1.05f, 1.05f, 2.1f, 1.05f, 1.05f, 2.1f, 1.05f, 1.05f, 2.1f, 1.05f, 1.05f, 2.1f},
-};
 
 int ProcessMoveContacts(C_HumanMovement *movement, S_MoveContacts *contacts, bool openDoors, C_Actor **touched)
 {
@@ -1368,11 +1353,12 @@ void C_HumanLocomotion::UpdateFall(S_CollisionVolume *ground, bool standing, int
 
 void C_HumanLocomotion::ApplyFallDamage(bool landed)
 {
-    float safe = 3.0f;
-    float perMetre = 240.0f;
+    const soldier_tables::S_Falls &rules = soldier_tables::Soldiers().falls;
+    float safe = rules.safeHeight;
+    float perMetre = rules.damage;
     if (m_waterSurface != MOVE_NO_VALUE) {
-        safe = 6.0f;
-        perMetre = 60.0f;
+        safe = rules.waterHeight;
+        perMetre = rules.waterDamage;
     }
     if (!IsSimulatedHere(m_owner))
         return;
@@ -1382,8 +1368,8 @@ void C_HumanLocomotion::ApplyFallDamage(bool landed)
     const auto damage = [&](float amount) {
         if (m_movement->m_parachuting || !(IsLocalGame() || g_mpSettings->fallingDamage != 0))
             return;
-        if (amount > 1000.0f)
-            amount = 1000.0f;
+        if (amount > rules.mostDamage)
+            amount = rules.mostDamage;
         if (IsServer()) {
             const S_vector zero(0.0f, 0.0f, 0.0f);
             owner->Hit(HIT_FALL, amount, zero, zero, owner, 0);
@@ -1401,7 +1387,8 @@ void C_HumanLocomotion::ApplyFallDamage(bool landed)
             return;
         S_CollisionVolume *water = CollisionRayTest(XYZ(owner->GetPosition4()), S_vector(0.0f, -50.0f, 0.0f), nullptr, nullptr, 0, 0);
         if (water && (water->flags & COLLISION_FLAG_WATER) && (water->flags & COLLISION_TRIANGLE_TWO_SIDED)) {
-            amount = ((m_fallStartY - y) - 6.0f) * 240.0f * 0.25f;
+            // (The original writes its water damage as 240 * 0.25 here: the same.)
+            amount = ((m_fallStartY - y) - rules.waterHeight) * rules.waterDamage;
             if (amount < static_cast<float>(owner->GetStat(0)))
                 return;
         }
@@ -2424,24 +2411,27 @@ void C_HumanLocomotion::UpdateVelocity(bool replace)
         const float b[2] = {facing.x, facing.z};
         return LengthSquared(asked) >= 1e-16f ? AngleBetween2D(a, b) : 0.0f;
     };
-    const auto speedOf = [&](int table) { return g_moveSpeeds[table][sub + stance * 6]; };
+    const auto speedOf = [&](int table) { return soldier_tables::MoveSpeed(table, sub, stance); };
+    const auto wayOf = [](int walking) {
+        return walking == ANIM_WALK_BACK || walking == ANIM_WALK_BACK_2 ? soldier_tables::MOVE_WAY_BACK : soldier_tables::MOVE_WAY_FORWARD;
+    };
     float speed = 0.0f;
     bool refreshAsked = false;
     switch (anim.anim) {
     case ANIM_JUMP_12:
         if (m_jumpBack)
             dir = -XYZ(facing);
-        speed = stance == HUMAN_STANCE_STAND ? g_moveSpeeds[9][sub] : 0.0f;
+        speed = stance == HUMAN_STANCE_STAND ? speedOf(soldier_tables::MOVE_WAY_JUMP_UP) : 0.0f;
         break;
     case ANIM_JUMP_CROUCHED:
         if (m_jumpBack)
             dir = -XYZ(facing);
-        speed = stance == HUMAN_STANCE_CROUCH ? g_moveSpeeds[10][sub + 6] : 0.0f;
+        speed = stance == HUMAN_STANCE_CROUCH ? speedOf(soldier_tables::MOVE_WAY_JUMP_CROUCHED) : 0.0f;
         break;
     case ANIM_JUMP:
         if (m_jumpBack)
             dir = -XYZ(facing);
-        speed = speedOf(8);
+        speed = speedOf(soldier_tables::MOVE_WAY_JUMP);
         break;
     case ANIM_CROUCH_TO_LIE:
     case ANIM_STAND_TO_LIE: {
@@ -2451,8 +2441,8 @@ void C_HumanLocomotion::UpdateVelocity(bool replace)
             stand();
             break;
         }
-        const int row = sub + (anim.anim != ANIM_STAND_TO_LIE ? 6 : 0);
-        speed = pending == ANIM_WALK_BACK || pending == ANIM_WALK_BACK_2 ? g_moveSpeeds[1][row] : g_moveSpeeds[0][row];
+        const int left = anim.anim != ANIM_STAND_TO_LIE ? HUMAN_STANCE_CROUCH : HUMAN_STANCE_STAND;
+        speed = soldier_tables::MoveSpeed(wayOf(pending), sub, left);
         break;
     }
     case ANIM_LIE_TO_CROUCH:
@@ -2463,12 +2453,14 @@ void C_HumanLocomotion::UpdateVelocity(bool replace)
             stand();
             break;
         }
-        speed = pending == ANIM_WALK_BACK || pending == ANIM_WALK_BACK_2 ? g_moveSpeeds[1][12 + sub] : g_moveSpeeds[0][12 + sub];
+        speed = soldier_tables::MoveSpeed(wayOf(pending), sub, HUMAN_STANCE_PRONE);
         break;
     }
     case ANIM_SWIM:
     case ANIM_DIVE: {
-        const int table = anim.anim != ANIM_SWIM ? 12 : 11;
+        // (One speed, and a fast one.)
+        const soldier_tables::S_MoveSpeeds &speeds =
+            soldier_tables::Soldiers().speeds[anim.anim != ANIM_SWIM ? soldier_tables::MOVE_WAY_DIVE : soldier_tables::MOVE_WAY_SWIM];
         if (m_owner->IsLocalPlayer()) {
             // Along the facing, at the pitch of the swimming direction.
             const S_vector4 &swim = movement->m_unknown940;
@@ -2481,11 +2473,11 @@ void C_HumanLocomotion::UpdateVelocity(bool replace)
             dir = -dir;
         if (work->m_request.gait == 2) {
             const float rate = m_swimBack ? 0.25f : 1.0f;
-            speed = rate * g_moveSpeeds[table][2];
+            speed = rate * speeds.standing[2];
             movement->m_mixer.SetTrackRate(0, rate * 1.5f);
         } else {
             const float rate = m_swimBack ? 0.4f : 1.0f;
-            speed = rate * g_moveSpeeds[table][1];
+            speed = rate * speeds.standing[1];
             movement->m_mixer.SetTrackRate(0, rate);
         }
         break;
@@ -2530,19 +2522,19 @@ void C_HumanLocomotion::UpdateVelocity(bool replace)
     }
     case ANIM_WALK:
     case 0xC6:
-        speed = speedOf(0);
+        speed = speedOf(soldier_tables::MOVE_WAY_FORWARD);
         break;
     case ANIM_WALK_BACK:
     case ANIM_WALK_BACK_2:
         way = 1;
-        speed = speedOf(1);
+        speed = speedOf(soldier_tables::MOVE_WAY_BACK);
         break;
     case 0xC0:
     case 0xC8:
         way = 2;
         if (lookAngle() > 0.1f)
             sideways(HALF_PI);
-        speed = speedOf(2);
+        speed = speedOf(soldier_tables::MOVE_WAY_LEFT);
         refreshAsked = true;
         break;
     case 0xC1:
@@ -2553,7 +2545,7 @@ void C_HumanLocomotion::UpdateVelocity(bool replace)
             a = -a;
         if (a < -0.1f)
             sideways(-HALF_PI);
-        speed = speedOf(3);
+        speed = speedOf(soldier_tables::MOVE_WAY_RIGHT);
         refreshAsked = true;
         break;
     }
@@ -2564,7 +2556,8 @@ void C_HumanLocomotion::UpdateVelocity(bool replace)
         way = 2;
         if (lookAngle() > 0.1f)
             sideways(HALF_PI);
-        speed = anim.anim == 0xC2 || anim.anim == 0xCA ? speedOf(4) : speedOf(6);
+        speed = anim.anim == 0xC2 || anim.anim == 0xCA ? speedOf(soldier_tables::MOVE_WAY_FORWARD_LEFT)
+                                                         : speedOf(soldier_tables::MOVE_WAY_BACK_LEFT);
         refreshAsked = true;
         break;
     case 0xC3:
@@ -2577,7 +2570,8 @@ void C_HumanLocomotion::UpdateVelocity(bool replace)
             a = -a;
         if (a < -0.1f)
             sideways(-HALF_PI);
-        speed = anim.anim == 0xC3 || anim.anim == 0xCB ? speedOf(5) : speedOf(7);
+        speed = anim.anim == 0xC3 || anim.anim == 0xCB ? speedOf(soldier_tables::MOVE_WAY_FORWARD_RIGHT)
+                                                         : speedOf(soldier_tables::MOVE_WAY_BACK_RIGHT);
         refreshAsked = true;
         break;
     }

@@ -1471,11 +1471,6 @@ int ProcessMoveContacts(C_HumanMovement *movement, S_MoveContacts *contacts, boo
 bool IsSingleStageAnim(int anim);                       // 0x0075cc40
 bool IsSingleStageCarryAnim(int carryAnim);             // 0x0075cd30
 bool IsSingleStageActivity(int activity);               // 0x0075cd60
-// The speeds (m/s at weight 1) of the animations with root motion by sub-variant and stance
-// (sub + stance * 6): 0 forward, 1 back, 2 / 3 left / right, 4..7 the diagonals (forward left,
-// forward right, back left, back right), 8 the jump 0x18, 9 the jump 0x12, 10 the crouched
-// jump 0x17, 11 / 12 swimming / with diving gear (C_HumanLocomotion::UpdateVelocity).
-extern const float g_moveSpeeds[13][18];                // 0x00816878
 // Signed angle (radians, -pi..pi) from the direction (x, y) of `a` to that of `b`.
 float AngleBetween2D(const float *a, const float *b);   // 0x00788a10
 // Rotations of a vector about the world axes.

@@ -1,0 +1,143 @@
+# OpenHD2: how the computer's soldiers see, hear, aim and fight, and when they give up.
+#
+# The game reads what is built into the program, which is this file, and then Tables\OpenHD2\ai.toml. The later one
+# counts, value by value: that file may be this one with changes, or have the changed values alone. What is wrong in a file is
+# in Tables\OpenHD2\errors.log.
+#
+# In a network game every player needs the server's values (the server's option "checktables").
+# The squad has values of its own in squad.toml.
+
+# How a soldier sees. The squad's own are in squad.toml.
+[sight]
+half_angle = 50           # degrees to each side; how far: sight_range of the soldier in the mission, and [visibility]
+player_half_angle = 60    # the player: where he is said to see somebody
+player_range = 1.4        # and how much farther than the others, times this
+
+# From how far a soldier is seen, in metres. No farther than the one who looks can see.
+[visibility]
+standing = 100            # metres
+crouching = 70
+lying = 50
+noisy_standing = 450      # after a noise of his own, such as a shot
+noisy_crouching = 380
+noisy_lying = 300
+noisy_time = 8000         # so many ms
+noisy_time_squad = 7000   # for the player and the squad
+enemy_least = 30          # an enemy at least
+body = 50                 # a dead one
+slow = [1.05, 2]          # walking slowly: times the first, and the second at least
+guard = [1.2, 4]          # as a mission's guards walk, and limping
+walk = [1.3, 5]
+run = [1.6, 10]
+sprint = [1.8, 15]
+crouching_cover = 0.5     # how much less grass hides a crouching one than a lying one: 0: as well, 1: not at all
+
+# What a soldier hears.
+[hearing]
+memory = 3000             # ms a sound is remembered
+deafened_time = 250       # for so many ms after a noise of his own he may miss others
+deafened_share = 0.7      # those fainter than a random part of this; the loudest are 1
+bullet_hit = 0.95         # a bullet's hit is noticed when it is louder than this
+
+# Which enemy a soldier fires at: the one with the most points. A near one has up to 100, one 100 metres away none;
+# and these:
+[targets]
+fires_back = 50           # he fires at the soldier; a player looks at him
+player = 30               # a player who does not
+body_seen = 30            # these parts are seen
+head_seen = 10
+legs_seen = 10
+arm_seen = 5              # each
+noisy = 20                # he has just made a noise
+standing = 10
+crouching = 5
+ahead = 5                 # right where the soldier looks
+taken = 20                # less, for each friend who fires at him
+
+# The same at a vehicle's or a fixed gun.
+[gun_targets]
+nearness = 0.25           # for each metre nearer than 100
+fires_back = 50
+in_reach = 20             # where the gun can be turned to
+noisy = 20
+standing = 10
+crouching = 5
+
+# How far a soldier's shots scatter: the sum of these, in metres to each side at 100 metres, each a random one between
+# two numbers.
+[aim]
+skill = 2                 # without any shooting skill; none with all of it
+standing = [0.7, 1]
+crouching = [0.3, 0.9]
+lying = [0, 0.4]
+still = [0, 0.5]          # not moving
+slow = [0.2, 0.5]         # moving
+walk = [0.3, 0.5]
+run = [0.4, 0.5]
+sprint = [0.5, 0.8]
+noisy = [0.4, 1]          # after a noise of his own, such as a shot
+noisy_time = 2500         # for so many ms
+automatic = [0.3, 0.5]    # with a submachine or a light machine gun
+sidearm = [1, 1.4]        # with a pistol
+squad = 0.4               # the squad's shots, times this
+launcher = 10             # a rocket's aim: metres without any shooting skill
+launcher_skill = 0.1      # and so many less for each point of it
+
+# How long an enemy waits between two bursts, by how far his target is. The bursts are in items.toml.
+[fire_wait]
+near_range = [6, 10]        # up to this distance, in metres, not at all
+middle_range = [15, 20]     # up to this one:
+middle_wait = [300, 800]    # ms
+walking_wait = [700, 1800]  # farther away, walking
+far_wait = [20, 60]         # farther away, not walking: for each metre
+gun_wait = [35, 100]        # at a vehicle's or a fixed gun: for each metre
+
+# When an enemy throws a grenade, and how far.
+[grenades]
+wait = 10000              # ms between two throws at least
+wait_alone = 40000        # and this, divided by the enemies he sees
+first_wait = 8000         # the first throw can come up to so much earlier
+nearest = 10              # metres
+farthest = 50
+group = 10                # he throws between several who are no farther from their middle
+
+# An enemy who attacks. (Which of these three one is: the mission.)
+[aggressive]
+alert_range = 100000      # metres in which an enemy he sees alerts him
+alert_time = 10000        # how long, in ms
+least_health = 50         # percent; with less he becomes a defensive one
+
+# An enemy who holds his post.
+[defensive]
+post = [20, 30]             # metres he goes from his post
+alert_sight = 0.5           # how far an enemy alerts him: this part of his sight,
+alert_least = 50            # and so many metres at least
+alert_time = [7000, 12000]  # how long, in ms
+
+# A slow one, who hardly leaves his post; also one who limps.
+[passive]
+post = [7, 12]             # metres he goes from his post
+alert_sight = 0.33333334   # how far an enemy alerts him: this part of his sight,
+alert_least = 25           # and so many metres at least
+alert_time = [5000, 9000]  # how long, in ms
+
+# The enemies' morale. A soldier has it from the mission, 100 at most; difficulty.toml changes it.
+[morale]
+brave = 90                # one who begins with this never breaks
+steady = 75               # one who begins with this fights on when he breaks
+broken = 20               # below this he breaks: he flees or surrenders
+recovered = 40            # above this he fights again
+time = 5000               # ms after which it changes,
+gain = 2                  # by this, less one for each enemy he sees
+body = -5                 # he finds a dead friend
+killed_enemy = 10
+shot_at = -2
+hit = -15
+
+# An enemy whose morale is broken.
+[broken]
+surrender_range = 15      # with an enemy so near, in metres, he surrenders
+flee_distance = 40        # else he flees so far
+run_range = 20            # and runs while one is so near
+calm_time = 6000          # ms until he is calm again
+fight_range = 10          # a steady one goes up to his target until it is so near

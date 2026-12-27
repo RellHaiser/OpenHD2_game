@@ -28,9 +28,6 @@ enum : int {
     ANIM_WALK_BACK_LEFT = 0xC4,
     ANIM_WALK_BACK_RIGHT = 0xC5,
 };
-// The disguise a noisy action costs (C_Human::SetDisguise).
-constexpr float DISGUISE_LOSS_SHOT = -30.0f;
-constexpr float DISGUISE_LOSS_ACTION = -10.0f;
 
 // BODY_COMMAND_WORK_ANIMATION of the photo camera.
 constexpr int WORK_ANIMATION_PHOTO = 0x49;
