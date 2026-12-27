@@ -211,6 +211,22 @@ void TestCampaigns()
             CHECK(rules.endModel == END_MODELS[campaign][i] && rules.endText == END_TEXTS[campaign][i]);   // 0x00841670
         }
     }
+    // C_OperationEndMenu::GetOperationEnd: every place of its table is itself, also one without a screen (Czechoslovakia's);
+    // the first one for a custom campaign (-1) and what is past the table.
+    for (int campaign = -1; campaign <= 3; ++campaign) {
+        for (int i = -1; i <= 11; ++i) {
+            const bool hasPlace = (campaign == 0 || campaign == 1) && i >= 0 && i < 8;
+            const char *model = !hasPlace ? "f_s_tutorial" : campaign == 1 && i > 3 ? "" : END_MODELS[campaign][i];
+            CHECK(OperationEnd(campaign, i).endModel == model);
+        }
+    }
+    CHECK(OperationEnd(-1, 2).endText == 17760 && OperationEnd(0, 7).endText == -1);
+    Use("campaigns", "[campaigns.0.operations.7]\nend_screen = \"f_s_a\"\n[campaigns.0.operations.9]\nend_screen = \"f_s_b\"\nend_text = 5\n"
+                     "[campaigns.1.operations.0]\nend_screen = \"\"\n");
+    CHECK(OperationEnd(0, 7).endModel == "f_s_a" && OperationEnd(0, 7).endText == -1 && OperationEnd(0, 9).endModel == "f_s_b");
+    CHECK(OperationEnd(0, 9).endText == 5 && OperationEnd(0, 8).endModel == "f_s_tutorial" && OperationEnd(1, 0).endModel.empty());
+    CHECK(g_reported.empty());
+    Use();
     CHECK(!CampaignMission(-1, 2).solo && CampaignMission(2, 0).saves && CampaignOperation(5, 0).endModel.empty());
 }
 

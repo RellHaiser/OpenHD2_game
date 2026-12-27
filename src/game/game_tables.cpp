@@ -580,6 +580,14 @@ const S_CampaignOperation &CampaignOperation(int campaign, int operation)
     return Entry(Entry(CampaignTable::Get(), campaign).operations, operation);
 }
 
+const S_CampaignOperation &OperationEnd(int campaign, int operation)
+{
+    constexpr int END_CAMPAIGNS = 2, END_OPERATIONS = 8;
+    const S_CampaignOperation &own = CampaignOperation(campaign, operation);
+    const bool hasPlace = campaign >= 0 && campaign < END_CAMPAIGNS && operation >= 0 && operation < END_OPERATIONS;
+    return hasPlace || !own.endModel.empty() ? own : CampaignOperation(0, 0);
+}
+
 const S_FireSupport &FireSupport() { return FireSupportTable::Get(); }
 const S_Effects &Effects() { return EffectTable::Get(); }
 const S_Camera &Camera() { return CameraTable::Get().camera; }

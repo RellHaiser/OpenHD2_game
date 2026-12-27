@@ -336,8 +336,10 @@ Under `[campaigns.<number>.operations.<number>]`:
 | `medal_soldiers` | places in `Tables\HumanStore.def`, from 0 | none | These soldiers have the Defence Medal when it begins |
 | `medals` | medals | none | Who survives a mission of it gets the first of these that he does not have yet |
 | `without_medals` | medals | none | Nobody gets these in it, whatever he has done |
-| `end_screen` | a model's name | the first operation's | The screen after its last mission |
-| `end_text` | a number in the text files | the first operation's | The text on it |
+| `end_screen` | a model's name | none | The screen after its last mission |
+| `end_text` | a number in the text files | none | The text on it |
+
+An operation after the eighth without an `end_screen` has the tutorial's, as in the original.
 
 The medals, and what brings them where an operation does not. The points are the experience of one mission:
 

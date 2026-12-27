@@ -34,7 +34,8 @@ public:
     // Escape or Space: the screen cleared, flipped, the state ended (the campaign's next step). True.
     bool OnInput(float *held, float *pressed) override; // 0x44 0x0068c070 (DS 0x006c9a60)
 
-    // The operation played's (campaigns.toml), without one the first campaign's first operation's.
+    // The operation played's (campaigns.toml; Czechoslovakia has none), the first campaign's first one's for an operation that
+    // the original's table has no place for (game_tables::OperationEnd).
     // (Port) A custom campaign's: that screen, a folder's text, else the operation's name.
     static S_OperationEnd GetOperationEnd();            // 0x0068c000
 

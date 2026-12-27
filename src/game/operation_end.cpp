@@ -18,6 +18,7 @@ namespace {
 
 // The texts: "CAMPAIGN COMPLETED", the operations' histories (17750 ..), "Press space to continue ...".
 constexpr uint32_t TEXT_COMPLETED = 0x45BA, TEXT_PRESS_SPACE = 0x7F8;
+constexpr uint32_t NO_TEXT = 0xFFFFFFFF;
 constexpr uint32_t COLOUR = 0xFF000000;
 constexpr uint32_t TITLE_STYLE = 0x59, BAR_STYLE = 0xD, HISTORY_STYLE = 3;
 constexpr int CONTROL_LABEL = 0x12, CONTROL_TEXT = 0x13;
@@ -47,12 +48,13 @@ const S_PackOperation *PackOperation()
 S_OperationEnd C_OperationEndMenu::GetOperationEnd()
 {
     C_Campaign *campaign = g_gameProfile.m_campaign;
-    const game_tables::S_CampaignOperation &own = campaign->GetOperationRules();
-    const game_tables::S_CampaignOperation &rules = own.endModel.empty() ? game_tables::CampaignOperation(0, 0) : own;
+    const int current = campaign->GetCurrentIndex();
+    const bool isCustom = !campaign->GetKey(current).IsEmpty();
+    const game_tables::S_CampaignOperation &rules =
+        game_tables::OperationEnd(isCustom ? -1 : current, campaign->GetOperationIndex(current));
     S_OperationEnd end = {rules.endModel, static_cast<uint32_t>(rules.endText)};
     // (Port) Not the tutorial's history: the campaign's own.
-    const int current = campaign->GetCurrentIndex();
-    if (!campaign->GetKey(current).IsEmpty()) {
+    if (isCustom) {
         const S_PackOperation *operation = PackOperation();
         end.historyText = static_cast<uint32_t>(operation && operation->endText >= 0
                                                     ? operation->endText
@@ -97,9 +99,10 @@ bool C_OperationEndMenu::DescribeScreen(S_ScreenDesc *desc, I3D_frame *model)
     if (model->FindChildFrame("textbar", FRAME_MASK_VISUAL))
         AddDescMessage(desc->AddControl(CONTROL_TEXT, "textbar"), 0, CONTROL_MSG_SET_TEXT_ID, BAR_STYLE,
                        TEXT_PRESS_SPACE);
-    if (model->FindChildFrame("text01", FRAME_MASK_VISUAL)) {
+    const uint32_t historyText = GetOperationEnd().historyText;
+    if (historyText != NO_TEXT && model->FindChildFrame("text01", FRAME_MASK_VISUAL)) {
         S_ControlDesc *history = desc->AddControl(CONTROL_LABEL, "text01");
-        AddDescMessage(history, 0, CONTROL_MSG_SET_TEXT_ID, HISTORY_STYLE, GetOperationEnd().historyText);
+        AddDescMessage(history, 0, CONTROL_MSG_SET_TEXT_ID, HISTORY_STYLE, historyText);
         AddDescMessage(history, 0, CONTROL_MSG_SET_COLOUR, COLOUR);
     }
     return true;

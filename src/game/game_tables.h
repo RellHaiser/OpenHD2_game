@@ -64,10 +64,14 @@ struct S_CampaignOperation {
     std::vector<int> medalSoldiers;                     // who has the defence medal at its start (HumanStore.def's order)
     std::vector<int> medals;                            // who does not have them yet gets one of these, the first before
     std::vector<int> withoutMedals;                     // nobody gets these in it, whatever he has done
-    std::string endModel;                               // the screen at its end (empty: the first operation's)
-    int endText = -1;                                   // and its text, the operation's history
+    std::string endModel;                               // the screen at its end (empty: none)
+    int endText = -1;                                   // and its text, the operation's history (-1: none)
 };
 const S_CampaignOperation &CampaignOperation(int campaign, int operation);
+// The operation whose end screen is shown at the end of this one: itself, but the first campaign's first for one that the
+// original's table (0x00841670) has no place for and that has no screen here either: a campaign after the game's two (-1 for a
+// custom one) or an operation after the eighth.
+const S_CampaignOperation &OperationEnd(int campaign, int operation);
 
 // --- fire_support.toml, and Tables\airsupport.tbl --------------------------------------------------
 // The planes of a kind.

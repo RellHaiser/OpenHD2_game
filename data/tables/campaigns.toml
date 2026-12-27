@@ -19,7 +19,7 @@
 #                   Medal of Africa, which also needs a rank, 9 the France and Germany Star, 10 the Africa Star, 11 the Burma
 #                   Star. docs/Data_Tables.md has the others
 # without_medals    nobody gets these in it, whatever he has done
-# end_screen        the model of the screen after its last mission
+# end_screen        the model of the screen after its last mission; without it there is none
 # end_text          the text on it, by its number in the text files
 
 # --- Hidden & Dangerous 2
@@ -88,7 +88,7 @@ medals = [9]
 end_screen = "f_s_norman"
 end_text = 17755
 
-# Czechoslovakia
+# Czechoslovakia (no end screen)
 [campaigns.0.operations.7]
 medal_soldiers = [0, 1, 26, 27]
 
