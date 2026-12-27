@@ -127,11 +127,13 @@ says which one is in use.
 ```ini
 [Platform]
 SDL3=1
+AlwaysTextInput=1
 ```
 
 | Key | Values | What it does |
 |---|---|---|
 | `SDL3` | 0 / 1 | The window, its messages, the keyboard and mouse, and the clock go through SDL3 instead of Windows' own functions and DirectInput (the cross-platform plan's phase 2, [cross_platform.md](cross_platform.md)). Needs `SDL3.dll` (built with the DLL) in the game folder; without it the DLL falls back to Windows and DirectInput. Drawing is still Direct3D 8, on SDL's window. |
+| `AlwaysTextInput` | 0 / 1 | For SDL3's window: 1 keeps the system's text input on all the time, as it was before. 0 or missing: it is on only while the game takes typed text (a menu's edit field, the chat, the console). While it is on, an input method can hold a letter's key back, the movement keys too, as seen on KDE Plasma with Wayland for the letters that have accents ([platform.md](platform.md#the-sdl3-implementation)). Not in the Options menu. |
 
 How it works and what it covers: [platform.md](platform.md#the-sdl3-implementation) and
 [input_device.md](input_device.md#the-sdl3-backend). `log.txt` says which one is in use.

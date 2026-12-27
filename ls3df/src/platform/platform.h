@@ -174,6 +174,9 @@ bool SetCursorPosition(int x, int y);
 void ReleaseCursorClip();
 // The user swapped the left and right mouse buttons.
 bool MouseButtonsSwapped();
+// Whether typed text is wanted (OnChar): the system's text input, an input method with it, on or off. On from the start.
+// Windows' own window has it always.
+void SetTextInput(bool on);
 // Sticky, filter and toggle keys (their hotkeys interrupt a game) off while the engine runs, and
 // back as they were.
 void DisableAccessibilityKeys();

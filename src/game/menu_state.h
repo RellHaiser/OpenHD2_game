@@ -155,6 +155,9 @@ public:
     I3D_frame *CloneFrame(const C_str &name, I3D_frame *parent, I3D_frame *source);    // 0x0066dcf0
     I3D_frame *AddFrame(const C_str &name, int type, I3D_frame *parent, const S_vector &pos);   // 0x0066def0
 
+    // (Port) A control is being edited: it reads typed characters. (Not after Stop, which leaves m_editing as it is.)
+    bool TakesText() const { return m_editing && !m_keyboardOff && !g_menuScreens.empty(); }
+
     // The click sound played (not while it plays; the options' sound slider too).
     void PlayClick();                                   // 0x0066b410 (__fastcall)
     // The menus' models and frames (the store lists add theirs, part 9e-iii-b).

@@ -84,6 +84,7 @@ bool SetCursorPosition(int x, int y) { return Chosen().SetCursorPosition(x, y); 
 // (IGraph's destructor calls it, possibly from DllMain: it does not choose.)
 void ReleaseCursorClip() { (s_current ? s_current : DefaultWindowing())->ReleaseCursorClip(); }
 bool MouseButtonsSwapped() { return Chosen().MouseButtonsSwapped(); }
+void SetTextInput(bool on) { Chosen().SetTextInput(on); }
 void DisableAccessibilityKeys() { Chosen().DisableAccessibilityKeys(); }
 void RestoreAccessibilityKeys() { Chosen().RestoreAccessibilityKeys(); }
 
