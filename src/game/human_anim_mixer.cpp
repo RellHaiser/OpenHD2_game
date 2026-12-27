@@ -23,9 +23,6 @@
 
 namespace {
 
-constexpr int CARRY_ANIM_NONE = 0x5B;
-constexpr int ACTIVITY_NONE = 0x4B;
-
 // The note frame of the models: its callback gets the note keys of the animations.
 const char NOTE_FRAME_NAME[] = "a";                     // 0x00839100
 
@@ -88,7 +85,7 @@ enum : uint16_t {
 };
 
 // The standing animations (0x2D..0x41; inferred from the ids around ANIM_STAND 0x2D).
-bool IsStandAnim(int anim) { return anim > 0x2C && anim < 0x42; }
+bool IsStandAnim(int anim) { return anim >= HUMAN_ANIM_STAND && anim <= HUMAN_ANIM_LIE_READY; }
 // The moving animations (the ones with 3 x 6 variants).
 bool IsMovingAnim(int anim) { return anim >= HUMAN_ANIM_FIRST_6X && anim < HUMAN_ANIM_NONE; }
 
@@ -830,7 +827,8 @@ float C_HumanAnimMixer::QueueAnim(S_HumanAnimRef *anim)
                    (m_owner->IsLocalPlayer() || m_owner->IsServerSimulated() || IsLocalGame()) &&
                    !(m_previous.anim.anim != HUMAN_ANIM_NONE && m_previous.anim.IsSame(*anim) &&
                      (IsMovingAnim(anim->anim) || IsMovingAnim(m_current.anim.anim))) &&
-                   anim->anim != 0x0E && (anim->anim < 0x1A || anim->anim > 0x21)) {
+                   anim->anim != HUMAN_ANIM_LADDER_TOP_LEAVE &&
+                   (anim->anim < HUMAN_ANIM_STAND_TO_CROUCH || anim->anim > HUMAN_ANIM_LIE_TO_STAND)) {
             // The blend goes on: the request waits (ids 0x0E and 0x1A..0x21 never do).
             PushAnim(queue, *anim);
         } else {

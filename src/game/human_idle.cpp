@@ -20,6 +20,7 @@
 
 #include "common/chunk.h"
 #include "game/actor.h"
+#include "game/anim_table.h"
 #include "game/game.h"
 #include "game/game_tables.h"
 #include "game/human.h"
@@ -42,23 +43,6 @@ LS3D_LAYOUT32(offsetof(C_HumanLocomotion, m_fallStartY) == 0xFC, "C_HumanLocomot
 LS3D_LAYOUT32(offsetof(C_HumanLocomotion, m_steadyTurnTime) == 0x130, "C_HumanLocomotion layout");
 
 namespace {
-
-constexpr int ANIM_STAND = 0x2D;
-// The crouching / lying idle (the stance picks the variant).
-constexpr int ANIM_LOW = 0x37;
-constexpr int ANIM_SIT_DOWN = 0x1C;                     // "sednuti"
-constexpr int ANIM_STAND_UP = 0x1D;
-constexpr int ANIM_STAND_UP_FAST = 0x26;
-constexpr int ANIM_TIED_UP = 0x62;                      // "svazanej"
-constexpr int ANIM_IN_SUBMARINE = 0x6F;                 // "naponorce"
-constexpr int ANIM_ON_MOTORBIKE = 0x9B;                 // "namotorce"
-constexpr int ANIM_DRIVER = 0x9E;                       // "ridic"
-constexpr int ANIM_PASSENGER = 0x9F;                    // "spol"
-constexpr int ANIM_SITTING = 0x22;                      // "sedim1"
-constexpr int ACTIVITY_CONTROLS = 0x46;                 // hands on the controls
-constexpr int ACTIVITY_SEAT_WEAPON = 0x47;              // at a seat weapon without a pose
-constexpr int ACTIVITY_FADE_OUT = 0x4C;
-constexpr int CARRY_ANIM_PUT_AWAY = 0x5C;
 
 // The work requests an interaction blocks (C_HumanWork::m_blocked2).
 constexpr uint32_t BLOCK_BUSY = WORK_REQUEST_ANIM | WORK_REQUEST_ACTIVITY | WORK_REQUEST_STANCE | WORK_REQUEST_LOOK_AT |
@@ -168,14 +152,15 @@ void C_HumanIdle::Update(int time)
     C_HumanWork *work = m_owner->GetWork();
     const int anim = movement->m_animState.anim.anim;
     const int next = movement->m_nextAnimState.anim.anim;
-    if (!InRange(anim, 0x29, 0x41) || m_owner->GetRole() != HUMAN_ROLE_PLAYER ||
-        (!InRange(next, 0x29, 0x41) && next != HUMAN_ANIM_NONE)) {
+    if (!IsInPlaceAnim(anim) || m_owner->GetRole() != HUMAN_ROLE_PLAYER ||
+        (!IsInPlaceAnim(next) && next != HUMAN_ANIM_NONE)) {
         // Not standing still.
         m_fidgetTime = MOVE_NO_TIME;
         m_standTime = 0;
         // Swimming in place: the body bobs (the locomotion adds the sine of the phase).
         const C_HumanWork *ownerWork = movement->m_owner->GetWork();
-        if (ownerWork->m_mode == WORK_MODE_SWIMMING && (anim == 0x5B || anim == 0x5D) && (next == 0x5B || next == 0x5D)) {
+        if (ownerWork->m_mode == WORK_MODE_SWIMMING && (anim == HUMAN_ANIM_SWIM_STILL || anim == HUMAN_ANIM_DIVE_STILL) &&
+            (next == HUMAN_ANIM_SWIM_STILL || next == HUMAN_ANIM_DIVE_STILL)) {
             float &phase = movement->m_swimBobPhase;
             if (m_locomotion->m_waterHeight >= 0.2f) {
                 phase = static_cast<float>(time) * 0.000833333354f + phase;
@@ -191,26 +176,28 @@ void C_HumanIdle::Update(int time)
         }
     } else {
         // Standing still: a fidget every 15.5..25.5 s (the first after 15.5..40.5 s).
+        const anim_table::S_Fidgets &fidgets = anim_table::Get().fidgets;
+        const auto timeIn = [](const S_Limits &limits) { return MsRand() % (limits.most - limits.least) + limits.least; };
         if (m_standTime == 0)
-            m_fidgetTime = MsRand() % 25000 + 15500;
+            m_fidgetTime = timeIn(fidgets.first);
         m_standTime += time;
         if (m_standTime > 100000000)
             m_standTime = 1;
         m_fidgetTime -= time;
         if (m_fidgetTime < 1 && (work->m_request.unknown5C == 0 || work->m_request.carryMode == 0)) {
-            m_fidgetTime = MsRand() % 10000 + 15500;
+            m_fidgetTime = timeIn(fidgets.next);
             S_HumanAnimRef &asked = movement->m_nextAnimState.anim;
             switch (movement->m_animState.anim.stance) {
             case HUMAN_STANCE_STAND:
-                asked.anim = MsRand() % 7 + 0x2F;
+                asked.anim = fidgets.standing.Get(MsRand());
                 asked.Normalize();
                 break;
             case HUMAN_STANCE_CROUCH:
-                asked.anim = MsRand() % 5 + 0x39;
+                asked.anim = fidgets.crouching.Get(MsRand());
                 asked.Normalize();
                 break;
             case HUMAN_STANCE_PRONE:
-                asked.anim = 0x41;
+                asked.anim = HUMAN_ANIM_LIE_READY;
                 asked.Normalize();
                 break;
             default:
@@ -453,22 +440,24 @@ void C_HumanIdle::Interact(C_Actor *target, uint32_t interaction, intptr_t arg)
         movement->m_seatMode = 5;
         const int mode = movement->m_owner->GetWork()->m_mode;
         const int anim = movement->m_animState.anim.anim;
-        if (mode == 2 || mode == 3 || anim == ANIM_PASSENGER || anim == ANIM_DRIVER || anim == ANIM_ON_MOTORBIKE ||
-            anim == ANIM_IN_SUBMARINE || anim == ANIM_SITTING || anim == ANIM_STAND_UP || anim == ANIM_STAND_UP_FAST)
+        if (mode == 2 || mode == 3 || anim == HUMAN_ANIM_PASSENGER || anim == HUMAN_ANIM_DRIVER ||
+            anim == HUMAN_ANIM_ON_MOTORBIKE ||
+            anim == HUMAN_ANIM_IN_SUBMARINE || anim == HUMAN_ANIM_SITTING || anim == HUMAN_ANIM_STAND_UP ||
+            anim == HUMAN_ANIM_STAND_UP_FAST)
             return;
         work->m_blocked2 |= WORK_REQUEST_INTERACT;
         movement->m_seatFrame = reinterpret_cast<I3D_frame *>(arg);
         if (interaction & INTERACT_FLAG_BODY) {
-            movement->m_nextAnimState.anim.anim = ANIM_SIT_DOWN;
+            movement->m_nextAnimState.anim.anim = HUMAN_ANIM_SIT_DOWN;
             movement->m_nextAnimState.anim.Normalize();
-            work->Play(ANIM_SIT_DOWN, false);
+            work->Play(HUMAN_ANIM_SIT_DOWN, false);
             movement->m_nextAnimState.anim.stance = HUMAN_STANCE_STAND;
             movement->m_nextAnimState.anim.Normalize();
             work->SetStance(HUMAN_STANCE_STAND, false);
         }
         movement->m_mixer.ClearQueue(0);
         movement->m_interaction = interaction;
-        movement->m_interactionTime = movement->GetAnimLength(ANIM_SIT_DOWN, 0, 1);
+        movement->m_interactionTime = movement->GetAnimLength(HUMAN_ANIM_SIT_DOWN, 0, 1);
         movement->m_vehicle = target;
         return;
     }
@@ -477,15 +466,16 @@ void C_HumanIdle::Interact(C_Actor *target, uint32_t interaction, intptr_t arg)
     case INTERACT_STAND_UP_FAST: {
         const int mode = movement->m_owner->GetWork()->m_mode;
         int anim = movement->m_animState.anim.anim;
-        if (mode != 2 && mode != 3 && anim != ANIM_PASSENGER && anim != ANIM_DRIVER && anim != ANIM_ON_MOTORBIKE &&
-            anim != ANIM_IN_SUBMARINE && anim != ANIM_SITTING)
+        if (mode != 2 && mode != 3 && anim != HUMAN_ANIM_PASSENGER && anim != HUMAN_ANIM_DRIVER &&
+            anim != HUMAN_ANIM_ON_MOTORBIKE &&
+            anim != HUMAN_ANIM_IN_SUBMARINE && anim != HUMAN_ANIM_SITTING)
             return;
         anim = movement->m_animState.anim.anim;
-        if (anim == ANIM_STAND_UP || anim == ANIM_STAND_UP_FAST)
+        if (anim == HUMAN_ANIM_STAND_UP || anim == HUMAN_ANIM_STAND_UP_FAST)
             return;
         work->m_blocked2 |= WORK_REQUEST_INTERACT;
         if (interaction & INTERACT_FLAG_BODY) {
-            const int animation = code == INTERACT_STAND_UP_FAST ? ANIM_STAND_UP_FAST : ANIM_STAND_UP;
+            const int animation = code == INTERACT_STAND_UP_FAST ? HUMAN_ANIM_STAND_UP_FAST : HUMAN_ANIM_STAND_UP;
             movement->m_nextAnimState.anim.anim = animation;
             movement->m_nextAnimState.anim.Normalize();
             work->Play(animation, false);
@@ -512,7 +502,7 @@ void C_HumanIdle::Interact(C_Actor *target, uint32_t interaction, intptr_t arg)
             if (stance == HUMAN_STANCE_STAND || stance == HUMAN_STANCE_PRONE)
                 push(MoveTime(2500.0f), stance, REMOTE_PHASE_DROP);
             const C_HumanMovement *ownerMovement = m_owner->GetMovement();
-            if (ownerMovement->m_unknownA30 <= 0 && ownerMovement->m_animState.anim.anim != 0x5F)
+            if (ownerMovement->m_unknownA30 <= 0 && ownerMovement->m_animState.anim.anim != HUMAN_ANIM_PUT_DOWN_BODY)
                 push(MoveTime(500.0f), REMOTE_PUT_AWAY, REMOTE_PHASE_DROP);
         } else {
             // Up to the patient.
@@ -520,7 +510,7 @@ void C_HumanIdle::Interact(C_Actor *target, uint32_t interaction, intptr_t arg)
             movement->m_mixer.MoveTo({to.x, to.y, to.z, 0.0f}, 2.0f, 2000);
             queueSteps(REMOTE_HEAL, HUMAN_STANCE_CROUCH);
         }
-        work->Play(ANIM_STAND, true);
+        work->Play(HUMAN_ANIM_STAND, true);
         work->SetLookAt({0.0f, 0.0f, 0.0f, 0.0f}, true);
         work->m_blocked2 |= BLOCK_BUSY;
         return;
@@ -537,7 +527,7 @@ void C_HumanIdle::Interact(C_Actor *target, uint32_t interaction, intptr_t arg)
         } else if (frontIs(REMOTE_HEAL)) {
             remote.pop_front();
         }
-        standUp(ANIM_STAND);
+        standUp(HUMAN_ANIM_STAND);
         finish();
         return;
 
@@ -562,7 +552,7 @@ void C_HumanIdle::Interact(C_Actor *target, uint32_t interaction, intptr_t arg)
         // (Not while in a seat or at a door.)
         if (movement->m_interaction == 0 || movement->m_interaction == INTERACT_DOOR)
             queueSteps(REMOTE_ANIM_28, HUMAN_STANCE_CROUCH);
-        work->Play(ANIM_STAND, true);
+        work->Play(HUMAN_ANIM_STAND, true);
         work->SetLookAt({0.0f, 0.0f, 0.0f, 0.0f}, true);
         work->m_blocked2 |= BLOCK_BUSY;
         return;
@@ -579,7 +569,7 @@ void C_HumanIdle::Interact(C_Actor *target, uint32_t interaction, intptr_t arg)
             remote.pop_front();
         }
         if (movement->m_interaction == 0 || movement->m_interaction == INTERACT_DOOR)
-            standUp(ANIM_STAND);
+            standUp(HUMAN_ANIM_STAND);
         finish();
         return;
 
@@ -596,7 +586,7 @@ void C_HumanIdle::Interact(C_Actor *target, uint32_t interaction, intptr_t arg)
         work->m_blocked2 &= ~BLOCK_BUSY;
         if (frontIs(REMOTE_MANIPULATE))
             remote.pop_front();
-        standUp(ANIM_STAND);
+        standUp(HUMAN_ANIM_STAND);
         finish();
         return;
 
@@ -623,7 +613,7 @@ void C_HumanIdle::Interact(C_Actor *target, uint32_t interaction, intptr_t arg)
         work->m_blocked2 &= ~BLOCK_BUSY;
         if (frontIs(REMOTE_MANIPULATE_LONG))
             remote.pop_front();
-        standUp(ANIM_STAND);
+        standUp(HUMAN_ANIM_STAND);
         finish();
         return;
 
@@ -652,7 +642,7 @@ void C_HumanIdle::Interact(C_Actor *target, uint32_t interaction, intptr_t arg)
         work->m_blocked2 &= ~BLOCK_BUSY;
         if (frontIs(code == INTERACT_TIE_UP_END ? REMOTE_TIE_UP : REMOTE_BACKSTAB))
             remote.pop_front();
-        standUp(ANIM_STAND);
+        standUp(HUMAN_ANIM_STAND);
         finish();
         return;
 
@@ -676,9 +666,9 @@ void C_HumanIdle::Interact(C_Actor *target, uint32_t interaction, intptr_t arg)
                 movement->m_unknown18C = true;
             }
             equipment->PutAwayHandsItem(true);
-            movement->m_nextAnimState.carryAnim = CARRY_ANIM_PUT_AWAY;
-            movement->m_nextAnimState.activity = ACTIVITY_FADE_OUT;
-            work->PlayWorkAnimation(ACTIVITY_FADE_OUT, true);
+            movement->m_nextAnimState.carryAnim = CARRY_ANIM_AWAY;
+            movement->m_nextAnimState.activity = ACTIVITY_END;
+            work->PlayWorkAnimation(ACTIVITY_END, true);
             work->m_blocked2 |= BLOCK_BUSY;
         } else {
             // The attacker behind: facing away from it; the server kills.
@@ -704,7 +694,7 @@ void C_HumanIdle::Interact(C_Actor *target, uint32_t interaction, intptr_t arg)
         // (The work stays blocked: the human is tied up.)
         if (frontIs(REMOTE_BE_TIED_UP))
             remote.pop_front();
-        standUp(ANIM_TIED_UP);
+        standUp(HUMAN_ANIM_TIED_UP);
         finish();
         return;
 
@@ -731,7 +721,7 @@ void C_HumanIdle::Interact(C_Actor *target, uint32_t interaction, intptr_t arg)
         equipment->OnAnimationEvent(8);
         if (frontIs(REMOTE_CUT))
             remote.pop_front();
-        standUp(ANIM_STAND);
+        standUp(HUMAN_ANIM_STAND);
         finish();
         return;
 
@@ -789,17 +779,17 @@ void C_HumanIdle::UpdateInteraction(int time)
         S_HumanAnimRef &asked = movement->m_nextAnimState.anim;
         int stance = HUMAN_STANCE_STAND;
         if (seat & SEAT_FLAG_STAND) {
-            asked.anim = ANIM_STAND;
+            asked.anim = HUMAN_ANIM_STAND;
         } else if (seat & SEAT_FLAG_CROUCH) {
             stance = HUMAN_STANCE_CROUCH;
-            asked.anim = ANIM_LOW;
+            asked.anim = HUMAN_ANIM_CROUCH;
         } else if (seat & SEAT_FLAG_LIE) {
             stance = HUMAN_STANCE_PRONE;
-            asked.anim = ANIM_LOW;
+            asked.anim = HUMAN_ANIM_CROUCH;
         } else if (seat & SEAT_FLAG_ASTRIDE) {
-            asked.anim = code == INTERACT_ENTER_SUBMARINE ? ANIM_IN_SUBMARINE : ANIM_ON_MOTORBIKE;
+            asked.anim = code == INTERACT_ENTER_SUBMARINE ? HUMAN_ANIM_IN_SUBMARINE : HUMAN_ANIM_ON_MOTORBIKE;
         } else {
-            asked.anim = (seat & SEAT_FLAG_CONTROLS) ? ANIM_DRIVER : ANIM_PASSENGER;
+            asked.anim = (seat & SEAT_FLAG_CONTROLS) ? HUMAN_ANIM_DRIVER : HUMAN_ANIM_PASSENGER;
         }
         asked.Normalize();
         asked.stance = stance;
@@ -841,10 +831,10 @@ void C_HumanIdle::UpdateInteraction(int time)
                 next.activityVariant = 0;
                 mode = 3;
             } else {
-                next.activity = ACTIVITY_FADE_OUT;
+                next.activity = ACTIVITY_END;
                 // The gunner's pose (none for a passenger's seat weapon).
                 I3D_animation_set *pose = nullptr;
-                if (next.anim.anim != ANIM_PASSENGER) {
+                if (next.anim.anim != HUMAN_ANIM_PASSENGER) {
                     pose = g_seatWeaponAnimTable->GetAnim(mode - 6 + stance * 3);
                     if (pose)
                         removeShadow = false;
@@ -858,15 +848,15 @@ void C_HumanIdle::UpdateInteraction(int time)
         } else if (!(mode & (SEAT_FLAG_CONTROLS | SEAT_FLAG_STAND | SEAT_FLAG_CROUCH | SEAT_FLAG_HIDDEN)) &&
                    (mode & SEAT_FLAG_ARMED)) {
             equipment->PutAwayHandsItem(false);
-            next.activity = ACTIVITY_FADE_OUT;
+            next.activity = ACTIVITY_END;
             playActivity();
             mode = 2;
         } else if ((mode & (SEAT_FLAG_STAND | SEAT_FLAG_CROUCH)) && (mode & SEAT_FLAG_ARMED)) {
-            next.activity = ACTIVITY_FADE_OUT;
+            next.activity = ACTIVITY_END;
             equipment->PutAwayHandsItem(false);
             mode = 4;
         } else {
-            next.activity = ACTIVITY_FADE_OUT;
+            next.activity = ACTIVITY_END;
             mode = 5;
             equipment->PutAwayHandsItem(true);
         }
@@ -933,14 +923,14 @@ void C_HumanIdle::UpdateInteraction(int time)
             if (vehicle->GetSeatFlags(movement->m_seat) & SEAT_FLAG_HIDDEN)
                 m_owner->GetFrame()->SetOn(true);
             S_HumanAnimRef &asked = movement->m_nextAnimState.anim;
-            asked.anim = ANIM_STAND;
+            asked.anim = HUMAN_ANIM_STAND;
             asked.Normalize();
             asked.stance = work->m_request.stance;
             asked.Normalize();
-            movement->m_nextAnimState.activity = ACTIVITY_FADE_OUT;
+            movement->m_nextAnimState.activity = ACTIVITY_END;
             work->m_forced = true;
-            work->Play(ANIM_STAND, false);
-            work->PlayWorkAnimation(ACTIVITY_FADE_OUT, false);
+            work->Play(HUMAN_ANIM_STAND, false);
+            work->PlayWorkAnimation(ACTIVITY_END, false);
             work->m_forced = false;
             m_animPlayer->Update();
             ShowEquipmentModels(equipment, true, true);
@@ -1001,7 +991,7 @@ void C_HumanIdle::UpdateInteraction(int time)
         // At the start of the sitting down: the body onto the chair (half a metre below its
         // frame, facing along it).
         I3D_frame *chair = movement->m_seatFrame;
-        if (movement->m_interactionTime != movement->GetAnimLength(ANIM_SIT_DOWN, 0, 1) || !chair ||
+        if (movement->m_interactionTime != movement->GetAnimLength(HUMAN_ANIM_SIT_DOWN, 0, 1) || !chair ||
             !(movement->m_interaction & INTERACT_FLAG_BODY))
             break;
         GetGame()->GetScene()->RemoveHumanModel(movement->m_owner->GetFrame());

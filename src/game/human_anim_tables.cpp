@@ -3,6 +3,7 @@
 
 #include <cstring>
 
+#include "game/anim_table.h"
 #include "game/pending.h"
 #include "game/resource_cache.h"
 #include "ls3d/i3d.h"
@@ -282,6 +283,7 @@ bool LoadHumanAnimTables()
         return false;
     }
     dtaClose(file);
+    anim_table::ChangeSoldiers(data);
     const uint8_t *cursor = data;
     g_humanAnimTable->Load(humanSize, cursor);
     cursor += humanSize;

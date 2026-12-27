@@ -147,7 +147,7 @@ kind needs code changes.
 - **Model name suffixes** (`src/game/human_equipment.cpp:1554-1642`): the behaviour picks `sm`/`me`/`lo`/`panzer`; backpacks over 30 kg are `bigbag`, others `smlbag`; the headgear type picks `helm`/`brig`/`lod`. → A field on the item def.
 - **Aqualung parts** attach to joints `f`, `u`, `q` (`src/game/human_equipment.cpp:526-551`, duplicated in `src/game/menu_soldier.cpp:463-482`).
 - **Other names**: holster pose animation `tecko` (`src/game/human_equipment.cpp:59`); `HW2`, `fire`, `lensf`, `light_smoke` (`:34-37`); flashlight colour, power and range (`:1671-1677`); headgear heavier than 0.1 kg shows stains (`:513`).
-- **Menu soldier** (`src/game/menu_soldier.cpp:24-35`): 9 animation names, naked model `mp_Na01`, prefix `mp_`, camera FOV and range (`:93-136`).
+- **Menu soldier** (`src/game/menu_soldier.cpp:24-35`): 9 animation names (**done:** `animations.toml`), naked model `mp_Na01`, prefix `mp_`, camera FOV and range (`:93-136`).
 - **First-person view** (`src/game/first_person_view.cpp:61-62, 94-98, 394`): default hands `FPV_hands`, sleeve texture match `ARM`/`ARS`, `w_default`.
 
 ---
@@ -340,7 +340,7 @@ installed is refused. Missions added at a campaign's end keep its saved games va
 
 ## 11. Animation, skeleton and frame names
 
-- **Animation slot meanings**:
+- **Animation slot meanings** (**Done:** the names and numbers are once in `src/game/human_anim_ids.inc`; `animations.toml` changes the slots by these names, and has the lists of deaths and fidgets. Which move, reload or reaction the game plays at a time stays in the code):
   - `anim.sav` gives the names; the code gives the IDs their meaning.
   - `ANIM_STAND` 0x2D, `CARRY_ANIM_NONE` 0x5B and `ACTIVITY_NONE` 0x4B are each redefined in 7 files (`src/game/human_anim_mixer.cpp`, `human_anim_player.cpp`, `human_idle.cpp`, `human_locomotion.cpp`, `human_movement_base.cpp`, `human_visual.cpp`, `human_work.cpp`).
   - Named lists: `src/game/human_locomotion.cpp:83-115`, `src/game/human_idle.cpp:43-58`, `src/game/human_special_moves.cpp:39-43`, `src/game/human_movement.cpp:53-57, 98-144`.
@@ -532,9 +532,9 @@ Code refers to `effects.def` and `effects_car.def` entries by index.
   - Text IDs in `src/game/mp_text_ids.cpp:8-11`.
   - → One game-types table.
 - **Round timing** (`src/game/game_rounds.cpp:30-1296`): score broadcast 5 s, intermission 5 s, round-over 4 s, respawn waves, late-joiner spectating after 30 s, wipe-out bonus 2.
-- **Master server**:
-  - GameSpy name, key and ID (`src/net/gamespy.h:89-91`); ports 27900/28910; host patterns `%s.master.openhd2.org` (heartbeats), `%s.ms%d.openhd2.org` (the server list: `hd2.ms14`); the original's were under `gamespy.com`; the domain is `MASTER_DOMAIN` (`src/net/gamespy_internal.h`) (`src/net/gamespy_qr2.cpp:22, 178`, `src/net/gamespy_browser.cpp:15-17, 811`).
-  - **`g_sbMasterOverride` already exists** (`src/net/gamespy_browser.cpp:810-811, 1477`) but is never set. OpenHD2's community master is in the code (`MASTER_DOMAIN`); a config key wired to this would let a player name another for the server list. The heartbeats (`gamespy_qr2.cpp`) do not read it.
+- **Master server** (**Done:** the names and ports are `[master_server]` in `multiplayer.toml`, for the server list and the heartbeats. The GameSpy name, key and ID stay in the code: they say which game it is):
+  - GameSpy name, key and ID (`src/net/gamespy.h:89-91`); ports 27900/28910; host patterns `%s.master.openhd2.org` (heartbeats), `%s.ms%d.openhd2.org` (the server list: `hd2.ms14`); the original's were under `gamespy.com` (`src/net/gamespy_qr2.cpp:22, 178`, `src/net/gamespy_browser.cpp:15-17, 811`).
+  - **`g_sbMasterOverride` existed** (`src/net/gamespy_browser.cpp:810-811, 1477`) but was never set, and the heartbeats (`gamespy_qr2.cpp`) did not read it.
 - **Dedicated-server restart** (`src/net/net_autorestart.cpp:19-25`): pipe and mutex names, exe name, intervals.
 - **Console cheats** (`src/net/net_console_vars.cpp:36-86`): the handlers belong in code; the amounts (`GIVEN_AMMO` 6, `GIVEN_THROWN` 5) and the item name table could be data.
 
@@ -739,13 +739,14 @@ No table of the original holds anything like these:
   squad commander, the sentences they say (§9) and what is left of the dogs (§8).
 - **Human tuning:** body-zone damage, movement speeds, stamina, interaction times, progression, ranks and medals. **Done:** `soldiers.toml`.
 - **Vehicles' damage and rules, bullets and throws, attacking planes** (§5, §13, §14). **Done:** `vehicles.toml`, `shots.toml` and `planes.toml`.
-- **Multiplayer rules:** the defaults and the limits (§18). **Done:** `multiplayer.toml`.
+- **Multiplayer rules:** the defaults and the limits (§18). **Done:** `multiplayer.toml`, with the master server.
+- **Animation numbers** (§11). **Done:** one list in the code, and `animations.toml`.
 
 Still in the code:
 
-- What rounds and zones count in multiplayer: pauses, points; the names of the game types; the master server (§18).
+- What rounds and zones count in multiplayer: pauses, points; the names of the game types (§18).
 - Menu layouts and text styles; key-binding and option defaults; music cues and movies.
-- The skeleton and animation-ID manifest.
+- The skeleton: names of joints and dummies (§11).
 
 ---
 
@@ -778,7 +779,7 @@ Most are the tuning of one feature. They matter when the original's value they f
 | **Rooms' reverb and sounds behind walls**: air absorption, the bunkers' reverb, longest decay 5 s (`room_acoustics.cpp`); a door 0.5, ways round 1.5 m and 0.8 (`sound_blocking.cpp`); 800 Hz and half the level (`audio_openal.cpp` of the engine). The walls' `sound_absorption` is in `materials.toml` | [7](https://github.com/RellHaiser/OpenHD2_game/pull/7) | Sound (§19) |
 | **Custom campaigns**: the presets the soldiers' kits start from (`STORE_KITS`, `equipment_screen.cpp`), the end photo's place (`operation_end.cpp`). The campaigns themselves are data (`campaign.xml`) | [15](https://github.com/RellHaiser/OpenHD2_game/pull/15) | Campaigns (§16) |
 | **HUD shape and size**: names and corners of the HUD model's frames (`interface.cpp`) | [40](https://github.com/RellHaiser/OpenHD2_game/pull/40), [44](https://github.com/RellHaiser/OpenHD2_game/pull/44) | Frame names (§11, §17) |
-| **Servers' names**: `openhd2.org` (`gamespy_internal.h`), `updates.openhd2.org` (`update_check.cpp`) | [41](https://github.com/RellHaiser/OpenHD2_game/pull/41), [82](https://github.com/RellHaiser/OpenHD2_game/pull/82) | Network (§18) |
+| **Servers' names**: `updates.openhd2.org` (`update_check.cpp`). The master server's are **done**: `multiplayer.toml` | [41](https://github.com/RellHaiser/OpenHD2_game/pull/41), [82](https://github.com/RellHaiser/OpenHD2_game/pull/82) | Network (§18) |
 | **Headgear page of the multiplayer store**: its place after the uniforms and its text 2741 (`store_list.cpp`) | none | Menus (§17) |
 
 ### 26.3 Already data

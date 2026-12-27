@@ -46,6 +46,7 @@ typedef int socklen_t;
 #include "game/main_menu.h"
 #include "game/module.h"
 #include "game/mp_game_setup.h"
+#include "game/mp_table.h"
 #include "game/pending.h"
 #include "game/perf_timer.h"
 #include "game/profile.h"
@@ -386,6 +387,20 @@ void gcd_disconnect_user(int gameId, int localId) { Log("gcd drop %d %d", gameId
 void gcd_compute_response(const char *cdKey, const char *challenge, char *response)
 {
     std::sprintf(response, "%s+%s", cdKey, challenge);
+}
+// (Port) The master server of multiplayer.toml.
+S_GameSpyMaster g_gameSpyMaster;
+const mp_table::S_Multiplayer &mp_table::Get()
+{
+    static const S_Multiplayer table = [] {
+        S_Multiplayer made;
+        made.masterServer.list = "list.example";
+        made.masterServer.listPort = 28910;
+        made.masterServer.heartbeats = "beats.example";
+        made.masterServer.heartbeatsPort = 27900;
+        return made;
+    }();
+    return table;
 }
 S_ServerBrowser *g_browser = reinterpret_cast<S_ServerBrowser *>(0x5B);
 S_ServerBrowser *ServerBrowserNew(const char *queryForGame, const char *queryFromGame, const char *queryFromKey,

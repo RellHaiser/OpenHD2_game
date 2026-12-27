@@ -726,7 +726,7 @@ void C_HumanEquipment::AttachModel(int place)
         m_specialModel->AddRef();
         m_specialPlace = 9;
         I3D_model *model = static_cast<I3D_model *>(m_specialModel);
-        model->SetAnimation(g_humanAnimTable->GetUnknownD88(), 6, 1.0f, 2);
+        model->SetAnimation(g_humanAnimTable->GetAnim(HUMAN_ANIM_BODY_CARRIED, 0), 6, 1.0f, 2);
         model->GetAnimation(6)->SetPlayMode(2);
         m_specialModel->Tick(1000);
         Unknown7938f0(100);
@@ -914,7 +914,7 @@ void C_HumanEquipment::DetachModel(int place)
             return;
         m_specialTime = NO_TIME;
         I3D_model *model = static_cast<I3D_model *>(m_specialModel);
-        model->SetAnimation(g_humanAnimTable->GetUnknownDAC(), 6, 1.0f, 2);
+        model->SetAnimation(g_humanAnimTable->GetAnim(HUMAN_ANIM_BODY_PUT_DOWN, 0), 6, 1.0f, 2);
         m_specialModel->Tick(1000);
         I3D_frame *ownerFrame = m_owner->GetFrame();
         S_vector dir = ownerFrame->GetWorldDirXyz();
@@ -1191,7 +1191,7 @@ releaseHands:
 void C_HumanEquipment::Unknown792310()
 {
     C_HumanMovement *movement = m_owner->GetMovement();
-    if (movement->GetUnknown1E8() == 0x20)
+    if (movement->GetUnknown1E8() == CARRY_ANIM_READY)
         movement->FadeOutMixerTrack(1, static_cast<int>(350.0f / 1.4f));
 }
 
@@ -1621,7 +1621,7 @@ bool C_HumanEquipment::HasShadowInSeat() const
     const int a44 = movement->GetSeatMode();
     // (HD2_Improved.ini SeatedShadows: in any seat but a hidden one, also a seat weapon's sat at as a passenger,
     // ANIM_PASSENGER 0x9F: the SAS jeep's gunner.)
-    return a44 < 1 || (a44 >= 6 && movement->GetState() != 0x9F) || movement->KeepsSeatedShadow();
+    return a44 < 1 || (a44 >= 6 && movement->GetState() != HUMAN_ANIM_PASSENGER) || movement->KeepsSeatedShadow();
 }
 
 // ------------------------------------------------------------------ the special object's light
@@ -2106,7 +2106,7 @@ bool C_HumanEquipment::LoadGame(C_chunk &chunk)
             m_backpackModel->SetOn(backpackOn);
         }
     }
-    if (movement->GetUnknownA30() > 0 || movement->GetState() == 0x5F) {
+    if (movement->GetUnknownA30() > 0 || movement->GetState() == HUMAN_ANIM_PUT_DOWN_BODY) {
         if (m_handsModel)
             m_handsModel->SetOn(false);
         if (m_longGunModel)

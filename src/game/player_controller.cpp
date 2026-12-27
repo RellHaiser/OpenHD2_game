@@ -142,7 +142,7 @@ constexpr float RADIO_RANGE = 500.0f;
 // command (0x0083c358, commands 0..0x2A), followed by the sentences of SQUAD_COMMAND_ON_ACTOR
 // by the actor's command (0x0083c4b0, E_HumanCommandType 0..0x26; SENTENCE_NONE none). One
 // array as in memory: the original indexes the pairs past their end for higher commands.
-constexpr int GESTURE_NONE = WORK_ANIMATION_END_ACTIVITY;
+constexpr int GESTURE_NONE = ACTIVITY_END;
 constexpr int SENTENCE_NONE = 0x8A;
 constexpr int COMMAND_PAIRS = 0x2B;
 constexpr int SAY_SENTENCES = 0x27;
@@ -1189,7 +1189,7 @@ void C_PlayerController::SetViewMode(int mode)
         if (old == VIEW_BINOCULARS) {
             // The binoculars put away (the others see it too).
             game->ShowBinocularsView(false);
-            m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_WORK_ANIMATION, WORK_ANIMATION_BINOCULARS_AWAY));
+            m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_WORK_ANIMATION, ACTIVITY_BINOCULARS_AWAY));
             if (!IsLocalGame()) {
                 C_NetBinocularsMessage *message = new C_NetBinocularsMessage;
                 message->on = false;
@@ -1216,7 +1216,7 @@ void C_PlayerController::SetViewMode(int mode)
             return;
         }
         game->ShowBinocularsView(true);
-        m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_WORK_ANIMATION, WORK_ANIMATION_BINOCULARS_OUT,
+        m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_WORK_ANIMATION, ACTIVITY_BINOCULARS_OUT,
                                                     FrameArg(binoculars->GetFrame(0))));
         if (!IsLocalGame()) {
             C_NetBinocularsMessage *message = new C_NetBinocularsMessage;

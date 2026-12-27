@@ -945,7 +945,7 @@ void C_SquadController::AimAt(C_Actor *target)
         const float dz = m_action.pos.z - own.z;
         if (36.0f < dx * dx + dy * dy + dz * dz) {
             m_fireOrder->SetThrow(m_action.pos);
-            m_action.delay = S_HumanBody::GetCarryAnimLength(ANIM_THROW, (~m_moveFlags >> 2) & 1, 0);
+            m_action.delay = S_HumanBody::GetCarryAnimLength(CARRY_ANIM_THROW_BELT, (~m_moveFlags >> 2) & 1, 0);
             return;
         }
         SayReply(SENTENCE_CANNOT, true, 300, false);

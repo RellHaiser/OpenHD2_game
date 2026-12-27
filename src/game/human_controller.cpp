@@ -525,18 +525,18 @@ void C_HumanController::ApplyMoveControls()
     const uint32_t changed = previous ^ wanted;
     if (wanted & MOVE_LEAN_1) {
         if (!(previous & MOVE_LEAN_1))
-            m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_PLAY, ANIM_LEAN_LEFT));
+            m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_PLAY, HUMAN_ANIM_LEAN_LEFT));
     } else if (wanted & MOVE_LEAN_2) {
         if (!(previous & MOVE_LEAN_2))
-            m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_PLAY, ANIM_LEAN_RIGHT));
+            m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_PLAY, HUMAN_ANIM_LEAN_RIGHT));
     } else if (wanted & MOVE_FORWARD) {
         if (!(previous & MOVE_FORWARD) || (changed & (MOVE_LEFT | MOVE_RIGHT)))
-            m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_PLAY, ANIM_WALK_FORWARD));
+            m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_PLAY, HUMAN_ANIM_MOVE_FORWARD));
         m_lookAt.x = m_facingDir.x;
         m_lookAt.z = m_facingDir.z;
     } else if (wanted & MOVE_BACK) {
         if (!(previous & MOVE_BACK) || (changed & (MOVE_LEFT | MOVE_RIGHT)))
-            m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_PLAY, ANIM_WALK_BACK));
+            m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_PLAY, HUMAN_ANIM_MOVE_BACK));
         m_lookAt.x -= m_facingDir.x;
         m_lookAt.z -= m_facingDir.z;
     }
@@ -544,9 +544,9 @@ void C_HumanController::ApplyMoveControls()
         // (The body command may have changed the flags: they are read again.)
         const uint32_t sideChanged = m_moveFlags ^ wanted;
         if (!(m_moveFlags & MOVE_LEFT) || (sideChanged & (MOVE_FORWARD | MOVE_BACK))) {
-            const int anim = (wanted & MOVE_FORWARD) ? ANIM_WALK_FORWARD_LEFT
-                             : (wanted & MOVE_BACK)  ? ANIM_WALK_BACK_LEFT
-                                                     : ANIM_WALK_LEFT;
+            const int anim = (wanted & MOVE_FORWARD) ? HUMAN_ANIM_MOVE_FORWARD_LEFT
+                             : (wanted & MOVE_BACK)  ? HUMAN_ANIM_MOVE_BACK_LEFT
+                                                     : HUMAN_ANIM_MOVE_LEFT;
             m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_PLAY, anim));
         }
         m_lookAt.x -= m_facingDir.z;
@@ -554,9 +554,9 @@ void C_HumanController::ApplyMoveControls()
     } else if (wanted & MOVE_RIGHT) {
         const uint32_t sideChanged = m_moveFlags ^ wanted;
         if (!(m_moveFlags & MOVE_RIGHT) || (sideChanged & (MOVE_FORWARD | MOVE_BACK))) {
-            const int anim = (wanted & MOVE_FORWARD) ? ANIM_WALK_FORWARD_RIGHT
-                             : (wanted & MOVE_BACK)  ? ANIM_WALK_BACK_RIGHT
-                                                     : ANIM_WALK_RIGHT;
+            const int anim = (wanted & MOVE_FORWARD) ? HUMAN_ANIM_MOVE_FORWARD_RIGHT
+                             : (wanted & MOVE_BACK)  ? HUMAN_ANIM_MOVE_BACK_RIGHT
+                                                     : HUMAN_ANIM_MOVE_RIGHT;
             m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_PLAY, anim));
         }
         m_lookAt.x += m_facingDir.z;
@@ -608,13 +608,13 @@ void C_HumanController::ApplyMoveControls()
         return;
     }
     if (buttons[BUTTON_DIVE] != 0.0f && (wanted & MOVE_FORWARD) && m_human->m_stamina > soldier_tables::Soldiers().stamina.dive) {
-        m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_PLAY, ANIM_DIVE));
+        m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_PLAY, HUMAN_ANIM_JUMP));
         m_moveFlags = (m_moveFlags & ~MOVE_DIRECTION_BITS) | MOVE_DIVE;
         m_human->m_stamina -= soldier_tables::Soldiers().stamina.dive;
         if (m_human->m_stamina < 0.0f)
             m_human->m_stamina = 0.0f;
     } else if ((previous & MOVE_WALKING_MASK) && !(wanted & MOVE_WALKING_MASK)) {
-        m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_PLAY, ANIM_STOP));
+        m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_PLAY, HUMAN_ANIM_STAND));
     }
 }
 
@@ -1045,7 +1045,7 @@ bool C_HumanController::UseActor(const S_HumanCommand &command)
         m_interaction = command.type;
         if (IsClient()) {
             m_human->ExecuteBodyCommand(
-                MakeBodyCommand(BODY_COMMAND_WORK_ANIMATION, WORK_ANIMATION_PHOTO, FrameArg(camera->GetFrame(0))));
+                MakeBodyCommand(BODY_COMMAND_WORK_ANIMATION, ACTIVITY_PHOTO, FrameArg(camera->GetFrame(0))));
             if (m_human->IsLocalPlayer() && GetGame()->IsFirstPersonView())
                 GetGame()->GetInterface()->ShowPhotoFlash();
         }
@@ -1092,7 +1092,7 @@ bool C_HumanController::ExecuteCommand(const S_HumanCommand &command)
             }
         }
         if (IsClient())
-            m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_PLAY, ANIM_DOOR_KEY));
+            m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_PLAY, HUMAN_ANIM_LOCK_DOOR));
         return true;
     }
     case HUMAN_COMMAND_DEFUSE_MINE:

@@ -16,10 +16,6 @@ constexpr int RAISED_TIME_AFTER_USE = 10000;
 // The breath the player can hold (ms; HoldBreath).
 constexpr int BREATH_FULL = 3500;
 
-// The work animations of the binoculars (taken out at the belt item's frame, put away).
-constexpr int WORK_ANIMATION_BINOCULARS_OUT = 0x17;
-constexpr int WORK_ANIMATION_BINOCULARS_AWAY = 0x18;
-
 // Body actions of the knife (CONTROLLER_ACTION_8 / CONTROLLER_ACTION_MELEE_2).
 constexpr int BODY_ACTION_STAB = 8;
 constexpr int BODY_ACTION_STAB_2 = 0xB;

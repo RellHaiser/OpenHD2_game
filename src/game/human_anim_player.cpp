@@ -46,16 +46,6 @@
 
 namespace {
 
-constexpr int ANIM_STAND = 0x2D;
-constexpr int CARRY_ANIM_NONE = 0x5B;
-// The hands item is put away (C_HumanMovement::m_handsCarryState 4 follows).
-constexpr int CARRY_ANIM_PUT_AWAY = 0x5C;
-constexpr int ACTIVITY_NONE = 0x4B;
-// The activity track fades out.
-constexpr int ACTIVITY_FADE_OUT = 0x4C;
-// The idle activity (C_HumanAnimPlayer::m_unknown58).
-constexpr int ACTIVITY_IDLE = 0x12;
-
 // The work's blocked requests while a delay lasts (C_HumanWork::m_blocked; 0x20000: none of
 // the requests, 0x40000 and 8 inferred from their users).
 constexpr uint32_t BLOCK_NONE = 0x20000;
@@ -120,7 +110,6 @@ float g_carrySpeed = 1.0f;                              // 0x0084e92c
 float g_activitySpeed = 1.0f;                           // 0x0084e930
 
 bool InRange(int value, int low, int high) { return value >= low && value <= high; }
-bool IsDeathAnim(int anim) { return InRange(anim, 0x71, 0x9A); }
 
 void SetCarry(int *carry, const int *from)
 {
@@ -166,9 +155,11 @@ const C_CarryAnimTable *CarryAnimTable(int carryMode)
 bool IsSameStandGroup(const int *carry, int other)   // 0x007797f0
 {
     const int id = carry[0];
-    return id == other || (InRange(id, 0x2D, 0x36) && InRange(other, 0x2D, 0x36)) ||
-           (InRange(id, 0x37, 0x3E) && InRange(other, 0x37, 0x3E)) ||
-           (InRange(id, 0x3F, 0x41) && InRange(other, 0x3F, 0x41));
+    return id == other ||
+           (InRange(id, HUMAN_ANIM_STAND, HUMAN_ANIM_STAND_READY) && InRange(other, HUMAN_ANIM_STAND, HUMAN_ANIM_STAND_READY)) ||
+           (InRange(id, HUMAN_ANIM_CROUCH, HUMAN_ANIM_CROUCH_READY) &&
+            InRange(other, HUMAN_ANIM_CROUCH, HUMAN_ANIM_CROUCH_READY)) ||
+           (InRange(id, HUMAN_ANIM_LIE, HUMAN_ANIM_LIE_READY) && InRange(other, HUMAN_ANIM_LIE, HUMAN_ANIM_LIE_READY));
 }
 
 // The active player of a client.
@@ -313,23 +304,24 @@ void C_HumanAnimPlayer::UpdateAnimTrack()
                     mixer.HoldTrack(track, time);
             }
         };
-        if (g_nextAnim.anim == HUMAN_ANIM_NONE && InRange(g_curAnim.anim, 0x6A, 0x6C)) {
+        if (g_nextAnim.anim == HUMAN_ANIM_NONE && IsLadderAnim(g_curAnim.anim)) {
             // Nothing asked for: the climb holds.
             holdAll();
             m_owner->SetMoveFlags(0);
             m_movement->StopUseSound();
-        } else if (!InRange(g_curAnim.anim, 0x6A, 0x6C) && g_curAnim.anim != 8 && g_nextAnim.anim != HUMAN_ANIM_NONE &&
-                   g_nextAnim.anim != 8) {
+        } else if (!IsLadderAnim(g_curAnim.anim) && g_curAnim.anim != HUMAN_ANIM_LADDER_TOP_ENTER &&
+                   g_nextAnim.anim != HUMAN_ANIM_NONE &&
+                   g_nextAnim.anim != HUMAN_ANIM_LADDER_TOP_ENTER) {
             m_owner->SetMoveFlags(0);
-            work->Play(ANIM_STAND, true);
+            work->Play(HUMAN_ANIM_STAND, true);
             holdAll();
             m_movement->StopUseSound();
         } else {
-            if (InRange(g_curAnim.anim, 0x6A, 0x6C)) {
+            if (IsLadderAnim(g_curAnim.anim)) {
                 // Up the ladder as forward, down as back.
-                m_owner->SetMoveFlags(g_curAnim.anim == 0x6A ? MOVE_FORWARD : MOVE_BACK);
+                m_owner->SetMoveFlags(g_curAnim.anim == HUMAN_ANIM_LADDER_UP ? MOVE_FORWARD : MOVE_BACK);
                 mixer.ClearQueue(0);
-                if (g_curAnim.anim == 0x6C)
+                if (g_curAnim.anim == HUMAN_ANIM_LADDER_SLIDE)
                     m_movement->StartUseSound();
             }
             for (int track = 0; track < 3; ++track) {
@@ -353,13 +345,14 @@ void C_HumanAnimPlayer::UpdateAnimTrack()
         // A started animation waits for its time (unless a standing one only changes).
         const int anim = m_movement->m_animState.anim.anim;
         const int asked = m_movement->m_nextAnimState.anim.anim;
-        if (!InRange(anim, 0x29, 0x41) || asked == HUMAN_ANIM_NONE ||
-            (InRange(asked, 0x29, 0x41) && asked != 0x2C && asked != 0x2B && asked != 0x36 && asked != 0x3E &&
-             asked != 0x41)) {
+        if (!IsInPlaceAnim(anim) || asked == HUMAN_ANIM_NONE ||
+            (IsInPlaceAnim(asked) && asked != HUMAN_ANIM_TURN_LEFT && asked != HUMAN_ANIM_TURN_RIGHT &&
+             asked != HUMAN_ANIM_STAND_READY && asked != HUMAN_ANIM_CROUCH_READY &&
+             asked != HUMAN_ANIM_LIE_READY)) {
             queue = false;
             if (!mixer.HasTrackPlayed(0, m_animDelay)) {
                 if (!g_nextAnim.IsSame(g_curAnim) && (m_animDelayState != -1 || mixer.m_tracks[0].hold > 0) &&
-                    InRange(g_curAnim.anim, 0xA2, 0xA5)) {
+                    IsLeanAnim(g_curAnim.anim)) {
                     // Out of 0xA2..0xA5 early: the animation plays back.
                     mixer.ReleaseTrack(0);
                     m_animDelayState = -1;
@@ -367,8 +360,8 @@ void C_HumanAnimPlayer::UpdateAnimTrack()
                     mixer.m_holdTime = MOVE_NO_TIME;
                     work->m_blocked &= ~m_animBlocked;
                 }
-                if ((InRange(g_curAnim.anim, 0x6A, 0x6C) || (g_curAnim.anim != 8 && g_curAnim.anim != 0x0E)) &&
-                    InRange(g_nextAnim.anim, 0x6A, 0x6C) && !IsLocalGame() && !m_owner->IsLocalPlayer() &&
+                if ((IsLadderAnim(g_curAnim.anim) || !IsLadderTopAnim(g_curAnim.anim)) &&
+                    IsLadderAnim(g_nextAnim.anim) && !IsLocalGame() && !m_owner->IsLocalPlayer() &&
                     !m_owner->IsServerSimulated())
                     m_animDelay = MOVE_NO_TIME;
                 g_nextAnim.anim = HUMAN_ANIM_NONE;
@@ -380,11 +373,12 @@ void C_HumanAnimPlayer::UpdateAnimTrack()
             } else {
                 if (m_animDelayState == 0) {
                     const int current = g_curAnim.anim;
-                    if ((!(m_animBlocked & BLOCK_MOVES) && current != 0x20 && current != 0x21 && current != 0x1F &&
-                         current != 0x1E) ||
+                    if ((!(m_animBlocked & BLOCK_MOVES) && current != HUMAN_ANIM_STAND_TO_LIE &&
+                         current != HUMAN_ANIM_LIE_TO_STAND && current != HUMAN_ANIM_LIE_TO_CROUCH &&
+                         current != HUMAN_ANIM_CROUCH_TO_LIE) ||
                         g_nextAnim.anim == HUMAN_ANIM_NONE) {
                         g_nextAnim.Set(m_pendingAnim.anim, m_pendingAnim.stance, m_pendingAnim.sub);
-                        if (InRange(current, 8, 0x0E)) {
+                        if (IsClimbAnim(current)) {
                             g_nextAnim.stance = work->m_request.stance;
                             g_nextAnim.Normalize();
                         }
@@ -394,7 +388,7 @@ void C_HumanAnimPlayer::UpdateAnimTrack()
                     g_animBlendTime = 350.0f / MOVE_TIME_SCALE;
                     g_curAnim.anim = HUMAN_ANIM_NONE;
                     g_curAnim.Normalize();
-                    if (m_pendingAnim.anim == 0x21 || m_pendingAnim.anim == 0x1F)
+                    if (m_pendingAnim.anim == HUMAN_ANIM_LIE_TO_STAND || m_pendingAnim.anim == HUMAN_ANIM_LIE_TO_CROUCH)
                         g_nextAnim.Set(m_pendingAnim.anim, m_pendingAnim.stance, m_pendingAnim.sub);
                 }
                 m_animDelay = MOVE_NO_TIME;
@@ -419,17 +413,18 @@ void C_HumanAnimPlayer::UpdateAnimTrack()
     if (singleStage)
         mixer.LockQueue(0);
     if (g_nextAnim.anim != HUMAN_ANIM_NONE && !g_nextAnim.IsSame(g_curAnim)) {
-        if ((g_curAnim.anim == 0x2B || g_curAnim.anim == 0x2C) && g_nextAnim.anim != 0x2B && g_nextAnim.anim != 0x2C)
+        if ((g_curAnim.anim == HUMAN_ANIM_TURN_RIGHT || g_curAnim.anim == HUMAN_ANIM_TURN_LEFT) &&
+            g_nextAnim.anim != HUMAN_ANIM_TURN_RIGHT && g_nextAnim.anim != HUMAN_ANIM_TURN_LEFT)
             m_locomotion->m_turnTarget.x = MOVE_NO_VALUE;
-        if (InRange(g_curAnim.anim, 8, 0x0E)) {
+        if (IsClimbAnim(g_curAnim.anim)) {
             // Off a climb: a little further on.
             const S_vector4 &dir = m_owner->GetDirection4();
-            const float scale = !m_movement->m_unknown96C && g_curAnim.anim != 0x0E ? 0.08f : 0.25f;
+            const float scale = !m_movement->m_unknown96C && g_curAnim.anim != HUMAN_ANIM_LADDER_TOP_LEAVE ? 0.08f : 0.25f;
             const S_vector4 move = {dir.x * scale, 0.0f, dir.z * scale, 0.0f};
             mixer.AddMove(move, 200);
         }
         g_curAnim.Set(g_nextAnim.anim, g_nextAnim.stance, g_nextAnim.sub);
-        if (InRange(g_curAnim.anim, 8, 0x0E)) {
+        if (IsClimbAnim(g_curAnim.anim)) {
             g_curAnim.stance = HUMAN_STANCE_STAND;
             g_curAnim.Normalize();
         }
@@ -467,21 +462,24 @@ void C_HumanAnimPlayer::UpdateAnimTrack()
             } else {
                 // Blend times of particular changes (ms).
                 float ms = -1.0f;
-                if (InRange(current, 0x59, 0x5D) && !InRange(old, 0x59, 0x5D) && old != 0x68 && old != 0x69) {
+                if (IsInWaterAnim(current) && !IsInWaterAnim(old) && old != 0x68 && old != 0x69) {
                     ms = 1100.0f;
-                } else if (InRange(old, 0x59, 0x5D) && (current == 0x2E || current == 0x38 || current == 0x40 ||
-                                                         current == 0xBE || current == 0xC6)) {
+                } else if (IsInWaterAnim(old) &&
+                           (current == HUMAN_ANIM_STAND_ARRIVED || current == HUMAN_ANIM_CROUCH_ARRIVED ||
+                            current == HUMAN_ANIM_LIE_ARRIVED || current == HUMAN_ANIM_MOVE_FORWARD ||
+                            current == HUMAN_ANIM_MOVE_FORWARD_READY)) {
                     ms = 600.0f;
-                } else if (g_curAnim.stance != g_oldAnim.stance && g_curCarry[0] == 0x20 && !InRange(current, 0x29, 0x41) &&
-                           current != 0x1A && current != 0x1B && g_curAnim.stance < 2 && g_oldAnim.stance < 2) {
+                } else if (g_curAnim.stance != g_oldAnim.stance && g_curCarry[0] == CARRY_ANIM_READY && !IsInPlaceAnim(current) &&
+                           current != HUMAN_ANIM_STAND_TO_CROUCH && current != HUMAN_ANIM_CROUCH_TO_STAND &&
+                           g_curAnim.stance < 2 && g_oldAnim.stance < 2) {
                     g_anims[0].blendTime = 650.0f / MOVE_TIME_SCALE;
                     m_movement->m_unknown9AC = 2000;
                     m_movement->m_unknown9B0 = g_oldAnim.stance;
-                } else if (old == 0x2C || old == 0x2B) {
+                } else if (old == HUMAN_ANIM_TURN_LEFT || old == HUMAN_ANIM_TURN_RIGHT) {
                     ms = 300.0f;
-                } else if (InRange(old, 8, 0x0E)) {
+                } else if (IsClimbAnim(old)) {
                     ms = 200.0f;
-                } else if (InRange(current, 0xA2, 0xA5) && InRange(old, 0xA2, 0xA5)) {
+                } else if (IsLeanAnim(current) && IsLeanAnim(old)) {
                     g_anims[0].mode = MIXER_SYNC_SHARE;
                 } else if (old == 6) {
                     ms = 800.0f;
@@ -489,14 +487,16 @@ void C_HumanAnimPlayer::UpdateAnimTrack()
                 if (ms >= 0.0f)
                     g_anims[0].blendTime = ms / MOVE_TIME_SCALE;
             }
-            if (current == 0x9E) {
+            if (current == HUMAN_ANIM_DRIVER) {
                 m_movement->m_morph.SetUnknown78(1);
                 m_movement->m_morph.SetUnknown64(1);
-            } else if (old == 0x9E) {
+            } else if (old == HUMAN_ANIM_DRIVER) {
                 m_movement->m_morph.SetUnknown78(0);
                 m_movement->m_morph.SetUnknown64(0);
             }
-            m_locomotion->m_jumpBack = (current == 0x12 || current == 0x18 || current == 0x17) && (old == 0xBF || old == 0xC7);
+            m_locomotion->m_jumpBack = (current == HUMAN_ANIM_JUMP || current == HUMAN_ANIM_JUMP_STANDING ||
+                                        current == HUMAN_ANIM_JUMP_CROUCHED) &&
+                                        (old == HUMAN_ANIM_MOVE_BACK || old == HUMAN_ANIM_MOVE_BACK_READY);
         }
     }
 
@@ -526,55 +526,55 @@ void C_HumanAnimPlayer::UpdateAnimTrack()
     uint32_t flags = 0;
     bool tell = true;
     switch (anim) {
-    case 0xBE:
-    case 0xC6:
+    case HUMAN_ANIM_MOVE_FORWARD:
+    case HUMAN_ANIM_MOVE_FORWARD_READY:
         flags = MOVE_FORWARD;
         break;
-    case 0xBF:
-    case 0xC7:
+    case HUMAN_ANIM_MOVE_BACK:
+    case HUMAN_ANIM_MOVE_BACK_READY:
         flags = MOVE_BACK;
         break;
-    case 0xC0:
-    case 0xC8:
+    case HUMAN_ANIM_MOVE_LEFT:
+    case HUMAN_ANIM_MOVE_LEFT_READY:
         flags = MOVE_LEFT;
         break;
-    case 0xC1:
-    case 0xC9:
+    case HUMAN_ANIM_MOVE_RIGHT:
+    case HUMAN_ANIM_MOVE_RIGHT_READY:
         flags = MOVE_RIGHT;
         break;
-    case 0xC2:
-    case 0xCA:
+    case HUMAN_ANIM_MOVE_FORWARD_LEFT:
+    case HUMAN_ANIM_MOVE_FORWARD_LEFT_READY:
         flags = MOVE_FORWARD | MOVE_LEFT;
         break;
-    case 0xC3:
-    case 0xCB:
+    case HUMAN_ANIM_MOVE_FORWARD_RIGHT:
+    case HUMAN_ANIM_MOVE_FORWARD_RIGHT_READY:
         flags = MOVE_FORWARD | MOVE_RIGHT;
         break;
-    case 0xC4:
-    case 0xCC:
+    case HUMAN_ANIM_MOVE_BACK_LEFT:
+    case HUMAN_ANIM_MOVE_BACK_LEFT_READY:
         flags = MOVE_BACK | MOVE_LEFT;
         break;
-    case 0xC5:
-    case 0xCD:
+    case HUMAN_ANIM_MOVE_BACK_RIGHT:
+    case HUMAN_ANIM_MOVE_BACK_RIGHT_READY:
         flags = MOVE_BACK | MOVE_RIGHT;
         break;
-    case 0x6A:
+    case HUMAN_ANIM_LADDER_UP:
         flags = held ? 0 : MOVE_FORWARD;
         break;
-    case 0x6B:
-    case 0x6C:
+    case HUMAN_ANIM_LADDER_DOWN:
+    case HUMAN_ANIM_LADDER_SLIDE:
         flags = held ? 0 : MOVE_BACK;
         break;
-    case 0xA2:
-    case 0xA4:
+    case HUMAN_ANIM_LEAN_LEFT:
+    case HUMAN_ANIM_LEAN_LEFT_READY:
         flags = MOVE_LEAN_1;
         break;
-    case 0xA3:
-    case 0xA5:
+    case HUMAN_ANIM_LEAN_RIGHT:
+    case HUMAN_ANIM_LEAN_RIGHT_READY:
         flags = MOVE_LEAN_2;
         break;
     default:
-        tell = InRange(anim, 0x29, 0x41);
+        tell = IsInPlaceAnim(anim);
         break;
     }
     if (tell)
@@ -593,18 +593,18 @@ void C_HumanAnimPlayer::UpdateCarryTrack()
     g_nextCarry[0] = m_movement->m_nextAnimState.carryAnim;
     g_nextCarry[1] = m_movement->m_nextAnimState.carryVariant;
     if (m_carryDelay == MOVE_NO_TIME) {
-        if (!InRange(g_nextCarry[0], 0x50, 0x52))
+        if (!IsReloadAnim(g_nextCarry[0]))
             g_carrySpeed = mixer.QueueCarry(g_nextCarry);
     } else if (!mixer.HasTrackPlayed(1, m_carryDelay)) {
         // Waiting: the request is queued (0x23 / 0x24 also follow the wait).
         if (g_nextCarry[0] != CARRY_ANIM_NONE)
             mixer.PushCarry(g_nextCarry);
-        if (g_nextCarry[0] == 0x23 || g_nextCarry[0] == 0x24)
+        if (g_nextCarry[0] == CARRY_ANIM_DRAW || g_nextCarry[0] == CARRY_ANIM_DRAW_FAST)
             SetCarry(m_pendingCarry, g_nextCarry);
         g_nextCarry[0] = CARRY_ANIM_NONE;
         return;
-    } else if (m_pendingCarry[0] == CARRY_ANIM_PUT_AWAY) {
-        g_nextCarry[0] = CARRY_ANIM_PUT_AWAY;
+    } else if (m_pendingCarry[0] == CARRY_ANIM_AWAY) {
+        g_nextCarry[0] = CARRY_ANIM_AWAY;
         m_carryDelay = MOVE_NO_TIME;
         work->m_blocked &= ~m_carryBlocked;
     } else if (m_carryDelayState == 1 && g_nextCarry[0] == m_pendingCarry[0] && g_nextCarry[1] == m_pendingCarry[1]) {
@@ -613,8 +613,8 @@ void C_HumanAnimPlayer::UpdateCarryTrack()
     } else {
         if (m_carryDelayState == 0) {
             const int carryMode = work->m_request.carryMode;
-            if (InRange(m_pendingCarry[0], 0x1E, 0x20) && (carryMode == 0 || carryMode == 6))
-                g_nextCarry[0] = CARRY_ANIM_PUT_AWAY;
+            if (InRange(m_pendingCarry[0], CARRY_ANIM_HOLD_PLAYER, CARRY_ANIM_READY) && (carryMode == 0 || carryMode == 6))
+                g_nextCarry[0] = CARRY_ANIM_AWAY;
             else
                 SetCarry(g_nextCarry, m_pendingCarry);
         } else {
@@ -627,11 +627,11 @@ void C_HumanAnimPlayer::UpdateCarryTrack()
 
     if (g_nextCarry[0] != CARRY_ANIM_NONE && (!IsSameStandGroup(g_nextCarry, g_curCarry[0]) || g_nextCarry[1] != g_curCarry[1])) {
         bool putAway = false;
-        if (g_nextCarry[0] == 0x20) {
-            pose->RaiseWeapon(InRange(g_curCarry[0], 0x50, 0x52) ? 0 : 300);
-        } else if (g_nextCarry[0] != 0x27) {
-            pose->LowerWeapon(InRange(g_nextCarry[0], 0x50, 0x52) ? 0 : 300);
-            putAway = g_nextCarry[0] == CARRY_ANIM_PUT_AWAY;
+        if (g_nextCarry[0] == CARRY_ANIM_READY) {
+            pose->RaiseWeapon(IsReloadAnim(g_curCarry[0]) ? 0 : 300);
+        } else if (g_nextCarry[0] != CARRY_ANIM_FIRE) {
+            pose->LowerWeapon(IsReloadAnim(g_nextCarry[0]) ? 0 : 300);
+            putAway = g_nextCarry[0] == CARRY_ANIM_AWAY;
         }
         if (putAway) {
             SetCarry(g_curCarry, g_nextCarry);
@@ -641,7 +641,7 @@ void C_HumanAnimPlayer::UpdateCarryTrack()
                     mixer.FadeOutTrack(1, MoveTime(200.0f));
                     pose->SetBlendLength(MoveTime(100.0f));
                     g_changed = true;
-                } else if (InRange(g_curAnim.anim, 8, 0x0E)) {
+                } else if (IsClimbAnim(g_curAnim.anim)) {
                     mixer.FadeOutTrack(1, MoveTime(500.0f));
                     pose->SetBlendLength(MoveTime(250.0f));
                 } else if (hands == 4) {
@@ -664,10 +664,10 @@ void C_HumanAnimPlayer::UpdateCarryTrack()
         } else {
             SetCarry(g_curCarry, g_nextCarry);
             if (g_nextCarry[0] < CARRY_ANIM_NONE) {
-                if (g_nextCarry[0] == 0x20 && g_oldCarry[0] != 0x20)
+                if (g_nextCarry[0] == CARRY_ANIM_READY && g_oldCarry[0] != CARRY_ANIM_READY)
                     m_movement->m_unknownA28 = MoveTime(150.0f);
                 const int carryMode = work->m_request.carryMode;
-                if (g_curCarry[0] == 0x22) {
+                if (g_curCarry[0] == CARRY_ANIM_PUT_AWAY) {
                     work->m_forced = true;
                     work->SetCarryMode(m_movement->m_unknown220, false);
                     work->m_forced = false;
@@ -695,8 +695,9 @@ void C_HumanAnimPlayer::UpdateCarryTrack()
                 }
                 if (!g_carrySet) {
                     SetCarry(g_curCarry, g_oldCarry);
-                } else if ((g_curCarry[0] == 0x20 && g_oldCarry[0] == 0x20) ||
-                           ((g_curCarry[0] == 0x1F || g_curCarry[0] == 0x1E) && g_oldCarry[0] == g_curCarry[0])) {
+                } else if ((g_curCarry[0] == CARRY_ANIM_READY && g_oldCarry[0] == CARRY_ANIM_READY) ||
+                           ((g_curCarry[0] == CARRY_ANIM_HOLD || g_curCarry[0] == CARRY_ANIM_HOLD_PLAYER) &&
+                            g_oldCarry[0] == g_curCarry[0])) {
                     if (g_curCarry[1] != g_oldCarry[1])
                         g_anims[1].blendTime = 550.0f / MOVE_TIME_SCALE * g_carrySpeed;
                 }
@@ -705,7 +706,7 @@ void C_HumanAnimPlayer::UpdateCarryTrack()
     }
 
     if (g_carrySet) {
-        if (g_curCarry[0] == 0x27) {
+        if (g_curCarry[0] == CARRY_ANIM_FIRE) {
 #ifndef HD2_DEDICATED   // the server's has no recoil
             pose->StartRecoil(g_carrySet);
 #endif
@@ -722,7 +723,7 @@ void C_HumanAnimPlayer::UpdateCarryTrack()
         g_changed = true;
         return;
     }
-    if (g_curCarry[0] == CARRY_ANIM_PUT_AWAY)
+    if (g_curCarry[0] == CARRY_ANIM_AWAY)
         m_movement->m_animState.carryAnim = CARRY_ANIM_NONE;
     g_nextCarry[0] = CARRY_ANIM_NONE;
 }
@@ -743,7 +744,7 @@ void C_HumanAnimPlayer::UpdateActivityTrack()
     if (mixer.CheckTrackFinished(2, 0x52)) {
         equipment->OnAnimationEvent(6);
     } else if (mixer.CheckTrackFinished(2, 0x53)) {
-        if (g_curActivity[0] == 0x41 && g_nextActivity[0] == ACTIVITY_NONE) {
+        if (g_curActivity[0] == ACTIVITY_BINOCULARS && g_nextActivity[0] == ACTIVITY_NONE) {
             mixer.SetTrackTag(2, 0x53);
         } else {
             equipment->SetHolster4Visible(true);
@@ -752,7 +753,7 @@ void C_HumanAnimPlayer::UpdateActivityTrack()
             work->m_blocked &= ~8u;
         }
     } else if (mixer.CheckTrackFinished(2, 0x55)) {
-        if (g_curActivity[0] == 0x41 && g_nextActivity[0] == ACTIVITY_NONE) {
+        if (g_curActivity[0] == ACTIVITY_BINOCULARS && g_nextActivity[0] == ACTIVITY_NONE) {
             mixer.SetTrackTag(2, 0x55);
         } else {
             equipment->SetHolster4Visible(true);
@@ -763,7 +764,7 @@ void C_HumanAnimPlayer::UpdateActivityTrack()
             work->m_blocked &= ~1u;
             work->m_blocked &= ~8u;
         }
-    } else if (mixer.CheckTrackFinished(2, 0x50) && g_curActivity[0] != 0x1A) {
+    } else if (mixer.CheckTrackFinished(2, 0x50) && g_curActivity[0] != ACTIVITY_PLAY_CARD) {
         equipment->SetFlashlight(false);
         equipment->OnAnimationEvent(10);
     } else if (mixer.CheckTrackFinished(2, 0x54)) {
@@ -776,19 +777,20 @@ void C_HumanAnimPlayer::UpdateActivityTrack()
         S_HumanAnimState &next = m_movement->m_nextAnimState;
         if (next.activity == ACTIVITY_NONE && m_unknown58 != MOVE_NO_TIME && m_unknown58 < 1) {
             m_unknown58 = MOVE_NO_TIME;
-            next.activity = ACTIVITY_IDLE;
-            g_nextActivity[0] = ACTIVITY_IDLE;
+            next.activity = ACTIVITY_SMOKE;
+            g_nextActivity[0] = ACTIVITY_SMOKE;
         }
         g_activitySpeed = mixer.QueueActivity(&next.activity);
-    } else if (mixer.HasTrackPlayed(2, m_activityDelay) || (m_pendingActivity[0] == 0x41 && mixer.m_tracks[2].hold > 0)) {
+    } else if (mixer.HasTrackPlayed(2, m_activityDelay) ||
+               (m_pendingActivity[0] == ACTIVITY_BINOCULARS && mixer.m_tracks[2].hold > 0)) {
         const int requested = work->m_request.activity;
         if (requested != ACTIVITY_NONE) {
             m_pendingActivity[0] = requested;
             work->PlayWorkAnimation(ACTIVITY_NONE, true);
         }
         bool unblock = true;
-        if (m_pendingActivity[0] == ACTIVITY_FADE_OUT) {
-            g_nextActivity[0] = ACTIVITY_FADE_OUT;
+        if (m_pendingActivity[0] == ACTIVITY_END) {
+            g_nextActivity[0] = ACTIVITY_END;
             m_activityDelay = MOVE_NO_TIME;
         } else if (m_activityDelayState == 1 && g_nextActivity[0] == m_pendingActivity[0] &&
                    g_nextActivity[1] == m_pendingActivity[1]) {
@@ -808,7 +810,7 @@ void C_HumanAnimPlayer::UpdateActivityTrack()
     } else {
         if (g_nextActivity[0] != g_curActivity[0] && mixer.m_tracks[2].hold > 0 && g_nextActivity[0] != ACTIVITY_NONE) {
             mixer.ReleaseTrack(2);
-            m_pendingActivity[0] = ACTIVITY_FADE_OUT;
+            m_pendingActivity[0] = ACTIVITY_END;
             m_activityDelay = 200;
             work->m_forced = true;
             work->PlayWorkAnimation(ACTIVITY_NONE, true);
@@ -820,8 +822,8 @@ void C_HumanAnimPlayer::UpdateActivityTrack()
 
     if (play && g_nextActivity[0] != ACTIVITY_NONE &&
         (g_nextActivity[0] != g_curActivity[0] || g_nextActivity[1] != g_curActivity[1])) {
-        if (g_nextActivity[0] == ACTIVITY_FADE_OUT) {
-            mixer.FadeOutTrack(2, g_curActivity[0] == ACTIVITY_IDLE ? MoveTime(1000.0f) : MoveTime(300.0f));
+        if (g_nextActivity[0] == ACTIVITY_END) {
+            mixer.FadeOutTrack(2, g_curActivity[0] == ACTIVITY_SMOKE ? MoveTime(1000.0f) : MoveTime(300.0f));
             SetCarry(g_curActivity, g_nextActivity);
             work->m_forced = true;
             work->PlayWorkAnimation(ACTIVITY_NONE, false);
@@ -842,20 +844,20 @@ void C_HumanAnimPlayer::UpdateActivityTrack()
             if (!g_activitySet) {
                 SetCarry(g_curActivity, g_oldActivity);
             } else {
-                // Lighter activities over the moving animations; the arms' activities 0x1E..0x33
-                // (hit reactions) tell the skeleton's arm joints.
+                // Lighter activities over the moving animations; the hits' (ACTIVITY_HIT_*)
+                // tell the skeleton's arm joints.
                 const int anim = m_movement->m_animState.anim.anim;
-                const bool moving = InRange(anim, 0xBE, 0xCE);
+                const bool moving = InRange(anim, HUMAN_ANIM_FIRST_6X, HUMAN_ANIM_NONE);
                 const int activity = g_curActivity[0];
-                if (InRange(activity, 0x1E, 0x33)) {
+                if (InRange(activity, ACTIVITY_FIRST_HIT, ACTIVITY_LAST_HIT)) {
                     g_anims[2].weight = moving ? 0.5f : 0.6f;
                     for (int i = 0; i < 8; ++i)
                         g_jointFrames[i] = m_movement->m_joints[8 + i].frame;
                     g_jointCount = 7;
-                } else if (InRange(activity, 0, 2)) {
+                } else if (InRange(activity, ACTIVITY_SIGN_FOLLOW, ACTIVITY_SIGN_ADVANCE)) {
                     if (moving)
                         g_anims[2].weight = 0.75f;
-                } else if (activity == 0x42) {
+                } else if (activity == ACTIVITY_DROWNING) {
                     g_anims[2].weight = 0.65f;
                 }
             }
@@ -875,14 +877,14 @@ void C_HumanAnimPlayer::UpdateActivityTrack()
             mixer.Play(g_anims, &g_nextAnim, g_nextCarry, g_nextActivity, g_activityMode == I3DANIM_PLAY_ONCE);
             g_startAnims[2] = g_anims[2];
             g_anims[2].anim = nullptr;
-            if (g_curActivity[0] == 0x41)
+            if (g_curActivity[0] == ACTIVITY_BINOCULARS)
                 g_anims[2].crossfade = false;
         }
         OnActivityStarted(g_curActivity, g_oldActivity);
         g_changed = true;
         return;
     }
-    if (g_curActivity[0] == ACTIVITY_FADE_OUT)
+    if (g_curActivity[0] == ACTIVITY_END)
         m_movement->m_animState.activity = ACTIVITY_NONE;
     g_nextActivity[0] = ACTIVITY_NONE;
 }
@@ -896,7 +898,7 @@ void C_HumanAnimPlayer::OnAnimStarted(const S_HumanAnimRef &anim, const S_HumanA
     C_HumanEquipment *equipment = m_owner->GetEquipment();
     if (!singleStage) {
         // On a ladder (where it is simulated): the body is put on the ladder and stands still.
-        if (InRange(anim.anim, 0x6A, 0x6C) && (IsLocalGame() || m_owner->IsLocalPlayer() || m_owner->IsServerSimulated())) {
+        if (IsLadderAnim(anim.anim) && (IsLocalGame() || m_owner->IsLocalPlayer() || m_owner->IsServerSimulated())) {
             S_vector4 pos;
             m_locomotion->GetLadderPos(&pos);
             m_owner->SetPosition(XYZ(pos), pos.w);
@@ -946,9 +948,9 @@ void C_HumanAnimPlayer::OnAnimStarted(const S_HumanAnimRef &anim, const S_HumanA
             m_movement->m_unknown960 = time1 / MOVE_TIME_SCALE;
             m_movement->m_unknown964 = time2 / MOVE_TIME_SCALE;
             if (m_movement->m_unknown954 == 1)
-                setPendingStance(0x38, HUMAN_STANCE_CROUCH);
-            else if (standUp || pending.anim == 0x2B || pending.anim == 0x2C)
-                setPending(ANIM_STAND);
+                setPendingStance(HUMAN_ANIM_CROUCH_ARRIVED, HUMAN_STANCE_CROUCH);
+            else if (standUp || pending.anim == HUMAN_ANIM_TURN_RIGHT || pending.anim == HUMAN_ANIM_TURN_LEFT)
+                setPending(HUMAN_ANIM_STAND);
             C_HumanWork *ownerWork = m_movement->m_owner->GetWork();
             ownerWork->m_forced = true;
             ownerWork->Play(pending.anim, true);
@@ -967,10 +969,10 @@ void C_HumanAnimPlayer::OnAnimStarted(const S_HumanAnimRef &anim, const S_HumanA
             (void)pendingStance;
         };
         switch (anim.anim) {
-        case 0:
-        case 1:
-        case 2:
-        case 3: {
+        case HUMAN_ANIM_DOOR_OPEN_1:
+        case HUMAN_ANIM_DOOR_OPEN_2:
+        case HUMAN_ANIM_DOOR_CLOSE_1:
+        case HUMAN_ANIM_DOOR_CLOSE_2: {
             // Opening a vehicle's door: facing its handle.
             // Fix: a human without a vehicle has no handle (the original calls through null).
             I3D_frame *handle = m_movement->m_vehicle
@@ -984,17 +986,17 @@ void C_HumanAnimPlayer::OnAnimStarted(const S_HumanAnimRef &anim, const S_HumanA
             m_animBlocked = BLOCK_MOVES;
             break;
         }
-        case 7:
-            setPending(0x62);
+        case HUMAN_ANIM_BE_TIED_UP:
+            setPending(HUMAN_ANIM_TIED_UP);
             m_animBlocked = BLOCK_MOVES;
             break;
-        case 8: {
+        case HUMAN_ANIM_LADDER_TOP_ENTER: {
             m_movement->PlaySound(MOVE_SOUND_OVER3);
             m_locomotion->Land(false);
             m_movement->m_unknown95C = -1.629f;
             m_movement->m_unknown960 = 0.0f / MOVE_TIME_SCALE;
             m_movement->m_unknown964 = 0.0f / MOVE_TIME_SCALE;
-            setPendingStance(work->m_request.gait == 2 ? 0x6C : 0x6B, HUMAN_STANCE_STAND);
+            setPendingStance(work->m_request.gait == 2 ? HUMAN_ANIM_LADDER_SLIDE : HUMAN_ANIM_LADDER_DOWN, HUMAN_STANCE_STAND);
             m_animBlocked = BLOCK_NONE;
             C_HumanWork *ownerWork = m_movement->m_owner->GetWork();
             ownerWork->m_forced = true;
@@ -1011,25 +1013,25 @@ void C_HumanAnimPlayer::OnAnimStarted(const S_HumanAnimRef &anim, const S_HumanA
             }
             break;
         }
-        case 9:
+        case HUMAN_ANIM_STEP_UP_LOW:
             climbOver(0.244f, 0.0f, 554.0f, false);
             resetHead();
             break;
-        case 10:
+        case HUMAN_ANIM_STEP_UP:
             climbOver(0.561f, 0.0f, 754.0f, false);
             resetHead();
             break;
-        case 0x0B:
+        case HUMAN_ANIM_CLIMB_LOW:
             m_movement->PlaySound(MOVE_SOUND_OVER);
             climbOver(0.695f, 0.0f, 400.0f, false);
             resetHead();
             break;
-        case 0x0C:
+        case HUMAN_ANIM_CLIMB_MEDIUM:
             m_movement->PlaySound(MOVE_SOUND_OVER2);
             climbOver(0.97f, 550.0f, 750.0f, false);
             resetHead();
             break;
-        case 0x0D: {
+        case HUMAN_ANIM_CLIMB_HIGH: {
             m_movement->PlaySound(MOVE_SOUND_OVER3);
             const S_vector4 &dir = m_owner->GetDirection4();
             const S_vector4 back = {-dir.x * 0.1f, 0.0f, -dir.z * 0.1f, dir.w};
@@ -1042,7 +1044,7 @@ void C_HumanAnimPlayer::OnAnimStarted(const S_HumanAnimRef &anim, const S_HumanA
             }
             break;
         }
-        case 0x0E:
+        case HUMAN_ANIM_LADDER_TOP_LEAVE:
             m_movement->PlaySound(MOVE_SOUND_OVER3);
             climbOver(1.356f, 0.0f, 400.0f, true);
             resetHead();
@@ -1061,29 +1063,29 @@ void C_HumanAnimPlayer::OnAnimStarted(const S_HumanAnimRef &anim, const S_HumanA
                 }
             }
             break;
-        case 0x12:
+        case HUMAN_ANIM_JUMP:
             m_locomotion->m_jumpTime = 0;
             work->m_bodyFlags |= 0x80;
             mixer.Slide({0.0f, 8.0f, 0.0f, 0.0f}, 2400);
             m_animBlocked = BLOCK_MOVES;
             break;
-        case 0x14:
-            setPendingStance(ANIM_STAND, HUMAN_STANCE_STAND);
+        case HUMAN_ANIM_LAND_HIGH:
+            setPendingStance(HUMAN_ANIM_STAND, HUMAN_STANCE_STAND);
             m_animBlocked = BLOCK_STANCE;
             // (Falls through to 0x16, which does the same.)
-            setPendingStance(ANIM_STAND, HUMAN_STANCE_STAND);
+            setPendingStance(HUMAN_ANIM_STAND, HUMAN_STANCE_STAND);
             m_animBlocked = BLOCK_STANCE;
             break;
-        case 0x16:
-            setPendingStance(ANIM_STAND, HUMAN_STANCE_STAND);
+        case HUMAN_ANIM_LAND_LOW:
+            setPendingStance(HUMAN_ANIM_STAND, HUMAN_STANCE_STAND);
             m_animBlocked = BLOCK_STANCE;
             break;
-        case 0x15:
-            setPendingStance(0x37, HUMAN_STANCE_CROUCH);
+        case HUMAN_ANIM_LAND_CROUCHED:
+            setPendingStance(HUMAN_ANIM_CROUCH, HUMAN_STANCE_CROUCH);
             m_animBlocked = BLOCK_STANCE;
-            work->Play(ANIM_STAND, false);
+            work->Play(HUMAN_ANIM_STAND, false);
             break;
-        case 0x17:
+        case HUMAN_ANIM_JUMP_CROUCHED:
             m_locomotion->m_jumpTime = 0;
             work->m_bodyFlags |= 0x80;
             if (work->m_request.gait == 2)
@@ -1092,15 +1094,15 @@ void C_HumanAnimPlayer::OnAnimStarted(const S_HumanAnimRef &anim, const S_HumanA
                 mixer.Slide({0.0f, 9.0f, 0.0f, 0.0f}, 2500);
             m_animBlocked = BLOCK_MOVES;
             break;
-        case 0x18:
+        case HUMAN_ANIM_JUMP_STANDING:
             m_locomotion->m_jumpTime = 0;
             work->m_bodyFlags |= 0x80;
             mixer.Slide({0.0f, 9.85f, 0.0f, 0.0f}, work->m_request.gait == 2 ? 2500 : 2100);
             m_animBlocked = BLOCK_MOVES;
             break;
-        case 0x1A:
+        case HUMAN_ANIM_STAND_TO_CROUCH:
             m_movement->PlaySound(MOVE_SOUND_KNEEL);
-            setPendingStance(0x37, HUMAN_STANCE_CROUCH);
+            setPendingStance(HUMAN_ANIM_CROUCH, HUMAN_STANCE_CROUCH);
             m_animBlocked = BLOCK_STANCE;
             climb = true;
             m_locomotion->m_unknown0DC = 0;
@@ -1108,36 +1110,36 @@ void C_HumanAnimPlayer::OnAnimStarted(const S_HumanAnimRef &anim, const S_HumanA
             m_movement->m_unknown9AC = 0;
             m_movement->m_unknown9B0 = 0;
             break;
-        case 0x1B:
+        case HUMAN_ANIM_CROUCH_TO_STAND:
             m_movement->PlaySound(MOVE_SOUND_STAND_UP);
-            setPending(0x2E);
+            setPending(HUMAN_ANIM_STAND_ARRIVED);
             pending.stance = HUMAN_STANCE_STAND;
             changeStance(HUMAN_STANCE_STAND, 1);
             break;
-        case 0x1C:
-            setPending(0x22);
+        case HUMAN_ANIM_SIT_DOWN:
+            setPending(HUMAN_ANIM_SITTING);
             m_movement->SetSeatMode(1, true);
             break;
-        case 0x1D:
-        case 0x25:
-        case 0x26:
-            setPending(ANIM_STAND);
+        case HUMAN_ANIM_STAND_UP:
+        case HUMAN_ANIM_STAND_UP_CROSS_LEGGED:
+        case HUMAN_ANIM_STAND_UP_FAST:
+            setPending(HUMAN_ANIM_STAND);
             m_movement->SetSeatMode(1, false);
             m_movement->SetSeatMode(2, false);
             break;
-        case 0x1E:
+        case HUMAN_ANIM_CROUCH_TO_LIE:
             m_movement->PlaySound(MOVE_SOUND_LIE_DOWN);
-            setPending(0x40);
+            setPending(HUMAN_ANIM_LIE_ARRIVED);
             pending.stance = HUMAN_STANCE_PRONE;
             changeStance(HUMAN_STANCE_PRONE, 1);
             break;
-        case 0x1F:
+        case HUMAN_ANIM_LIE_TO_CROUCH:
             m_movement->PlaySound(MOVE_SOUND_KNEEL);
-            setPending(0x38);
+            setPending(HUMAN_ANIM_CROUCH_ARRIVED);
             pending.stance = HUMAN_STANCE_CROUCH;
             changeStance(HUMAN_STANCE_CROUCH, 2);
             break;
-        case 0x20:
+        case HUMAN_ANIM_STAND_TO_LIE:
             m_movement->PlaySound(MOVE_SOUND_LIE_DOWN);
             pending.stance = HUMAN_STANCE_PRONE;
             pending.Normalize();
@@ -1148,7 +1150,7 @@ void C_HumanAnimPlayer::OnAnimStarted(const S_HumanAnimRef &anim, const S_HumanA
             m_movement->m_unknown9AC = 0;
             m_movement->m_unknown9B0 = 0;
             if (old.anim < HUMAN_ANIM_FIRST_6X) {
-                setPending(0x40);
+                setPending(HUMAN_ANIM_LIE_ARRIVED);
             } else {
                 // Lying down while moving: moves on lying (sooner).
                 pending.Set(old.anim, old.stance, old.sub);
@@ -1157,45 +1159,45 @@ void C_HumanAnimPlayer::OnAnimStarted(const S_HumanAnimRef &anim, const S_HumanA
                 shortDelay = true;
             }
             break;
-        case 0x21:
+        case HUMAN_ANIM_LIE_TO_STAND:
             m_movement->PlaySound(MOVE_SOUND_STAND_UP);
-            setPending(0x2E);
+            setPending(HUMAN_ANIM_STAND_ARRIVED);
             pending.stance = HUMAN_STANCE_STAND;
             changeStance(HUMAN_STANCE_STAND, 2);
             break;
-        case 0x24:
-            setPending(0x23);
+        case HUMAN_ANIM_SIT_DOWN_CROSS_LEGGED:
+            setPending(HUMAN_ANIM_SITTING_CROSS_LEGGED);
             m_movement->SetSeatMode(2, true);
             break;
-        case 0x2B:
-        case 0x2C:
+        case HUMAN_ANIM_TURN_RIGHT:
+        case HUMAN_ANIM_TURN_LEFT:
             if (IsSingleStageAnim(pending.anim))
-                setPending(ANIM_STAND);
+                setPending(HUMAN_ANIM_STAND);
             if (work->m_request.anim == anim.anim)
                 work->Play(pending.anim, true);
             break;
-        case 0x2F:
-        case 0x30:
-        case 0x31:
-        case 0x32:
-        case 0x33:
-        case 0x34:
-        case 0x35:
-        case 0x36:
-            setPending(ANIM_STAND);
+        case HUMAN_ANIM_STAND_FIDGET_1:
+        case HUMAN_ANIM_STAND_FIDGET_2:
+        case HUMAN_ANIM_STAND_FIDGET_3:
+        case HUMAN_ANIM_STAND_FIDGET_4:
+        case HUMAN_ANIM_STAND_FIDGET_5:
+        case HUMAN_ANIM_STAND_FIDGET_6:
+        case HUMAN_ANIM_STAND_FIDGET_7:
+        case HUMAN_ANIM_STAND_READY:
+            setPending(HUMAN_ANIM_STAND);
             break;
-        case 0x39:
-        case 0x3A:
-        case 0x3B:
-        case 0x3C:
-        case 0x3D:
-        case 0x3E:
-            setPending(0x37);
+        case HUMAN_ANIM_CROUCH_FIDGET_1:
+        case HUMAN_ANIM_CROUCH_FIDGET_2:
+        case HUMAN_ANIM_CROUCH_FIDGET_3:
+        case HUMAN_ANIM_CROUCH_FIDGET_4:
+        case HUMAN_ANIM_CROUCH_FIDGET_5:
+        case HUMAN_ANIM_CROUCH_READY:
+            setPending(HUMAN_ANIM_CROUCH);
             break;
-        case 0x41:
-            setPending(0x3F);
+        case HUMAN_ANIM_LIE_READY:
+            setPending(HUMAN_ANIM_LIE);
             break;
-        case 0x5E:
+        case HUMAN_ANIM_PICK_UP_BODY:
             // Picking up a body: it goes on the shoulder (place 9).
             if (I3D_frame *body = work->m_request.workingFrame) {
                 m_movement->m_unknownA30 = 0;
@@ -1204,51 +1206,51 @@ void C_HumanAnimPlayer::OnAnimStarted(const S_HumanAnimRef &anim, const S_HumanA
                 equipment->SetModel(body, EQUIPMENT_PLACE_CARRIED, -1, actor ? actor->GetNetId() : -1, -1);
             }
             break;
-        case 0x5F:
+        case HUMAN_ANIM_PUT_DOWN_BODY:
             m_movement->m_unknownA30 = 2;
             work->m_forced = true;
             work->SetCarryMode(100, false);
             work->m_forced = false;
             break;
-        case 0x67:
+        case HUMAN_ANIM_LOCK_DOOR:
             work->Play(pending.anim, true);
             break;
-        case 0x9C:
+        case HUMAN_ANIM_PICK_UP_OBJECT:
             m_movement->m_unknownA2C = 0;
             equipment->SetModel(work->m_request.workingFrame, 4, -1, -4, -1);
             break;
-        case 0x9D:
+        case HUMAN_ANIM_PUT_DOWN_OBJECT:
             m_movement->m_unknownA2C = 2;
             work->m_forced = true;
             work->SetCarryMode(100, false);
             work->m_forced = false;
             break;
-        case 0xA0:
+        case HUMAN_ANIM_PICK_UP_OBJECT_ONE_HAND:
             m_movement->m_unknownA2C = 8;
             equipment->SetModel(work->m_request.workingFrame, 4, -1, -4, -1);
             break;
-        case 0xA1:
+        case HUMAN_ANIM_PUT_DOWN_OBJECT_ONE_HAND:
             m_movement->m_unknownA2C = 10;
             break;
-        case 0xA2:
-        case 0xA3:
-        case 0xA4:
-        case 0xA5:
+        case HUMAN_ANIM_LEAN_LEFT:
+        case HUMAN_ANIM_LEAN_RIGHT:
+        case HUMAN_ANIM_LEAN_LEFT_READY:
+        case HUMAN_ANIM_LEAN_RIGHT_READY:
             holdShare = true;
             m_animDelayState = 0;
             break;
-        case 0xC0:
-        case 0xC1:
-        case 0xC2:
-        case 0xC3:
-        case 0xC4:
-        case 0xC5:
-        case 0xC8:
-        case 0xC9:
-        case 0xCA:
-        case 0xCB:
-        case 0xCC:
-        case 0xCD:
+        case HUMAN_ANIM_MOVE_LEFT:
+        case HUMAN_ANIM_MOVE_RIGHT:
+        case HUMAN_ANIM_MOVE_FORWARD_LEFT:
+        case HUMAN_ANIM_MOVE_FORWARD_RIGHT:
+        case HUMAN_ANIM_MOVE_BACK_LEFT:
+        case HUMAN_ANIM_MOVE_BACK_RIGHT:
+        case HUMAN_ANIM_MOVE_LEFT_READY:
+        case HUMAN_ANIM_MOVE_RIGHT_READY:
+        case HUMAN_ANIM_MOVE_FORWARD_LEFT_READY:
+        case HUMAN_ANIM_MOVE_FORWARD_RIGHT_READY:
+        case HUMAN_ANIM_MOVE_BACK_LEFT_READY:
+        case HUMAN_ANIM_MOVE_BACK_RIGHT_READY:
             pending.Set(anim.anim, anim.stance, anim.sub);
             m_animDelayState = 0;
             m_locomotion->m_unknown0DC = 0;
@@ -1259,7 +1261,7 @@ void C_HumanAnimPlayer::OnAnimStarted(const S_HumanAnimRef &anim, const S_HumanA
             break;
         }
         if (IsDeathAnim(anim.anim)) {
-            setPending(0x71);
+            setPending(HUMAN_ANIM_DEATH_TIED_UP);
             m_unknown70 = {0.0f, 0.0f, 0.0f, m_unknown70.w};
         }
 
@@ -1286,7 +1288,7 @@ void C_HumanAnimPlayer::OnAnimStarted(const S_HumanAnimRef &anim, const S_HumanA
                 if (m_movement->m_unknown9AC == 0)
                     m_movement->m_unknown9AC = m_animDelay;
                 if (!IsDeathAnim(anim.anim)) {
-                    if (!InRange(anim.anim, 0x0B, 0x0E)) {
+                    if (!InRange(anim.anim, HUMAN_ANIM_CLIMB_LOW, HUMAN_ANIM_LAST_CLIMB)) {
                         if (climb)
                             work->SetStanceTimer(static_cast<int>(static_cast<float>(m_animDelay) * 1.1f),
                                                  work->m_request.stance, 8);
@@ -1295,15 +1297,17 @@ void C_HumanAnimPlayer::OnAnimStarted(const S_HumanAnimRef &anim, const S_HumanA
                         work->SetStanceTimer(static_cast<int>(static_cast<float>(m_animDelay) * 1.1f),
                                              m_movement->m_unknown954, 9);
                     }
-                    if (InRange(anim.anim, 0x0B, 0x0E) || anim.anim == 8) {
+                    if (InRange(anim.anim, HUMAN_ANIM_CLIMB_LOW, HUMAN_ANIM_LAST_CLIMB) ||
+                        anim.anim == HUMAN_ANIM_LADDER_TOP_ENTER) {
                         // The trail spheres stay for the climb.
                         m_movement->m_trailTime = m_animDelay;
                         for (int i = 0; i < m_movement->m_trailCount; ++i)
                             g_collisionWorld.AddVolume(m_movement->m_trailVolumes[i]);
                     }
                 } else {
+                    const bool sat = anim.anim == HUMAN_ANIM_DEATH_SITTING_1 || anim.anim == HUMAN_ANIM_DEATH_CROSS_LEGGED;
                     if (m_movement->m_unknown1AC == 4)
-                        work->SetStanceTimer(MoveTime(100.0f), anim.anim == 0x92 || anim.anim == 0x94 ? 0 : 2, 9);
+                        work->SetStanceTimer(MoveTime(100.0f), sat ? 0 : 2, 9);
                     m_movement->m_unknown9BC = MoveTime(300.0f);
                     m_movement->m_unknown9B8 = static_cast<int>(static_cast<float>(m_animDelay) * 1.1f);
                     m_movement->m_unknown9C0 = static_cast<int>(static_cast<float>(m_animDelay) * 1.7f);
@@ -1318,7 +1322,7 @@ void C_HumanAnimPlayer::OnAnimStarted(const S_HumanAnimRef &anim, const S_HumanA
             m_movement->m_unknown9AC = MOVE_NO_TIME;
     }
     m_unknownA0 = MOVE_NO_VALUE;
-    if (anim.anim == 0x6C)
+    if (anim.anim == HUMAN_ANIM_LADDER_SLIDE)
         m_movement->StartUseSound();
     else
         m_movement->StopUseSound();
@@ -1330,7 +1334,7 @@ void C_HumanAnimPlayer::OnCarryStarted(const int *carry, const int *old)
     C_HumanEquipment *equipment = m_owner->GetEquipment();
     if (!IsSingleStageCarryAnim(carry[0]) || m_carryDelay != MOVE_NO_TIME)
         return;
-    bool weaponSpecial = false;                         // 0x50..0x52
+    bool weaponSpecial = false;                         // CARRY_ANIM_RELOAD_*
     bool fromProne = false;
     bool drawing = false;
     bool specialObject = false;
@@ -1340,21 +1344,21 @@ void C_HumanAnimPlayer::OnCarryStarted(const int *carry, const int *old)
     m_pendingCarry[2] = work->m_request.gait;
     const int carryMode = work->m_request.carryMode;
     switch (carry[0]) {
-    case 0x22:
+    case CARRY_ANIM_PUT_AWAY:
         // Putting the hands item away.
         if (IsActivePlayerOnClient(m_owner))
             m_movement->PlaySound(MOVE_SOUND_WEAPON_IN);
-        m_pendingCarry[0] = CARRY_ANIM_PUT_AWAY;
+        m_pendingCarry[0] = CARRY_ANIM_AWAY;
         m_carryBlocked = WORK_REQUEST_CARRY_MODE;
         work->m_forced = true;
         work->SetCarryMode(m_movement->m_unknown220, false);
         work->m_forced = false;
         m_movement->m_handsCarryState = 1;
         break;
-    case 0x23:
+    case CARRY_ANIM_DRAW:
         m_movement->m_unknown190 &= ~1;
         // (Falls through.)
-    case 0x24:
+    case CARRY_ANIM_DRAW_FAST:
         // Drawing it: what to hold it with after.
         if (IsActivePlayerOnClient(m_owner)) {
             const C_Item *item = m_owner->GetHandsItem();
@@ -1367,53 +1371,53 @@ void C_HumanAnimPlayer::OnCarryStarted(const int *carry, const int *old)
         m_carryBlocked = WORK_REQUEST_CARRY_MODE;
         if (work->m_request.unknown5C == 0) {
             const int anim = m_movement->m_animState.anim.anim;
-            if (work->m_request.carryMode == 6 || (work->m_request.stance == HUMAN_STANCE_PRONE && !InRange(anim, 0x29, 0x41)))
-                m_pendingCarry[0] = CARRY_ANIM_PUT_AWAY;
+            if (work->m_request.carryMode == 6 || (work->m_request.stance == HUMAN_STANCE_PRONE && !IsInPlaceAnim(anim)))
+                m_pendingCarry[0] = CARRY_ANIM_AWAY;
             else
-                m_pendingCarry[0] = m_owner->GetRole() == HUMAN_ROLE_PLAYER ? 0x1E : 0x1F;
+                m_pendingCarry[0] = m_owner->GetRole() == HUMAN_ROLE_PLAYER ? CARRY_ANIM_HOLD_PLAYER : CARRY_ANIM_HOLD;
         } else if (work->m_request.unknown5C == 1) {
             const int mode = work->m_request.carryMode;
             const int anim = m_movement->m_animState.anim.anim;
             if (mode == 6 || (equipment->GetFlags() & EQUIPMENT_HANDS_PUT_AWAY) || mode == 100 ||
-                (work->m_request.stance == HUMAN_STANCE_PRONE && !InRange(anim, 0x29, 0x41)))
-                m_pendingCarry[0] = CARRY_ANIM_PUT_AWAY;
+                (work->m_request.stance == HUMAN_STANCE_PRONE && !IsInPlaceAnim(anim)))
+                m_pendingCarry[0] = CARRY_ANIM_AWAY;
             else
-                m_pendingCarry[0] = 0x20;
+                m_pendingCarry[0] = CARRY_ANIM_READY;
         }
         break;
-    case 0x25:
-        m_pendingCarry[0] = CARRY_ANIM_PUT_AWAY;
+    case CARRY_ANIM_STRIKE:
+        m_pendingCarry[0] = CARRY_ANIM_AWAY;
         break;
-    case 0x46:
-    case 0x47:
+    case CARRY_ANIM_STAB:
+    case CARRY_ANIM_BACKSTAB:
         if (IsActivePlayerOnClient(m_owner))
             GetGame()->GetFirstPersonView()->OnInventoryEvent(FPV_EVENT_FIRE, FPV_EVENT_IDLE);
-        m_pendingCarry[0] = CARRY_ANIM_PUT_AWAY;
+        m_pendingCarry[0] = CARRY_ANIM_AWAY;
         break;
-    case 0x4C:
-    case 0x4D:
+    case CARRY_ANIM_THROW:
+    case CARRY_ANIM_THROW_LOW:
         fromProne = true;
         // (The original asks for the hands weapon only out of the first person view.)
         if (!GetGame()->IsFirstPersonView())
             PlayItemSound(m_movement->m_owner->GetHandsWeapon(), m_movement->m_owner);
         if (IsActivePlayerOnClient(m_owner))
             GetGame()->GetFirstPersonView()->OnInventoryEvent(FPV_EVENT_FIRE, FPV_EVENT_IDLE);
-        m_pendingCarry[0] = CARRY_ANIM_PUT_AWAY;
+        m_pendingCarry[0] = CARRY_ANIM_AWAY;
         break;
-    case 0x4F:
-    case 0x5A: {
+    case CARRY_ANIM_THROW_BELT:
+    case CARRY_ANIM_THROW_BELT_LOW: {
         fromProne = true;
         const C_Item *item = m_movement->m_owner->FindBeltItem(9);
         PlayItemSound(item, m_movement->m_owner);
         equipment->SetModel(work->m_request.workingFrame, 7, -1, -6, -1);
         if (m_pendingCarry[0] == CARRY_ANIM_NONE)
-            m_pendingCarry[0] = CARRY_ANIM_PUT_AWAY;
+            m_pendingCarry[0] = CARRY_ANIM_AWAY;
         specialObject = true;
         break;
     }
-    case 0x50:
-    case 0x51:
-    case 0x52:
+    case CARRY_ANIM_RELOAD_1:
+    case CARRY_ANIM_RELOAD_2:
+    case CARRY_ANIM_RELOAD_3:
         if (IsActivePlayerOnClient(m_owner))
             GetGame()->GetFirstPersonView()->OnInventoryEvent(FPV_EVENT_RELOAD, FPV_EVENT_IDLE);
         putAway = true;
@@ -1425,7 +1429,7 @@ void C_HumanAnimPlayer::OnCarryStarted(const int *carry, const int *old)
 
     const C_CarryAnimTable *table = CarryAnimTable(work->m_request.carryMode);
     I3D_animation_set *set = nullptr;
-    if ((m_pendingCarry[0] <= 0x5A || m_pendingCarry[0] == CARRY_ANIM_PUT_AWAY) && table)
+    if ((m_pendingCarry[0] <= 0x5A || m_pendingCarry[0] == CARRY_ANIM_AWAY) && table)
         set = table->GetSlot(carry[0], carry[1]).anim;
     if (!set) {
         m_carryDelay = MOVE_NO_TIME;
@@ -1458,7 +1462,7 @@ void C_HumanAnimPlayer::OnCarryStarted(const int *carry, const int *old)
             remote(0x0F);
         }
         int unknownA1C;
-        if (m_pendingCarry[0] == CARRY_ANIM_PUT_AWAY) {
+        if (m_pendingCarry[0] == CARRY_ANIM_AWAY) {
             const double scale = 1.0 / MOVE_TIME_SCALE;
             m_carryDelay = static_cast<int>(FPU24(FPU24(static_cast<double>(m_carryDelay) * scale) - 420.0 * scale));
             unknownA1C = m_carryDelay;
@@ -1469,7 +1473,7 @@ void C_HumanAnimPlayer::OnCarryStarted(const int *carry, const int *old)
             m_carryDelay = static_cast<int>(FPU24(static_cast<double>(reduced) / MOVE_TIME_SCALE));
             unknownA1C = static_cast<int>(FPU24(static_cast<double>(delay) / MOVE_TIME_SCALE));
         }
-        if (carry[0] == 0x22 || carry[0] == 0x23 || carry[0] == 0x24)
+        if (carry[0] == CARRY_ANIM_PUT_AWAY || carry[0] == CARRY_ANIM_DRAW || carry[0] == CARRY_ANIM_DRAW_FAST)
             m_movement->m_unknownA1C = unknownA1C;
     }
     work->m_forced = true;
@@ -1488,7 +1492,7 @@ void C_HumanAnimPlayer::OnActivityStarted(const int *activity, const int *old)
     if (m_activityDelay != MOVE_NO_TIME)
         return;
     if (old[0] == ACTIVITY_NONE || IsSingleStageActivity(old[0])) {
-        m_pendingActivity[0] = ACTIVITY_FADE_OUT;
+        m_pendingActivity[0] = ACTIVITY_END;
         work->PlayWorkAnimation(ACTIVITY_NONE, true);
     } else {
         SetCarry(m_pendingActivity, old);
@@ -1506,7 +1510,7 @@ void C_HumanAnimPlayer::OnActivityStarted(const int *activity, const int *old)
     };
     int tag = -1;
     switch (activity[0]) {
-    case 0x11:
+    case ACTIVITY_LIGHT_CIGARETTE:
         if (!equipment->GetModel(7) && GetActivityProp(2)) {
             I3D_frame *frame = I3DGetDriver()->CreateFrame(FRAME_MODEL);
             frame->Duplicate(GetActivityProp(2));
@@ -1515,77 +1519,77 @@ void C_HumanAnimPlayer::OnActivityStarted(const int *activity, const int *old)
             equipment->OnAnimationEvent(0x0B);
             equipment->SetSpecialHandDummy1(true);
         }
-        m_pendingActivity[0] = ACTIVITY_IDLE;
+        m_pendingActivity[0] = ACTIVITY_SMOKE;
         break;
-    case ACTIVITY_IDLE:
+    case ACTIVITY_SMOKE:
         mixer.SetTrackTag(2, 0x54);
-        if (work->m_request.activity == 0x11) {
+        if (work->m_request.activity == ACTIVITY_LIGHT_CIGARETTE) {
             work->m_forced = true;
             work->PlayWorkAnimation(ACTIVITY_NONE, true);
             work->m_forced = false;
         }
         break;
-    case 0x16:
+    case ACTIVITY_HANDLE_OBJECT:
         work->m_blocked |= 1;
         work->m_blocked |= 8;
         // (Falls through.)
-    case 0x17:
+    case ACTIVITY_BINOCULARS_OUT:
         equipment->SetModel(work->m_request.workingFrame, 6, -1, -7, -1);
         equipment->OnAnimationEvent(9);
         equipment->SetHolster4Visible(false);
         work->OrFlagsCC(0x200);
-        if (work->m_request.activity != 0x41) {
+        if (work->m_request.activity != ACTIVITY_BINOCULARS) {
             tag = 0x55;
             break;
         }
-        m_pendingActivity[0] = 0x41;
+        m_pendingActivity[0] = ACTIVITY_BINOCULARS;
         mixer.SetTrackTag(2, 0x53);
         work->m_forced = true;
         work->PlayWorkAnimation(ACTIVITY_NONE, true);
         work->m_forced = false;
         break;
-    case 0x19:
+    case ACTIVITY_HOLD_CARDS:
         if (!equipment->GetModel(7) && takeProp(0, -2))
             equipment->OnAnimationEvent(0x0B);
         mixer.SetTrackTag(2, 0x50);
         work->PlayWorkAnimation(ACTIVITY_NONE, true);
         return;
-    case 0x1A:
-        m_pendingActivity[0] = 0x19;
+    case ACTIVITY_PLAY_CARD:
+        m_pendingActivity[0] = ACTIVITY_HOLD_CARDS;
         tag = 0x51;
         break;
-    case 0x1C:
+    case ACTIVITY_DRINK_FROM_FLASK:
         takeProp(1, -1);
         tag = 0x50;
         break;
-    case 0x1D:
+    case ACTIVITY_DRINK:
         equipment->SetModel(work->m_request.workingFrame, 7, -1, -4, -1);
         tag = 0x52;
         break;
-    case 0x34:
-    case 0x41:
-    case 0x42:
-    case 0x47:
+    case ACTIVITY_HANDS_UP:
+    case ACTIVITY_BINOCULARS:
+    case ACTIVITY_DROWNING:
+    case ACTIVITY_SEAT_WEAPON:
     case 0x48:
-    case 0x4A:
+    case ACTIVITY_FIRE_FROM_COVER:
         return;
-    case 0x46:
+    case ACTIVITY_CONTROLS:
         mixer.HoldTrackAt(2, 0.5f);
         return;
-    case 0x49: {
+    case ACTIVITY_PHOTO: {
         work->m_request.workingFrame->AddRef();
         equipment->SetModel(work->m_request.workingFrame, 7, -1, -8, -1);
         equipment->OnAnimationEvent(0x0B);
         work->PlayWorkAnimation(ACTIVITY_NONE, true);
         mixer.SetTrackTag(2, 0x53);
-        const int length = GetActivityAnimLength(0x49, work->m_request.stance);
+        const int length = GetActivityAnimLength(ACTIVITY_PHOTO, work->m_request.stance);
 #ifndef HD2_DEDICATED   // no weapon pose on the server
         m_owner->GetMovement()->m_weaponPose->PauseWeapon(static_cast<int>(static_cast<float>(length) * 0.625f), false);
 #endif
         break;
     }
     default:
-        if (!InRange(activity[0], 0x1E, 0x33))
+        if (!InRange(activity[0], ACTIVITY_FIRST_HIT, ACTIVITY_LAST_HIT))
             tag = 0x51;
         break;
     }
@@ -1593,7 +1597,7 @@ void C_HumanAnimPlayer::OnActivityStarted(const int *activity, const int *old)
         mixer.SetTrackTag(2, tag);
 
     // How long the activity plays before the pending one.
-    I3D_animation_set *set = (m_pendingActivity[0] < ACTIVITY_NONE || m_pendingActivity[0] == ACTIVITY_FADE_OUT) && table
+    I3D_animation_set *set = (m_pendingActivity[0] < ACTIVITY_NONE || m_pendingActivity[0] == ACTIVITY_END) && table
                                  ? table->GetSlot(activity[0], activity[1]).anim
                                  : nullptr;
     if (!set) {
@@ -1603,7 +1607,7 @@ void C_HumanAnimPlayer::OnActivityStarted(const int *activity, const int *old)
     const int length = set->GetEndTime();
     m_activityDelay = length;
     const double scale = 1.0 / MOVE_TIME_SCALE;
-    if (m_pendingActivity[0] != 0x41 && activity[0] != 0x49)
+    if (m_pendingActivity[0] != ACTIVITY_BINOCULARS && activity[0] != ACTIVITY_PHOTO)
         m_activityDelay = static_cast<int>(FPU24(FPU24(static_cast<double>(length) * scale) - 560.0 * scale));
     else
         m_activityDelay = static_cast<int>(FPU24(static_cast<double>(length) / MOVE_TIME_SCALE));
@@ -1617,12 +1621,12 @@ void C_HumanAnimPlayer::AdjustAnimRequest(const S_HumanAnimRef &current, S_Human
     const C_HumanWork *work = m_owner->GetWork();
     const bool aiming = movement->m_handsCarryState == 2 || movement->m_handsCarryState == 3;
     const int carry = movement->m_animState.carryAnim;
-    const bool heavy = InRange(carry, 0x46, 0x4F) || InRange(carry, 0x50, 0x52);
+    const bool heavy = InRange(carry, CARRY_ANIM_STAB, CARRY_ANIM_THROW_BELT) || IsReloadAnim(carry);
     const int anim = next->anim;
-    if (InRange(anim, 0x6A, 0x6C) || anim == 8 || anim == 0x0E) {
+    if (IsLadderAnim(anim) || IsLadderTopAnim(anim)) {
         // Climbing a ladder fast.
-        if (anim == 0x6B && (next->sub == 2 || work->m_request.gait == 5)) {
-            next->anim = 0x6C;
+        if (anim == HUMAN_ANIM_LADDER_DOWN && (next->sub == 2 || work->m_request.gait == 5)) {
+            next->anim = HUMAN_ANIM_LADDER_SLIDE;
             next->Normalize();
         }
         return;
@@ -1630,38 +1634,39 @@ void C_HumanAnimPlayer::AdjustAnimRequest(const S_HumanAnimRef &current, S_Human
     if (movement->m_useState != MOVE_NO_TIME)
         return;
     bool moving = heavy;
-    if (InRange(anim, 0x29, 0x41)) {
-        if ((work->m_request.unknown5C != 0 && work->m_request.carryMode != 6 && (aiming || current.anim == 0x21)) || heavy) {
+    if (IsInPlaceAnim(anim)) {
+        if ((work->m_request.unknown5C != 0 && work->m_request.carryMode != 6 &&
+             (aiming || current.anim == HUMAN_ANIM_LIE_TO_STAND)) || heavy) {
             // Standing with the weapon up: the aiming stances.
             if (next->stance == HUMAN_STANCE_STAND) {
-                if (anim != 0x36 && anim != 0x2C && anim != 0x2B) {
-                    next->anim = 0x36;
+                if (anim != HUMAN_ANIM_STAND_READY && anim != HUMAN_ANIM_TURN_LEFT && anim != HUMAN_ANIM_TURN_RIGHT) {
+                    next->anim = HUMAN_ANIM_STAND_READY;
                     next->Normalize();
                 }
             } else if (next->stance == HUMAN_STANCE_CROUCH) {
-                if (anim != 0x3E) {
-                    next->anim = 0x3E;
+                if (anim != HUMAN_ANIM_CROUCH_READY) {
+                    next->anim = HUMAN_ANIM_CROUCH_READY;
                     next->Normalize();
                 }
-            } else if (next->stance == HUMAN_STANCE_PRONE && g_nextAnim.anim != 0x41) {
+            } else if (next->stance == HUMAN_STANCE_PRONE && g_nextAnim.anim != HUMAN_ANIM_LIE_READY) {
                 // (The original sets the shared request, which `next` is.)
-                g_nextAnim.anim = 0x41;
+                g_nextAnim.anim = HUMAN_ANIM_LIE_READY;
                 g_nextAnim.Normalize();
             }
         } else {
             // The aiming stances without the weapon up: back.
             if (current.stance == HUMAN_STANCE_STAND) {
-                if (anim == 0x36) {
-                    next->anim = ANIM_STAND;
+                if (anim == HUMAN_ANIM_STAND_READY) {
+                    next->anim = HUMAN_ANIM_STAND;
                     next->Normalize();
                 }
             } else if (current.stance == HUMAN_STANCE_CROUCH) {
-                if (anim == 0x3E) {
-                    next->anim = 0x37;
+                if (anim == HUMAN_ANIM_CROUCH_READY) {
+                    next->anim = HUMAN_ANIM_CROUCH;
                     next->Normalize();
                 }
-            } else if (current.stance == HUMAN_STANCE_PRONE && g_nextAnim.anim == 0x41) {
-                g_nextAnim.anim = 0x3F;
+            } else if (current.stance == HUMAN_STANCE_PRONE && g_nextAnim.anim == HUMAN_ANIM_LIE_READY) {
+                g_nextAnim.anim = HUMAN_ANIM_LIE;
                 g_nextAnim.Normalize();
             }
             moving = false;
@@ -1671,10 +1676,10 @@ void C_HumanAnimPlayer::AdjustAnimRequest(const S_HumanAnimRef &current, S_Human
         return;
     // The moving animations with a heavy weapon are the 8 after the others.
     const int asked = next->anim;
-    if (!InRange(asked, 0xBE, 0xCD)) {
+    if (!InRange(asked, HUMAN_ANIM_FIRST_6X, HUMAN_ANIM_MOVE_BACK_RIGHT_READY)) {
         const int playing = current.anim;
-        if (InRange(playing, 0xBE, 0xCD) && asked == HUMAN_ANIM_NONE) {
-            if (playing < 0xC6) {
+        if (InRange(playing, HUMAN_ANIM_FIRST_6X, HUMAN_ANIM_MOVE_BACK_RIGHT_READY) && asked == HUMAN_ANIM_NONE) {
+            if (playing < HUMAN_ANIM_MOVE_FORWARD_READY) {
                 if (heavy) {
                     next->anim = playing + 8;
                     next->Normalize();
@@ -1697,42 +1702,50 @@ void C_HumanAnimPlayer::AdjustCarryRequest(const S_HumanAnimRef &current, const 
     C_HumanEquipment *equipment = m_owner->GetEquipment();
     S_HumanAnimState &next = movement->m_nextAnimState;
     const int nextCarry = next.carryAnim;
-    if (nextCarry != CARRY_ANIM_PUT_AWAY && movement->m_unknown1AC == 1) {
+    if (nextCarry != CARRY_ANIM_AWAY && movement->m_unknown1AC == 1) {
         const int anim = current.anim;
-        const bool free = ((anim < 0 || anim > 0x28 || anim == 9 || anim == 10) && anim != 0x38 && anim != 0x67) ||
-                          movement->m_handsCarryState < 2 || nextCarry == 0x22 || anim == 0x1A || anim == 0x1B;
+        const bool free = ((anim < 0 || anim >= HUMAN_ANIM_FIRST_IN_PLACE || anim == HUMAN_ANIM_STEP_UP_LOW ||
+                            anim == HUMAN_ANIM_STEP_UP) && anim != HUMAN_ANIM_CROUCH_ARRIVED && anim != HUMAN_ANIM_LOCK_DOOR) ||
+                          movement->m_handsCarryState < 2 || nextCarry == CARRY_ANIM_PUT_AWAY ||
+                          anim == HUMAN_ANIM_STAND_TO_CROUCH || anim == HUMAN_ANIM_CROUCH_TO_STAND;
         if (!free) {
             // Climbing and the like: the hands item is put away.
-            next.carryAnim = CARRY_ANIM_PUT_AWAY;
+            next.carryAnim = CARRY_ANIM_AWAY;
             movement->m_handsCarryState = 4;
             equipment->OnAnimationEvent(EQUIPMENT_EVENT_1);
-        } else if (!InRange(anim, 0x6A, 0x6C) && (!InRange(anim, 0x59, 0x5D) || nextCarry == 0x22 || nextCarry == 0x23)) {
+        } else if (!IsLadderAnim(anim) &&
+                   (!IsInWaterAnim(anim) || nextCarry == CARRY_ANIM_PUT_AWAY || nextCarry == CARRY_ANIM_DRAW)) {
             const int hands = movement->m_handsCarryState;
             // The weapon held up (3 / 4) or a held item.
             const auto readyFlags = [&]() {
                 const uint32_t flags = work->m_bodyFlags;
                 work->m_bodyFlags = flags | 8;
-                if ((movement->m_animState.carryAnim == 0x20 || work->m_request.carryMode == 6) && movement->m_unknownA28 == 0)
+                if ((movement->m_animState.carryAnim == CARRY_ANIM_READY || work->m_request.carryMode == 6) &&
+                    movement->m_unknownA28 == 0)
                     work->m_bodyFlags = flags | 0x108;
             };
             if (hands == 3 || hands == 4) {
-                if (work->m_request.stance == HUMAN_STANCE_PRONE && anim != 0x21 && anim != 0x1F && nextCarry != 0x22 &&
-                    nextCarry != 0x23 && nextCarry != 0x24 && !InRange(movement->m_animState.anim.anim, 0x29, 0x41) &&
-                    !InRange(anim, 0xA2, 0xA5)) {
+                if (work->m_request.stance == HUMAN_STANCE_PRONE && anim != HUMAN_ANIM_LIE_TO_STAND &&
+                    anim != HUMAN_ANIM_LIE_TO_CROUCH && nextCarry != CARRY_ANIM_PUT_AWAY &&
+                    nextCarry != CARRY_ANIM_DRAW && nextCarry != CARRY_ANIM_DRAW_FAST &&
+                    !IsInPlaceAnim(movement->m_animState.anim.anim) &&
+                    !IsLeanAnim(anim)) {
                     // Prone: put away.
-                    next.carryAnim = CARRY_ANIM_PUT_AWAY;
+                    next.carryAnim = CARRY_ANIM_AWAY;
                     equipment->OnAnimationEvent(EQUIPMENT_EVENT_1);
                     movement->m_handsCarryState = 4;
-                } else if (anim != HUMAN_ANIM_NONE && nextCarry != 0x22) {
+                } else if (anim != HUMAN_ANIM_NONE && nextCarry != CARRY_ANIM_PUT_AWAY) {
                     if (work->m_request.action == 0 || work->m_request.carryMode == 6) {
                         const int act = *activity;
-                        if ((!InRange(act, 8, 0x1D) && !InRange(act, 0x34, 0x4A)) || act == 0x4A) {
+                        if ((!InRange(act, 8, ACTIVITY_DRINK) && !InRange(act, ACTIVITY_HANDS_UP, ACTIVITY_FIRE_FROM_COVER)) ||
+                            act == ACTIVITY_FIRE_FROM_COVER) {
                             if (movement->m_unknownA24 == 1) {
                                 movement->m_unknownA24 = 0;
                             } else if (movement->m_unknownA24 == 0) {
                                 readyFlags();
-                                if (next.carryAnim < 0x21 && work->m_request.carryMode != 6 && work->m_request.carryMode != 2 &&
-                                    !InRange(movement->m_animState.carryAnim, 0x50, 0x52))
+                                if (next.carryAnim <= CARRY_ANIM_READY && work->m_request.carryMode != 6 &&
+                                    work->m_request.carryMode != 2 &&
+                                    !IsReloadAnim(movement->m_animState.carryAnim))
                                     equipment->OnAnimationEvent(EQUIPMENT_EVENT_0);
                             }
                         } else if (movement->m_unknownA24 == 0) {
@@ -1741,39 +1754,41 @@ void C_HumanAnimPlayer::AdjustCarryRequest(const S_HumanAnimRef &current, const 
                             movement->m_unknownA24 = MoveTime(550.0f);
                         }
                         const int mode = work->m_request.carryMode;
+                        const int hold = m_owner->GetRole() == HUMAN_ROLE_PLAYER ? CARRY_ANIM_HOLD_PLAYER : CARRY_ANIM_HOLD;
                         if (mode == 6 || (equipment->GetFlags() & EQUIPMENT_HANDS_PUT_AWAY) || mode == 100) {
-                            if (InRange(movement->m_animState.anim.anim, 0x29, 0x41))
+                            if (IsInPlaceAnim(movement->m_animState.anim.anim))
                                 ReturnToStand();
                         } else if (mode != 0) {
                             if (work->m_request.unknown5C == 0) {
-                                next.carryAnim = m_owner->GetRole() == HUMAN_ROLE_PLAYER ? 0x1E : 0x1F;
+                                next.carryAnim = hold;
                                 movement->m_handsCarryState = 3;
-                                if (InRange(movement->m_animState.anim.anim, 0x29, 0x41))
+                                if (IsInPlaceAnim(movement->m_animState.anim.anim))
                                     ReturnToStand();
                             } else if (work->m_request.unknown5C == 1) {
                                 if (mode == 5 && work->m_request.stance == HUMAN_STANCE_PRONE) {
-                                    next.carryAnim = m_owner->GetRole() == HUMAN_ROLE_PLAYER ? 0x1E : 0x1F;
+                                    next.carryAnim = hold;
                                     movement->m_handsCarryState = 3;
                                 } else {
                                     // The weapon up: the aiming stance of the stance.
-                                    next.carryAnim = 0x20;
+                                    next.carryAnim = CARRY_ANIM_READY;
                                     movement->m_handsCarryState = 3;
                                     const S_HumanAnimRef &playing = movement->m_animState.anim;
-                                    if (InRange(playing.anim, 0x29, 0x41) && playing.anim != 0x2C && playing.anim != 0x2B) {
+                                    if (IsInPlaceAnim(playing.anim) && playing.anim != HUMAN_ANIM_TURN_LEFT &&
+                                        playing.anim != HUMAN_ANIM_TURN_RIGHT) {
                                         if (playing.stance == HUMAN_STANCE_STAND) {
-                                            if (playing.anim != 0x36)
-                                                work->Play(0x36, true);
+                                            if (playing.anim != HUMAN_ANIM_STAND_READY)
+                                                work->Play(HUMAN_ANIM_STAND_READY, true);
                                         } else if (playing.stance == HUMAN_STANCE_CROUCH) {
-                                            if (playing.anim != 0x3E)
-                                                work->Play(0x3E, true);
-                                        } else if (playing.stance == HUMAN_STANCE_PRONE && playing.anim != 0x41) {
-                                            work->Play(0x41, true);
+                                            if (playing.anim != HUMAN_ANIM_CROUCH_READY)
+                                                work->Play(HUMAN_ANIM_CROUCH_READY, true);
+                                        } else if (playing.stance == HUMAN_STANCE_PRONE && playing.anim != HUMAN_ANIM_LIE_READY) {
+                                            work->Play(HUMAN_ANIM_LIE_READY, true);
                                         }
                                     }
                                 }
                             }
                         }
-                    } else if (nextCarry != 0x22 && work->m_request.action < 3) {
+                    } else if (nextCarry != CARRY_ANIM_PUT_AWAY && work->m_request.action < 3) {
                         readyFlags();
                     }
                 }
@@ -1782,8 +1797,8 @@ void C_HumanAnimPlayer::AdjustCarryRequest(const S_HumanAnimRef &current, const 
             }
         }
     }
-    if (next.carryAnim == 0x23 && !(movement->m_unknown190 & 1))
-        next.carryAnim = 0x24;
+    if (next.carryAnim == CARRY_ANIM_DRAW && !(movement->m_unknown190 & 1))
+        next.carryAnim = CARRY_ANIM_DRAW_FAST;
 }
 
 void C_HumanAnimPlayer::AdjustActivityRequest(const S_HumanAnimRef & /*current*/, const int * /*carry*/, int *next)
@@ -1793,24 +1808,24 @@ void C_HumanAnimPlayer::AdjustActivityRequest(const S_HumanAnimRef & /*current*/
     switch (next[0]) {
     case 0x13:
         // The flashlight off.
-        next[0] = ACTIVITY_FADE_OUT;
+        next[0] = ACTIVITY_END;
         equipment->SetFlashlight(false);
         equipment->OnAnimationEvent(10);
         m_movement->m_mixer.SetTrackTag(2, -1);
         m_unknown58 = MOVE_NO_TIME;
         m_activityDelay = MOVE_NO_TIME;
         break;
-    case 0x3D:
-        next[0] = ACTIVITY_FADE_OUT;
+    case ACTIVITY_BINOCULARS_END:
+        next[0] = ACTIVITY_END;
         work->m_forced = true;
         work->PlayWorkAnimation(ACTIVITY_NONE, true);
         work->m_forced = false;
         break;
-    case 0x41: {
+    case ACTIVITY_BINOCULARS: {
         // With the item of belt behaviour 0xE in the hands.
         if (C_Item *item = m_owner->FindBeltItem(0x0E))
             work->SetWorkingFrame(item->GetFrame(0), true);
-        next[0] = 0x17;
+        next[0] = ACTIVITY_BINOCULARS_OUT;
         break;
     }
     default:
@@ -1823,13 +1838,13 @@ void C_HumanAnimPlayer::ReturnToStand()
     const S_HumanAnimRef &anim = m_movement->m_animState.anim;
     C_HumanWork *work = m_owner->GetWork();
     if (anim.stance == HUMAN_STANCE_STAND) {
-        if (anim.anim == 0x36)
-            work->Play(ANIM_STAND, true);
+        if (anim.anim == HUMAN_ANIM_STAND_READY)
+            work->Play(HUMAN_ANIM_STAND, true);
     } else if (anim.stance == HUMAN_STANCE_CROUCH) {
-        if (anim.anim == 0x3E)
-            work->Play(0x37, true);
-    } else if (anim.stance == HUMAN_STANCE_PRONE && anim.anim == 0x41) {
-        work->Play(0x3F, true);
+        if (anim.anim == HUMAN_ANIM_CROUCH_READY)
+            work->Play(HUMAN_ANIM_CROUCH, true);
+    } else if (anim.stance == HUMAN_STANCE_PRONE && anim.anim == HUMAN_ANIM_LIE_READY) {
+        work->Play(HUMAN_ANIM_LIE, true);
     }
 }
 

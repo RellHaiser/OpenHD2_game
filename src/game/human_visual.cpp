@@ -46,11 +46,6 @@ enum : uint16_t {
     CHUNK_VISUAL_GLIDE_DONE = 0x1B,
 };
 
-constexpr int CARRY_ANIM_DRAW = 0x1F;
-constexpr int CARRY_ANIM_NONE = 0x5B;
-constexpr int ACTIVITY_NONE = 0x4B;
-constexpr int ANIM_STAND = 0x2D;
-
 S_vector XYZ(const S_vector4 &v) { return S_vector(v.x, v.y, v.z); }
 
 void SetXYZ(S_vector4 &v, const S_vector &p)
@@ -130,14 +125,14 @@ void C_HumanVisual::Init()
     C_HumanWork *work = m_owner->GetWork();
     // Standing, the weapon (if any) carried, no activity.
     S_HumanAnimRef anim;
-    anim.Set(ANIM_STAND, HUMAN_STANCE_STAND, 1);
-    const int carry[2] = {work->GetUnknown5C() != 0 ? 0x20 : CARRY_ANIM_DRAW, 0};
+    anim.Set(HUMAN_ANIM_STAND, HUMAN_STANCE_STAND, 1);
+    const int carry[2] = {work->GetUnknown5C() != 0 ? CARRY_ANIM_READY : CARRY_ANIM_HOLD, 0};
     const int activity[2] = {ACTIVITY_NONE, 0};
     // Fix: an animation group other than 1 / 2 has no table (the original reads near null).
     const C_HumanAnimTable *table = GetHumanAnimTable(work->GetGroup());
     // (Only the first track gets an animation; the original leaves its crossfade unset.)
     S_MixerAnim stages[MIXER_TRACKS] = {};
-    stages[0].anim = table ? table->GetAnim(ANIM_STAND, HUMAN_STANCE_STAND) : nullptr;
+    stages[0].anim = table ? table->GetAnim(HUMAN_ANIM_STAND, HUMAN_STANCE_STAND) : nullptr;
     stages[0].weight = 1.0f;
     stages[0].mode = I3DANIM_LOOP;
     stages[0].blendTime = 100.0f;
@@ -158,14 +153,14 @@ void C_HumanVisual::Done()
 void C_HumanVisual::Reset()
 {
     C_HumanWork *work = m_owner->GetWork();
-    const int carry[2] = {work->GetUnknown5C() != 0 ? 0x20 : CARRY_ANIM_DRAW, 0};
+    const int carry[2] = {work->GetUnknown5C() != 0 ? CARRY_ANIM_READY : CARRY_ANIM_HOLD, 0};
     const int activity[2] = {ACTIVITY_NONE, 0};
     ResetState();
     const C_HumanAnimTable *table = GetHumanAnimTable(work->GetGroup());
     C_HumanAnimMixer &mixer = m_movement->m_mixer;
     mixer.Init(m_owner);
     S_HumanAnimRef anim;
-    anim.Set(ANIM_STAND, HUMAN_STANCE_STAND, 1);
+    anim.Set(HUMAN_ANIM_STAND, HUMAN_STANCE_STAND, 1);
     S_MixerAnim stages[MIXER_TRACKS] = {};
     stages[0].anim = table ? table->GetAnim(anim.anim, anim.stance) : nullptr;
     stages[0].weight = 1.0f;
@@ -194,46 +189,46 @@ void C_HumanVisual::UpdateStandingFlag()
 {
     const S_HumanAnimRef &anim = m_movement->m_animState.anim;
     const C_HumanAnimMixer &mixer = m_movement->m_mixer;
-    bool moving = anim.anim > 0xBD;
+    bool moving = anim.anim >= HUMAN_ANIM_FIRST_6X;
     if (!moving) {
         float speed = 0.0f;
         bool known = false;
         switch (anim.anim) {
-        case 0x12:
+        case HUMAN_ANIM_JUMP:
             if (anim.stance == HUMAN_STANCE_STAND) {
                 speed = soldier_tables::MoveSpeed(soldier_tables::MOVE_WAY_JUMP, anim.sub, HUMAN_STANCE_STAND);
                 known = true;
             }
             break;
-        case 0x17:
+        case HUMAN_ANIM_JUMP_CROUCHED:
             if (anim.stance != HUMAN_STANCE_STAND) {
                 speed = soldier_tables::MoveSpeed(soldier_tables::MOVE_WAY_JUMP_CROUCHED, anim.sub, anim.stance);
                 known = true;
             }
             break;
-        case 0x18:
+        case HUMAN_ANIM_JUMP_STANDING:
             speed = soldier_tables::MoveSpeed(soldier_tables::MOVE_WAY_JUMP, anim.sub, anim.stance);
             known = true;
             break;
-        case 0x59:
-        case 0x5A:
+        case HUMAN_ANIM_MANIPULATE_UNDER_WATER:
+        case HUMAN_ANIM_SWIM:
             speed = 0.63f;
             known = true;
             break;
-        case 0x6A:
+        case HUMAN_ANIM_LADDER_UP:
             if (mixer.m_tracks[0].hold < 1) {
                 const int state = m_owner->GetWork()->GetGait();
                 speed = state == 2 || state == 5 ? 0.63f : 0.504f;
                 known = true;
             }
             break;
-        case 0x6B:
+        case HUMAN_ANIM_LADDER_DOWN:
             if (mixer.m_tracks[0].hold < 1) {
                 speed = 0.504f;
                 known = true;
             }
             break;
-        case 0x6C:
+        case HUMAN_ANIM_LADDER_SLIDE:
             if (mixer.m_tracks[0].hold < 1) {
                 speed = 3.0f;
                 known = true;
@@ -441,7 +436,7 @@ void C_HumanVisual::SetDirection(const S_vector4 &dir, float roll)
         return;
     }
     const int anim = movement->m_animState.anim.anim;
-    const bool climbing = (anim >= 0x6A && anim <= 0x6C) || anim == 8 || anim == 0x0E;
+    const bool climbing = IsLadderAnim(anim) || IsLadderTopAnim(anim);
     if (climbing && movement->m_useObject) {
         // Facing the ladder.
         const S_vector ladder = movement->m_useObject->GetFrame()->GetWorldDir();
@@ -509,12 +504,12 @@ void C_HumanVisual::Unknown7585d0(bool on)
     const int carry = movement->m_animState.carryAnim;
     int event = -1;
     if (on) {
-        movement->m_nextAnimState.carryAnim = CARRY_ANIM_DRAW;
+        movement->m_nextAnimState.carryAnim = CARRY_ANIM_HOLD;
         movement->m_unknownA28 = MoveTime(150.0f);
         event = 3;
-    } else if (carry == 0x22) {
+    } else if (carry == CARRY_ANIM_PUT_AWAY) {
         event = 2;
-    } else if (carry >= 0x23 && carry <= 0x24) {
+    } else if (carry >= CARRY_ANIM_DRAW && carry <= CARRY_ANIM_DRAW_FAST) {
         event = 3;
     }
     if (event >= 0) {
@@ -609,7 +604,7 @@ void C_HumanVisual::Update(int time)
     // The weapon drawn: its model goes to the hands at the end of the drawing.
     const int carry = movement->m_animState.carryAnim;
     C_HumanWeaponPose *pose = movement->m_weaponPose2;
-    if ((carry == CARRY_ANIM_DRAW || carry == 0x20 || carry == 0x1E) &&
+    if ((carry == CARRY_ANIM_HOLD || carry == CARRY_ANIM_READY || carry == CARRY_ANIM_HOLD_PLAYER) &&
         movement->m_nextAnimState.carryAnim == CARRY_ANIM_NONE && movement->m_animState.activity == ACTIVITY_NONE &&
         movement->m_nextAnimState.activity == ACTIVITY_NONE && pose->GetWeapon() != 0 &&
         (pose->GetHand() & 0xF) == 1) {
@@ -673,7 +668,7 @@ void C_HumanVisual::ProcessAnimEvents()
                         movement->PlaySound(MOVE_SOUND_MOVE);
                 } else if (anim.stance == HUMAN_STANCE_CROUCH) {
                     if (sub == 2 || sub == 5)
-                        movement->PlaySound(anim.anim >= 0xA2 && anim.anim <= 0xA5 ? MOVE_SOUND_MOVE_LOW : MOVE_SOUND_MOVE);
+                        movement->PlaySound(IsLeanAnim(anim.anim) ? MOVE_SOUND_MOVE_LOW : MOVE_SOUND_MOVE);
                     else if (sub == 1 || sub == 3 || sub == 4)
                         movement->PlaySound(MOVE_SOUND_MOVE);
                     else if (sub == 0 && quietRoll())
@@ -724,17 +719,17 @@ void C_HumanVisual::ProcessAnimEvents()
             case ANIM_EVENT_ACTIVITY_END: {
                 uint32_t bits = 0;
                 switch (movement->m_animState.carryAnim) {
-                case 0x46:
+                case CARRY_ANIM_STAB:
                     bits = 0x20000;
                     break;
-                case 0x4C:
+                case CARRY_ANIM_THROW:
                     bits = 0x1000;
                     break;
-                case 0x4D:
+                case CARRY_ANIM_THROW_LOW:
                     bits = 0x2000;
                     break;
-                case 0x4F:
-                case 0x5A: {
+                case CARRY_ANIM_THROW_BELT:
+                case CARRY_ANIM_THROW_BELT_LOW: {
                     // The object of place 7 is used up; the hands item comes back later.
                     m_showHandsTime = MoveTime(1400.0f);
                     if (I3D_frame *model = equipment->GetModel(7)) {
@@ -745,11 +740,11 @@ void C_HumanVisual::ProcessAnimEvents()
                             model->Release();
                         }
                         // (One more release for 0x5A, as in the original.)
-                        if (movement->m_animState.carryAnim == 0x5A)
+                        if (movement->m_animState.carryAnim == CARRY_ANIM_THROW_BELT_LOW)
                             model->Release();
                     }
                     equipment->SetModel(nullptr, 7, -1, MOVE_NO_TIME, -1);
-                    bits = movement->m_animState.carryAnim == 0x4F ? 0x4000 : 0x8000;
+                    bits = movement->m_animState.carryAnim == CARRY_ANIM_THROW_BELT ? 0x4000 : 0x8000;
                     break;
                 }
                 default:
@@ -785,7 +780,8 @@ void C_HumanVisual::ProcessAnimEvents()
                     equipment->OnAnimationEvent(7);
                 else if (carried == 0x53)
                     equipment->OnAnimationEvent(9);
-                else if (movement->m_animState.carryAnim == 0x4F || movement->m_animState.carryAnim == 0x5A)
+                else if (movement->m_animState.carryAnim == CARRY_ANIM_THROW_BELT ||
+                         movement->m_animState.carryAnim == CARRY_ANIM_THROW_BELT_LOW)
                     equipment->OnAnimationEvent(0x0B);
                 break;
             }
@@ -837,7 +833,7 @@ void C_HumanVisual::ProcessAnimEvents()
                 break;
             }
             case ANIM_EVENT_LIGHT:
-                if (movement->m_animState.activity == 0x11)
+                if (movement->m_animState.activity == ACTIVITY_LIGHT_CIGARETTE)
                     equipment->SetFlashlight(true);
                 equipment->UpdateLensFlare(true);
                 break;

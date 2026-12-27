@@ -414,7 +414,7 @@ void TestBrowserMessageLimits()
     CHECK(SharedRefs("firstkey") == 0 && SharedRefs("secondkey") == 0 && b->list.keyList == nullptr && b->list.inBufferSize == 0);
     ServerBrowserClear(b);
     // The master by a name, not an address; an unknown one.
-    g_sbMasterOverride = "localhost";
+    g_gameSpyMaster.list = "localhost";
     b->dontUpdate = 1;
     ServerBrowserUpdate(b, 1, 0, FIELDS, 2, nullptr);
     CHECK(b->list.state == 3 && b->list.socket != INVALID_SOCKET);
@@ -422,10 +422,10 @@ void TestBrowserMessageLimits()
     CHECK(master.request.size() > 8);
     ServerBrowserClear(b);
     master.CloseClient();
-    g_sbMasterOverride = "no.such.host.invalid";
+    g_gameSpyMaster.list = "no.such.host.invalid";
     ServerBrowserUpdate(b, 1, 0, FIELDS, 2, nullptr);
     CHECK(b->list.state == 1 && b->list.socket == INVALID_SOCKET);
-    g_sbMasterOverride = "127.0.0.1";
+    g_gameSpyMaster.list = "127.0.0.1";
     ServerBrowserClear(b);
     master.Close();
 }

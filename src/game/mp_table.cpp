@@ -49,6 +49,18 @@ const Fields<S_Network> &NetworkFields()
     return fields;
 }
 
+const Fields<S_MasterServer> &MasterServerFields()
+{
+    using T = S_MasterServer;
+    static const Fields<T> fields = {
+        Text("list", &T::list, 1),
+        Field("list_port", &T::listPort, 1.0f, 65535.0f),
+        Text("heartbeats", &T::heartbeats, 1),
+        Field("heartbeats_port", &T::heartbeatsPort, 1.0f, 65535.0f),
+    };
+    return fields;
+}
+
 const Fields<S_ScreenLimits> &ScreenFields()
 {
     using T = S_ScreenLimits;
@@ -94,6 +106,7 @@ template <class F> static void ForEach(S_Multiplayer &table, F section)
         section(TYPES[type], table.types[type], RulesFields());
     section("server", table.server, RulesFields());
     section("network", table.network, NetworkFields());
+    section("master_server", table.masterServer, MasterServerFields());
     section("screen", table.screen, ScreenFields());
     section("commands", table.commands, CommandFields());
 }

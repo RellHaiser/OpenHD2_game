@@ -19,9 +19,10 @@ every value of the original table they belong to.
 | Attacking planes | [`data/tables/planes.toml`](../data/tables/planes.toml) | none | How the planes of some missions fly and fire at the player's soldiers |
 | Soldiers | [`data/tables/soldiers.toml`](../data/tables/soldiers.toml) | none | What hits and falls do, stamina, speeds, how long actions take, the disguise; experience, skills, ranks and medals |
 | AI | [`data/tables/ai.toml`](../data/tables/ai.toml) | none | How the computer's soldiers see, hear, search, aim and fight, and when they give up; how the dogs do |
+| Animations | [`data/tables/animations.toml`](../data/tables/animations.toml) | `Tables\anim.sav` and `Tables\dog_anim.sav` | How soldiers and dogs die, what soldiers do while they wait, the soldier in the menus. It can change every slot of the two tables too |
 | Squad | [`data/tables/squad.toml`](../data/tables/squad.toml) | none | How the player's squad sees, chooses weapons, heals and follows in single player |
 | Formations | [`data/tables/formations.toml`](../data/tables/formations.toml) | none | The places of soldiers who walk together |
-| Multiplayer | [`data/tables/multiplayer.toml`](../data/tables/multiplayer.toml) | none | The rules a network game starts with, and how far its host can change them |
+| Multiplayer | [`data/tables/multiplayer.toml`](../data/tables/multiplayer.toml) | none | The rules a network game starts with, and how far its host can change them; the master server |
 
 The files in this repository have only what the original tables have not. They never have the game's own data: see
 [Converting an original table](#converting-an-original-table).
@@ -551,17 +552,71 @@ The rules of network games. They have the names and values of the [server's comm
 | `[deathmatch]`, `[occupation]`, `[objectives]`, `[cooperative]` | The rules by the type of the game: what the Create Server screen shows the first time, and what a dedicated server has after its command `style` |
 | `[server]` | The rules of a dedicated server without that command. The Create Server screen takes from here what it has no row for: `fallingdmg`, `allowvehicles`, `autorestart` and `spawnonstart` |
 | `[network]` | The port |
+| `[master_server]` | Where a player's game asks for the list of Internet servers (`list`, `list_port`), and where a server reports (`heartbeats`, `heartbeats_port`): names or addresses |
 | `[screen]` | From where to where each number can be set on the Create Server screen |
 | `[commands]` | How far a server's commands can go. The game takes the nearest value for one beyond |
 
 - **Only the host's file counts.** The players get the server's rules when they join, so their files may be others, and nothing of it is
   compared.
+- **`[master_server]` counts on each machine.** A player with another one sees the servers that report there, and a server with another one is
+  seen by the players who look there. Joining by address needs none.
 - **Rules that a host has set go before these:** the Create Server screen keeps its rules in the player's profile (`MPSetings.sav`), and a
   server's config usually names most of them.
 - **The original's sets differ**, and so do ours: the respawn time is 5 seconds in deathmatch, but 10 for a server without `style`; the
   screen takes a warm-up from 0 to 99 seconds, the command one from 1 to 5940.
 - More than six players in cooperative games: `maxclients_cooperative`, in `[screen]` for the Create Server screen and in `[commands]` for a
   dedicated server, also one that the screen starts. There are places for 32. The game's missions were made for six.
+
+## animations.toml
+
+What the game's code had of the animations, and changes of the tables that have their files.
+
+| Table | What it holds |
+|---|---|
+| `[deaths]`, `[dog_deaths]` | The animations of each way to die. Soldiers take the next one of the list each time, dogs one by chance |
+| `[fidgets]` | What soldiers do who stand or crouch still, and after how long, in ms: from and to |
+| `[menu_soldier]` | The files of the soldier in the menus |
+
+A soldier's deaths have to be names that begin with `death_`, his fidgets those with `_fidget_`.
+
+### Slots
+
+`Tables\anim.sav` has a slot for each animation and stance, `Tables\dog_anim.sav` one for each animation of the dogs. A file changes a slot by its
+name. The built-in file changes none.
+
+```toml
+[movement.move_forward.standing.run]      # the body, of both kinds of soldiers; movement_1 or movement_2 for one of them
+file = "!myrun"
+blend = 300
+
+[carry.rifle.reload_1.crouching]          # the arms with a rifle: also hands, smg, sidearm, lmg and launcher
+weight = 0.8
+
+[activities.telegraph.standing]           # what missions let soldiers do, reactions to hits, signs
+start = "beginning"
+
+[seat_weapons.0.standing]                 # at a vehicle's weapon or a fixed one, by its projectile_type: 0 to 2
+file = "!mygunner"
+
+[dogs.bark]
+file = "!mybark"
+```
+
+| Key | Value | What it does |
+|---|---|---|
+| `file` | 5 to 19 characters, or `""` | The animation's file without `.5ds`. `""` empties the slot |
+| `blend` | ms | How long the change from the animation before takes |
+| `start` | `beginning`, `time_left`, `share` | Where it begins: at its start, with as much time left as the one before, or as far on in its share |
+| `weight` | 0 to 1 | `[carry]` alone: how much of it counts |
+
+- **The names** are in [`src/game/human_anim_ids.inc`](../src/game/human_anim_ids.inc), in small letters: `HUMAN_ANIM` for `movement`, `CARRY_ANIM`,
+  `ACTIVITY` and `DOG_ANIM`. An animation without a name there is called by its number: `unknown_1d`.
+- **The stances** are `standing`, `crouching` and `lying`. The names from `move_forward` on also have a pace: `slow`, `walk`, `run`, `limping`,
+  `guard` or `sprint`.
+- `[seat_weapons]` have `file` alone, `[dogs]` have `file` and `blend`.
+- **A slot that was empty** begins at its start, with 200 ms and the weight 1, where the file does not say otherwise.
+- What a name is for is fixed in the code: a file cannot add an animation, or let soldiers do something else at a time. First-person animations
+  are in `Tables\FpvAnims.sav`.
 
 ## Converting an original table
 
@@ -573,6 +628,7 @@ python tools/tables/convert_items.py items.sav items.toml --base stock.sav   # o
 python tools/tables/convert_materials.py hdmaterials.def materials.toml      # every value of every material; --base too
 python tools/tables/convert_cameras.py gamecam.set cameras.toml              # every value of every view; --base too
 python tools/tables/convert_air_support.py airsupport.tbl fire_support.toml  # every value of every kind of planes; --base too
+python tools/tables/convert_animations.py anim.sav animations.toml           # every slot that has an animation; dog_anim.sav and --base too
 ```
 
 - Without `--base` the file has the whole table. With it, it has what a mod changes, compared with the table it was made from.
@@ -590,7 +646,7 @@ each of these when it joins, and the server refuses a player with others and say
 | items | `Tables\items.sav` and `items.toml` | What changes the play, not names, texts, models, pictures, sounds, effects and holster slots |
 | materials | `Tables\hdmaterials.def` and `materials.toml` | What changes the play, not names, sounds, effects, marks, dust and footprints |
 | tyres | `Tables\tyres.bin` | The whole file |
-| rules | `difficulty.toml`, `Tables\airsupport.tbl`, `fire_support.toml`, `soldiers.toml`, `ai.toml`, `formations.toml`, `vehicles.toml`, `shots.toml` and `planes.toml` | What counts in network games; of the fire support not the models, sounds and the number of blasts, of vehicles and planes not what is only seen or heard |
+| rules | `difficulty.toml`, `Tables\airsupport.tbl`, `fire_support.toml`, `soldiers.toml`, `ai.toml`, `formations.toml`, `vehicles.toml`, `shots.toml`, `planes.toml` and `animations.toml` | What counts in network games; of the fire support not the models, sounds and the number of blasts, of vehicles and planes not what is only seen or heard, of the animations only the slots' files |
 
 - `multiplayer.toml` is not among them: the players get the server's rules when they join.
 - It is the host's to decide: `[Game] CheckTables=0`, **MATCHING MODS ONLY** on the Create Server screen, or the server command `checktables 0`
@@ -613,16 +669,20 @@ each of these when it joins, and the server refuses a player with others and say
   first time.
 - `src/game/soldier_tables.h` has those of the soldiers in the same way: `soldier_tables::Soldiers()`, `Ai()`, `Squad()`, `Formations()`.
   `src/game/combat_tables.h` has `combat_tables::Vehicles()`, `Shots()` and `Planes()`, `src/game/mp_table.h` the rules of network games.
+- `src/game/anim_table.h` has the animations, and changes the records of `anim.sav` and `dog_anim.sav` after they are read. The code and the files
+  have the animations' numbers and names from one list, `src/game/human_anim_ids.inc`.
 - **No constructor of a global object may ask for a table:** it runs before the game's folder and archives can be read, and a table is read
   once.
 - `src/game/table_fields.h` checks and applies such a list. A new value is a member of the struct, a line of the list and one of the file.
   `ReadFile` in it reads a file whose sections are structs; it needs the table's `ForEach`, which names them.
 - `src/game/table_check.h` has what the checks of the layers have in common.
 - `src/game/table_checksums.h` has the checksums. A table that changes what machines compute belongs there.
-- `test_item_table`, `test_material_table`, `test_game_tables`, `test_soldier_tables`, `test_combat_tables` and `test_mp_table` (ctest) check all of it without
-  game files, also that the built-in values are the original's. With files, the first two compare a table with a converted one:
+- `test_item_table`, `test_material_table`, `test_game_tables`, `test_soldier_tables`, `test_combat_tables`, `test_mp_table` and `test_anim_table`
+  (ctest) check all of it without game files, also that the built-in values are the original's. With files, three compare a table with a converted
+  one:
 
 ```bash
 test_item_table items.sav items.toml [stock.sav]
 test_material_table hdmaterials.def materials.toml [stock.def]
+test_anim_table anim.sav animations.toml
 ```

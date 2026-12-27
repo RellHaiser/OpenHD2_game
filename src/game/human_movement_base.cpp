@@ -65,13 +65,6 @@ constexpr uint32_t VOLUME_TYPE_DEAD = 0x10000;          // hit volumes of a dead
 
 // Stance "none" (m_nextStance, m_nextStance2).
 constexpr int STANCE_NONE = 3;
-// E_HumanAnim ids used here.
-constexpr int ANIM_STAND = 0x2D;
-constexpr int ANIM_NONE = 0xCE;
-constexpr int CARRY_ANIM_NONE = 0x5B;
-constexpr int ACTIVITY_NONE = 0x4B;
-constexpr int ACTIVITY_GASP = 0x4C;                     // a work animation (surfacing)
-constexpr int ACTIVITY_DROWNING = 0x42;
 
 // Number of humans whose base part is initialised.
 int g_movementBases = 0;                                // 0x009832b0
@@ -230,8 +223,6 @@ float DummyRadius(const I3D_frame *dummy)
     return (box.max.x - box.min.x) * 0.5f;
 }
 
-bool IsClimbingAnim(int anim) { return anim > 7 && anim < 0x0F; }
-
 }  // namespace
 
 // ------------------------------------------------------------------ the command record
@@ -240,8 +231,8 @@ void S_MoveRequest::Reset()
 {
     // (The w components are left as they are: the original copies undefined ones into
     // unknown10's and facingDir's.)
-    anim = 0x2D;
-    activity = 0x4B;
+    anim = HUMAN_ANIM_STAND;
+    activity = ACTIVITY_NONE;
     unknown10.x = unknown10.y = unknown10.z = 0.0f;
     stance = HUMAN_STANCE_STAND;
     gait = 1;
@@ -338,24 +329,32 @@ int GetCollisionMaterial(const S_CollisionVolume *volume)
 
 bool IsSingleStageAnim(int anim)
 {
-    return (anim >= 0 && anim <= 3) || anim == 0x2C || anim == 0x2B || (anim >= 0x1E && anim <= 0x21) ||
-           (anim >= 8 && anim <= 0x0E) || anim == 0x10 || anim == 7 || (anim >= 0x12 && anim <= 0x18) ||
-           (anim >= 0x1A && anim <= 0x1D) || (anim >= 0x24 && anim <= 0x26) || anim == 0x9C || anim == 0x67 ||
-           anim == 0x9D || anim == 0xA0 || anim == 0xA1 || (anim >= 0x5E && anim <= 0x61) ||
-           (anim >= 0x2F && anim <= 0x35) || (anim >= 0x39 && anim <= 0x3D) || (anim >= 0xA2 && anim <= 0xA5) ||
-           (anim >= 0x71 && anim <= 0x9A);
+    return (anim >= HUMAN_ANIM_DOOR_OPEN_1 && anim <= HUMAN_ANIM_DOOR_CLOSE_2) || anim == HUMAN_ANIM_TURN_LEFT ||
+           anim == HUMAN_ANIM_TURN_RIGHT || (anim >= HUMAN_ANIM_CROUCH_TO_LIE && anim <= HUMAN_ANIM_LIE_TO_STAND) ||
+           IsClimbAnim(anim) || anim == 0x10 || anim == HUMAN_ANIM_BE_TIED_UP ||
+           (anim >= HUMAN_ANIM_JUMP && anim <= HUMAN_ANIM_JUMP_STANDING) ||
+           (anim >= HUMAN_ANIM_STAND_TO_CROUCH && anim <= HUMAN_ANIM_STAND_UP) ||
+           (anim >= HUMAN_ANIM_SIT_DOWN_CROSS_LEGGED && anim <= HUMAN_ANIM_STAND_UP_FAST) || anim == HUMAN_ANIM_PICK_UP_OBJECT ||
+           anim == HUMAN_ANIM_LOCK_DOOR || anim == HUMAN_ANIM_PUT_DOWN_OBJECT || anim == HUMAN_ANIM_PICK_UP_OBJECT_ONE_HAND ||
+           anim == HUMAN_ANIM_PUT_DOWN_OBJECT_ONE_HAND || (anim >= HUMAN_ANIM_PICK_UP_BODY && anim <= HUMAN_ANIM_BODY_PUT_DOWN) ||
+           (anim >= HUMAN_ANIM_STAND_FIDGET_1 && anim <= HUMAN_ANIM_STAND_FIDGET_7) ||
+           (anim >= HUMAN_ANIM_CROUCH_FIDGET_1 && anim <= HUMAN_ANIM_CROUCH_FIDGET_5) ||
+           IsLeanAnim(anim) ||
+           (anim >= HUMAN_ANIM_FIRST_DEATH && anim <= HUMAN_ANIM_LAST_DEATH);
 }
 
 bool IsSingleStageCarryAnim(int carryAnim)
 {
-    return carryAnim != 0x1F && carryAnim != 0x1E && carryAnim != 0x20 && carryAnim != 0x57 && carryAnim != 0x58 &&
-           carryAnim != 0x5B;
+    return carryAnim != CARRY_ANIM_HOLD && carryAnim != CARRY_ANIM_HOLD_PLAYER && carryAnim != CARRY_ANIM_READY &&
+           carryAnim != CARRY_ANIM_CARRY_OBJECT && carryAnim != CARRY_ANIM_CARRY_BODY &&
+           carryAnim != CARRY_ANIM_NONE;
 }
 
 bool IsSingleStageActivity(int activity)
 {
-    return activity != 0x19 && activity != 0x34 && activity != 0x47 && activity != 0x48 && activity != 0x4B &&
-           activity != 0x41 && activity != 0x42 && activity != 0x4A;
+    return activity != ACTIVITY_HOLD_CARDS && activity != ACTIVITY_HANDS_UP && activity != ACTIVITY_SEAT_WEAPON &&
+           activity != 0x48 && activity != ACTIVITY_NONE &&
+           activity != ACTIVITY_BINOCULARS && activity != ACTIVITY_DROWNING && activity != ACTIVITY_FIRE_FROM_COVER;
 }
 
 // ------------------------------------------------------------------ lifetime
@@ -384,12 +383,12 @@ void C_HumanMovement::ResetBase()
     m_hitVolumeScale[1] = 1.0f;
     m_flags = MOVE_FLAGS_INITIAL;
     m_footstepSurface = 0;
-    m_animState.anim.Set(ANIM_STAND, HUMAN_STANCE_STAND, 1);
+    m_animState.anim.Set(HUMAN_ANIM_STAND, HUMAN_STANCE_STAND, 1);
     m_animState.carryAnim = CARRY_ANIM_NONE;
     m_animState.carryVariant = 0;
     m_animState.activity = ACTIVITY_NONE;
     m_animState.activityVariant = 0;
-    m_nextAnimState.anim.anim = ANIM_NONE;
+    m_nextAnimState.anim.anim = HUMAN_ANIM_NONE;
     m_nextAnimState.anim.Normalize();
     m_nextAnimState.carryAnim = CARRY_ANIM_NONE;
     m_nextAnimState.activity = ACTIVITY_NONE;
@@ -676,7 +675,7 @@ void C_HumanMovement::UpdateStanceVolumes(int stance)
     if (pushState != 1 && pushState != 7 && pushState != 8)
         count = 0;
     const int anim = m_animState.anim.anim;
-    if (anim > 0x70 && anim < 0x9B && (m_unknown9B8 == 0 || m_unknown9B8 == MOVE_NO_TIME) &&
+    if (anim >= HUMAN_ANIM_FIRST_DEATH && anim <= HUMAN_ANIM_LAST_DEATH && (m_unknown9B8 == 0 || m_unknown9B8 == MOVE_NO_TIME) &&
         m_unknown9F0.x != MOVE_NO_VALUE) {
         m_unknown9F0.x = MOVE_NO_VALUE;
         m_unknown9F0.y = 0.0f;
@@ -802,8 +801,10 @@ void C_HumanMovement::SnapToGround()
     C_HumanWork *work = m_owner->GetWork();
     const int workMode = work->GetUnknownB8();
     const int anim = m_animState.anim.anim;
-    if (workMode == 5 || m_parachuting || workMode == 2 || workMode == 3 || anim == 0x9F || anim == 0x9E ||
-        anim == 0x9B || anim == 0x6F || anim == 0x22 || m_owner->GetHealth() < 1)
+    if (workMode == 5 || m_parachuting || workMode == 2 || workMode == 3 || anim == HUMAN_ANIM_PASSENGER ||
+        anim == HUMAN_ANIM_DRIVER ||
+        anim == HUMAN_ANIM_ON_MOTORBIKE || anim == HUMAN_ANIM_IN_SUBMARINE || anim == HUMAN_ANIM_SITTING ||
+        m_owner->GetHealth() < 1)
         return;
     const int stance = work->GetStance();
     const float lift = stance == HUMAN_STANCE_STAND ? 1.0f : stance == HUMAN_STANCE_PRONE ? 0.5f : 0.75f;
@@ -907,14 +908,14 @@ void C_HumanMovement::SetSeatMode(int mode, bool on)
     case 1:
     case 2:
         if (on) {
-            work->Play(mode == 1 ? 0x22 : 0x23, true);
+            work->Play(mode == 1 ? HUMAN_ANIM_SITTING : HUMAN_ANIM_SITTING_CROSS_LEGGED, true);
             work->SetUnknownB8(mode + 1);
             work->SetFlagsD0(0x8, true);
             work->SetFlagsD0(0x10, true);
             work->SetFlagsD0(0x800, true);
         } else {
             work->SetUnknownB8(0);
-            work->Play(ANIM_STAND, true);
+            work->Play(HUMAN_ANIM_STAND, true);
             work->SetFlagsD0(0x8, false);
             work->SetFlagsD0(0x10, false);
             work->SetFlagsD0(0x800, false);
@@ -1232,7 +1233,7 @@ void C_HumanMovement::OnPickUpBody(C_Human *body)
     equipment->SetUnknownD0(1.0f);
     C_HumanWork *work = m_owner->GetWork();
     work->SetUnknownB0(true);
-    m_nextAnimState.carryAnim = 0x58;
+    m_nextAnimState.carryAnim = CARRY_ANIM_CARRY_BODY;
     work->SetUnknownB0(false);
     if (body) {
         C_HumanMovement *bodyMovement = body->GetMovement();
@@ -1293,7 +1294,7 @@ void C_HumanMovement::OnDropBody(C_Human *body)
     C_HumanWork *work = m_owner->GetWork();
     const int carryMode = work->GetUnknown54();
     if (carryMode == 0 || carryMode == 6)
-        m_nextAnimState.carryAnim = 0x5C;
+        m_nextAnimState.carryAnim = CARRY_ANIM_AWAY;
     m_unknownA30 = MOVE_NO_TIME;
     equipment->SetUnknownD0(0.0f);
     equipment->OnAnimationEvent(EQUIPMENT_EVENT_SPECIAL_LAST - 1);
@@ -1391,7 +1392,7 @@ void C_HumanMovement::UpdateBreath(int time, bool underWater)
     if (!underWater) {
         if (m_breathTime >= rules.gaspAfter && m_breathTime > 0) {
             PlaySound(MOVE_SOUND_GASP);
-            work->PlayWorkAnimation(ACTIVITY_GASP, true);
+            work->PlayWorkAnimation(ACTIVITY_END, true);
         }
         m_breathTime = 0;
         m_gaspTime = 0;
@@ -1401,7 +1402,7 @@ void C_HumanMovement::UpdateBreath(int time, bool underWater)
     C_ItemContainer *backpack = m_owner->GetContainer(ITEM_CONTAINER_BACKPACK);
     if (!backpack->IsEmpty() && backpack->GetItem()->GetDef()->IsAqualung() && CopyProtectionIntactBreath()) {
         if (m_animState.activity == ACTIVITY_DROWNING)
-            work->PlayWorkAnimation(ACTIVITY_GASP, true);
+            work->PlayWorkAnimation(ACTIVITY_END, true);
         return;
     }
     m_breathTime += time;
@@ -1465,7 +1466,7 @@ void C_HumanMovement::DamageByMaterial(int material, int time)
         return;
     }
     // Exploding ground (mines): with the body's dying animations only once a second.
-    const bool allowed = m_animState.anim.anim < 0xBE || (GetGame()->GetMissionTime() / 100) % 10 == 0;
+    const bool allowed = m_animState.anim.anim < HUMAN_ANIM_FIRST_6X || (GetGame()->GetMissionTime() / 100) % 10 == 0;
     if (rules.minefield && allowed && IsServer())
         SendExplosionMessage(m_owner->GetFrame()->GetWorldPos(), material);
 }
@@ -1548,7 +1549,7 @@ void C_HumanMovement::ProcessRemoteActions(int time)
             break;
         if (m_owner->GetMovement()->UseObject(m_useObject) < 1) {
             if (front.time > -4000)
-                work->Play(0x6A, true);
+                work->Play(HUMAN_ANIM_LADDER_UP, true);
             else
                 pop = true;
         } else {
@@ -1558,10 +1559,10 @@ void C_HumanMovement::ProcessRemoteActions(int time)
     case 4:
         if (waiting)
             break;
-        if (IsClimbingAnim(anim))
+        if (IsClimbAnim(anim))
             reached();
         else if (front.time > -800)
-            work->Play(0x6A, true);
+            work->Play(HUMAN_ANIM_LADDER_UP, true);
         else
             pop = true;
         break;
@@ -1572,7 +1573,11 @@ void C_HumanMovement::ProcessRemoteActions(int time)
     case 0x12: {
         if (waiting)
             break;
-        const int target = action == 5 ? 0x19 : action == 6 ? 4 : action == 9 ? 6 : action == 10 ? 7 : 0x28;
+        const int target = action == 5    ? HUMAN_ANIM_HEAL
+                           : action == 6  ? HUMAN_ANIM_MANIPULATE
+                           : action == 9  ? HUMAN_ANIM_TIE_UP
+                           : action == 10 ? HUMAN_ANIM_BE_TIED_UP
+                                          : HUMAN_ANIM_INTERACT_24;
         if (anim == target)
             reached();
         else if (front.time > -4000)
@@ -1585,7 +1590,7 @@ void C_HumanMovement::ProcessRemoteActions(int time)
     case 8: {
         if (waiting)
             break;
-        const int target = work->GetUnknownB8() != 5 ? 5 : 0x59;
+        const int target = work->GetUnknownB8() != 5 ? HUMAN_ANIM_MANIPULATE_LONG : HUMAN_ANIM_MANIPULATE_UNDER_WATER;
         if (anim == target)
             reached();
         else if (front.time < -3999)
@@ -1597,11 +1602,11 @@ void C_HumanMovement::ProcessRemoteActions(int time)
     case 0x0B:
         if (waiting)
             break;
-        if (anim == 0x27) {
+        if (anim == HUMAN_ANIM_CUT_WIRE) {
             m_owner->GetEquipment()->OnAnimationEvent(9);
             reached();
         } else if (front.time > -4000) {
-            force(0x27);
+            force(HUMAN_ANIM_CUT_WIRE);
         } else {
             pop = true;
         }
@@ -1625,17 +1630,17 @@ void C_HumanMovement::ProcessRemoteActions(int time)
         }
         work->SetUnknownB0(true);
         if (m_interaction == 0 || m_interaction == 1)
-            work->Play(ANIM_STAND, true);
+            work->Play(HUMAN_ANIM_STAND, true);
         work->SetFlagsD0(0x1, true);
         break;
     case 0x10:
         if (waiting)
             break;
-        if (m_animState.carryAnim != 0x47) {
+        if (m_animState.carryAnim != CARRY_ANIM_BACKSTAB) {
             if (front.time < -3999)
                 pop = true;
             else
-                m_nextAnimState.carryAnim = 0x47;
+                m_nextAnimState.carryAnim = CARRY_ANIM_BACKSTAB;
             break;
         }
         reached();
@@ -1650,16 +1655,16 @@ void C_HumanMovement::ProcessRemoteActions(int time)
     case REMOTE_ACTION_CLIMB_D:
     case REMOTE_ACTION_CLIMB_A: {
         if (m_unknown9AC == MOVE_NO_TIME) {
-            if (IsClimbingAnim(anim)) {
+            if (IsClimbAnim(anim)) {
                 // Already climbing: dropped (the original returns here and leaves the work
                 // forced; kept).
                 m_remoteActions.pop_front();
                 return;
             }
-            const int climb = action == REMOTE_ACTION_CLIMB_B   ? 0x0B
-                              : action == REMOTE_ACTION_CLIMB_C ? 0x0C
-                              : action == REMOTE_ACTION_CLIMB_D ? 0x0D
-                                                                : 0x0A;
+            const int climb = action == REMOTE_ACTION_CLIMB_B   ? HUMAN_ANIM_CLIMB_LOW
+                              : action == REMOTE_ACTION_CLIMB_C ? HUMAN_ANIM_CLIMB_MEDIUM
+                              : action == REMOTE_ACTION_CLIMB_D ? HUMAN_ANIM_CLIMB_HIGH
+                                                                : HUMAN_ANIM_STEP_UP;
             work->Play(climb, true);
         }
         if (front.time <= 0)

@@ -345,6 +345,15 @@ void TestQrHeartbeats()
     CHECK(own && own != &g_qr2DefaultRecord && own->readSocket == 1 && own->queryPort != 0 && own->natNegotiate == 1);
     StopGameSpyQueries(reinterpret_cast<uintptr_t *>(own));
     CHECK(MasterReceive().empty());
+    // (Port) A public one's heartbeats go to the master server that the game names.
+    SocketStartUp();
+    g_gameSpyMaster.heartbeats = "127.0.0.1";
+    g_gameSpyMaster.heartbeatsPort = 27901;
+    CHECK(qr2_init(nullptr, nullptr, 0, "hd2", "k", 1, 0, QrServerKey, QrPlayerKey, QrTeamKey, QrKeyList, QrCount, QrAddError,
+                   nullptr) == 0);
+    CHECK(record.masterAddress.sin_addr.s_addr == inet_addr("127.0.0.1") && record.masterAddress.sin_port == htons(27901));
+    record.isPublic = 0;                                // (no goodbye to it)
+    StopGameSpyQueries(nullptr);
     closesocket(g_peer);
 }
 

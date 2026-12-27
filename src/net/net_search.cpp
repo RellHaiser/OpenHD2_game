@@ -18,6 +18,7 @@
 #include "game/game.h"
 #include "game/main_menu.h"
 #include "game/mp_game_setup.h"
+#include "game/mp_table.h"
 #include "game/pending.h"
 #include "game/perf_timer.h"
 #include "game/profile.h"
@@ -128,9 +129,17 @@ void AddBrowserServer(S_SbServer *server)
     C_MainMenu::OnServerFound(entry);
 }
 
+// (Port) The master server of multiplayer.toml, for the browser and the heartbeats.
+static void SetMasterServer()
+{
+    const mp_table::S_MasterServer &server = mp_table::Get().masterServer;
+    g_gameSpyMaster = {server.list.c_str(), server.listPort, server.heartbeats.c_str(), server.heartbeatsPort};
+}
+
 int C_NetGame::StartLanSearch()
 {
     RegisterGameKeys();
+    SetMasterServer();
     if (!m_serverBrowser)
         m_serverBrowser = ServerBrowserNew(kGameSpyName, kGameSpyName, kGameSpyKey, 1, 10, 1, OnBrowserCallback, nullptr);
     else
@@ -299,6 +308,7 @@ void ReportError(int, char *, void *) {}
 void C_NetGame::StartReporting()
 {
     RegisterGameKeys();
+    SetMasterServer();
     qr2_init(nullptr, nullptr, g_gameProfile.m_mpSettings->port + 3, kGameSpyName, kGameSpyKey, 1, 0, ReportServerKey,
              ReportPlayerKey, ReportTeamKey, ReportKeyList, ReportCount, ReportError, nullptr);
     // (1.12-improved, S9: GameSpy's CD-key validation (gcd_init) not started: keys are not checked.)
