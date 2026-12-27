@@ -26,7 +26,7 @@ jobs=$(sysctl -n hw.ncpu)
 
 fetch() {   # fetch URL FOLDER: also kept as FOLDER.tar.gz
     mkdir "$work/$2"
-    curl -fsSL "$1" -o "$work/$2.tar.gz"
+    curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors "$1" -o "$work/$2.tar.gz"
     tar -xzf "$work/$2.tar.gz" -C "$work/$2" --strip-components=1
 }
 quiet() {   # quiet LOG COMMAND...: its output only when it fails

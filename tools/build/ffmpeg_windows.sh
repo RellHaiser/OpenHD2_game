@@ -32,7 +32,7 @@ dir=$(cd "$dir" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-curl -fsSL "https://github.com/FFmpeg/FFmpeg/archive/refs/tags/$FFMPEG_TAG.tar.gz" -o "$work/ffmpeg.tar.gz"
+curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors "https://github.com/FFmpeg/FFmpeg/archive/refs/tags/$FFMPEG_TAG.tar.gz" -o "$work/ffmpeg.tar.gz"
 tar -xzf "$work/ffmpeg.tar.gz" -C "$work"
 src=$(echo "$work"/FFmpeg-*)
 cd "$src"
