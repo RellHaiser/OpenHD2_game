@@ -20,6 +20,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hd2_5ds as h      # noqa: E402
 
+NAME = 'mg34'
 FRAMES = 100                                    # as the slowed Degtyarev reload it replaces
 GRIP_FRAME = 11                                 # of the donor's reload: the left hand flat under the pan
 MAGAZINE = (0.0014, 0.0253, 0.0979)             # the frame `magazine` in gun space (build_mg34.py), turned half around y
@@ -109,12 +110,8 @@ def moved(way):
     return r, add(sub(DRUM, turn(DRUM, r)), way[:3])
 
 
-def main():
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('--game', required=True)
-    p.add_argument('--out', required=True)
-    a = p.parse_args()
-    donor = h.load(os.path.join(a.game, '#FPVDektReload.5DS'))
+def build(game, folder):
+    donor = h.load(os.path.join(game, '#FPVDektReload.5DS'))
 
     def place(name, frame):
         return h.quat_matrix(h.key(donor, name, 'rot', frame)), list(h.key(donor, name, 'pos', frame))
@@ -160,11 +157,19 @@ def main():
         still = {t: [(0, h.key(donor, name, t, frame)), (FRAMES - 1, h.key(donor, name, t, frame))]
                  for t in h.tracks(donor, o)}
         objects.append((name, moving.get(name, still)))
-    os.makedirs(os.path.join(a.out, 'Models'), exist_ok=True)
-    path = os.path.join(a.out, 'Models', '#FPVmg34Reload.5DS')
+    os.makedirs(os.path.join(folder, 'Models'), exist_ok=True)
+    path = os.path.join(folder, 'Models', '#FPV%sReload.5DS' % NAME)
     with open(path, 'wb') as out:
         out.write(h.build(FRAMES, objects))
     print('%s: %d frames, %d bytes' % (path, FRAMES, os.path.getsize(path)))
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument('--game', required=True)
+    p.add_argument('--out', required=True)
+    a = p.parse_args()
+    build(a.game, a.out)
 
 
 if __name__ == '__main__':

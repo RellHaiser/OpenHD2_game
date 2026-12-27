@@ -33,15 +33,22 @@ import build_mg34 as b   # noqa: E402
 import hd2_4ds as h      # noqa: E402
 import hd2_5ds as h5     # noqa: E402
 
+MOUNT = 'Lafette34'                          # the mount's source
 ITEM = 361
 LIMITS = 'up20,down20,left45,right45,matid12,hs240,vs240'
 # Source to model: x = z, y = y + UP, z = x + AHEAD. The bore is as high as the donor's and the butt where its butt is, as
 # the gunner's poses were made for it.
 UP, AHEAD = 0.770, 0.196
+SHIFT = 0.0                                  # the gun's source, moved along the bore into the mount's
 SHORTER = 0.055                              # the legs, telescoped, for that height
 HORT = (0.0, 0.807, 0.236 + AHEAD)           # the turntable's axis
 VERT = (0.0, -0.043 + UP, 0.284 + AHEAD)     # the cradle's hinge
 EYE = -0.120                                 # source x of the first-person eye, on the line of the sights
+# The gunner sees the gun with the mission's field of view (80 degrees), but the cases with that of a weapon in the hands (65), and
+# drawn over everything: a case at the port is seen farther out from the middle of the picture, so beside a nearer part of the gun.
+# CASES is where the cases are to be seen leaving (source): `case_place` puts CARDUM00 there for that eye. None: at the port, as it is.
+CASES = None
+LENS = math.tan(math.radians(65 / 2)) / math.tan(math.radians(80 / 2))
 # The game draws nothing nearer than 0.1 m to the eye. The receiver runs under the eye, so there it is cut open, and in a high
 # view the cut is in the picture. Walls inside it, one behind the other, close it wherever the eye's shake makes the cut:
 # their distances from the eye (first, last, step), and how far down they go from the line of the sights.
@@ -64,6 +71,7 @@ KEEP = {'cradle': 0.55, 'bolt_box': 0.50, 'bolt_box_lid': 0.60, 'casing_chute': 
 NEAR_TEXTURE, BELT_TEXTURE, FAR_TEXTURE = 2048, 512, 512
 NEAR_LEVEL = {'gun': 0.32}                            # the second level's share of the first (the others: 0.26)
 FAR = (((480, 120, 130, 440), 0.0055, 0.6), ((130, 30, 36, 130), 0.008, 0.35))   # triangles by group, voxel, texture scale
+NICKS, MEANS = 0.2, (0.145, 0.155)           # b.painted's, for the gun and the mount
 DISTANCES = (6.0, 15.0, 32.0, 0.0)           # metres up to which each level is drawn
 
 # The belt: a round's place in the feed (source x, y), then as the weight of its end pulls it: out of the feed, taut down to
@@ -151,10 +159,10 @@ def minus(p, q):
 
 # ---- the belt ----------------------------------------------------------------------------------------------
 
-def along_belt(s, way=WAY):
+def along_belt(s, way=None):
     """The place `s` metres along the belt: source (z, y) and the turn downwards."""
     z, y, t = 0.0, FEED_Y, 0.0
-    for size, degrees in way:
+    for size, degrees in way or WAY:
         turn = math.radians(degrees)
         length = size * turn if degrees else size
         part = min(s, length)
@@ -172,8 +180,9 @@ def along_belt(s, way=WAY):
     return z, y - s, t
 
 
-def round_pose(s, way=WAY, hinge=(VERT[2] - AHEAD, VERT[1] - UP)):
+def round_pose(s, way=None, hinge=None):
     """Position in BARREL00_00's space, and rotation, of the round `s` along the belt. `hinge`: VERT00's source x and y."""
+    hinge = hinge or (VERT[2] - AHEAD, VERT[1] - UP)
     z, y, t = along_belt(s, way)
     c, d = math.cos(t), math.sin(t)
     return (z, y - hinge[1], FEED_X - hinge[0]), h5.matrix_quat([[c, d, 0], [-d, c, 0], [0, 0, 1]])
@@ -261,8 +270,8 @@ def build_belt(a):
     pack(low, 0.008)
     # (`shade`: thinned, the links bare what they covered.)
     sources = list(parts.values())
-    px = b.painted(b.bake(low, sources, a.size or BELT_TEXTURE, 0.0015, 0.0045), sources, 0.27, 'w_mg34belt', shade=1.0)
-    b.save_bmp(px, os.path.join(a.out, 'Maps', 'w_mg34belt.bmp'))
+    px = b.painted(b.bake(low, sources, a.size or BELT_TEXTURE, 0.0015, 0.0045), sources, 0.27, 'w_%sbelt' % b.MODEL, shade=1.0)
+    b.save_bmp(px, os.path.join(a.out, 'Maps', 'w_%sbelt.bmp' % b.MODEL))
     far = b.duplicate(low)
     b.decimate(far, 0.45)
     b.shade(far, 120)
@@ -292,6 +301,14 @@ def visual(like, name, parent, pos, lods):
     f = dict(like, name=name, parent=parent, pos=tuple(pos), rot=(0.0, 0.0, 0.0, 1.0), scale=(1.0, 1.0, 1.0), params='')
     f['lods'] = lods
     return f
+
+
+def case_place(shift=0.0):
+    """Where CARDUM00 is (source, on a mount that holds the gun `shift` farther ahead)."""
+    if CASES is None:
+        return b.PORT[0] + shift, b.PORT[1], b.PORT[2]
+    x, y, z = CASES
+    return x + shift, b.SIGHT_LINE + (y - b.SIGHT_LINE) * LENS, z * LENS
 
 
 def closed_inside(level, eye):
@@ -342,18 +359,27 @@ def closed_inside(level, eye):
     level['vertices'] += b''.join(struct.pack('<8f', *v) for v in new)
 
 
-def build(a):
-    b.reset().cycles.samples = 4
-    low_round, far_round = build_belt(a)
-    gun, lafette = b.load_source(a, 'MG34'), b.load_source(a, 'Lafette34')
+def without_bipod(gun):
+    """Takes the bipod off: its ring stays, without the legs' joint below it."""
     for n in BIPOD:
         bpy.data.objects.remove(gun.pop(n))
-    ring = gun['bipod_head']                             # without the legs' joint below it
+    ring = gun['bipod_head']
     bm = bmesh.new()
     bm.from_mesh(ring.data)
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < 0.030], context='VERTS')
     bm.to_mesh(ring.data)
     bm.free()
+
+
+MADE_READY = [without_bipod]                 # what is done to the gun before it goes on the mount
+
+
+def build(a):
+    b.reset().cycles.samples = 4
+    low_round, far_round = build_belt(a)
+    gun, lafette = b.load_gun(a), b.load_source(a, MOUNT)
+    for change in MADE_READY:
+        change(gun)
     pose(lafette)
     moving = {**{n: 'gun' for n in RECOILS}, **{n: 'cradle' for n in CRADLE}, **{n: 'gear' for n in TURNS}}
     members = {g: {} for g in GROUPS}
@@ -361,6 +387,11 @@ def build(a):
     for n, o in lafette.items():
         members[moving.get(n, 'mount')][n] = (o, KEEP.get(n, RECOIL_KEEP if n in RECOILS else MOUNT_KEEP))
     members['cradle']['arc'] = (arc(), 1.0)
+    rounds = b.solids(gun)
+    if SHIFT:
+        for o in (*gun.values(), *rounds.values()):
+            for v in o.data.vertices:
+                v.co.x += SHIFT
 
     # The nearest level: what is seen of each group by itself, reduced, on two textures.
     near = {}
@@ -369,12 +400,13 @@ def build(a):
         near[g] = mark(b.join([b.reduced(o, seen[o.name], keep) for o, keep in parts.values()], g + '_0'), GROUPS.index(g))
     sources = {g: [o for o, _ in parts.values()] for g, parts in members.items()}
     atlas = {}
-    for name, groups, mean in (('w_mg34laf', ('gun',), 0.145), ('w_mg34lafm', ('cradle', 'gear', 'mount'), 0.155)):
+    for name, groups, mean in (('w_%slaf' % b.MODEL, ('gun',), MEANS[0]),
+                               ('w_%slafm' % b.MODEL, ('cradle', 'gear', 'mount'), MEANS[1])):
         o = b.join([near[g] for g in groups], name)
         b.shade(o, 52)
         b.unwrap(o, 0.003, angle=78)
         parts = [s for g in groups for s in sources[g]]
-        px = b.painted(b.bake(o, parts, a.size or NEAR_TEXTURE, 0.0025, 0.0070), parts, mean, name, nicks=0.2)
+        px = b.painted(b.bake(o, parts, a.size or NEAR_TEXTURE, 0.0025, 0.0070), parts, mean, name, nicks=NICKS)
         b.save_bmp(px, os.path.join(a.out, 'Maps', name + '.bmp'))
         for g in groups:
             atlas[g] = o
@@ -386,7 +418,6 @@ def build(a):
         levels[g].append(x)
 
     # The far levels: simplified solids of what is left to see, on one small texture.
-    rounds = {n: b.turned(gun[n], sides) for n, sides in b.WORLD_TURNED.items()}
     shapes = {g: [rounds.get(n, o) for n, (o, _) in parts.items() if n not in ('barrel', 'grip_screws', 'arc')]
               for g, parts in members.items()}
     far = []
@@ -397,18 +428,19 @@ def build(a):
             far.append(mark(o, i * len(GROUPS) + k))
     both = b.join(far, 'far')
     layout(both)
-    parts = [s for g in GROUPS for s in sources[g] if s != gun['barrel']] + [b.black_core()]
+    core = b.black_core()
+    core.location.x += SHIFT
+    parts = [s for g in GROUPS for s in sources[g] if s != gun['barrel'] or b.BARREL_SEEN] + [core]
     # (Rays from 2 cm out: these levels lie deep in the source, and nearer ones start inside the pads.)
-    px = b.painted(b.bake(both, parts, 2 * (a.size or FAR_TEXTURE), 0.020, 0.050), parts, 0.185, 'w_mg34laflod', halved=True)
-    b.save_bmp(px, os.path.join(a.out, 'Maps', 'w_mg34laflod.bmp'))
+    px = b.painted(b.bake(both, parts, 2 * (a.size or FAR_TEXTURE), 0.020, 0.050), parts, 0.185, 'w_%slaflod' % b.MODEL, halved=True)
+    b.save_bmp(px, os.path.join(a.out, 'Maps', 'w_%slaflod.bmp' % b.MODEL))
     for i in range(len(FAR)):
         for k, g in enumerate(GROUPS):
             levels[g].append(part_of(both, i * len(GROUPS) + k))
 
     rig = h.load(os.path.join(a.game, 'w_mg42Crouch.4ds'))
     mats = rig['materials']
-    rig['materials'] = [b.textured(mats[1], 'w_mg34laf.bmp'), b.textured(mats[0], 'w_mg34lafm.bmp'),
-                        b.textured(mats[2], 'w_mg34belt.bmp'), b.textured(mats[3], 'w_mg34laflod.bmp')]
+    rig['materials'] = [b.textured(mats[i], 'w_%s%s.bmp' % (b.MODEL, name)) for i, name in ((1, 'laf'), (0, 'lafm'), (2, 'belt'), (3, 'laflod'))]
     old = {f['name']: f for f in rig['frames']}
     seat = old['SEAT00']['pos']
     base = old['lafeta']['pos']
@@ -435,8 +467,8 @@ def build(a):
     def at(x, y, z):                                     # source point -> the barrel's space
         return b.placer(UP, AHEAD, VERT)(x, y, z)
 
-    dummy('SHDUM00', at(b.MUZZLE, b.BORE, 0))
-    dummy('CARDUM00', at(*b.PORT), b.eject_rotation(), like='SHDUM00')
+    dummy('SHDUM00', at(b.MUZZLE + SHIFT, b.BORE, 0))
+    dummy('CARDUM00', at(*case_place(SHIFT)), b.eject_rotation(), like='SHDUM00')
     dummy('CAMERAFPV', at(EYE, b.SIGHT_LINE, 0))
     donor = [sum(old[n]['pos'][k] for n in ('SEAT00', 'HORT00', 'VERT00', 'BARREL00_00', 'CAMERA3RD')) for k in range(3)]
     dummy('CAMERA3RD', minus(donor, VERT), old['CAMERA3RD']['rot'])
@@ -455,7 +487,7 @@ def build(a):
     belt['ammo07'] = FIRST + LOOSE * PITCH
     frames.append(visual(old['ammo07'], 'ammo07', barrel, round_pose(belt['ammo07'])[0], hanging))
     rig['frames'] = frames
-    h.save(rig, os.path.join(a.out, 'Models', 'w_mg34Crouch.4ds'))
+    h.save(rig, os.path.join(a.out, 'Models', 'w_%sCrouch.4ds' % b.MODEL))
     total = [0] * 4
     for f in frames:
         if f.get('lods'):
@@ -463,7 +495,7 @@ def build(a):
             print('%-12s %s' % (f['name'], n))
             for i, v in enumerate(n):
                 total[i] += v
-    print('w_mg34Crouch: %s vertices' % total)
+    print('w_%sCrouch: %s vertices' % (b.MODEL, total))
     build_shot(a, {f['name']: f for f in frames}, belt)
 
 
@@ -477,7 +509,7 @@ def layout(o):
     o.data.attributes['part'].data.foreach_set('value', [v // 100 * len(GROUPS) + v % 100 for v in kept])
 
 
-def build_shot(a, frames, belt, model='Crouch', recoil=RECOIL, shake=SHAKE, place=round_pose):
+def build_shot(a, frames, belt, model='Crouch', recoil=RECOIL, shake=None, place=round_pose):
     """One shot: the gun recoils in the cradle, the belt moves on by a round. `place`: of a round, by its metres along the belt.
 
     The donor's first-person camera also tips up by 2 degrees. It has no sights to look over, only a crosshair; here that
@@ -502,7 +534,7 @@ def build_shot(a, frames, belt, model='Crouch', recoil=RECOIL, shake=SHAKE, plac
         x, y = (math.sin(math.radians(v) / 2) for v in (up, side))
         return (x, y, 0.0, math.sqrt(1 - x * x - y * y))
 
-    objects.append(('CAMERAFPV', {'rot': [(t, turned(up, side)) for t, up, side in shake],
+    objects.append(('CAMERAFPV', {'rot': [(t, turned(up, side)) for t, up, side in shake or SHAKE],
                                   'pos': [(0, eye), (1, (eye[0], eye[1], eye[2] + recoil)), (5, eye), (FRAMES, eye)]}))
     if 'CAMERA3RD' in info:
         moves = values('CAMERA3RD', 'pos')
@@ -520,7 +552,7 @@ def build_shot(a, frames, belt, model='Crouch', recoil=RECOIL, shake=SHAKE, plac
                            for t, u in ((0, 0), (1, 0.3), (2, 0.65), (3, 0.9), (4, 1), (5, 0), (FRAMES, 0))]
         objects.append((name, keys))
     data = h5.build(FRAMES, objects, donor['raw'][6:14])
-    with open(os.path.join(a.out, 'Models', 'w_mg34%s_f00_00.5DS' % model), 'wb') as f:
+    with open(os.path.join(a.out, 'Models', 'w_%s%s_f00_00.5DS' % (b.MODEL, model)), 'wb') as f:
         f.write(data)
 
 

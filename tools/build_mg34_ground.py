@@ -39,6 +39,7 @@ HINGE = (0.7357, 0.010, 0.008)               # of a bipod leg (source; the left 
 SPREAD, LENGTH = 30.8, 0.336                 # a leg's angle to the vertical in the source, and its length
 SHORTER = 0.026                              # the legs, telescoped
 TRIPOD = (0.274, 0.030)                      # the tripod gun's hinge, source x and y
+CLAMP, PADS = 0.0335, ()                     # half the width of the tripod's clamp; blocks between it and a narrower gun (source corners)
 DONOR_BORE = 0.094                           # the MG 42's bore above its BARREL00_00
 # The belt hangs free: out of the feed, a bend, straight down (tools/build_mg34_lafette.py).
 WAY = ((0.034, 0.0), (0.026, 90.0))
@@ -142,9 +143,11 @@ def tripod(ground, rounder):
     # The clamp: a cradle of sheet about the receiver's front, a strap over the jacket's start, trunnions at the sides.
     bm = bmesh.new()
     for s in (-1, 1):
-        bar(bm, (x - 0.022, -0.004, 0.0335 * s - 0.0020), (x + 0.022, 0.060, 0.0335 * s + 0.0020), 0.001)
+        bar(bm, (x - 0.022, -0.004, CLAMP * s - 0.0020), (x + 0.022, 0.060, CLAMP * s + 0.0020), 0.001)
         rod(bm, (x, y, 0.0350 * s), (x, y, 0.0520 * s), ((0, 0.0125), (0.004, 0.0125), (0.004, 0.0080), (0.0165, 0.0080), (0.017, 0.0070)))
-    bar(bm, (x - 0.022, -0.007, -0.0355), (x + 0.022, -0.003, 0.0355), 0.001)
+    bar(bm, (x - 0.022, -0.007, -CLAMP - 0.0020), (x + 0.022, -0.003, CLAMP + 0.0020), 0.001)
+    for lo, hi in PADS:
+        bar(bm, lo, hi, 0.001)
     rod(bm, (x + 0.012, 0.052, -0.0440), (x + 0.012, 0.052, 0.0400), ((0, 0.0055), (0.005, 0.0060), (0.008, 0.0040), (0.080, 0.0040), (0.084, 0.0035)), 10)
     parts['clamp'].append(finished(bm, solid('clamp', paint)))
 
@@ -268,7 +271,7 @@ def tag(o, value, texels):
 def build(a):
     b.reset().cycles.samples = 4
     low_round, far_round = l.build_belt(a)
-    gun = b.load_source(a, 'MG34')
+    gun = b.load_gun(a)
     for n, s in zip(LEGS, (-1, 1)):
         angle = math.radians(SPREAD)
         foot = (HINGE[0], HINGE[1] - LENGTH * math.cos(angle), s * (HINGE[2] + LENGTH * math.sin(angle)))
@@ -283,10 +286,11 @@ def build(a):
     near = {g: [b.reduced(o, seen[o.name], KEEP.get(o.name, 1.0)) for o in sources[g]] for g in ('gun', 'legs')}
     near.update({g: [b.reduced(o, set(range(len(o.data.polygons))), 1.0) for o in plain[g]] for g in ON_TRIPOD})
     levels = {}
-    for name, groups, size, mean in (('w_mg34gnd', ('gun', 'legs'), GUN_TEXTURE, 0.155), ('w_mg34tri', ON_TRIPOD, TRIPOD_TEXTURE, 0.160)):
+    for name, groups, size, mean in (('w_%sgnd' % b.MODEL, ('gun', 'legs'), GUN_TEXTURE, 0.155),
+                                      ('w_%stri' % b.MODEL, ON_TRIPOD, TRIPOD_TEXTURE, 0.160)):
         o = b.join([tag(b.join(near[g], g + '_0'), GROUPS.index(g), 0.7 if g == 'legs' else 1.0) for g in groups], name)
         b.shade(o, 45)
-        b.unwrap(o, 0.002 if name == 'w_mg34gnd' else 0.004, angle=74)
+        b.unwrap(o, 0.002 if groups[0] == 'gun' else 0.004, angle=74)
         parts = [s for g in groups for s in sources[g]]
         px = b.painted(b.bake(o, parts, a.size or size, 0.0020, 0.0055), parts, mean, name, nicks=0.4)
         b.save_bmp(px, os.path.join(a.out, 'Maps', name + '.bmp'))
@@ -298,7 +302,7 @@ def build(a):
             levels[g].append(x)
 
     # The far levels: simplified solids, on one small texture.
-    rounds = {n: b.turned(gun[n], sides) for n, sides in b.WORLD_TURNED.items()}
+    rounds = b.solids(gun)
     shapes = dict(sources, gun=[rounds.get(n, o) for n, o in gun.items() if n not in LEGS + ('barrel', 'grip_screws')])
     far = []
     for i in range(len(FAR)):
@@ -308,9 +312,9 @@ def build(a):
             far.append(tag(o, i * len(GROUPS) + k, FAR_TEXELS[i]))
     both = b.join(far, 'far')
     b.unwrap(both, 0.005)
-    parts = [s for g in GROUPS for s in sources[g] if s != gun['barrel']] + [b.black_core()]
-    px = b.painted(b.bake(both, parts, 2 * (a.size or FAR_TEXTURE), 0.020, 0.050), parts, 0.185, 'w_mg34gndlod', halved=True)
-    b.save_bmp(px, os.path.join(a.out, 'Maps', 'w_mg34gndlod.bmp'))
+    parts = [s for g in GROUPS for s in sources[g] if s != gun['barrel'] or b.BARREL_SEEN] + [b.black_core()]
+    px = b.painted(b.bake(both, parts, 2 * (a.size or FAR_TEXTURE), 0.020, 0.050), parts, 0.185, 'w_%sgndlod' % b.MODEL, halved=True)
+    b.save_bmp(px, os.path.join(a.out, 'Maps', 'w_%sgndlod.bmp' % b.MODEL))
     for i in range(len(FAR)):
         for k, g in enumerate(GROUPS):
             levels[g].append(l.part_of(both, i * len(GROUPS) + k))
@@ -331,9 +335,9 @@ def assemble(a, g, rig, place, levels, low_round, far_round):
     up, ahead = place['up'], place['ahead']
     mats = {m['diffuse_map'].upper(): m for m in reversed(rig['materials'])}
     metal, brass = mats['W_MG42FPV.BMP'], mats['W_MGAMMOFPV.BMP']
-    rig['materials'] = [b.textured(metal, 'w_mg34gnd.bmp'), b.textured(brass, 'w_mg34belt.bmp'), b.textured(metal, 'w_mg34gndlod.bmp')]
+    rig['materials'] = [b.textured(m, 'w_%s%s.bmp' % (b.MODEL, name)) for m, name in ((metal, 'gnd'), (brass, 'belt'), (metal, 'gndlod'))]
     if g.model == 'MP':
-        rig['materials'].append(b.textured(metal, 'w_mg34tri.bmp'))
+        rig['materials'].append(b.textured(metal, 'w_%stri.bmp' % b.MODEL))
     hinge = (0.0, g.hinge[1] + up, g.hinge[0] + ahead)   # HORT00's and VERT00's place, x from the gun's middle
     seat = old['SEAT00']['pos']
     hort = (place['side'], hinge[1], hinge[2])
@@ -373,7 +377,7 @@ def assemble(a, g, rig, place, levels, low_round, far_round):
         return b.placer(up, ahead, hinge)(x, y, z)
 
     dummy('SHDUM00', source(b.MUZZLE, b.BORE, 0))
-    dummy('CARDUM00', source(*b.PORT), b.eject_rotation(), like='SHDUM00')
+    dummy('CARDUM00', source(*l.case_place()), b.eject_rotation(), like='SHDUM00')
     dummy('CAMERAFPV', source(l.EYE, b.SIGHT_LINE, 0))
     chain = ('SEAT00', 'HORT00', 'VERT00', 'BARREL00_00', 'CAMERA3RD')
     dummy('CAMERA3RD', l.minus([sum(old[n]['pos'][k] for n in chain) for k in range(3)], hort), old['CAMERA3RD']['rot'])
@@ -395,7 +399,7 @@ def assemble(a, g, rig, place, levels, low_round, far_round):
     frames.append(l.visual(old['ammo07'], 'ammo07', barrel, belt_place(belt['ammo07'])[0],
                            [b.level(l.strip(o, g.hanging), b.placer(0, 0), 2, d) for o, d in ends]))
     rig['frames'] = frames
-    name = 'w_mg34' + g.model
+    name = 'w_' + b.MODEL + g.model
     h.save(rig, os.path.join(a.out, 'Models', name + '.4ds'))
     total = [0] * 4
     for f in frames:
