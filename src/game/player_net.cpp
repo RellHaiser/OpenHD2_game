@@ -36,6 +36,7 @@
 #include "game/pending.h"
 #include "game/player_internal.h"
 #include "game/profile.h"
+#include "game/soldier_tables.h"
 #include "game/soldier.h"
 #include "game/squad_commander.h"
 #include "net/bitstream.h"
@@ -317,7 +318,7 @@ void C_PlayerController::TickLocal(int timeDelta)
         m_netObject->Tick(seconds);
         g_netReplication->GetLocalObject().Update(seconds);
         // A dive.
-        if (m_controlButtons[BUTTON_DIVE] != 0.0f && m_human->m_stamina > DIVE_STAMINA_NEEDED &&
+        if (m_controlButtons[BUTTON_DIVE] != 0.0f && m_human->m_stamina > soldier_tables::Soldiers().stamina.dive &&
             (m_moveFlags & MOVE_MOVING_MASK)) {
             C_NetDiveMessage *message = new C_NetDiveMessage;
             message->fromClient = true;
@@ -473,7 +474,7 @@ void C_PlayerController::RequestAction(int action, const S_vector4 *pos, const S
         if (IsLocalGame() && m_quietTime > 500)
             GetSquadCommander()->OnPlayerNoise();
         m_raisedTime = RAISED_TIME_AFTER_USE;
-        m_human->SetDisguise(DISGUISE_LOSS_SHOT);
+        m_human->SetDisguise(soldier_tables::Soldiers().disguise.shot);
         break;
     case CONTROLLER_ACTION_RELOAD:
         // A reload in the sights or the scope leaves them until it is over.
@@ -492,7 +493,7 @@ void C_PlayerController::RequestAction(int action, const S_vector4 *pos, const S
     case CONTROLLER_ACTION_START_THROW:
     case CONTROLLER_ACTION_START_THROW_2:
     case CONTROLLER_ACTION_START_BELT_THROW:
-        m_human->SetDisguise(DISGUISE_LOSS_ACTION);
+        m_human->SetDisguise(soldier_tables::Soldiers().disguise.action);
         break;
     default:
         break;
@@ -875,7 +876,7 @@ void C_PlayerController::OnMessage2(C_BitStream *stream)
                 }
                 message->arg = command.param2;
                 if (coop_disguise::Counts(m_human))
-                    m_human->SetDisguise(DISGUISE_LOSS_ACTION);
+                    m_human->SetDisguise(soldier_tables::Soldiers().disguise.action);
                 if (C_Item *knife = m_human->GetHandsItem())
                     static_cast<C_WeaponItem *>(knife)->PlayShotSound(m_human, knife->GetFrame(0), false);
             }

@@ -516,6 +516,30 @@ bool IsSingleUseLauncherType(int typeId)
     return def && def->IsSingleUseLauncher();
 }
 
+bool IsCompassType(int typeId)
+{
+    const C_ItemDef *def = GetItemDef(typeId);
+    return def && def->GetRules().compass;
+}
+
+bool IsCameraType(int typeId)
+{
+    const C_ItemDef *def = GetItemDef(typeId);
+    return def && def->GetRules().camera;
+}
+
+bool IsAirAttackRadioType(int typeId)
+{
+    const C_ItemDef *def = GetItemDef(typeId);
+    return def && def->GetRules().support == ITEM_SUPPORT_AIR_ATTACK;
+}
+
+bool IsArtilleryRadioType(int typeId)
+{
+    const C_ItemDef *def = GetItemDef(typeId);
+    return def && def->GetRules().support == ITEM_SUPPORT_ARTILLERY;
+}
+
 void C_ItemDef::Save(int *ioSize, void *buffer)
 {
     const bool write = *ioSize != 0;
@@ -574,10 +598,21 @@ I3D_frame *C_ItemDef::GetModel()
 {
     if (m_modelFrame || !m_modelName)
         return m_modelFrame;
-    I3D_frame *model = OpenModelFile(m_modelName);
+    // Fix: two hats of the original have no model, because names in its files are wrong, and a hit on the head that knocked
+    // one off crashed (C_TemporaryActorsList::DropItem). The knit cap's file (230) has another name than its item gives:
+    // items.toml has it as the fallback_model. The mesh in the civilian hat's file (224) is not named as the file is:
+    // headgear gets the file's first mesh then. (A uniform does not: its file is a whole soldier, and it has no model.)
+    const char *name = m_modelName;
+    I3D_frame *model = OpenModelFile(name);
+    if (!model && !m_rules.fallbackModel.empty()) {
+        name = m_rules.fallbackModel.c_str();
+        model = OpenModelFile(name);
+    }
     if (!model)
         return m_modelFrame;
-    I3D_frame *source = model->FindChildFrame(m_modelName, FRAME_MASK_VISUAL);
+    I3D_frame *source = model->FindChildFrame(name, FRAME_MASK_VISUAL);
+    if (!source && GetBehaviour() == ITEM_BEHAVIOUR_HEADGEAR)
+        source = model->FindChildFrame(nullptr, FRAME_MASK_VISUAL);
     if (!source || !CloneFrameTree(m_modelFrame, source, nullptr))
         m_modelFrame = nullptr;
     model->Release();

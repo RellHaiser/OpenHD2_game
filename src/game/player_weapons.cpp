@@ -9,6 +9,7 @@
 #include <cstdint>
 
 #include "game/collision.h"
+#include "game/combat_tables.h"
 #include "game/controller_internal.h"
 #include "game/game.h"
 #include "game/human.h"
@@ -20,19 +21,15 @@
 #include "game/pending.h"
 #include "game/player_internal.h"
 #include "game/profile.h"
+#include "game/soldier_tables.h"
 #include "game/world.h"
 #include "ls3d/i3d.h"
 
 namespace {
 
-// A throw: charged for 1 s at most (its strength the share of it, at most 0.85 crouching and
+// A throw (shots.toml): charged for 1 s at most (its strength the share of it, at most 0.85 crouching and
 // 0.7 lying); the hands are busy for a while after, the next throw waits 2.5 s.
-constexpr int MAX_CHARGE_TIME = 1000;
-constexpr float MAX_STRENGTH_CROUCHING = 0.85f;         // 0x3F59999A
-constexpr float MAX_STRENGTH_LYING = 0.7f;              // 0x3F333333
-constexpr int HANDS_LOCK_BELT_THROW = 1000;
-constexpr int HANDS_LOCK_THROW = 1500;
-constexpr int THROW_DELAY = 2500;
+const combat_tables::S_Throwing &Throwing() { return combat_tables::Shots().throwing; }
 
 // The knife: from behind (the victim's facing within about 37 degrees of the strike) on a
 // standing human, a backstab.
@@ -52,14 +49,10 @@ constexpr float EMPTY_CLICK_RANDOM = 100.0f;
 constexpr int BUTTON_BINOCULARS = 0xF;
 constexpr float BINOCULARS_JITTER = 0.01f;
 
-// The recoil's scale per weapon behaviour, the scope's aim modes that keep it (the reticles
-// 0..3 of behaviour 4), the recoil's share of the view.
+// The scope's aim modes with a reticle (0..3), the recoil's share of the view.
 constexpr int SCOPE_AIM_MODE_IRON_SIGHTS = 5;
 constexpr int SCOPE_RETICLE_MODES = 4;
 constexpr float RECOIL_VIEW_SCALE = 0.2f;
-constexpr int DIFFICULTY_NO_RECOIL_CHEAT = 4;           // the "heal" cheat's recoil stays on this difficulty
-constexpr int DIFFICULTY_EASY = 1;
-constexpr int DIFFICULTY_MEDIUM = 2;
 
 // The moving flags that lower a raised LMG (anything but lying still).
 constexpr uint32_t MOVE_NOT_LYING_STILL = 0xFE;
@@ -87,12 +80,15 @@ bool IsFirearm(int behaviour)
 // A throw's strength from the charge.
 float ThrowStrength(int chargeTime, uint32_t moveFlags)
 {
-    float strength = static_cast<float>(chargeTime) * 0.001f;
+    const combat_tables::S_Throwing &rules = Throwing();
+    float strength = static_cast<float>(chargeTime) * rules.perMs;
+    if (strength > 1.0f)                                // (a file's time, rounded; the message has no more)
+        strength = 1.0f;
     if (moveFlags & MOVE_CROUCHING) {
-        if (strength > MAX_STRENGTH_CROUCHING)
-            strength = MAX_STRENGTH_CROUCHING;
-    } else if ((moveFlags & MOVE_LYING) && strength > MAX_STRENGTH_LYING) {
-        strength = MAX_STRENGTH_LYING;
+        if (strength > rules.crouching)
+            strength = rules.crouching;
+    } else if ((moveFlags & MOVE_LYING) && strength > rules.lying) {
+        strength = rules.lying;
     }
     return strength;
 }
@@ -175,7 +171,7 @@ void C_PlayerController::WeaponControls(int timeDelta)
         m_charging = true;
         m_chargeTime = 0;
         m_chargeAction = BODY_ACTION_THROW_BELT_GRENADE;
-        m_human->SetActionProgress(MAX_CHARGE_TIME, grenade->GetDef()->GetTextId());
+        m_human->SetActionProgress(Throwing().charge, grenade->GetDef()->GetTextId());
         return;
     }
     if (UpdateCharge(timeDelta))
@@ -212,7 +208,7 @@ void C_PlayerController::WeaponControls(int timeDelta)
         }
         m_charging = true;
         m_chargeTime = 0;
-        m_human->SetActionProgress(MAX_CHARGE_TIME, m_handsItem->GetDef()->GetTextId());
+        m_human->SetActionProgress(Throwing().charge, m_handsItem->GetDef()->GetTextId());
         return;
     case ITEM_BEHAVIOUR_MINE:
         // Lays the mine (the human's own id with the command).
@@ -254,18 +250,19 @@ void C_PlayerController::WeaponControls(int timeDelta)
 
     // --- the firearms
     C_WeaponItem *weapon = static_cast<C_WeaponItem *>(m_handsItem);
-    if (behaviour == ITEM_BEHAVIOUR_LAUNCHER && (m_moveFlags & MOVE_MOVING_MASK)) {
+    const int stance = StanceOf(weapon);
+    if (stance == ITEM_STANCE_STILL && (m_moveFlags & MOVE_MOVING_MASK)) {
         // A launcher does nothing on the move.
         m_buttons[BUTTON_RELOAD] = 0.0f;
         m_buttons[BUTTON_FIRE] = 0.0f;
     }
-    if (behaviour == ITEM_BEHAVIOUR_SIDEARM || behaviour == ITEM_BEHAVIOUR_RIFLE || behaviour == ITEM_BEHAVIOUR_LAUNCHER)
-        m_axes[AXIS_FIRE] = 0.0f;                       // no automatic fire
+    if (!weapon->GetDef()->GetRules().automatic)
+        m_axes[AXIS_FIRE] = 0.0f;
     if (m_buttons[BUTTON_FIRE] == 0.0f && m_axes[AXIS_FIRE] == 0.0f) {
         // The reload key, when the human is free for it and the weapon not full.
         if (m_buttons[BUTTON_RELOAD] == 0.0f)
             return;
-        if (behaviour == ITEM_BEHAVIOUR_LMG && (m_moveFlags & MOVE_NOT_LYING_STILL))
+        if (stance == ITEM_STANCE_PRONE && (m_moveFlags & MOVE_NOT_LYING_STILL))
             return;
         if (m_human->m_body.GetClimbState() != 0 || m_human->m_body.IsWorkState5() || m_human->m_carried)
             return;
@@ -371,7 +368,7 @@ void C_PlayerController::Takedown(C_Human *victim)
 {
     // (As MeleeStrike's backstab.)
     C_WeaponItem *knife = static_cast<C_WeaponItem *>(m_human->GetHandsItem());
-    m_human->SetDisguise(DISGUISE_LOSS_ACTION);
+    m_human->SetDisguise(soldier_tables::Soldiers().disguise.action);
     S_HumanCommand command;
     command.category = HUMAN_COMMAND_VEHICLE;
     command.type = HUMAN_COMMAND_BACKSTAB;
@@ -413,7 +410,7 @@ void C_PlayerController::MeleeStrike()
             if (victim->GetStance() == 0) {
                 const S_vector &facing = victim->GetFacingDir();
                 if ((dir.z * facing.z + dir.y * facing.y) + dir.x * facing.x > BACKSTAB_COS) {
-                    m_human->SetDisguise(DISGUISE_LOSS_ACTION);
+                    m_human->SetDisguise(soldier_tables::Soldiers().disguise.action);
                     S_HumanCommand command;
                     command.category = HUMAN_COMMAND_VEHICLE;
                     command.type = HUMAN_COMMAND_BACKSTAB;
@@ -436,8 +433,8 @@ bool C_PlayerController::UpdateCharge(int timeDelta)
     if (!m_charging)
         return false;
     m_chargeTime += timeDelta;
-    if (static_cast<float>(m_chargeTime) > static_cast<float>(MAX_CHARGE_TIME)) {
-        m_chargeTime = MAX_CHARGE_TIME;
+    if (m_chargeTime > Throwing().charge) {
+        m_chargeTime = Throwing().charge;
         m_human->SetActionProgress(0, 0);
     }
     if (m_human->m_body.GetEquipmentFlag1()) {
@@ -458,7 +455,7 @@ bool C_PlayerController::UpdateCharge(int timeDelta)
             m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_ACTION, m_chargeAction, FrameArg(grenade->GetFrame(0))));
             RequestAction(CONTROLLER_ACTION_START_BELT_THROW, &ZERO, &ZERO, strength, -1, -1);
             GetGame()->GetFirstPersonView()->OnInventoryEvent(FPV_EVENT_BELT_GRENADE, 0);
-            LockHands(m_human, now + HANDS_LOCK_BELT_THROW);
+            LockHands(m_human, now + Throwing().handsBelt);
         }
         break;
     }
@@ -476,7 +473,7 @@ bool C_PlayerController::UpdateCharge(int timeDelta)
             const int action =
                 m_chargeAction == BODY_ACTION_THROW ? CONTROLLER_ACTION_START_THROW : CONTROLLER_ACTION_START_THROW_2;
             RequestAction(action, &ZERO, &ZERO, strength, -1, -1);
-            LockHands(m_human, now + HANDS_LOCK_THROW);
+            LockHands(m_human, now + Throwing().hands);
         }
         break;
     }
@@ -486,7 +483,7 @@ bool C_PlayerController::UpdateCharge(int timeDelta)
     m_charging = false;
     m_chargeTime = 0;
     m_human->SetActionProgress(0, 0);
-    m_throwDelay = THROW_DELAY;
+    m_throwDelay = Throwing().wait;
     return true;
 }
 
@@ -523,49 +520,25 @@ void C_PlayerController::ApplySpread(S_vector &dir)
 
 void C_PlayerController::ApplyRecoil(S_vector4 &view)
 {
-    // Single player: the "heal" console command turns it off (but on difficulty 4).
-    if (IsLocalGame() && GetCheatValue(CHEAT_SNIPER) != 0 && g_gameProfile.GetDifficulty() != DIFFICULTY_NO_RECOIL_CHEAT)
+    // Single player: the "heal" console command turns it off (where the difficulty has cheats).
+    if (IsLocalGame() && GetCheatValue(CHEAT_SNIPER) != 0 && g_gameProfile.GetDifficultyRules().cheats)
         return;
     float recoil = GetAimBonus();
     if (recoil == 0.0f)
         return;
     C_ItemDef *def = m_handsItem->GetDef();
-    switch (def->GetBehaviour()) {
-    case ITEM_BEHAVIOUR_SIDEARM:
-        recoil *= 0.8f;
-        break;
-    case 3:
-        recoil *= 0.3f;
-        break;
-    case 4: {
-        // Through a reticle scope it stays. (The behaviour asked again, as the original.)
-        const C_ItemComponent *scope = def->GetSecondaryComponent();
-        if (def->GetBehaviour() == 4 && scope && scope->GetKind() == ICK_SCOPE &&
-            static_cast<const C_ScopeComp *>(scope)->GetAimMode() < SCOPE_RETICLE_MODES)
-            break;
-        recoil *= 0.4f;
-        break;
-    }
-    case 5:
-        recoil *= 0.4f;
-        break;
-    case 12:
-        recoil *= 0.5f;
-        break;
-    default:
-        break;
-    }
-    // Aimed, half of it; tired, up to twice as much.
+    // By the behaviour (items.toml): a rifle's stays through a reticle scope.
+    const S_ItemRules &rules = def->GetRules();
+    const C_ItemComponent *scope = def->GetSecondaryComponent();
+    const bool reticle = scope && scope->GetKind() == ICK_SCOPE &&
+                         static_cast<const C_ScopeComp *>(scope)->GetAimMode() < SCOPE_RETICLE_MODES;
+    recoil *= reticle && rules.recoilThroughReticle >= 0.0f ? rules.recoilThroughReticle : rules.recoil;
+    // Aimed, half of it (shots.toml); tired, up to twice as much.
     if (IsClient() && GetGame()->GetFirstPersonView()->IsAimViewOn())
-        recoil *= 0.5f;
+        recoil *= combat_tables::Shots().recoil.aimed;
     recoil = ((1.0f - static_cast<float>(m_human->GetStaminaPercent()) * 0.01f) + 1.0f) * recoil;
-    if (IsLocalGame()) {
-        const int difficulty = g_gameProfile.GetDifficulty();
-        if (difficulty == DIFFICULTY_EASY)
-            recoil *= 0.3f;
-        else if (difficulty == DIFFICULTY_MEDIUM)
-            recoil *= 0.8f;
-    }
+    if (IsLocalGame())
+        recoil *= g_gameProfile.GetDifficultyRules().recoil;
     view.x = ((RandFloat() - 0.5f) * recoil) * RECOIL_VIEW_SCALE + view.x;
     view.y = ((RandFloat() * recoil) * RECOIL_VIEW_SCALE) + view.y;
     view.z = ((RandFloat() - 0.5f) * recoil) * RECOIL_VIEW_SCALE + view.z;
@@ -619,7 +592,7 @@ void C_PlayerController::UpdateZoom()
             return;
         if ((m_moveFlags & MOVE_MOVING_MASK) && (m_moveFlags & (MOVE_PACE_MARCH | MOVE_PACE_4)))
             return;
-        if (BehaviourOf(item) == ITEM_BEHAVIOUR_LMG && (m_moveFlags & MOVE_NOT_LYING_STILL))
+        if (StanceOf(item) == ITEM_STANCE_PRONE && (m_moveFlags & MOVE_NOT_LYING_STILL))
             return;
         if (m_viewMode == VIEW_NORMAL) {
             const bool sights = static_cast<const C_ScopeComp *>(scope)->GetAimMode() == SCOPE_AIM_MODE_IRON_SIGHTS;
@@ -651,6 +624,7 @@ void C_PlayerController::UpdateWeaponReady(int timeDelta)
         return;
     }
     const int behaviour = BehaviourOf(m_handsItem);
+    const int stance = StanceOf(m_handsItem);
     const uint32_t flags = m_moveFlags;
     const bool moving = (flags & MOVE_MOVING_MASK) != 0;
     if (!m_weaponRaised) {
@@ -664,10 +638,10 @@ void C_PlayerController::UpdateWeaponReady(int timeDelta)
             // Raised for the sights and the scopes, for an LMG, and for a
             // reload.
             if (m_viewMode != VIEW_IRON_SIGHTS && m_viewMode != VIEW_SCOPE &&
-                (behaviour != ITEM_BEHAVIOUR_LMG || !(flags & MOVE_LYING) || moving)) {
+                (stance != ITEM_STANCE_PRONE || !(flags & MOVE_LYING) || moving)) {
                 if (m_buttons[BUTTON_RELOAD] == 0.0f)
                     return;
-                if (behaviour == ITEM_BEHAVIOUR_LMG && (flags & MOVE_NOT_LYING_STILL))
+                if (stance == ITEM_STANCE_PRONE && (flags & MOVE_NOT_LYING_STILL))
                     return;
             }
             RaiseWeapon();
@@ -675,10 +649,10 @@ void C_PlayerController::UpdateWeaponReady(int timeDelta)
         }
         // The trigger raises the weapon (LMG lying still, 6 standing still, not
         // marching or crawling).
-        if (behaviour == ITEM_BEHAVIOUR_LMG) {
+        if (stance == ITEM_STANCE_PRONE) {
             if (moving || (flags & (MOVE_CROUCHING | MOVE_STANDING)))
                 return;
-        } else if (behaviour == ITEM_BEHAVIOUR_LAUNCHER && (flags & MOVE_LAUNCHER_BLOCK)) {
+        } else if (stance == ITEM_STANCE_STILL && (flags & MOVE_LAUNCHER_BLOCK)) {
             return;
         }
         if (moving && (flags & (MOVE_PACE_MARCH | MOVE_LYING)))
@@ -694,9 +668,9 @@ void C_PlayerController::UpdateWeaponReady(int timeDelta)
     // Raised: lowered when the human moves in a way the weapon does not allow.
     bool lower = (flags & MOVE_LYING) && moving;
     if (!lower) {
-        if (behaviour == ITEM_BEHAVIOUR_LAUNCHER)
+        if (stance == ITEM_STANCE_STILL)
             lower = moving || (flags & MOVE_LYING);
-        else if (behaviour == ITEM_BEHAVIOUR_LMG)
+        else if (stance == ITEM_STANCE_PRONE)
             lower = (flags & MOVE_NOT_LYING_STILL) != 0;
     }
     if (lower) {

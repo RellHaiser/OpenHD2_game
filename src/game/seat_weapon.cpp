@@ -36,6 +36,7 @@
 #include "game/particles.h"                             // g_particlesModule
 #include "game/resource_cache.h"                        // g_modelCache, g_animationCache, g_soundCache
 #include "game/shots.h"                                 // g_shotManager
+#include "game/soldier_tables.h"
 #include "game/sound_module.h"
 #include "game/sound_table.h"                           // SOUND_CHAPTER_WEAPON_MANIPULATION
 #include "game/team.h"                                  // g_teamManager
@@ -106,8 +107,6 @@ constexpr float AIM_MIN_SQUARE = 9.0f;
 constexpr float FIRE_RECOIL = 1.0f;
 constexpr float FIRE_SHOT_RECOIL = -0.8f;
 constexpr float PLAY_SHOT_RECOIL = 0.4f;
-// Single player: firing costs the player's team's gunner this disguise.
-constexpr float FIRE_DISGUISE = -10.0f;
 
 constexpr float DEG_TO_RAD = 0.017453292f;
 constexpr float HALF_PI = 1.5707964f;
@@ -906,7 +905,7 @@ void C_SeatWeapon::Fire()                               // 0x004c4780 (__fastcal
         m_barrel = 0;
     if (((g_gameRole & GAME_ROLE_LOCAL) == GAME_ROLE_LOCAL && g_teamManager.GetPlayerTeam()->IsMember(m_gunner)) ||
         coop_disguise::Counts(m_gunner))                // (Port: co-op's)
-        m_gunner->SetDisguise(FIRE_DISGUISE);
+        m_gunner->SetDisguise(soldier_tables::Soldiers().disguise.vehicleShot);
     m_gunner->MakeNoise();
 }
 
@@ -925,7 +924,7 @@ bool C_SeatWeapon::FireShot(const S_vector4 *pos, const S_vector4 *dir, int barr
     if (m_launcher)
         Recoil(XYZ(*dir), FIRE_SHOT_RECOIL);
     if (coop_disguise::Counts(m_gunner))                // (Port)
-        m_gunner->SetDisguise(FIRE_DISGUISE);
+        m_gunner->SetDisguise(soldier_tables::Soldiers().disguise.vehicleShot);
     return true;
 }
 

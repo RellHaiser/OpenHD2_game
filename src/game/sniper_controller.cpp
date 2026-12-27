@@ -18,6 +18,7 @@
 #include "game/human_movement.h"
 #include "game/items.h"
 #include "game/pending.h"
+#include "game/soldier_tables.h"
 #include "game/soldier.h"
 #include "ls3d/i3d.h"
 #include "script/script.h"
@@ -60,6 +61,7 @@ int BellTime(float spread, float middle)
 {
     return static_cast<int>((RandBell() - 0.5f) * spread + middle);
 }
+int BellTime(const S_Span &span) { return BellTime(span.more, span.least + span.more * 0.5f); }
 
 int IndexOf(const C_Checkpoints *checkpoints, const S_Checkpoint *point)
 {
@@ -93,9 +95,10 @@ void C_SniperController::Attach(C_Human *human, C_HumanController *previous)
         const S_FrameData *data = m_human->GetFrame()->GetData();
         if (!data || !data->script || !data->script->HasOnAlarmDone())
             m_sniperFlags |= FLAG_NO_ALARM_DONE;
-        if (m_human->m_initialStats[STAT_MORALE] > 90)
+        // (ai.toml. More than these, not as much, unlike C_EnemyController.)
+        if (m_human->m_initialStats[STAT_MORALE] > soldier_tables::Ai().morale.brave)
             m_sniperFlags |= FLAG_BRAVE;
-        if (m_human->m_initialStats[STAT_MORALE] > 75)
+        if (m_human->m_initialStats[STAT_MORALE] > soldier_tables::Ai().morale.steady)
             m_sniperFlags |= FLAG_STEADY;
     }
     if (!(m_moveFlags & MOVE_AI_MODE_MASK))
@@ -186,7 +189,7 @@ S_HumanEvent *C_SniperController::HandleEvent(S_HumanEvent *event)
 {
     switch (event->type) {
     case AI_EVENT_ENEMY_LOST:
-        m_events->AddStimulus(30000, event, false);
+        m_events->AddStimulus(soldier_tables::Ai().memory.lostEnemy, event, false);
         return nullptr;
     case AI_EVENT_SOUND_0:
     case AI_EVENT_SOUND_2:
@@ -194,14 +197,16 @@ S_HumanEvent *C_SniperController::HandleEvent(S_HumanEvent *event)
         if (!IdToActor(event->sourceId) || m_human->HasSeenEnemy(static_cast<C_Human *>(IdToActor(event->sourceId))))
             return event;
         m_facing->SetLookAt(static_cast<C_Human *>(IdToActor(event->sourceId))->GetBodyFrame());
-        m_events->AddStimulus(20000, event, false);
+        m_events->AddStimulus(soldier_tables::Ai().memory.sound, event, false);
         return nullptr;
-    case AI_EVENT_HIT_5:
-        // Hit: the burst goes on 0.1..0.4 s longer.
-        ExtendBurst(static_cast<uint32_t>(static_cast<int>(Rand01() * 300.0f + 100.0f)));
+    case AI_EVENT_HIT_5: {
+        // Hit: the burst goes on 0.1..0.4 s longer (ai.toml).
+        const S_Span &longer = soldier_tables::Ai().fireWait.hit;
+        ExtendBurst(static_cast<uint32_t>(static_cast<int>(Rand01() * longer.more + longer.least)));
         if (IdToActor(event->sourceId) && !m_human->HasSeenEnemy(static_cast<C_Human *>(IdToActor(event->sourceId))))
             m_facing->SetLookAt(static_cast<C_Human *>(IdToActor(event->sourceId))->GetBodyFrame());
         [[fallthrough]];
+    }
     case AI_EVENT_SHOT_AT:
     case AI_EVENT_LOUD_SOUND:
         // Looks at a shooter not in view.
@@ -224,9 +229,9 @@ S_AITask *C_SniperController::UpdateTask(int timeDelta)
     }
     m_human->ProcessEvents();
     // Low morale: nothing more (the original calls an empty function here, 0x0055b6a0).
-    if (m_task->type != 5 && !(m_sniperFlags & FLAG_BRAVE) && m_human->GetStat(STAT_MORALE) < 20)
+    if (m_task->type != 5 && !(m_sniperFlags & FLAG_BRAVE) && m_human->GetStat(STAT_MORALE) < soldier_tables::Ai().morale.broken)
         return m_task;
-    if (m_task->type == 5 && m_human->GetStat(STAT_MORALE) > 40) {
+    if (m_task->type == 5 && m_human->GetStat(STAT_MORALE) > soldier_tables::Ai().morale.recovered) {
         StartTask();
         return m_task;
     }
@@ -261,7 +266,8 @@ void C_SniperController::StartTask()
 
 void C_SniperController::UpdateZombie(int /*timeDelta*/)
 {
-    // From where it stands: fires at the enemies in view, turns to what was heard.
+    // From where it stands: fires at the enemies in view, turns to what was heard. (Its times are ai.toml's.)
+    const soldier_tables::S_Sniper &rules = soldier_tables::Ai().sniper;
     S_AITask *task = m_task;
     if (task->unknown08 == SNIPER_IDLE) {
         // Nothing for 5..11 s: back to the script.
@@ -273,7 +279,7 @@ void C_SniperController::UpdateZombie(int /*timeDelta*/)
     if (task->unknown08 == SNIPER_DECIDE) {
         if (!HasSomethingToDo()) {
             task->unknown08 = SNIPER_IDLE;
-            task->unknown10 = BellTime(6000.0f, 8000.0f);
+            task->unknown10 = BellTime(rules.waitPassive);
         } else if (SeesEnemies()) {
             const std::vector<C_Human *> &enemies = m_human->m_seenEnemies;
             m_target = enemies.size() == 1 ? enemies[0] : PickTarget(nullptr);
@@ -282,7 +288,7 @@ void C_SniperController::UpdateZombie(int /*timeDelta*/)
         } else {
             m_target = static_cast<C_Human *>(TakeStimulusSource());
             task->unknown08 = SNIPER_TURN;
-            task->unknown10 = 1000;
+            task->unknown10 = rules.turnTime;
             m_alert->Set(0);
         }
     }
@@ -323,7 +329,8 @@ void C_SniperController::UpdateZombie(int /*timeDelta*/)
 
 void C_SniperController::UpdateSniper(int /*timeDelta*/)
 {
-    // From its sniper points: to the one to fire at the target from, then fires 3..5 s.
+    // From its sniper points: to the one to fire at the target from, then fires 3..5 s (ai.toml).
+    const soldier_tables::S_Sniper &rules = soldier_tables::Ai().sniper;
     S_AITask *task = m_task;
     if (task->unknown08 == SNIPER_IDLE) {
         // Nothing for 12..20 s: back to the script.
@@ -357,7 +364,7 @@ void C_SniperController::UpdateSniper(int /*timeDelta*/)
     if (task->unknown08 == SNIPER_DECIDE) {
         if (!HasSomethingToDo()) {
             task->unknown08 = SNIPER_IDLE;
-            task->unknown10 = BellTime(8000.0f, 16000.0f);
+            task->unknown10 = BellTime(rules.wait);
         } else {
             int point;
             if (SeesEnemies()) {
@@ -378,11 +385,11 @@ void C_SniperController::UpdateSniper(int /*timeDelta*/)
             if (SeesTarget()) {
                 m_alert->Set(2);
                 task->unknown08 = SNIPER_FIRE;
-                task->unknown10 = BellTime(2000.0f, 4000.0f);
+                task->unknown10 = BellTime(rules.fireTime);
             } else {
                 m_alert->Set(0);
                 task->unknown08 = SNIPER_TURN;
-                task->unknown10 = 1000;
+                task->unknown10 = rules.turnTime;
             }
         }
     }
@@ -390,11 +397,11 @@ void C_SniperController::UpdateSniper(int /*timeDelta*/)
         if (SeesTarget()) {
             m_alert->Set(2);
             task->unknown08 = SNIPER_FIRE;
-            task->unknown10 = BellTime(2000.0f, 4000.0f);
+            task->unknown10 = BellTime(rules.fireTime);
         } else {
             m_alert->Set(0);
             task->unknown08 = SNIPER_TURN;
-            task->unknown10 = 1000;
+            task->unknown10 = rules.turnTime;
         }
     }
     if (task->unknown08 == SNIPER_TURN) {

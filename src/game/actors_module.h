@@ -90,6 +90,7 @@ private:
     void ScheduleRemoval(C_Actor *actor, int delay);                // 0x00476680
     void TickRemovals(int timeDelta);                               // 0x00476860 (DS 0x00493080)
     void ApplyPendingActivations();
+    void ForgetHuman(const C_Actor *actor);             // (Port) every actor's, when `actor` is a human
     void CountEnemies();                                            // 0x00476a50
 
     std::vector<C_Actor *> m_actors;                    // +0x0C

@@ -61,48 +61,6 @@ constexpr float FLASH_TIME = 50.0f;
 // (1.12-improved, [Graphics] SightsTilt) The weapon tilts in and out within this time (ms), as the fields of view ease.
 constexpr float SIGHTS_TILT_TIME = 140.0f;
 
-// The tip of a weapon's front sight, aimed: how far before the eye (m), on the view's axis (the "Aim" animations put it
-// there), read from the game's models and animations. `degrees`: the weapon's tilt.
-// Not the launchers: their sights have ranges, or stand beside the tube.
-struct S_FrontSight {
-    int itemType;
-    float distance;
-    float degrees;
-};
-constexpr float SIGHTS_TILT = 3.0f;   // (clears the rear sight; more hides the weapon's own shape)
-constexpr S_FrontSight FRONT_SIGHTS[] = {
-    {4, 0.797f, SIGHTS_TILT},      // Karabiner 98K
-    {6, 0.699f, SIGHTS_TILT},      // Enfield Mk. 4
-    {7, 0.642f, SIGHTS_TILT},      // De Lisle
-    {8, 0.714f, SIGHTS_TILT},      // Mosin-Nagant
-    {10, 0.782f, SIGHTS_TILT},     // M1 Garand
-    {11, 0.627f, SIGHTS_TILT},     // M1 Carbine
-    {12, 0.784f, SIGHTS_TILT},     // Arisaka
-    {14, 0.702f, SIGHTS_TILT},     // Springfield
-    {18, 0.602f, SIGHTS_TILT},     // MP 40
-    {19, 0.918f, SIGHTS_TILT},     // ZB 26
-    {20, 0.488f, SIGHTS_TILT},     // M1 Thompson
-    {21, 0.517f, SIGHTS_TILT},     // Sten
-    {22, 0.517f, 2.0f},            // Sten with the silencer, which lies past the sight and would rise above it
-    {23, 0.704f, SIGHTS_TILT},     // Side by side shotgun (the barrels' end)
-    {24, 0.493f, SIGHTS_TILT},     // PPSh ("Spagin")
-    {25, 0.544f, SIGHTS_TILT},     // PPS-1943
-    {26, 0.712f, SIGHTS_TILT},     // MP 44
-    {28, 0.970f, SIGHTS_TILT},     // BAR
-    {29, 0.917f, SIGHTS_TILT},     // Bren
-    {31, 0.710f, SIGHTS_TILT},     // Degtyarev
-    {262, 0.668f, SIGHTS_TILT},    // G43
-    {263, 0.707f, SIGHTS_TILT},    // MAS 36
-};
-const S_FrontSight *FindFrontSight(int itemType)
-{
-    for (const S_FrontSight &sight : FRONT_SIGHTS) {
-        if (sight.itemType == itemType)
-            return &sight;
-    }
-    return nullptr;
-}
-
 const char *const ANIM_TABLE_FILE = "tables\\FpvAnims.sav";
 const char *const DEFAULT_HANDS = "FPV_hands";
 
@@ -299,14 +257,17 @@ void C_FirstPersonView::LoadAnimTable()
         chunk.Close();
         return;
     }
-    // Quirks kept: one chunk id for every level (a Descend that fails leaves the last one read);
-    // the 13 event chunks are read whether the item's chunk has them or not; a variant whose
-    // first chunk is not 1000 leaves the reader a level too deep, and below the items the reader
-    // goes on while the size left is not 0 (then negative too: HasMore).
+    // Quirks kept: one chunk id for every level (a Descend that fails leaves the last one read); a
+    // variant whose first chunk is not 1000 leaves the reader a level too deep, and below the items
+    // the reader goes on while the size left is not 0 (then negative too: HasMore).
+    // (What a chunk is goes by its level, not its id: item 900's is 1000, as an animation's file, and
+    // the items 1900 to 1912 have the events' ids.)
     while (chunk.RemainingSize() > 0) {
         chunk.Descend(id);
         const int item = id - CHUNK_FPV_ITEM_BASE;
-        for (int e = 0; e < FPV_EVENT_COUNT; ++e) {
+        // Fix: an item without all 13 event chunks ends where its chunk does. (The original reads 13 in
+        // any case, the items after it as this one's events, and those are lost.)
+        for (int e = 0; e < FPV_EVENT_COUNT && chunk.RemainingSize() > 0; ++e) {
             chunk.Descend(id);
             if (chunk.HasMore()) {
                 const int event = id - CHUNK_FPV_EVENT_BASE;
@@ -317,7 +278,7 @@ void C_FirstPersonView::LoadAnimTable()
                         if (id == CHUNK_FPV_ANIM_FILE && chunk.HasMore()) {
                             // Fix: the original writes wherever the chunk ids point.
                             if (item >= 0 && item < MAX_ITEM_TYPES && event >= 0 && event < FPV_EVENT_COUNT) {
-                                S_FpvAnim &anim = m_anims[item][event];
+                                S_FpvAnim &anim = m_anims[item].events[event];
                                 ReadChunkString(chunk, anim.names[variant]);
                                 chunk.Read(&anim.ratios[variant], sizeof(int));
                             }
@@ -784,8 +745,9 @@ void C_FirstPersonView::UpdateView(int timeDelta)
 // model, so it still hits where the tip points.
 void C_FirstPersonView::TiltSights(int timeDelta, const S_vector &pos, const S_vector &dir)
 {
-    const S_FrontSight *sight = improved::SightsTilt() ? FindFrontSight(m_itemType) : nullptr;
-    if (!sight) {
+    const C_ItemDef *def = improved::SightsTilt() ? GetItemDef(m_itemType) : nullptr;
+    const float frontSight = def ? def->GetRules().frontSight : 0.0f;
+    if (frontSight <= 0.0f) {
         m_sightsTilt = 0.0f;
         return;
     }
@@ -794,17 +756,17 @@ void C_FirstPersonView::TiltSights(int timeDelta, const S_vector &pos, const S_v
         m_sightsTilt = std::min(m_sightsTilt + step, 1.0f);
     else
         m_sightsTilt = std::max(m_sightsTilt - step, 0.0f);
-    // (The view's pitch stays within 80 degrees, so the tilted weapon's within 83: never past the vertical.)
+    // (The view's pitch stays within 80 degrees and the tilt within 9: never past the vertical.)
     const float level = std::sqrt(dir.x * dir.x + dir.z * dir.z);
     if (m_sightsTilt == 0.0f || level < 0.01f)
         return;
-    const float angle = sight->degrees * m_sightsTilt * (PI / 180.0f);
+    const float angle = def->GetRules().sightTilt * m_sightsTilt * (PI / 180.0f);
     const float c = std::cos(angle), s = std::sin(angle);
     // The view's up, square to `dir`.
     const S_vector up(-dir.x * dir.y / level, level, -dir.z * dir.y / level);
     const S_vector tilted(dir.x * c + up.x * s, dir.y * c + up.y * s, dir.z * c + up.z * s);
-    m_model->SetPos(S_vector(pos.x + (dir.x - tilted.x) * sight->distance, pos.y + (dir.y - tilted.y) * sight->distance,
-                             pos.z + (dir.z - tilted.z) * sight->distance));
+    m_model->SetPos(S_vector(pos.x + (dir.x - tilted.x) * frontSight, pos.y + (dir.y - tilted.y) * frontSight,
+                             pos.z + (dir.z - tilted.z) * frontSight));
     m_model->SetDir(tilted, 0.0f);
 }
 
@@ -994,9 +956,10 @@ void C_FirstPersonView::PlayAnim(int event)
         }
     }
     // Fix: an event or item type outside the table read outside it.
-    if (event < 0 || event >= FPV_EVENT_COUNT || m_itemType < 0 || m_itemType >= MAX_ITEM_TYPES)
+    const auto item = m_anims.find(m_itemType);
+    if (event < 0 || event >= FPV_EVENT_COUNT || item == m_anims.end())
         return;
-    S_FpvAnim &anims = m_anims[m_itemType][event];
+    S_FpvAnim &anims = item->second.events[event];
     // A variant with a ratio and a file is needed.
     int variant = 0;
     while (anims.ratios[variant] < 1 || anims.names[variant].IsEmpty()) {

@@ -20,6 +20,7 @@
 #include "game/game.h"
 #include "game/human.h"
 #include "game/human_internal.h"
+#include "game/materials.h"
 #include "game/pending.h"
 #include "ls3d/i3d.h"
 #include "ls3d/igraph.h"
@@ -31,26 +32,27 @@ namespace {
 
 // The footprint kinds: the ground material and the textures of its prints (table
 // 0x0084f548; the textures are "<prefix>l.tga" / "<prefix>r.tga").
-struct S_FootprintKind {                                // 0x1C bytes
+struct S_FootprintKind {
     int material;                                       // ground material; -2 / -3 bloody, -4 / -5 wet
+    int footprint;                                      // (Port) the materials' rule for it, E_MaterialFootprint
     char prefix[0x10];
     IImage *left;
     IImage *right;
 };
 S_FootprintKind g_footprintKinds[] = {
-    {34, "s_", nullptr, nullptr},                       // snow
-    {35, "s_", nullptr, nullptr},
-    {36, "s_", nullptr, nullptr},
-    {41, "a_", nullptr, nullptr},                       // sand
-    {42, "a_", nullptr, nullptr},
-    {86, "a_", nullptr, nullptr},
-    {91, "s_", nullptr, nullptr},
-    {43, "d_", nullptr, nullptr},                       // dirt
-    {44, "d_", nullptr, nullptr},
-    {-2, "b_", nullptr, nullptr},                       // bloody
-    {-3, "b_", nullptr, nullptr},
-    {-4, "w_", nullptr, nullptr},                       // wet
-    {-5, "w_", nullptr, nullptr},
+    {34, MATERIAL_FOOTPRINT_SNOW, "s_", nullptr, nullptr},  // snow
+    {35, MATERIAL_FOOTPRINT_SNOW, "s_", nullptr, nullptr},
+    {36, MATERIAL_FOOTPRINT_SNOW, "s_", nullptr, nullptr},
+    {41, MATERIAL_FOOTPRINT_SAND, "a_", nullptr, nullptr},  // sand
+    {42, MATERIAL_FOOTPRINT_SAND, "a_", nullptr, nullptr},
+    {86, MATERIAL_FOOTPRINT_SAND, "a_", nullptr, nullptr},
+    {91, MATERIAL_FOOTPRINT_SNOW, "s_", nullptr, nullptr},
+    {43, MATERIAL_FOOTPRINT_DIRT, "d_", nullptr, nullptr},  // dirt
+    {44, MATERIAL_FOOTPRINT_DIRT, "d_", nullptr, nullptr},
+    {-2, MATERIAL_FOOTPRINT_NONE, "b_", nullptr, nullptr},  // bloody
+    {-3, MATERIAL_FOOTPRINT_NONE, "b_", nullptr, nullptr},
+    {-4, MATERIAL_FOOTPRINT_NONE, "w_", nullptr, nullptr},  // wet
+    {-5, MATERIAL_FOOTPRINT_NONE, "w_", nullptr, nullptr},
 };
 constexpr int FOOTPRINT_KINDS = static_cast<int>(sizeof(g_footprintKinds) / sizeof(g_footprintKinds[0]));
 const char LEFT_SUFFIX[] = "l.tga";                     // 0x0084f6c8
@@ -360,11 +362,20 @@ void SurfaceMarks_Clear()
 
 int SurfaceMarks_FindKind(int material)
 {
+    // (Port) The materials' rules say which has which prints: a material's own place in the table, which is saved with
+    // the marks, or the first one with the same textures.
+    const int footprint = GetMaterialRules(material).footprint;
+    int same = -1;
     for (int i = 0; i < FOOTPRINT_KINDS; ++i) {
-        if (g_footprintKinds[i].material == material)
+        const S_FootprintKind &kind = g_footprintKinds[i];
+        if (kind.footprint != footprint)
+            continue;
+        if (kind.material == material)
             return i;
+        if (same < 0 && footprint != MATERIAL_FOOTPRINT_NONE)
+            same = i;
     }
-    return -1;
+    return same;
 }
 
 void SurfaceMarks_AddFootprint(S_SurfaceMark *mark, const S_vector &pos, float angle, I3D_frame *sector)

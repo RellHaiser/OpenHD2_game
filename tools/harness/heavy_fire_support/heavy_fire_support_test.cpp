@@ -15,7 +15,6 @@
 
 #define protected public
 #define private public
-#include "common/chunk.h"
 #include "game/actors_module.h"
 #include "game/collision.h"
 #include "game/compat_112.h"
@@ -51,7 +50,7 @@ int checks, failures;
 
 constexpr uint32_t SERVER = GAME_ROLE_SERVER, CLIENT = GAME_ROLE_CLIENT, LISTENING = GAME_ROLE_SERVER | GAME_ROLE_CLIENT;
 constexpr bool COMPAT = HD2_COMPAT_112 != 0;
-constexpr int SHELLS = C_ArtilleryStrike::SHELL_COUNT;
+constexpr int SHELLS = 20, SHELL_GAP = 650;
 constexpr int GROUND = 0x44;                            // the ground's material
 constexpr int STEP = 10;                                // ms a step
 
@@ -112,14 +111,24 @@ uint32_t g_gameRole;
 uint32_t g_materialCount = 0x60;
 C_Module::C_Module(int id, const char *) : m_id(id) {}
 C_Module::~C_Module() {}
-C_chunk::~C_chunk() {}
-bool C_chunk::Open(const char *, bool) { return false; }
-bool C_chunk::Descend(uint16_t &) { return false; }
-bool C_chunk::Close() { return true; }
-int C_chunk::RemainingSize() const { return 0; }
-bool C_chunk::Read(void *, int) { return false; }
-bool C_chunk::ReadString(char *, int) { return false; }
-bool C_chunk::Ascend(unsigned int *) { return false; }
+// (fire_support.toml's and effects.toml's)
+const game_tables::S_FireSupport &game_tables::FireSupport()
+{
+    static const S_FireSupport support = [] {
+        S_FireSupport original;
+        original.airAttack = {60.0f, 15000, 15000};
+        for (S_Planes &kind : original.planes)
+            kind = {"", 30.0f, 0, 2, 1000.0f, 10.0f};
+        original.artillery = {300.0f, 7000, 7000, SHELLS, SHELL_GAP, 10.0f, 1000.0f, 20.0f, 10.0f};
+        return original;
+    }();
+    return support;
+}
+const game_tables::S_Effects &game_tables::Effects()
+{
+    static const S_Effects effects;
+    return effects;
+}
 template <> HRESULT C_ResourceCache<I3D_model>::OpenInto(I3D_model *, const char *, uint32_t, void *, void *, int) { return I3D_OK; }
 template <> HRESULT C_ResourceCache<I3D_sound>::OpenInto(I3D_sound *, const char *, uint32_t, void *, void *, int) { return I3D_OK; }
 C_game *GetGame() { return nullptr; }
@@ -243,7 +252,7 @@ void TestServer(C_Human *caller)
             continue;
         CHECK(shell.range == 10.0f);
         const int gap = shell.time - g_explosions[i - 1].time;
-        CHECK(gap >= 0 && gap <= C_ArtilleryStrike::SHELL_GAP);
+        CHECK(gap >= 0 && gap <= SHELL_GAP);
         CHECK(!Near(shell.pos, g_explosions[i - 1].pos));
     }
     CHECK(static_cast<int>(g_sent.size()) == (COMPAT ? SHELLS : 0));
@@ -368,7 +377,7 @@ void TestTargets(C_Human *caller)
     g_heavyFireSupport.RequestArtillery(Artillery(caller, longestX, 3.1f));
     Run();
     CHECK(static_cast<int>(g_explosions.size()) == SHELLS);
-    CHECK(7000 + (SHELLS - 1) * (C_ArtilleryStrike::SHELL_GAP - 1) + 100 < C_ActorsModule::REMOVAL_DELAY);
+    CHECK(7000 + (SHELLS - 1) * (SHELL_GAP - 1) + 100 < C_ActorsModule::REMOVAL_DELAY);
 }
 
 void TestNewRound(C_Human *caller)

@@ -5,6 +5,9 @@
 #include <cstring>
 #include "common/win_shim.h"
 #if LS3D_PORTABLE
+#include <algorithm>
+#include <cctype>
+#include "common/archive_files.h"
 #include "game/setup_settings.h"
 #endif
 
@@ -16,6 +19,7 @@
 #include "game/game_version.h"
 #include "game/human.h"
 #include "game/pending.h"
+#include "ls3d/igraph.h"
 #include "script/script_module.h"
 
 C_GameProfile g_gameProfile;                            // 0x008aea0c (static init 0x006b4d40)
@@ -139,6 +143,34 @@ void C_GameProfile::FreeObjects()                       // 0x006b6330
     m_hudOption = nullptr;
 }
 
+#if LS3D_PORTABLE && !defined(HD2_DEDICATED)
+std::vector<std::string> InstalledLanguages()
+{
+    std::vector<std::string> names;
+    _finddata_t found;
+    const intptr_t find = FileFindFirst("Text\\*", &found);
+    if (find != -1) {
+        do {
+            const std::string name = found.name;
+            if ((found.attrib & _A_SUBDIR) && name != "." && name != ".." &&
+                FileExists(C_fstr("Text\\%s\\TEXTY.txt", name.c_str())))
+                names.push_back(name);
+        } while (FileFindNext(find, &found) == 0);
+        FileFindClose(find);
+    }
+    const auto lower = [](std::string text) {
+        for (char &c : text)
+            c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        return text;
+    };
+    std::sort(names.begin(), names.end(), [&](const std::string &a, const std::string &b) {
+        const bool aFirst = settings::SameName(a, "english"), bFirst = settings::SameName(b, "english");
+        return aFirst != bFirst ? aFirst : lower(a) < lower(b);
+    });
+    return names;
+}
+#endif
+
 C_str C_GameProfile::GetLanguage()                      // 0x006b6ad0 (DS 0x006f9be0)
 {
 #ifdef HD2_DEDICATED   // the server's is always English (no registry read, no menu font)
@@ -147,10 +179,18 @@ C_str C_GameProfile::GetLanguage()                      // 0x006b6ad0 (DS 0x006f
     if (!m_language.IsEmpty())
         return m_language;
 #if LS3D_PORTABLE
-    // (Port) settings.ini's [Game] Language (game/setup_settings.h): no registry. English when it has none.
+    // (Port) settings.ini's [Game] Language (game/setup_settings.h): no registry. English when it has none. One whose
+    // TEXTY.txt is neither on the disk nor in an archive (a mod's: MountDataArchives asks once they are mounted) would
+    // show no text at all: another installed one then. The file keeps what the player has set.
     {
-        const std::string language = setup_settings::ReadLanguage(settings::Store(), !settings::LegacyFilesOnly());
-        m_language = language.empty() ? "english" : language.c_str();
+        const std::string set = setup_settings::ReadLanguage(settings::Store(), !settings::LegacyFilesOnly());
+        const std::string language = setup_settings::ChooseLanguage(set, InstalledLanguages(), [](const std::string &name) {
+            return FileInGame(C_fstr("Text\\%s\\TEXTY.txt", name.c_str()));
+        });
+        if (!settings::SameName(language, set.empty() ? "english" : set))
+            dbgPrintf("Language: no texts of '%s' installed, '%s' is used", set.empty() ? "english" : set.c_str(),
+                      language.c_str());
+        m_language = language.c_str();
     }
 #else
     HKEY key;

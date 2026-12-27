@@ -36,6 +36,10 @@ Most settings are off by default, and off is how the original does it; the table
 - **In one file:** a campaign also works from a `.dta` archive in `Mods`.
 - **Mods:** every `.dta` archive in the `Mods` folder is loaded ahead of the game's files, in an order you can set
   ([how](../rw_data/README.md#mods)). No game file is overwritten.
+- **Tables to change:** text files in `Tables\OpenHD2` have what the original had fixed in its code: how weapons are handled and how the
+  computer's soldiers fight with them, surfaces, the difficulty levels, the campaigns' special missions, fire support, effects and cameras,
+  what soldiers can do, how the enemies and your squad see, aim and behave, ranks and medals, the rules a network game starts with
+  ([reference](Data_Tables.md)).
 
 ## Display
 
@@ -118,6 +122,7 @@ Most settings are off by default, and off is how the original does it; the table
 
 | Setting | Key | What it does |
 |---|---|---|
+| DDS textures | `[Graphics] DdsTextures` | For mods: a `wall.dds` beside `wall.bmp` takes its place, with its own size, format and mip levels, and no model has to be changed ([how](../ls3df/docs/ls3df_ini.md#ddstextures)). On by default; the original game has no such files |
 | Near portal reach | `[Graphics] NearPortalDistance` | A camera just outside a room still draws it, for guns in embrasures. On by default at 100 (cm), which is enough for the game's bunkers; 0 turns it off |
 | OpenGL buffer streaming | `[Render] OpenGLStreaming` | Against stutter with some OpenGL drivers |
 
@@ -154,9 +159,11 @@ This build is made to play with original servers and clients, so what they could
 | Uniforms and disguise in co-op | `[Game] CoopDisguise` | Uniforms can be swapped with a tied enemy and disguise the player in co-op too, on maps that do not lock the enemies' uniforms. Not in this build |
 | Multiplayer compass | `[Game] Compass` | A soldier who carries the compass sees it in multiplayer too. Not in this build |
 | Climb onto vehicles | `[Game] ClimbVehicles` | On by default. A player's soldier can climb onto vehicles, as in the game's first version. In this build your own setting counts in every game, also on original servers |
+| Matching mods only | `[Game] CheckTables` | The games you host refuse players whose game data is not yours. Not in this build |
 | Skip intro movies | `[Game] SkipIntro` | The game starts in the main menu, without the logos and the intro. The intro can still be watched from the menu's FILMS |
+| Look for updates | `[Game] UpdateCheck` | On by default, not in the 32-bit Windows version. When the game starts it asks GitHub for the newest version's number. If yours is older, the main menu offers to open the download page. "No" passes that version over. Nothing else is sent, and nothing is downloaded or installed |
 | Simulation fixes | `[Fixes] Simulation` | On by default. Fixes to AI, vehicles, physics and timing ([list](HD2_1.12_Improved_Fixes.md#the-simulation-fixes)). Single player only in this build |
-| Language | `[Game] Language` | The language of the texts, of those installed |
+| Language | `[Game] Language` | The language of the texts, of those installed. English if none is set. If the game does not have that language's texts, an installed one is used. OpenHD2's own menus and messages are in English, Czech, French, German, Italian and Spanish, and in English in any other language |
 
 The original's own options (gamma, detail level, volumes, mouse speed, subtitles, crosshair, voice chat) are in `settings.ini` too, and
 are the same for every profile.
@@ -173,12 +180,15 @@ are the same for every profile.
 - **Bug fixes:** crashes, hangs and network faults of the original ([list](HD2_1.12_Improved_Fixes.md#fixes-that-are-always-on)).
 - **Hosting on a PC with IPv6:** a server, or a game hosted from the menus, is open on an IPv4 address, which the other players need to
   join it. On such a PC it could be open on an IPv6 address alone, and nobody could join.
+- **Submersibles, dogs, trains and attacking planes in multiplayer** are as in the original in this build: the other players' machines get
+  nothing about them. But a dog on a map no longer crashes the game.
+- **Ammo of mounted guns in multiplayer** has to have an item ID below 256 in this build, and all items IDs from 0 to 499, as in the original.
 - **The radio for artillery attack** (item 244) works in multiplayer. In the original the other players' games crash when a strike ends, and only
   one of its shells does damage. A map offers it with `<ITEM item_id="244" item_num="1"/>` in its `ALLOWEDITEMS` in `mpmaplist.txt`.
   With the radio for air raids (item 243) everyone near the caller now hears what is said; with this one, in this build, only a player who
   hosts ([more](HD2_1.12_Improved_Fixes.md#the-radios-for-fire-support)).
 - **Version 1.12.2:** a server takes only players of its own version. To the original this build is 1.12, so the two play together. The
-  full game, `main`'s build, is 1.13 and plays with neither ([more](1.12_Compatible_Build.md#its-version)).
+  full game, `main`'s build, is 1.14 and plays with neither ([more](1.12_Compatible_Build.md#its-version)).
 - **Internet games:** the list of servers comes from a community master server at `openhd2.org`, and a server lists itself there. GameSpy's
   is gone. Nothing has to be added to the hosts file.
 - **The right speed:** the game's clock keeps up with real time at every frame rate. The original's way of counting it loses 3 to 5 %, as

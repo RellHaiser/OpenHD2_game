@@ -9,14 +9,18 @@
 #include <cstring>
 
 #include "common/chunk.h"
+#include "game/actor_net.h"                             // SyncsActors
+#include "game/actors_module.h"
 #include "game/checkpoints.h"
 #include "game/collision.h"
 #include "game/frame_volume.h"
 #include "game/game.h"
+#include "game/game_internal.h"                         // IsServer
 #include "game/resource_cache.h"
 #include "game/sound_module.h"
 #include "ls3d/i3d.h"
 #include "ls3d/igraph.h"
+#include "net/bitstream.h"
 #include "common/ms_rand.h"
 
 namespace {
@@ -48,6 +52,24 @@ constexpr float WHEEL_SOUND_MIN_SPEED = 1.0f;
 constexpr float WHEEL_SOUND_FULL_SPEED = 10.0f;
 constexpr float WHEEL_SOUND_FULL_VOLUME = 0.9f;
 constexpr float BRAKE_FADE_RATE = 0.0005f;              // per ms
+
+// (Port) The messages.
+enum E_TrainMessage {
+    MSG_TRACK = 0,                                      // on: the track's name; off: where it stopped
+    MSG_WHISTLE = 1,
+    MSG_PLACE = 2,
+};
+constexpr int MSG_BITS = 2;
+constexpr int KEY_BITS = 16;
+constexpr int TRACK_NAME_SIZE = 0x80;                   // as LoadGame's
+constexpr int PLACE_INTERVAL = 1000;                    // ms between two places
+constexpr float MAX_PACE_CHANGE = 0.1f;                 // a client's train up to 10 % faster or slower
+constexpr float MAX_BEHIND = 10.0f;                     // m: further off, it is put where the server's is
+
+bool TellsClients()
+{
+    return SyncsActors() && IsServer();
+}
 
 // The crossheads' last place along the slide and whether they were going forward (0x008ac5b4,
 // 0x008ac5b0): shared by all the trains (quirk kept).
@@ -207,7 +229,8 @@ void UpdateWagonVolume(S_FrameVolume *wagon)            // 0x005c0a30
     back *= frame->GetMatrix();
     const S_vector &scale = frame->GetScale();
     const float size = (std::fabs(box.max.x - box.min.x) + std::fabs(box.max.y - box.min.y)) * 0.25f;
-    HitHuman(front, back, size * ((scale.y + scale.x) * 0.5f));
+    if (IsServer())                                     // (Port: the server's train kills, not a client's)
+        HitHuman(front, back, size * ((scale.y + scale.x) * 0.5f));
 }
 
 }  // namespace
@@ -223,8 +246,25 @@ C_Train::~C_Train()                                     // 0x005bd0f0
     // (The original leaves the wheels and the path's points to StopMission.)
 }
 
+void C_Train::SetTrack(bool on, const char *track)      // 0x0041d590 (an inline)
+{
+    if (on)
+        FollowTrack(track);
+    m_running = on;
+    m_onTrack = m_onTrack || on;
+    m_pace = 1.0f;
+    m_placeTimer = PLACE_INTERVAL;
+    if (TellsClients())
+        SendTrack(on);
+}
+
 void C_Train::Start()                                   // 0x005bc970
 {
+    if (TellsClients()) {
+        C_BitStream *msg = CreateActorMessage(m_netId, true);
+        msg->WriteBits(MSG_WHISTLE, MSG_BITS);
+        SendActorMessage(msg);
+    }
     C_game *game = GetGame();
     if (!game || !game->GetScene() || !game->GetScene()->GetActiveCamera())
         return;
@@ -238,8 +278,187 @@ void C_Train::Update(int frameTime)                     // 0x005bcf80
 {
     if (!m_running)
         return;
+    if (SyncsActors()) {
+        if (IsServer()) {
+            m_placeTimer -= frameTime;
+            if (m_placeTimer <= 0) {
+                m_placeTimer = PLACE_INTERVAL;
+                C_BitStream *msg = CreateActorMessage(m_netId, true);
+                msg->WriteBits(MSG_PLACE, MSG_BITS);
+                WritePlace(msg);
+                SendActorMessage(msg);
+            }
+        } else {
+            m_paceRest += static_cast<float>(frameTime) * m_pace;
+            frameTime = static_cast<int>(m_paceRest);
+            m_paceRest -= static_cast<float>(frameTime);
+            if (frameTime == 0)
+                return;
+        }
+    }
     m_time += frameTime;
     Move(frameTime, false);
+}
+
+void C_Train::Tick(int timeDelta)
+{
+#ifdef HD2_DEDICATED
+    // (Port: the server has no frames to update.)
+    if (SyncsActors())
+        Update(timeDelta);
+#else
+    static_cast<void>(timeDelta);
+#endif
+}
+
+// --- network games (the port's) ------------------------------------------------------------------
+
+C_Train::S_Place C_Train::GetPlace() const
+{
+    S_Place place;
+    place.key = m_player.GetKeyIndex();
+    if (!m_wagons.empty() && m_wagons[0] && m_wagons[0]->body)
+        place.pos = m_wagons[0]->body->GetWorldPos();
+    return place;
+}
+
+void C_Train::SetPlace(const S_Place &place)
+{
+    const C_Track *track = m_player.GetTrack();
+    S_Wagon *front = m_wagons.empty() ? nullptr : m_wagons[0];
+    if (!m_started || !m_onTrack || !track || track->NumKeys() < 2 || !front || !front->frame || !front->body)
+        return;
+    const int key = place.key < track->NumKeys() ? place.key : track->NumKeys() - 1;
+    m_player.SetKeyIndex(key);
+    const int from = key + 1 < track->NumKeys() ? key : key - 1;
+    S_vector dir = track->GetKey(from + 1).pos - track->GetKey(from).pos;
+    NormalizeBy(dir, (dir.x * dir.x + dir.z * dir.z) + dir.y * dir.y);
+    PlaceWagon(front->frame, front->body, place.pos, dir, 0.0f, static_cast<int>(m_time));
+    Move(0, true);
+    m_pace = 1.0f;
+}
+
+void C_Train::WritePlace(C_BitStream *msg) const
+{
+    const S_Place place = GetPlace();
+    msg->WriteBits(static_cast<uint32_t>(place.key), KEY_BITS);
+    for (const float value : {place.pos.x, place.pos.y, place.pos.z}) {
+        uint32_t bits;
+        std::memcpy(&bits, &value, sizeof bits);
+        msg->WriteBits(bits, 32);
+    }
+}
+
+C_Train::S_Place C_Train::ReadPlace(C_BitStream *msg)
+{
+    S_Place place;
+    place.key = static_cast<int>(msg->ReadBits(KEY_BITS));
+    for (float *value : {&place.pos.x, &place.pos.y, &place.pos.z}) {
+        const uint32_t bits = msg->ReadBits(32);
+        std::memcpy(value, &bits, sizeof bits);
+    }
+    return place;
+}
+
+float C_Train::GetProgress(const S_Place &place) const
+{
+    const C_Track *track = m_player.GetTrack();
+    if (!track || track->NumKeys() == 0)
+        return 0.0f;
+    const int key = place.key < track->NumKeys() ? place.key : track->NumKeys() - 1;
+    float length = (place.pos - track->GetKey(key).pos).Magnitude();
+    for (int i = 0; i < key; ++i)
+        length += (track->GetKey(i + 1).pos - track->GetKey(i).pos).Magnitude();
+    return length;
+}
+
+void C_Train::KeepTo(const S_Place &place)
+{
+    const float behind = GetProgress(place) - GetProgress(GetPlace());
+    if (!(std::fabs(behind) <= MAX_BEHIND)) {
+        SetPlace(place);
+        return;
+    }
+    // Made up for until the next place comes, as far as the pace may change.
+    const float way = m_speed / 3.6f * (PLACE_INTERVAL * 0.001f);
+    const float change = way > 0.0f ? behind / way : 0.0f;
+    m_pace = 1.0f + (change > MAX_PACE_CHANGE ? MAX_PACE_CHANGE : change < -MAX_PACE_CHANGE ? -MAX_PACE_CHANGE : change);
+}
+
+void C_Train::SendTrack(bool on)
+{
+    C_BitStream *msg = CreateActorMessage(m_netId, true);
+    msg->WriteBits(MSG_TRACK, MSG_BITS);
+    msg->WriteBits(on ? 1 : 0, 1);
+    if (on) {
+        const C_Track *track = m_player.GetTrack();
+        msg->WriteString(track ? track->GetName() : "");
+    } else {
+        WritePlace(msg);
+    }
+    SendActorMessage(msg);
+}
+
+void C_Train::OnMessage(C_BitStream *msg)
+{
+    // (The server's own, on a machine that is both: already done.)
+    const bool client = SyncsActors() && !IsServer();
+    switch (msg->ReadBits(MSG_BITS)) {
+    case MSG_TRACK:
+        if (msg->ReadBits(1)) {
+            char name[TRACK_NAME_SIZE] = {};
+            msg->ReadString(name, sizeof name);
+            if (client)
+                SetTrack(true, name);
+        } else {
+            const S_Place place = ReadPlace(msg);
+            if (client) {
+                SetTrack(false, nullptr);
+                SetPlace(place);
+            }
+        }
+        break;
+    case MSG_WHISTLE:
+        if (client)
+            Start();
+        break;
+    case MSG_PLACE: {
+        const S_Place place = ReadPlace(msg);
+        if (client && m_running)
+            KeepTo(place);
+        break;
+    }
+    default:
+        break;
+    }
+}
+
+void C_Train::WriteState(C_BitStream *msg)
+{
+    if (!SyncsActors())
+        return;
+    msg->WriteBits(m_onTrack ? 1 : 0, 1);
+    if (!m_onTrack)
+        return;
+    const C_Track *track = m_player.GetTrack();
+    msg->WriteString(track ? track->GetName() : "");
+    msg->WriteBits(m_running ? 1 : 0, 1);
+    WritePlace(msg);
+}
+
+void C_Train::ReadState(C_BitStream *msg)
+{
+    if (!SyncsActors() || !msg->ReadBits(1))
+        return;
+    char name[TRACK_NAME_SIZE] = {};
+    msg->ReadString(name, sizeof name);
+    const bool running = msg->ReadBits(1) != 0;
+    const S_Place place = ReadPlace(msg);
+    if (IsServer())
+        return;
+    SetTrack(true, name);
+    SetTrack(running, name);
+    SetPlace(place);
 }
 
 bool C_Train::SetFrame(I3D_frame *frame)                // 0x005bd1a0
@@ -309,6 +528,9 @@ void C_Train::StartMission(bool server)                 // 0x005bd820 (DS 0x005d
     if (m_started)
         return;
     m_running = false;
+    m_onTrack = false;
+    m_pace = 1.0f;
+    m_paceRest = 0.0f;
     m_speed = 0.0f;
     m_jarTimer = 0;
     m_brakeTimer = 0;

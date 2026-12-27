@@ -15,9 +15,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <string>
 #include <vector>
 
 #include "game/item_defs.h"
+#include "game/item_table.h"
 #include "game/items.h"
 #include "game/module.h"
 #include "ls3d/math.h"
@@ -78,6 +80,11 @@ public:
     // Loads Tables\items.sav on first use.
     void EnsureItemsLoaded();                           // 0x007dc940 (DS 0x008176c0)
     C_ItemDef *GetItemDef(int typeId) const;            // 0x007df190
+    // (Port) The types that have a definition, in order: what to go through for all items. (The original tries each
+    // number up to 499.)
+    const std::vector<int> &GetItemTypes() const { return m_itemTypes; }
+    // (Port) One past the highest type, for what is kept by type: 500 (items.sav's slots), more with items.toml's.
+    int GetItemTypeEnd() const { return static_cast<int>(m_items.size()); }
 
     // --- instances ----------------------------------------------------------------
     // New item of type `typeId` with uid `uid` (< 0: a new uid) put into container
@@ -161,7 +168,7 @@ private:
     void AddInstance(C_Item *item);                     // 0x007dcb40
     // New instance of the class that item type `typeId` needs.
     C_Item *NewItem(int typeId) const;
-    // Loads Tables\items.sav into m_items.
+    // Loads Tables\items.sav, and the changes of items.toml, into m_items.
     void LoadItemsTable();                              // 0x007dc960
     // Container-by-container part of the automatic placement shared by PutItem and
     // CanPutItem; returns the result and the container used.
@@ -173,7 +180,9 @@ private:
 
     bool m_infiniteAmmo = false;                        // +0x0C console cheat (single player)
     bool m_itemsLoaded = false;                         // +0x0D
-    C_ItemDef *m_items[MAX_ITEM_TYPES] = {};            // +0x10
+    std::vector<C_ItemDef *> m_items;                   // +0x10 by type (the original: an array of 500), null for one that
+                                                        //       does not exist
+    std::vector<int> m_itemTypes;                       // (Port) GetItemTypes
     int m_lastUid = -1;                                 // +0x7E0
     bool m_missionActive = false;                       // +0x7E4 StartMission..StopMission
     bool m_unknown7E5 = false;                          // +0x7E5 cleared by StartMission
@@ -188,7 +197,9 @@ private:
 
 extern C_ItemsModule g_itemsModule;                     // 0x0098b020
 
-// (Port) Which types of items Tables\items.sav has, without loading them; empty when it cannot be read.
+// (Port) Tables\items.sav with the changes of the items.toml files (data_tables.h); false: it cannot be read.
+bool ReadGameItemTable(ItemTable &table, std::vector<std::string> &problems);
+// (Port) Which types of items it has, without loading them; empty when it cannot be read.
 std::vector<bool> ReadItemTypes();
 
 // Definitions of the containers of `actor` (items saved in chunk 0x2775). (__thiscall

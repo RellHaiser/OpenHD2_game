@@ -3,6 +3,7 @@
 #include "game/human.h"
 
 #include "game/actors_module.h"
+#include "game/compat_112.h"
 #include "game/human_controller.h"
 #include "game/human_internal.h"
 #include "game/human_movement.h"
@@ -41,8 +42,9 @@ void C_Human::WriteState(C_BitStream *stream)
         case ACTOR_JUNKERS88:
             msg->WriteBits(1, 1);
             msg->WriteBits(static_cast<uint32_t>(m_vehicle->GetNetId()), 10);
-            // (Only cars and static weapons send the seat; ReadState always reads one.)
-            if (m_vehicle->GetType() == ACTOR_CAR || m_vehicle->GetType() == ACTOR_STATIC_WEAPON)
+            // Fix (Port): every vehicle sends the seat, as ReadState always reads one. The original's only do for cars and
+            // static weapons: with someone in a submersible, the rest of a late joiner's state was read out of step.
+            if (ACTOR_SYNC_114 || m_vehicle->GetType() == ACTOR_CAR || m_vehicle->GetType() == ACTOR_STATIC_WEAPON)
                 msg->WriteBits(static_cast<uint32_t>(m_vehicle->FindSeat(this)), 5);
             else
                 seatWritten = false;
@@ -96,7 +98,10 @@ void C_Human::ReadState(C_BitStream *stream)
         const int seat = static_cast<int>(msg->ReadBits(5));
         if (C_Actor *vehicle = g_actorsModule.GetActorById(vehicleId)) {
             vehicle->SetSeatBlocked(seat, true);
-            S_BodyCommand command = MakeBodyCommand(BODY_COMMAND_INTERACT, INTERACT_FLAG_BODY | INTERACT_ENTER_CAR);
+            // (Port: a submersible's own way in; it has the pilot's pose.)
+            const uint32_t enter = ACTOR_SYNC_114 && vehicle->GetType() == ACTOR_SUBMARINE ? INTERACT_ENTER_SUBMARINE
+                                                                                          : INTERACT_ENTER_CAR;
+            S_BodyCommand command = MakeBodyCommand(BODY_COMMAND_INTERACT, INTERACT_FLAG_BODY | enter);
             command.arg1 = seat;
             command.arg2 = vehicle;
             ExecuteBodyCommand(command);

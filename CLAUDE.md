@@ -7,14 +7,14 @@ OpenHD2 is a remaster of *Hidden & Dangerous 2: Sabre Squadron*, built on a deco
 features. Paths under `_re/` in comments and documents are in HD2_SabreSquadron, not here.
 
 **No game data or assets in this repository:** never commit the game's files (`.dta`, original DLLs, unpacked data), nor models, animations,
-textures, sounds or text files for the game. Those go into the companion mod, [OpenHD2_mod](https://github.com/RellHaiser/OpenHD2_mod) (a private
-repository), whose `mod/` folder is laid out like the game's (`Models`, `Text/<language>` ...). Preferably it holds only what we made or modified.
-The texts of menus and messages belong there too ([Texts](#texts)).
+textures, sounds or changed copies of its text files. Those go into the companion mod, [OpenHD2_mod](https://github.com/RellHaiser/OpenHD2_mod),
+whose `mod/` folder is laid out like the game's (`Models` ...). Preferably it holds only what we made or modified. New data of our own that is plain
+text does belong here, in `data/`: values (`data/tables`) and the texts of our menus and messages (`data/texts`, [Texts](#texts)).
 
 ## Commands
 
 CMake 3.21, Ninja and Python 3. On Windows, run from Visual Studio's *x64* (or *x86*) *Native Tools* prompt, matching the preset. All
-presets, options and packaging: `tools/build/README.md`.
+presets, options, packaging and how to make a release: `tools/build/README.md`.
 
 ```bash
 cmake --preset windows-x64-clang            # or linux, macos-arm64, freebsd, windows-x86-clang, windows-x86 (MSVC)
@@ -75,6 +75,8 @@ must match both engines. `LS3D_LAYOUT32` asserts the original's layouts in 32-bi
   here; the client test is constant false in the dedicated server.
 - `src/net`: game packets go over the game's own UDP transport (`C_NetTransport`, session port + 1); only the session uses DirectPlay 8,
   through `transport.h`, with a native implementation for portable builds. See `src/net/transport.md`.
+- `data/tables/*.toml` hold values the original had in its code, built into both programs; `Tables\OpenHD2\*.toml` changes them, and the
+  original's tables (`docs/Data_Tables.md`). A value for items, holsters or materials goes there, not into an `if` on a number.
 - `src/script` compiles and runs the missions' scripts (`docs/HD2_Mission_Scripting_Language.md`).
 
 **The engine** (`ls3df/src`): the scene graph and renderer (`i3d`), window and textures (`igraph`), sound (`isnd`). Everything
@@ -87,7 +89,7 @@ document in `ls3df/docs`.
 ## Rules for changes
 
 - **Keep a change of behaviour behind an option.** The usual path: a reader in `improved_options.cpp`, documented in the header's comment; a row in
-  `settings_keys.h` (the Options menu is built from it); its texts in the companion mod ([Texts](#texts)); `docs/Features.md` and
+  `settings_keys.h` (the Options menu is built from it); its texts in `data/texts` ([Texts](#texts)); `docs/Features.md` and
   `docs/HD2_1.12_Improved_Fixes.md`.
 - **An option that affects other players** is the host's: it goes through `host_options.h`, not this machine's setting. The simulation fixes ask
   `host_options::SimulationFixes()`.
@@ -102,16 +104,18 @@ document in `ls3df/docs`.
 
 ## Texts
 
-A new text gets a new key in `mod/Text/<language>/TEXTY_AA_OPENHD2.txt` of [OpenHD2_mod](https://github.com/RellHaiser/OpenHD2_mod), in every
-language's folder there, not in this repository. A line is `<key>    "<text>"`, in the language's Windows code page (Czech 1250, the others 1252).
+Our own texts are in `data/texts/<language>.txt`, in UTF-8, and built into both programs (`src/game/port_texts.h`). A new text gets a new key in
+every file there. A line is `<key>    "<text>"`, the keys in order. `python tools/checks/port_texts.py` checks the files and the keys that the code
+uses (also in ctest).
 
-- **A key must not be one of the original game's.** The game keeps the first text it loads for a key and drops later ones without a word, and its own
-  loose files load before a mod's archive.
-- **Take the next free key from 24000 to 24999:** the original has none there, in any language (checked in December 2026). Free means neither in
-  `src/game` nor in the mod. For a key outside that range, check every `.txt` in all of the original's `Text/<language>` folders: the languages do
-  not have quite the same keys.
-- The code shows a text with `PortText(id, english)`: the loaded text files', else `english`. So the English is in both places, to be kept the same,
-  and without the mod the port's texts are in English in every language. No translations in the code.
+- **Take the next free key from 24000 to 24999:** `port_texts.py --next` prints it. The original has none there, in any language (checked in
+  December 2026).
+- **A key must not be one of the original game's.** The game keeps the first text it has for a key, and ours are added after the loaded text files.
+  So a text file in the game's `Text/<language>`, a player's or a mod's, can also change one of ours.
+- The code shows a text with `g_texts.Get(id)`, as the original's. The words are only in the files, the English ones too. A language that has no file
+  shows them in English.
+- A text can have the characters of the language's Windows code page (Czech 1250, the others 1252), without typographic quotes and dashes: the game's
+  fonts have none.
 
 ## Server commands and hd2sm
 

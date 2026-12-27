@@ -1,0 +1,386 @@
+# OpenHD2: what the game's own item table, Tables\items.sav, does not say about the items.
+#
+# The game reads items.sav, or the one of a mod in its place, then what is built into the program, which is this file, and
+# then Tables\OpenHD2\items.toml. The later one counts, value by value: that file may be this one with changes, or have the
+# changed values alone. Any value of items.sav can be given here too, under the names that docs/Data_Tables.md lists.
+# What is wrong in a file is in Tables\OpenHD2\errors.log.
+#
+# In a network game every player needs the server's values (the server's option "checktables").
+
+
+# --- by behaviour ---------------------------------------------------------------------------------
+# What all items of a behaviour have. An item can have its own: the same key under [items.<number>].
+#
+# holster_slot            where a soldier wears it: a slot of holsters.toml, 0 to 13; -1 nowhere
+# recoil                  how far a shot moves the aim (1.0 when it is not given)
+# recoil_through_reticle  instead of recoil with a scope that has a reticle (when not given: as recoil)
+# automatic               goes on firing while the fire key is held
+# stance                  how it is fired: "any"; "still", not moving and not lying; "prone", lying and not moving
+# reach, backstab_reach   of the knife, and of its stab in the back, in metres
+# takedown                a knife: the takedown from behind is done with it (when not given: true)
+
+[behaviours.melee]
+holster_slot = 1
+reach = 1.2
+backstab_reach = 0.5
+
+[behaviours.sidearm]
+holster_slot = 0
+recoil = 0.8
+automatic = false
+
+[behaviours.smg]
+recoil = 0.3
+
+[behaviours.rifle]
+recoil = 0.4
+recoil_through_reticle = 1.0
+automatic = false
+
+[behaviours.lmg]
+recoil = 0.4
+stance = "prone"
+
+[behaviours.launcher]
+automatic = false
+stance = "still"
+
+[behaviours.assault]
+recoil = 0.5
+
+[behaviours.thrown]
+holster_slot = 6
+
+[behaviours.mine]
+holster_slot = 9
+
+[behaviours.sticky_charge]
+holster_slot = 9
+
+[behaviours.mission_explosive]
+holster_slot = 9
+
+[behaviours.medkit]
+holster_slot = -1
+
+[behaviours.binoculars]
+holster_slot = 4
+
+# --- how the computer's soldiers fight ------------------------------------------------------------
+# What enemies ("enemy") and the player's squad ("squad") do with the weapon in their hands. An item can have its own, under
+# [items.<number>.enemy] and [items.<number>.squad]. Distances are in metres, times in milliseconds.
+#
+# enemy.fight_range    nearer than the first they fall back, farther than the second they come closer
+# enemy.fire_range     they fire only at targets between the two
+# enemy.fires_walking  also while they walk
+# enemy.lies_down      they may lie down to fire
+# squad.attack_range   how near the order to attack takes them
+# squad.stop_time      a halt to fire on the way takes from the first to the second
+# squad.walk_time      and the walk to the next one
+# squad.crouches       they may crouch to fire
+# squad.lies_down      they lie down to fire, with a weapon whose stance is "prone"
+# burst, pause         how long they fire and how long they pause: at the first distance of burst_range or pause_range and
+#                      nearer, and at the second and farther. In between it changes evenly with the square of the distance.
+#                      Without them the soldier fires as his orders say
+
+[behaviours.melee.enemy]
+fire_range = [0, 2]
+fires_walking = true
+lies_down = false
+
+[behaviours.melee.squad]
+attack_range = 1.2
+crouches = false
+lies_down = false
+
+[behaviours.unknown_1.squad]    # (no item of the game has this behaviour, nor unknown_7)
+attack_range = 1.2
+
+[behaviours.sidearm.enemy]
+fight_range = [5, 20]
+fire_range = [0, 30]
+fires_walking = true
+lies_down = false
+burst = [110, 50]
+burst_range = [5, 25]
+pause = [480, 1000]
+pause_range = [5, 20]
+
+[behaviours.sidearm.squad]
+attack_range = 15
+lies_down = false
+
+[behaviours.smg.enemy]
+fight_range = [6, 30]
+fire_range = [0, 70]
+fires_walking = true
+burst = [380, 95]
+burst_range = [5, 50]
+pause = [580, 1480]
+pause_range = [5, 50]
+
+[behaviours.smg.squad]
+attack_range = 40
+stop_time = [1000, 2000]
+walk_time = [1000, 2500]
+
+[behaviours.rifle.enemy]
+fight_range = [10, 60]
+fire_range = [0, 250]
+burst = [280, 93]
+burst_range = [5, 50]
+pause = [480, 1780]
+pause_range = [10, 100]
+
+[behaviours.rifle.squad]
+attack_range = 150
+stop_time = [2500, 3000]
+walk_time = [1500, 2000]
+
+[behaviours.lmg.enemy]
+fight_range = [15, 70]
+fire_range = [0, 300]
+burst = [480, 380]
+burst_range = [10, 100]
+pause = [1400, 2520]
+pause_range = [10, 100]
+
+[behaviours.lmg.squad]
+attack_range = 70
+stop_time = [4500, 6500]
+walk_time = [2000, 4000]
+
+[behaviours.launcher.enemy]
+fight_range = [8, 35]
+fire_range = [4, 50]
+lies_down = false
+
+[behaviours.launcher.squad]
+attack_range = 50
+crouches = false
+lies_down = false
+
+[behaviours.unknown_7.enemy]
+fight_range = [5, 15]
+fire_range = [3, 25]
+fires_walking = true
+lies_down = false
+
+[behaviours.unknown_7.squad]
+crouches = false
+lies_down = false
+
+[behaviours.thrown.enemy]
+fight_range = [12, 45]
+fire_range = [12, 45]
+fires_walking = true
+lies_down = false
+
+[behaviours.thrown.squad]
+attack_range = 20
+crouches = false
+lies_down = false
+
+[behaviours.assault.enemy]
+fight_range = [10, 70]
+fire_range = [5, 300]
+burst = [480, 380]
+burst_range = [10, 100]
+pause = [1400, 2520]
+pause_range = [10, 100]
+
+[behaviours.assault.squad]
+attack_range = 150
+stop_time = [1000, 2000]
+walk_time = [1000, 2500]
+
+# The squad's bursts go by how the weapon is carried. [carry_modes.<name>] can have all that [behaviours.<name>] can, and its
+# values go before those.
+
+[carry_modes.smg.squad]
+burst = [380, 95]
+burst_range = [5, 50]
+pause = [480, 1000]
+pause_range = [1, 50]
+
+[carry_modes.sidearm.squad]
+burst = [380, 50]
+burst_range = [5, 25]
+pause = [480, 1000]
+pause_range = [1, 30]
+
+[carry_modes.rifle.squad]
+burst = [380, 93]
+burst_range = [5, 70]
+pause = [480, 2000]
+pause_range = [10, 100]
+
+[carry_modes.lmg.squad]
+burst = [580, 380]
+burst_range = [10, 100]
+pause = [1200, 2000]
+pause_range = [1, 100]
+
+
+# An item that no holster_slot is given for, neither here nor below: ammunition is worn by its pouch (0 is slot 2, 1 is
+# slot 3), everything else up to item 238 in slot 5, and the items after that nowhere.
+
+
+# --- by component ---------------------------------------------------------------------------------
+# What all items with the component have. An item can have its own, under [items.<number>.<component>].
+
+[components.mine]
+triggered_by = "any"            # or "humans", "vehicles"
+trigger_radius = 0.15           # metres: how near a wheel has to come
+step_radius = 0.5               # metres: how near a soldier has to step
+sink_depth = 0.0                # metres into the ground when it is laid
+
+[components.scope]
+sight_tilt = 3.0                # degrees: how far aimed iron sights tilt (see the end of this file)
+
+[components.headgear]           # (of helmets: what a bullet does that hits one)
+helmet_pass_chance = 0.3        # that it goes through
+helmet_pass_damage = 5.0        # the damage then, times the bullet's
+helmet_stop_damage = 0.2        # and when it does not
+
+
+# --- items ----------------------------------------------------------------------------------------
+
+[items.9]                       # the compass
+compass = true
+
+[items.53]                      # the big medkit
+holster_slot = 12
+
+[items.54]                      # the medkit
+holster_slot = 13
+
+[items.61]                      # Stielhandgranate 39
+holster_slot = 7
+
+[items.63]                      # the Japanese type 97 grenade
+holster_slot = 8
+
+[items.65]                      # the empty hands
+takedown = false
+
+[items.66]                      # the Clam
+holster_slot = 10
+
+[items.67]                      # the explosives bag
+holster_slot = 11
+
+[items.70.mine]                 # the anti-personnel mine
+triggered_by = "humans"
+trigger_radius = 0.15
+sink_depth = 0.07
+
+[items.71.mine]                 # the anti-tank mine
+triggered_by = "vehicles"
+trigger_radius = 0.4
+sink_depth = 0.08
+
+[items.121.uniform]             # the uniform EN06, worn bare-headed: no headgear is chosen for it
+bare_headed = true
+
+[items.229]                     # the photo camera
+camera = true
+
+[items.230]                     # the knit cap: items.sav has "b_en_kulich", the game's file another name
+fallback_model = "b_en_kulich1"
+
+[items.243.backpack]            # the radio for the air attack
+support = "air_attack"
+
+[items.244.backpack]            # the radio for the artillery
+support = "artillery"
+
+[items.251]                     # the magnetic mine
+holster_slot = 10
+
+[items.253]                     # the Enigma
+holster_slot = 5
+
+[items.261]                     # the signal pistol
+equip_in_hands = false
+
+[items.261.firearm]
+flare = true
+
+
+# --- the front sights -----------------------------------------------------------------------------
+# With the option "Aimed weapon tilt" (SightsTilt) a weapon tilts through its iron sights, the muzzle up, about the tip of
+# its front sight, which stays where the shot goes. Only the picture changes.
+#
+# front_sight  metres from the eye to that tip, aimed; 0 or not given: the weapon does not tilt.
+#              With the right value the tip keeps still. If it rises, the value is too small; if it drops, too large.
+# sight_tilt   how far, 0 to 9 degrees
+#
+# Not here: the launchers, whose sights have ranges or stand beside the tube.
+
+[items.4.scope]                 # Karabiner 98K
+front_sight = 0.797
+
+[items.6.scope]                 # Enfield Mk. 4
+front_sight = 0.699
+
+[items.7.scope]                 # De Lisle
+front_sight = 0.642
+
+[items.8.scope]                 # Mosin-Nagant
+front_sight = 0.714
+
+[items.10.scope]                # M1 Garand
+front_sight = 0.782
+
+[items.11.scope]                # M1 Carbine
+front_sight = 0.627
+
+[items.12.scope]                # Arisaka
+front_sight = 0.784
+
+[items.14.scope]                # Springfield
+front_sight = 0.702
+
+[items.18.scope]                # MP 40
+front_sight = 0.602
+
+[items.19.scope]                # ZB 26
+front_sight = 0.918
+
+[items.20.scope]                # M1 Thompson
+front_sight = 0.488
+
+[items.21.scope]                # Sten
+front_sight = 0.517
+
+[items.22.scope]                # Sten with the silencer, which lies past the sight and would rise above it
+front_sight = 0.517
+sight_tilt = 2.0
+
+[items.23.scope]                # side by side shotgun: the barrels' end
+front_sight = 0.704
+
+[items.24.scope]                # PPSh
+front_sight = 0.493
+
+[items.25.scope]                # PPS-1943
+front_sight = 0.544
+
+[items.26.scope]                # MP 44
+front_sight = 0.712
+
+[items.28.scope]                # BAR
+front_sight = 0.970
+
+[items.29.scope]                # Bren
+front_sight = 0.917
+
+[items.31.scope]                # Degtyarev
+front_sight = 0.710
+
+[items.262.scope]               # G43
+front_sight = 0.668
+
+[items.263.scope]               # MAS 36
+front_sight = 0.707

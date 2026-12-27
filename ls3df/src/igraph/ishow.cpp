@@ -28,6 +28,15 @@ namespace {
 // The players of the external stream API (0x100d25e0), for its end callback.
 C_vector<IShow *> g_externalShows(0x20);
 
+// Holds an Ogg stream's lock (none open: nothing). The game's thread and the stream's both decode; see StreamThread.
+struct StreamGuard {
+    explicit StreamGuard(platform::Mutex *m) : mutex(m) { if (mutex) platform::Lock(mutex); }
+    ~StreamGuard() { if (mutex) platform::Unlock(mutex); }
+    StreamGuard(const StreamGuard &) = delete;
+    StreamGuard &operator=(const StreamGuard &) = delete;
+    platform::Mutex *mutex;
+};
+
 const DWORD kStreamBufferSize = 0x84000;    // 11 notification blocks of 0xC000 bytes
 const DWORD kNotifyBlock = 0xc000;
 const int kNotifyCount = 11;
@@ -299,11 +308,11 @@ bool ls3d::ig::VideoPictures(const ITexture *tile, const ITexture **previous, fl
 
 // 0x10070d30
 IShow::IShow()
-    : graph(nullptr), unused08(nullptr), unused0C(nullptr), unknown10(nullptr), unused14(nullptr), unused18(nullptr),
+    : graph(nullptr), streamLock(nullptr), unused0C(nullptr), unknown10(nullptr), unused14(nullptr), unused18(nullptr),
       movie(nullptr), open(false), refCount(1), flags(0), rect{0, 0, 0, 0}, volume(1.0f), tiles(1), unused50(nullptr),
       frameCount(0), extStream(-1), extOpen(false), extPaused(false), extFinished(false), threadId(0),
       thread(nullptr), event(nullptr), notify(nullptr), buffer(nullptr), notifyCount(0), writePos(0), bufferSize(0),
-      filling(false), vorbis(nullptr), file(-1)
+      filling(false), closing(false), vorbis(nullptr), file(-1)
 {
     g_shows.PushBack(this);
     const int width = g_pIGraph->ScrnX();
@@ -408,14 +417,23 @@ void IShow::FillBuffer(bool whole)
 }
 
 // 0x10071a70: refills the buffer on its notifications; stops the buffer once a whole buffer
-// (11 notifications) has played after the end of the stream. Runs until Close terminates it.
+// (11 notifications) has played after the end of the stream. Runs until Close ends it.
+//
+// Fix: the original had no lock but `filling`, which SetPosition simply cleared. At the end of a track the thread stops
+// it, and still decodes a block; the game sees it stopped and rewinds it (C_SoundModule::Update loops the background
+// music), and both were in vorbisfile at once, which crashed or left its memory damaged. The more frames a second, the
+// more often the game looks. So the thread's turn and each call that decodes, moves or stops the stream hold streamLock.
 DWORD WINAPI IShow::StreamThread(void *param)
 {
     IShow *show = static_cast<IShow *>(param);
     for (;;) {
         platform::Pause(0);
-        if (!platform::WaitEvent(show->event))
+        const bool notified = platform::WaitEvent(show->event);
+        if (show->closing)
+            return 0;
+        if (!notified)
             continue;
+        const StreamGuard guard(show->streamLock);
         if (!(show->flags & ISHOWF_PLAYING))
             continue;
         if (++show->notifyCount > 10) {
@@ -602,6 +620,8 @@ HRESULT __stdcall IShow::Open(const char *fileName, uint32_t openFlags)
         audio::g_pAudio->SetCurrentPosition(buffer, 0);
         notifyCount = 0;
         writePos = 0;
+        streamLock = platform::NewMutex();
+        closing = false;
         thread = platform::StartThread(StreamThread, this);
         flags |= ISHOWF_OGG;
     } else if (std::strstr(fileName, ".bik") || std::strstr(fileName, ".BIK")) {
@@ -656,10 +676,18 @@ HRESULT __stdcall IShow::Close()
         movie = nullptr;
     }
     if (event) {
-        platform::Terminate(thread, 0);
-        platform::Release(thread);      // (the original never closed the thread handle)
+        // Fix: the original terminated the thread wherever it was, the decoder and the sound device included.
+        if (thread) {
+            closing = true;
+            platform::SetEvent(event);
+            platform::Join(thread);
+            platform::Release(thread);  // (the original never closed the thread handle)
+        }
         thread = nullptr;
         threadId = 0;
+        if (streamLock)
+            platform::DeleteMutex(streamLock);
+        streamLock = nullptr;
         platform::DeleteEvent(event);
         event = nullptr;
     }
@@ -685,6 +713,7 @@ HRESULT __stdcall IShow::Play()
 {
     if (!open)
         return I3DERR_NOTINITIALIZED;
+    const StreamGuard guard(streamLock);
     if (movie) {
         if (flags & ISHOWF_PAUSED) {
             video::g_pVideo->Pause(movie, false);
@@ -719,6 +748,7 @@ HRESULT __stdcall IShow::Stop()
 {
     if (!open)
         return I3DERR_NOTINITIALIZED;
+    const StreamGuard guard(streamLock);
     if (movie) {
         flags &= ~(ISHOWF_PLAYING | ISHOWF_PAUSED);
         SetPosition(0);
@@ -743,6 +773,7 @@ HRESULT __stdcall IShow::Pause()
 {
     if (!open)
         return I3DERR_NOTINITIALIZED;
+    const StreamGuard guard(streamLock);
     if (movie) {
         if (flags & ISHOWF_PLAYING) {
             video::g_pVideo->Pause(movie, true);
@@ -876,6 +907,7 @@ HRESULT __stdcall IShow::SetPosition(int ms)
 {
     if (!open)
         return I3DERR_NOTINITIALIZED;
+    const StreamGuard guard(streamLock);
     if (movie) {
         // Quirk: frame = rateDiv * ms / (rate * 0.001), not the inverse of GetPosition's
         // ms = rateDiv * frame * 1000 / rate (exact for 0 only).
@@ -927,6 +959,7 @@ HRESULT __stdcall IShow::GetPosition(int *ms)
 {
     if (!open)
         return I3DERR_NOTINITIALIZED;
+    const StreamGuard guard(streamLock);
     if (movie) {
         const video::S_movieInfo info = video::g_pVideo->Info(movie);
         *ms = static_cast<int>(info.rateDivisor * info.frame * 1000u / info.rate);

@@ -32,8 +32,9 @@
 #include <new>
 #include <malloc.h>
 
+// The original's table, which data/tables/formations.toml has.
+#include "formation_tables.inc"
 // Its helpers too, so that they can be tried one by one.
-#include "game/formation_tables.inc"
 namespace formation {
 S_vector Xyz(const S_vector4 &value);
 void SetXyz(S_vector4 &value, const S_vector &v);

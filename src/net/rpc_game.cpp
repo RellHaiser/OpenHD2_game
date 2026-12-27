@@ -214,7 +214,7 @@ const struct {
 #if !HD2_COMPAT_112
     {"compass", SETTING_SWITCH},       {"knifetakedowns", SETTING_LAUNCH_SWITCH}, {"carrybodies", SETTING_LAUNCH_SWITCH},
     {"coopdisguise", SETTING_LAUNCH_SWITCH}, {"simulationfixes", SETTING_LAUNCH_SWITCH},
-    {"climbvehicles", SETTING_SWITCH},
+    {"climbvehicles", SETTING_SWITCH}, {"checktables", SETTING_SWITCH},
 #endif
 };
 

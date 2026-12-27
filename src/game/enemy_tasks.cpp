@@ -13,8 +13,11 @@
 #include "game/game.h"
 #include "game/human.h"
 #include "game/pending.h"
+#include "game/soldier_tables.h"
 #include "ls3d/i3d.h"
 #include "common/ms_rand.h"
+
+// (The distances and times are ai.toml's; the numbers in the comments are the original's, which that file has.)
 
 namespace {
 
@@ -28,7 +31,8 @@ constexpr uint32_t PACE_LADDER_DOWN = MOVE_PACE_4 | 0x10;          // 0x4010
 // ms a searching human waits doing nothing (15..25 s).
 int IdleTime()
 {
-    return static_cast<int>(Rand01() * 10000.0f + 15000.0f);
+    const S_Span &wait = soldier_tables::Ai().search.wait;
+    return static_cast<int>(Rand01() * wait.more + wait.least);
 }
 
 // A bell-shaped random number 0..1: four quarter rand()s summed.
@@ -129,7 +133,8 @@ void C_EnemyController::LookAroundToward(const S_vector4 &pos)
     NormalizeBy(body, body.y * body.y + body.z * body.z + body.x * body.x);
     const S_vector &own = m_human->GetFrame()->GetWorldPos();
     LookAround(body.z * (pos.x - own.x) - (pos.z - own.z) * body.x >= 0.0f ? 5 : 6);
-    m_lookAroundTime = static_cast<int>(RandFloat() * 6000.0f + 4000.0f);
+    const S_Span &time = soldier_tables::Ai().search.otherLook;
+    m_lookAroundTime = static_cast<int>(RandFloat() * time.more + time.least);
 }
 
 int C_EnemyController::NearestPoint(const S_vector4 &pos, const std::vector<uint16_t> &points, float *distance2)
@@ -215,6 +220,7 @@ void C_EnemyController::GuardEvent(S_HumanEvent *event)
 
 void C_EnemyController::UpdateGuard(int timeDelta)
 {
+    const soldier_tables::S_Ai &rules = soldier_tables::Ai();
     S_AITask *task = m_task;
     if (task->unknown08 == GUARD_LOOK) {
         // No enemy in view: searches once the wait is over.
@@ -229,7 +235,7 @@ void C_EnemyController::UpdateGuard(int timeDelta)
         LookAround(0);
         m_target = PickTarget(nullptr);
         if (!m_target) {
-            task->unknown10 = 200;
+            task->unknown10 = rules.fight.searchAfter;
             task->unknown08 = GUARD_LOOK;
         } else if (C_Actor *gun = FindGunToUse(timeDelta)) {
             // A static gun at the post: mans it.
@@ -244,7 +250,7 @@ void C_EnemyController::UpdateGuard(int timeDelta)
             task->unknown08 = GUARD_TO_COVER;
         } else if (HasLauncher()) {
             // A target in a vehicle: the launcher.
-            m_task->unknown10 = 1000;
+            m_task->unknown10 = rules.launcher.takeTime;
             m_task->unknown08 = STATE_LAUNCHER;
         } else if (C_Human *other = NearestTargetOnFoot()) {
             // No launcher: an enemy on foot instead, else cover from the vehicle. (The
@@ -252,7 +258,7 @@ void C_EnemyController::UpdateGuard(int timeDelta)
             m_target = other;
             task->unknown08 = GUARD_TO_COVER;
         } else if (TakeCoverStance(m_currentCheckpoint, m_target)) {
-            m_task->unknown10 = 1000;
+            m_task->unknown10 = rules.hide.time;
             m_task->unknown08 = STATE_HIDING;
         } else {
             m_task->unknown08 = STATE_HIDE_FROM_VEHICLE;
@@ -292,7 +298,7 @@ void C_EnemyController::UpdateGuard(int timeDelta)
         task->unknown08 = GUARD_HOLD;
     if (m_task->unknown08 == GUARD_HOLD) {
         // Fires from here for 3 s (an enemy within 10 m) or 6 s.
-        task->unknown10 = GetNearestEnemyDistance() < 10.0f ? 3000 : 6000;
+        task->unknown10 = GetNearestEnemyDistance() < rules.guard.nearRange ? rules.guard.fireTimeNear : rules.guard.fireTime;
         ChooseCombatStance();
         m_alert->Set(2);
         task->unknown08 = GUARD_FIRE;
@@ -315,14 +321,14 @@ void C_EnemyController::UpdateGuard(int timeDelta)
             if (CompareRange() == 0) {
                 m_alert->Set(2);
                 m_task->unknown08 = STATE_LAUNCHER_FIRE;
-                task->unknown10 = 4000;
+                task->unknown10 = rules.launcher.fireTime;
                 return;
             }
             const int point = FindLauncherPoint(m_target);
             if (point == CHECKPOINT_NONE) {
                 m_alert->Set(2);
                 m_task->unknown08 = STATE_LAUNCHER_FIRE;
-                task->unknown10 = 4000;
+                task->unknown10 = rules.launcher.fireTime;
                 return;
             }
             SetEnemyStance(MOVE_STANDING);
@@ -346,7 +352,7 @@ void C_EnemyController::UpdateGuard(int timeDelta)
             // On the way, every second: given up within 8 m of the target.
             if (m_task->unknown10 != 0)
                 return;
-            if (GetDistanceTo(m_target) < 8.0f)
+            if (GetDistanceTo(m_target) < rules.launcher.giveUp)
                 m_task->unknown08 = GUARD_PICK_TARGET;
             task->unknown10 = 1000;
             return;
@@ -357,7 +363,7 @@ void C_EnemyController::UpdateGuard(int timeDelta)
         }
         m_alert->Set(2);
         task->unknown08 = STATE_LAUNCHER_FIRE;
-        task->unknown10 = 3000;
+        task->unknown10 = rules.launcher.fireTimeMoved;
         return;
     case STATE_LAUNCHER_FIRE:
         // Fires the launcher while the target is in view (for the countdown).
@@ -385,9 +391,9 @@ void C_EnemyController::UpdateGuard(int timeDelta)
                 LowerWeapon();
                 m_alert->Set(1);
                 m_move->unknown54 = RunPace();
-                m_move->SetFlee(3, 20);
+                m_move->SetFlee(rules.hide.fleePost[0], rules.hide.fleePost[1]);
                 m_task->unknown08 = STATE_HIDING;
-                m_task->unknown10 = 1000;
+                m_task->unknown10 = rules.hide.time;
                 return;
             }
             RunForCover();
@@ -406,12 +412,12 @@ void C_EnemyController::UpdateGuard(int timeDelta)
             // nearer; within 10 m of the target picks again.
             if (m_task->unknown10 != 0)
                 return;
-            if (GetDistanceTo(m_target) < 10.0f) {
+            if (GetDistanceTo(m_target) < rules.hide.nearRange) {
                 m_task->unknown08 = GUARD_PICK_TARGET;
                 task->unknown10 = 1000;
                 return;
             }
-            if (GetNearestEnemyDistance() < 20.0f) {
+            if (GetNearestEnemyDistance() < rules.hide.runRange) {
                 if (IsOutdoors() && !(m_moveFlags & MOVE_PACE_MARCH))
                     m_move->unknown54 = PACE_RUN;
             } else if (m_moveFlags & MOVE_PACE_MARCH) {
@@ -421,7 +427,7 @@ void C_EnemyController::UpdateGuard(int timeDelta)
             return;
         }
         if (TakeCoverStance(m_currentCheckpoint, m_target)) {
-            task->unknown10 = 2000;
+            task->unknown10 = rules.hide.timeMoved;
             m_task->unknown08 = STATE_HIDING;
             return;
         }
@@ -505,7 +511,8 @@ void C_EnemyController::SearchSameSource(S_HumanEvent *event)
         m_task->unknown08 = SEARCH_TURN;
         return;
     }
-    if (100.0f < moved.z * moved.z + moved.y * moved.y + moved.x * moved.x)
+    const float change = soldier_tables::Ai().search.moved;
+    if (change * change < moved.z * moved.z + moved.y * moved.y + moved.x * moved.x)
         m_task->unknown08 = SEARCH_TO_POINT;
 }
 
@@ -531,7 +538,7 @@ void C_EnemyController::SearchStrongerEvent(S_HumanEvent *event)
     const float dx = event->pos.x - own.x;
     const float dy = event->pos.y - own.y;
     const float dz = event->pos.z - own.z;
-    if (20.0f <= MagnitudeBy(dz * dz + dy * dy + dx * dx)) {
+    if (soldier_tables::Ai().search.otherRange <= MagnitudeBy(dz * dz + dy * dy + dx * dx)) {
         LookAroundToward(event->pos);
         return;
     }
@@ -559,6 +566,7 @@ void C_EnemyController::UpdateSearch(int /*timeDelta*/)
             StartGuard();
         return;
     }
+    const soldier_tables::S_Search &rules = soldier_tables::Ai().search;
     S_AITask *task = m_task;
     S_HumanEvent *event = m_event;
     switch (task->unknown08) {
@@ -609,7 +617,7 @@ void C_EnemyController::UpdateSearch(int /*timeDelta*/)
             return;
         m_alert->Set(0);
         task->unknown08 = SEARCH_WAIT;
-        task->unknown10 = static_cast<int>(Rand01() * 3000.0f + 2000.0f);
+        task->unknown10 = static_cast<int>(Rand01() * rules.homeTime.more + rules.homeTime.least);
         return;
     case SEARCH_WAIT:
         // Home again: back to the script after 2..5 s.
@@ -672,7 +680,7 @@ void C_EnemyController::UpdateSearch(int /*timeDelta*/)
         const float dx = event->pos.x - own.x;
         const float dy = event->pos.y - own.y;
         const float dz = event->pos.z - own.z;
-        if (IsOutdoors() && !(dx * dx + dz * dz + dy * dy < 400.0f)) {
+        if (IsOutdoors() && !(dx * dx + dz * dz + dy * dy < rules.coverRange * rules.coverRange)) {
             const int point = FindCoverToward(event->pos);
             if (point != CHECKPOINT_NONE) {
                 RunForCover();
@@ -700,8 +708,9 @@ void C_EnemyController::UpdateSearch(int /*timeDelta*/)
         // Looks 0.2..0.8 s (aggressive) or 0.5..2.5 s.
         if (!m_weaponRaised)
             RaiseWeapon();
-        if (((m_moveFlags & MOVE_AI_AGGRESSIVE) && Rand01() * 600.0f + 200.0f < static_cast<float>(task->unknown0C))
-            || Rand01() * 2000.0f + 500.0f < static_cast<float>(task->unknown0C))
+        const S_Span &aggressive = rules.lookAggressive, &others = rules.look;
+        if (((m_moveFlags & MOVE_AI_AGGRESSIVE) && Rand01() * aggressive.more + aggressive.least < static_cast<float>(task->unknown0C))
+            || Rand01() * others.more + others.least < static_cast<float>(task->unknown0C))
             task->unknown08 = SEARCH_TO_POINT;
     }
     if (task->unknown08 == SEARCH_TO_POINT) {
@@ -723,9 +732,9 @@ void C_EnemyController::UpdateSearch(int /*timeDelta*/)
             WalkCarefully();
             SetAlertState(1);
             SetEnemyStance(MOVE_CROUCHING);
-        } else if (IsOutdoors() && Rand01() * 20.0f + 60.0f < distance) {
+        } else if (IsOutdoors() && Rand01() * rules.runRange.more + rules.runRange.least < distance) {
             RunForCover();
-        } else if ((Rand01() + 1.0f) * 20.0f < distance) {
+        } else if ((Rand01() + 1.0f) * rules.walkRange < distance) {
             SetEnemyStance(MOVE_STANDING);
             WalkCarefully();
         } else {
@@ -739,8 +748,8 @@ void C_EnemyController::UpdateSearch(int /*timeDelta*/)
     }
     if (task->unknown08 == SEARCH_WALK) {
         if (m_move->flags & S_AIMoveOrder::FLAG_ROUTE) {
-            // Nearing the event: running, at 1..2 m (squared 100..200), walking at 0..1.5 m
-            // (squared 0..150, both around a bell curve), the human slows down ready to fire;
+            // Nearing the event: running at 10..14 m (squared 100..200), walking at 7..12 m
+            // (squared 50..150, both around a bell curve), the human slows down ready to fire;
             // within 5..7 m (squared) it sneaks crouching.
             const S_vector &own = m_human->GetFrame()->GetWorldPos();
             const float dx = event->pos.x - own.x;
@@ -749,12 +758,14 @@ void C_EnemyController::UpdateSearch(int /*timeDelta*/)
             const float distance2 = dx * dx + dz * dz + dy * dy;
             const uint32_t pace = m_move->unknown54;
             bool slowed = false;
-            if (((pace & MOVE_PACE_MARCH) && (RandBell() - 0.5f) * 100.0f + 150.0f > distance2)
-                || ((pace & MOVE_PACE_4) && distance2 < ((RandBell() - 0.5f) + 1.0f) * 100.0f)) {
+            const float slow2 = rules.slowDown * rules.slowDown, sneakMost = rules.sneak.least + rules.sneak.more;
+            const float sneak2 = rules.sneak.least * rules.sneak.least, sneakMore2 = sneakMost * sneakMost - sneak2;
+            if (((pace & MOVE_PACE_MARCH) && (RandBell() - 0.5f) * slow2 + slow2 * 1.5f > distance2)
+                || ((pace & MOVE_PACE_4) && distance2 < ((RandBell() - 0.5f) + 1.0f) * slow2)) {
                 LookAround(4);
                 m_move->unknown54 = PACE_ALERT;
                 slowed = true;
-            } else if (!(pace & MOVE_PACE_1) && distance2 < Rand01() * 24.0f + 25.0f) {
+            } else if (!(pace & MOVE_PACE_1) && distance2 < Rand01() * sneakMore2 + sneak2) {
                 SetEnemyStance(MOVE_CROUCHING);
                 LookAround(4);
                 m_move->unknown54 = PACE_SNEAK;
@@ -763,11 +774,11 @@ void C_EnemyController::UpdateSearch(int /*timeDelta*/)
             // Either way the weapon is raised.
             if (slowed && !m_weaponRaised)
                 RaiseWeapon();
-            if (distance2 < 36.0f) {
+            if (distance2 < rules.nearRange * rules.nearRange) {
                 // At the event: looks around it; a source that is a body seen ends the walk.
                 if (m_lookAroundTime == 0) {
                     LookAroundAt(7, event->pos);
-                    m_lookAroundTime = static_cast<int>((Rand01() + 1.0f) * 1500.0f);
+                    m_lookAroundTime = static_cast<int>((Rand01() + 1.0f) * rules.nearLook);
                 } else if (IdToActor(event->sourceId)) {
                     const std::vector<C_Human *> &bodies = m_human->m_seenBodies;
                     for (size_t i = bodies.size(); i-- > 0;) {
@@ -788,7 +799,7 @@ void C_EnemyController::UpdateSearch(int /*timeDelta*/)
             m_facing->SetFacing(dir);
             LookAround(4);
             task->unknown08 = SEARCH_AIM;
-            task->unknown10 = static_cast<int>(Rand01() * 2000.0f + 1500.0f);
+            task->unknown10 = static_cast<int>(Rand01() * rules.aimTime.more + rules.aimTime.least);
         }
     }
     if (task->unknown08 == SEARCH_AIM) {
@@ -815,7 +826,7 @@ void C_EnemyController::UpdateSearch(int /*timeDelta*/)
         const float dx = pos.x - own.x;
         const float dy = pos.y - own.y;
         const float dz = pos.z - own.z;
-        if (dz * dz + dy * dy + dx * dx < 36.0f) {
+        if (dz * dz + dy * dy + dx * dx < rules.nearRange * rules.nearRange) {
             // The source within 6 m: sneaks up to it.
             SetEnemyStance(MOVE_CROUCHING);
             m_alert->Set(4);
@@ -842,7 +853,7 @@ void C_EnemyController::UpdateSearch(int /*timeDelta*/)
     }
     if (task->unknown08 == SEARCH_AROUND_WALK && (m_move->flags & S_AIMoveOrder::FLAG_DONE)) {
         // On to another point (60 %), or gives up.
-        if (60.0f <= Rand01() * 100.0f) {
+        if (rules.againChance <= Rand01() * 100.0f) {
             SetEnemyStance(MOVE_CROUCHING);
             task->unknown08 = SEARCH_IDLE;
             task->unknown10 = IdleTime();
@@ -855,7 +866,7 @@ void C_EnemyController::UpdateSearch(int /*timeDelta*/)
             m_facing->SetView(DirFromTo(m_human->GetFrame()->GetWorldPos(), IdToActor(event->sourceId)->GetFrame()->GetWorldPos()));
         if (m_move->flags & S_AIMoveOrder::FLAG_DONE) {
             // There: searches around (80 %), or gives up.
-            if (Rand01() * 100.0f < 80.0f) {
+            if (Rand01() * 100.0f < rules.aroundChance) {
                 task->unknown08 = SEARCH_AROUND;
                 return;
             }
@@ -906,8 +917,9 @@ int C_EnemyController::FindSearchAround()
     // A point reachable within 20 m, at least 10 m away and not toward the human from the
     // event (more than 60 degrees off).
     const S_HumanEvent *event = m_event;
+    const float (&around)[2] = soldier_tables::Ai().search.around;
     std::vector<uint16_t> points;
-    m_checkpoints->GetReachable(m_currentCheckpoint, 20.0f, &points);
+    m_checkpoints->GetReachable(m_currentCheckpoint, around[1], &points);
     if (points.empty())
         return CHECKPOINT_NONE;
     const S_vector &own = m_human->GetFrame()->GetWorldPos();
@@ -918,7 +930,7 @@ int C_EnemyController::FindSearchAround()
         if (!point)
             continue;
         const S_vector d(point->pos.x - own.x, point->pos.y - own.y, point->pos.z - own.z);
-        if (!(d.z * d.z + d.y * d.y + d.x * d.x < 100.0f)) {
+        if (!(d.z * d.z + d.y * d.y + d.x * d.x < around[0] * around[0])) {
             S_vector dir(point->pos.x - event->pos.x, point->pos.y - event->pos.y, point->pos.z - event->pos.z);
             NormalizeBy(dir, dir.y * dir.y + dir.z * dir.z + dir.x * dir.x);
             if (!(dir.z * away.z + dir.y * away.y + dir.x * away.x > 0.5f))
@@ -942,7 +954,7 @@ int C_EnemyController::FindCoverToward(const S_vector4 &pos)
     // (The original then drops the points within 45 degrees of the line to `pos` from the
     // list, which it does not use again.)
     std::vector<uint16_t> points;
-    m_checkpoints->GetReachable(m_currentCheckpoint, 10.0f, &points);
+    m_checkpoints->GetReachable(m_currentCheckpoint, soldier_tables::Ai().search.coverReach, &points);
     if (points.empty())
         return CHECKPOINT_NONE;
     return m_checkpoints->PickCoverPoint(m_human->GetFrame()->GetWorldPos(), XYZ(pos), &points,
@@ -1003,6 +1015,7 @@ void C_EnemyController::BrokenEvent(S_HumanEvent *event)
 
 void C_EnemyController::UpdateBroken(int timeDelta)
 {
+    const soldier_tables::S_Broken &rules = soldier_tables::Ai().broken;   // (ai.toml)
     S_AITask *task = m_task;
     if (task->unknown08 == BROKEN_CALM && SeesEnemies())
         task->unknown08 = BROKEN_START;
@@ -1014,7 +1027,7 @@ void C_EnemyController::UpdateBroken(int timeDelta)
             task->unknown08 = BROKEN_CALM;
         } else if (m_handsItem && (m_enemyFlags & FLAG_STEADY)) {
             task->unknown08 = BROKEN_FIGHT;
-        } else if ((m_moveFlags & MOVE_AI_ZOMBIE) || GetNearestEnemyDistance() < 15.0f) {
+        } else if ((m_moveFlags & MOVE_AI_ZOMBIE) || GetNearestEnemyDistance() < rules.surrenderRange) {
             m_alert->Set(0);
             m_fireOrder->SetTarget(nullptr);
             task->unknown08 = BROKEN_SURRENDER;
@@ -1079,7 +1092,7 @@ void C_EnemyController::UpdateBroken(int timeDelta)
         m_alert->Set(1);
         LowerWeapon();
         m_move->unknown54 = RunPace();
-        m_move->SetFlee(2, 40);
+        m_move->SetFlee(2, rules.fleeDistance);
         m_task->unknown08 = BROKEN_FLEEING;
         break;
     case BROKEN_FLEEING:
@@ -1090,8 +1103,8 @@ void C_EnemyController::UpdateBroken(int timeDelta)
         if (m_move->flags & S_AIMoveOrder::FLAG_DONE) {
             m_alert->Set(0);
             m_task->unknown08 = BROKEN_FLED;
-            task->unknown10 = 6000;
-        } else if (GetNearestEnemyDistance() < 20.0f) {
+            task->unknown10 = rules.calmTime;
+        } else if (GetNearestEnemyDistance() < rules.runRange) {
             // Runs (outdoors) while an enemy is within 20 m, walks again beyond.
             if (IsOutdoors() && !(m_moveFlags & MOVE_PACE_MARCH))
                 m_move->unknown54 = PACE_RUN;
@@ -1101,7 +1114,7 @@ void C_EnemyController::UpdateBroken(int timeDelta)
         break;
     case BROKEN_FLED:
         // Calm after 6 s with no enemy within 20 m; an enemy nearer: flees again.
-        if (GetNearestEnemyDistance() < 20.0f) {
+        if (GetNearestEnemyDistance() < rules.runRange) {
             m_task->unknown08 = BROKEN_FLEE;
         } else if (task->unknown10 == 0) {
             m_alert->Set(0);
@@ -1135,16 +1148,16 @@ void C_EnemyController::UpdateBroken(int timeDelta)
         if (!m_target) {
             m_fireOrder->SetTarget(nullptr);
             m_task->unknown08 = BROKEN_FIGHT_WAIT;
-            task->unknown10 = 6000;
+            task->unknown10 = rules.calmTime;
             return;
         }
         // A target farther than 10 m: walks toward it. 6 s at it.
-        if (GetDistanceTo(m_target) > 10.0f) {
+        if (GetDistanceTo(m_target) > rules.fightRange) {
             SetEnemyStance(MOVE_STANDING);
             m_move->SetPos(WorldPos4Of(m_target->GetFrame()));
             m_move->unknown54 = PACE_WALK;
         }
-        task->unknown10 = 6000;
+        task->unknown10 = rules.fightTime;
         m_task->unknown08 = BROKEN_FIGHT_ON;
         return;
     case BROKEN_FIGHT_ON:
@@ -1153,7 +1166,7 @@ void C_EnemyController::UpdateBroken(int timeDelta)
             return;
         }
         // An enemy within 10 m stops the walk.
-        if ((m_move->flags & S_AIMoveOrder::FLAG_ROUTE) && GetNearestEnemyDistance() < 10.0f)
+        if ((m_move->flags & S_AIMoveOrder::FLAG_ROUTE) && GetNearestEnemyDistance() < rules.fightRange)
             m_move->flags |= S_AIMoveOrder::FLAG_REROUTE;
         if (m_target && m_target->GetHealth() > 0 && task->unknown10 != 0 && SeesEnemy(m_target)) {
             Attack(timeDelta);

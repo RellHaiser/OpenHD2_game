@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 #include <vector>
 
 #include "common/os_files.h"
@@ -23,12 +24,14 @@
 #include "game/host_options.h"
 #include "game/improved_options.h"
 #include "game/mp_game_setup.h"
+#include "game/mp_table.h"
 #include "game/options_handler.h"
 #include "game/pending.h"
 #include "game/profile.h"
 #include "game/screen.h"
 #include "game/session_menu.h"
 #include "game/text_style.h"
+#include "game/update_check.h"
 #include "ls3d/i3d.h"
 #include "ls3d/igraph.h"
 #include "common/ms_rand.h"
@@ -108,6 +111,36 @@ void C_MainMenu::OnUpdate(int)
     const char *date = nullptr;
     if (GetDateString(&date, false))
         PostDate(date);
+    OfferUpdate();
+}
+
+#if LS3D_PORTABLE && !defined(HD2_DEDICATED)
+namespace {
+
+constexpr int TEXT_UPDATE_QUESTION = 24116, TEXT_UPDATE_NO_BROWSER = 24117;
+// The version offered (one at most while the game runs).
+update_check::S_Release s_update;
+
+} // namespace
+#endif
+
+void C_MainMenu::OfferUpdate()
+{
+#if LS3D_PORTABLE && !defined(HD2_DEDICATED)
+    // (Over the main screen only: not over another one's work, or another message.)
+    if (g_menuScreens.size() != 1 || g_menuScreens.back()->GetId() >> SCREEN_INDEX_SHIFT != MAIN_SCREEN_MAIN || !m_messageBox ||
+        m_messageBox->GetKind() != MESSAGE_BOX_NONE)
+        return;
+    std::string note;
+    if (!update_check::TakeResult(&s_update, &note))
+        return;
+    dbgPrintf("Update check: %s", note.c_str());
+    if (!s_update.version.empty())
+        ShowMessage(MESSAGE_BOX_YES_NO,
+                    C_fstr(g_texts.Get(TEXT_UPDATE_QUESTION).c_str(), s_update.version.c_str(),
+                           update_check::OwnVersion().c_str()),
+                    MAIN_MSG_UPDATE_PAGE, MAIN_MSG_UPDATE_SKIP);
+#endif
 }
 
 void C_MainMenu::DrainFoundServers()
@@ -160,6 +193,16 @@ void C_MainMenu::OnMessage(S_ControlMessage *message)
         GetGameApp()->RequestLoad(path);
         return;
     }
+#if LS3D_PORTABLE && !defined(HD2_DEDICATED)
+    case MAIN_MSG_UPDATE_PAGE:
+        if (!update_check::OpenPage(s_update))
+            ShowMessage(MESSAGE_BOX_OK, g_texts.Get(TEXT_UPDATE_NO_BROWSER), 0, 0);
+        return;
+    case MAIN_MSG_UPDATE_SKIP:
+        if (!settings::Store().Set("Game", "UpdateSkipped", settings::TYPE_TEXT, s_update.version))
+            dbgPrintf("Update check: settings.ini cannot be written, the version will be offered again");
+        return;
+#endif
     default:
         return;
     }
@@ -793,7 +836,7 @@ constexpr int TEXT_CUSTOM_CAMPAIGNS = 24101, TEXT_CUSTOM_MISSIONS = 24102, TEXT_
 
 C_str CustomTitle(bool missions)
 {
-    return missions ? PortText(TEXT_CUSTOM_MISSIONS, "CUSTOM MISSIONS") : PortText(TEXT_CUSTOM_CAMPAIGNS, "CUSTOM CAMPAIGNS");
+    return g_texts.Get(missions ? TEXT_CUSTOM_MISSIONS : TEXT_CUSTOM_CAMPAIGNS);
 }
 
 // A button's face (its state "normal*").
@@ -855,10 +898,7 @@ bool C_MainMenu::OnSingleplayerButton(void *, void *, C_Control *control, uint32
             PostTo(SINGLE_TEXT, CONTROL_MSG_ADD_TEXT_ID, STYLE_MODE_HEADING, TEXT_MODE_HEADING);
             PostTo(SINGLE_TEXT, CONTROL_MSG_ADD_TEXT_ID, STYLE_MODE_HEADING, TEXT_EMPTY);
             PostText(SINGLE_TEXT, CONTROL_MSG_ADD_TEXT, STYLE_MODE_TEXT,
-                     missions ? PortText(TEXT_CUSTOM_MISSIONS_MODE, "CUSTOM MISSIONS: Single missions by other authors, and the "
-                                                                    "missions of custom campaigns that you have completed.")
-                              : PortText(TEXT_CUSTOM_CAMPAIGNS_MODE, "CUSTOM CAMPAIGNS: Campaigns by other authors, each in a "
-                                                                     "folder of its own in \"Campaigns\" in the game's folder."));
+                     g_texts.Get(missions ? TEXT_CUSTOM_MISSIONS_MODE : TEXT_CUSTOM_CAMPAIGNS_MODE));
             return true;
         }
         if (notification != CONTROL_NOTIFY_CLICK)
@@ -1076,8 +1116,9 @@ void C_MainMenu::DescribeSingleList(S_ScreenDesc *desc, I3D_frame *group, I3D_fr
             continue;
         const int missions = campaign->CountMissions(c);
         const int first = campaign->GetFirstMissionIndex(c);
-        // (The first campaign's first mission is not among them.)
-        for (int m = c == 0 ? 1 : 0; m < missions; ++m) {
+        for (int m = 0; m < missions; ++m) {
+            if (!campaign->GetMissionRules(c, m).singleMission)
+                continue;
             const int index = m + first;
             const C_fstr name("SMMission%02d", index);
             CloneFrame(name, group, missionTemplate);
@@ -1390,9 +1431,10 @@ void C_MainMenu::ShowSingleMissions()
             m_progress = g_gameProfile.GetPlayerProfile()->GetBestProgress(c);
         const int missions = campaign->CountMissions(c);
         const int first = campaign->GetFirstMissionIndex(c);
-        // (The first campaign's first mission is not among them.)
-        for (int m = c == 0 ? 1 : 0; m < missions && m <= m_progress; ++m)
-            PostTo(SINGLE_LIST, CONTROL_MSG_ITEM_COUNTED, LineId(SINGLE_LIST, m + first));
+        for (int m = 0; m < missions && m <= m_progress; ++m) {
+            if (campaign->GetMissionRules(c, m).singleMission)
+                PostTo(SINGLE_LIST, CONTROL_MSG_ITEM_COUNTED, LineId(SINGLE_LIST, m + first));
+        }
     }
 }
 
@@ -1500,7 +1542,7 @@ bool C_MainMenu::DescribeCustomScreen(S_ScreenDesc *desc, I3D_frame *model)
     if (missions)
         AddDescMessage(label, 0, CONTROL_MSG_SET_TEXT_ID, STYLE_LABEL, TEXT_MISSIONS_LABEL);
     else
-        AddDescMessage(label, 0, CONTROL_MSG_SET_TEXT, STYLE_LABEL, PortText(TEXT_CAMPAIGN_LIST, "List of campaigns:"));
+        AddDescMessage(label, 0, CONTROL_MSG_SET_TEXT, STYLE_LABEL, g_texts.Get(TEXT_CAMPAIGN_LIST));
     AddText(desc, "text_h&dversion", STYLE_VERSION, TEXT_VERSION);
     return true;
 }
@@ -1558,12 +1600,7 @@ void C_MainMenu::ShowCustomScreen(uint32_t screen)
     if (!lines.empty())
         return;
     PostText(base | MISSIONS_TEXT, CONTROL_MSG_ADD_TEXT, STYLE_MODE_TEXT,
-             missions ? PortText(TEXT_NO_CUSTOM_MISSIONS, "No custom missions are available. Copy their folder into \"Campaigns\" in the "
-                                                          "game's folder and start the game again. The missions of a custom campaign "
-                                                          "appear here once you have completed them.")
-                      : PortText(TEXT_NO_CUSTOM_CAMPAIGNS, "No custom campaigns are installed. Copy a campaign's folder into "
-                                                           "\"Campaigns\" in the game's folder and start the game again. "
-                                                           "Campaigns\\campaigns.log says what was loaded and what was not."));
+             g_texts.Get(missions ? TEXT_NO_CUSTOM_MISSIONS : TEXT_NO_CUSTOM_CAMPAIGNS));
 }
 
 bool C_MainMenu::OnCustomPick(void *menu, void *, C_Control *control, uint32_t, uintptr_t)
@@ -2307,14 +2344,17 @@ struct S_HostRow {
     host_options::E_HostOption option;
     const char *key, *name;
     int textId;
-    const char *english;
 };
 const S_HostRow HOST_ROWS[] = {
-    {0x24713000, host_options::COMPASS, "Compass", "yn_compass", 24109, "COMPASS"},
-    {0x24714000, host_options::KNIFE_TAKEDOWN, "CoopKnifeTakedown", "yn_knife", 24096, "KNIFE TAKEDOWNS"},
-    {0x24715000, host_options::CARRY_BODIES, "CarryBodies", "yn_bodies", 24098, "CARRY BODIES"},
-    {0x24716000, host_options::DISGUISE, "CoopDisguise", "yn_disguise", 24099, "DISGUISE"},
-    {0x24717000, host_options::CLIMB_VEHICLES, "ClimbVehicles", "yn_climb", 24113, "CLIMB VEHICLES"}};
+    {0x24713000, host_options::COMPASS, "Compass", "yn_compass", 24109},
+    {0x24714000, host_options::KNIFE_TAKEDOWN, "CoopKnifeTakedown", "yn_knife", 24096},
+    {0x24715000, host_options::CARRY_BODIES, "CarryBodies", "yn_bodies", 24098},
+    {0x24716000, host_options::DISGUISE, "CoopDisguise", "yn_disguise", 24099},
+    {0x24717000, host_options::CLIMB_VEHICLES, "ClimbVehicles", "yn_climb", 24113},
+#if !HD2_COMPAT_112
+    {0x24718000, host_options::CHECK_TABLES, "CheckTables", "yn_tables", 24122},
+#endif
+};
 
 bool HasHostRows()
 {
@@ -2510,13 +2550,15 @@ bool C_MainMenu::DescribeOptionsPanel(S_ScreenDesc *desc, I3D_frame *model)
         AddDescMessage(line, 0, CONTROL_MSG_SET_TEXT_ID, STYLE_BUTTON, text);
         return line;
     };
-    // A number: digits only, its default, its range and length; edited: OnServerOptionChanged.
-    const auto number = [&](const char *name, uint32_t text, uint32_t value, int min, uint32_t max, uint32_t length) {
+    // A number: digits only, its default, its range and length (Port: the longer limit's, and one more); edited:
+    // OnServerOptionChanged.
+    const auto number = [&](const char *name, uint32_t text, int value, const S_Limits &limits) {
+        const size_t length = std::max(std::to_string(limits.least).size(), std::to_string(limits.most).size()) + 1;
         S_ControlDesc *line = row(CONTROL_TITLED_EDIT, name, numberTemplate, text);
         AddDescMessage(line, 0, CONTROL_MSG_SET_DIGITS_ONLY, 1);
-        AddDescMessage(line, 0, CONTROL_MSG_SET_NUMBER, STYLE_BUTTON, value);
-        AddDescMessage(line, 0, CONTROL_MSG_SET_RANGE, static_cast<uint32_t>(min), max);
-        AddDescMessage(line, 0, CONTROL_MSG_SET_MAX_LENGTH, length);
+        AddDescMessage(line, 0, CONTROL_MSG_SET_NUMBER, STYLE_BUTTON, static_cast<uintptr_t>(value));
+        AddDescMessage(line, 0, CONTROL_MSG_SET_RANGE, static_cast<uint32_t>(limits.least), static_cast<uintptr_t>(limits.most));
+        AddDescMessage(line, 0, CONTROL_MSG_SET_MAX_LENGTH, static_cast<uint32_t>(length));
         AddDescMessage(line, 0, CONTROL_MSG_ADD_CALLBACK, CONTROL_NOTIFY_0B, self, Callback(&OnServerOptionChanged));
     };
     // A yes / no pair.
@@ -2527,22 +2569,26 @@ bool C_MainMenu::DescribeOptionsPanel(S_ScreenDesc *desc, I3D_frame *model)
         AddDescMessage(line, 0, CONTROL_MSG_ADD_CALLBACK, CONTROL_NOTIFY_CHANGED, self, Callback(&OnServerOptionChanged));
         return line;
     };
+    // (Port: the numbers' limits are multiplayer.toml's. The original's first values here were others than its rules', but
+    // ShowServerOptions puts the rules' in their place before one sees them.)
+    const S_MpGameRules &rules = mp_table::Get().types[MP_GAME_DEATHMATCH];
+    const mp_table::S_ScreenLimits &limits = mp_table::Get().screen;
     S_ControlDesc *difficulty = row(CONTROL_TITLED_COMBO, "coop difficulty", comboTemplate, 0x4EF2);
     AddDescMessage(difficulty, 0, CONTROL_MSG_SET_HEADER_TEXT_ID, STYLE_VALUE, 0x4EFE);
     for (uint32_t text = 0x4EFC; text <= 0x4EFF; ++text)
         AddDescMessage(difficulty, 0, CONTROL_MSG_ADD_TEXT_ID, STYLE_COMBO_ITEM, text);
     AddDescMessage(difficulty, 0, CONTROL_MSG_ADD_CALLBACK, CONTROL_NOTIFY_PICKED, self, Callback(&OnServerOptionChanged));
-    number("player num", 0x93C, 32, 2, 32, 3);
+    number("player num", 0x93C, rules.maxClients, limits.maxClients);
     yesNo("Team Respawn", 0x4EF3);
-    number("Respawn Num", 0x4EF5, 555, -1, 99, 3);
-    number("Frag Limit", 0x93D, 500, 0, 999, 4);
-    number("Round Limit", 0x93E, 10, 1, 99, 3);
-    number("Round Count", 0x93F, 5, 1, 999, 4);
-    number("WarmUp Time", 0x940, 10, 0, 99, 3);
+    number("Respawn Num", 0x4EF5, rules.coopLives, limits.coopLives);
+    number("Frag Limit", 0x93D, rules.pointLimit, limits.pointLimit);
+    number("Round Limit", 0x93E, rules.roundLimit, limits.roundLimit);
+    number("Round Count", 0x93F, rules.roundCount, limits.roundCount);
+    number("WarmUp Time", 0x940, rules.warmup, limits.warmup);
     yesNo("Allow respawn", 0x942);
-    number("Respawn Time", 0x941, 20, 5, 99, 3);
-    number("Spawn Protection", 0x948, 5, 0, 15, 3);
-    number("Self Damage", 0x949, 100, 0, 999, 4);
+    number("Respawn Time", 0x941, rules.respawnTime, limits.respawnTime);
+    number("Spawn Protection", 0x948, rules.spawnProtection, limits.spawnProtection);
+    number("Self Damage", 0x949, rules.inverseDamage, limits.inverseDamage);
     yesNo("Friendly Fire", 0x943);
     yesNo("Auto Team Balence", 0x944);
     yesNo("3person view", 0x945);
@@ -2560,8 +2606,7 @@ bool C_MainMenu::DescribeOptionsPanel(S_ScreenDesc *desc, I3D_frame *model)
     AddDescMessage(port, 0, CONTROL_MSG_ADD_CALLBACK, CONTROL_NOTIFY_0B, self, Callback(&OnServerOptionChanged));
     if (HasHostRows()) {
         for (const S_HostRow &option : HOST_ROWS)
-            AddDescMessage(yesNo(option.name, 0), 0, CONTROL_MSG_SET_TEXT, STYLE_BUTTON,
-                           PortText(option.textId, option.english));
+            AddDescMessage(yesNo(option.name, 0), 0, CONTROL_MSG_SET_TEXT, STYLE_BUTTON, g_texts.Get(option.textId));
     }
     AddDescMessage(list, 0, CONTROL_MSG_REFRESH, 0);
     return true;
@@ -2678,9 +2723,8 @@ enum : uint32_t {
 // The screen's own controls by their places: internet, dedicated, the voice chat.
 constexpr uint32_t PLACE_INTERNET = 4, PLACE_DEDICATED = 5, PLACE_VOICE = 8;
 constexpr uint32_t CONTROL_PLACE_SHIFT = 20, CONTROL_PLACE_MASK = 0x3F, CHILD_INDEX_MASK = 0xFF000, CHILD_PART_MASK = 0xF;
-// The game types: deathmatch, team play, hidden maps, cooperative; their players' ranges.
+// The game types: deathmatch, team play, hidden maps, cooperative.
 constexpr int GAME_TYPE_DEATHMATCH = 0, GAME_TYPE_TEAMPLAY = 1, GAME_TYPE_HIDDEN = 2;
-constexpr uint32_t MIN_PLAYERS = 2, MAX_PLAYERS = 32, MAX_COOP_PLAYERS = 6;
 
 void EnableRow(uint32_t row, bool on)
 {
@@ -2748,10 +2792,13 @@ void C_MainMenu::ShowServerOptions(int type)
     // Inverse damage with friendly fire only; the respawn time with respawning only.
     EnableRow(ROW_INVERSE_DAMAGE, rules.friendlyFire != 0);
     EnableRow(ROW_RESPAWN_TIME, rules.allowRespawn != 0);
-    // The rows the game type has.
+    // The rows the game type has, and the players it can have.
+    const auto setPlayers = [](const S_Limits &limits) {
+        PostTo(ROW_PLAYERS, CONTROL_MSG_SET_RANGE, static_cast<uint32_t>(limits.least), static_cast<uintptr_t>(limits.most));
+    };
     if (type == GAME_TYPE_DEATHMATCH || type == GAME_TYPE_TEAMPLAY || type == GAME_TYPE_HIDDEN) {
         const bool teams = type != GAME_TYPE_DEATHMATCH;
-        PostTo(ROW_PLAYERS, CONTROL_MSG_SET_RANGE, MIN_PLAYERS, MAX_PLAYERS);
+        setPlayers(mp_table::Get().screen.maxClients);
         EnableRow(ROW_DIFFICULTY, false);
         EnableRow(ROW_LIVES, false);
         EnableRow(ROW_TEAM_LIVES, false);
@@ -2763,7 +2810,7 @@ void C_MainMenu::ShowServerOptions(int type)
     } else if (type == GAME_TYPE_COOPERATIVE) {
         PostTo(ROW_ALLOW_RESPAWN, CONTROL_MSG_SET_CHECKED_QUIET, 1);
         EnableRow(ROW_RESPAWN_TIME, true);
-        PostTo(ROW_PLAYERS, CONTROL_MSG_SET_RANGE, MIN_PLAYERS, MAX_COOP_PLAYERS);
+        setPlayers(mp_table::Get().screen.maxClientsCooperative);
         EnableRow(ROW_DIFFICULTY, true);
         EnableRow(ROW_LIVES, true);
         EnableRow(ROW_TEAM_LIVES, true);
@@ -3135,7 +3182,17 @@ bool C_MainMenu::OnConnectTick(void *menu, void *, C_Control *control, uint32_t,
         case 6: return fail(TEXT_JOIN_REFUSED_6, TEXT_REFUSED_ESCAPE);
         case NET_JOIN_BAD_VERSION: return fail(TEXT_BAD_VERSION, TEXT_REFUSED_ESCAPE);
         case 8: return fail(TEXT_JOIN_REFUSED_8, TEXT_REFUSED_ESCAPE);
-        default: return true;
+        default:
+            // (Port) Other tables than the server's: which.
+            if (const int tables = OtherTablesOf(g_netGame.GetJoinStatus())) {
+                PostTo(CONNECT_TEXT, CONTROL_MSG_CLEAR, 0);
+                for (const std::string &line : OtherTablesLines(tables))
+                    PostText(CONNECT_TEXT, CONTROL_MSG_ADD_TEXT, static_cast<uint32_t>(g_connectStyle), C_str(line.c_str()));
+                AddConnectLine(TEXT_REFUSED_ESCAPE);
+                self->m_connectWait = CONNECT_WAIT_FAILED;
+                self->m_connectState = CONNECT_STATE_FAILED;
+            }
+            return true;
         }
     case CONNECT_STATE_HOST: {
         S_NetSessionDesc desc;
@@ -3807,10 +3864,9 @@ namespace {
 constexpr uint32_t ADD_SERVER_SCREEN = static_cast<uint32_t>(MAIN_SCREEN_ADD_SERVER) << SCREEN_INDEX_SHIFT;
 constexpr uint32_t ADD_SERVER_ADDRESS = ADD_SERVER_SCREEN | 0x200000, ADD_SERVER_PORT = ADD_SERVER_SCREEN | 0x300000,
                    ADD_SERVER_YES = ADD_SERVER_SCREEN | 0x400000, ADD_SERVER_NO = ADD_SERVER_SCREEN | 0x500000;
-// "ENTER THE IP ADDRESS"; the address box's longest; the boxes' first texts.
+// "ENTER THE IP ADDRESS"; the address box's longest and its first text (the port's: mp_table.h).
 constexpr uint32_t TEXT_ENTER_ADDRESS = 0x7E6, ADDRESS_MAX_LENGTH = 0xF;
 const char *const DEFAULT_ADDRESS = "255.255.255.255";
-const char *const DEFAULT_PORT = "11001";
 // A server added by hand: its game type (none), its name and map.
 constexpr int GAME_TYPE_UNKNOWN = 4;
 const char *const UNKNOWN_SERVER = " ??? ";
@@ -3835,7 +3891,7 @@ bool C_MainMenu::DescribeAddServerScreen(S_ScreenDesc *desc, I3D_frame *model)
     AddDescMessage(address, 0, CONTROL_MSG_SET_TEXT, STYLE_BUTTON, C_str(DEFAULT_ADDRESS));
     AddDescMessage(address, 0, CONTROL_MSG_SET_MAX_LENGTH, ADDRESS_MAX_LENGTH);
     S_ControlDesc *port = desc->AddControl(CONTROL_EDIT_BOX, "binput02");
-    AddDescMessage(port, 0, CONTROL_MSG_SET_TEXT, STYLE_BUTTON, C_str(DEFAULT_PORT));
+    AddDescMessage(port, 0, CONTROL_MSG_SET_TEXT, STYLE_BUTTON, C_fstr("%d", mp_table::Get().network.port));
     AddDescMessage(port, 0, CONTROL_MSG_SET_DIGITS_ONLY, 1);
     const auto self = reinterpret_cast<uintptr_t>(this);
     AddDescMessage(AddButton(desc, "byes*", TEXT_YES), 0, CONTROL_MSG_ADD_CALLBACK, CONTROL_NOTIFY_CLICK, self,

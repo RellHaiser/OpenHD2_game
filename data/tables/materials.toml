@@ -1,0 +1,440 @@
+# OpenHD2: what the game's own material table, Tables\hdmaterials.def, does not say about the materials of surfaces.
+#
+# The game reads hdmaterials.def, or the one of a mod in its place, then what is built into the program, which is this file,
+# and then Tables\OpenHD2\materials.toml. The later one counts, value by value: that file may be this one with changes, or
+# have the changed values alone. Any value of hdmaterials.def can be given here too, under the names that
+# docs/Data_Tables.md lists. What is wrong in a file is in Tables\OpenHD2\errors.log.
+#
+# In a network game every player needs the server's values (the server's option "checktables").
+#
+# water               cars and loose objects sink into it
+# minefield           blows up under soldiers, and in single player under cars
+# ground_damage       what it takes from the health of a soldier on it, for each millisecond; -1 kills
+# dog_ground_damage   the same from a dog
+# ground_damage_kind  "environment"; "cold_water", which also hurts who swims in it; "swamp"
+# border              an invisible wall of the level: "none", "stops_shots", "passes_shots"
+# fragile             a grenade's touch destroys what is made of it
+# always_solid        a loose object always meets it, also when it is part of somebody or something
+# body_bounce         how much of its speed a falling body keeps when it meets it, 0 to 1 (1 when it is not given)
+# strafe_shots        shots of attacking planes land in it
+# strafe_dust         attacking planes raise dust over it
+# step_dust           steps raise dust
+# footprint           "none", "snow", "sand", "dirt"
+# pass_effect         a rocket or grenade that passes through it makes its hit sound and effect
+# tyre_squeal         tyres squeal on it
+# skid_marks          and leave marks
+# sound_absorption    how much of a sound a wall of it swallows, 0 to 1, low, middle and high sounds: the reverb of rooms.
+#                     The usual ones of building acoustics; those of houses' walls are higher, for the curtains and
+#                     furniture that the levels do not have ([0.08, 0.1, 0.12] when it is not given)
+
+[materials.11]    # thin sheet metal, car bonnets
+body_bounce = 0.5
+sound_absorption = [0.12, 0.06, 0.05]
+
+[materials.12]    # sheet metal, 2 to 6 mm
+body_bounce = 0.5
+sound_absorption = [0.12, 0.06, 0.05]
+
+[materials.13]    # armour, 6 to 20 mm
+body_bounce = 0.5
+sound_absorption = [0.03, 0.03, 0.03]
+
+[materials.14]    # armour, 20 to 40 mm
+body_bounce = 0.5
+sound_absorption = [0.03, 0.03, 0.03]
+
+[materials.15]    # armour, 40 to 60 mm
+body_bounce = 0.5
+sound_absorption = [0.03, 0.03, 0.03]
+
+[materials.16]    # armour, 60 to 80 mm
+body_bounce = 0.5
+sound_absorption = [0.03, 0.03, 0.03]
+
+[materials.17]    # armour, over 80 mm
+body_bounce = 0.5
+sound_absorption = [0.03, 0.03, 0.03]
+
+[materials.18]    # pipes
+body_bounce = 0.5
+sound_absorption = [0.12, 0.06, 0.05]
+
+[materials.19]    # metal grates
+body_bounce = 0.5
+sound_absorption = [0.3, 0.3, 0.3]
+
+[materials.20]    # wire netting
+body_bounce = 0.5
+sound_absorption = [0.3, 0.3, 0.3]
+
+[materials.21]    # parquet
+body_bounce = 0.25
+sound_absorption = [0.05, 0.06, 0.08]
+
+[materials.22]    # parquet, bulletproof
+body_bounce = 0.25
+sound_absorption = [0.05, 0.06, 0.08]
+
+[materials.23]    # wooden stairs
+body_bounce = 0.25
+sound_absorption = [0.15, 0.09, 0.08]
+
+[materials.24]    # wooden stairs, bulletproof
+body_bounce = 0.25
+sound_absorption = [0.15, 0.09, 0.08]
+
+[materials.25]    # wood, to 10 cm
+body_bounce = 0.25
+sound_absorption = [0.15, 0.09, 0.08]
+
+[materials.26]    # wood, 10 to 30 cm
+body_bounce = 0.25
+sound_absorption = [0.15, 0.09, 0.08]
+
+[materials.27]    # wood, 30 to 50 cm
+body_bounce = 0.25
+sound_absorption = [0.15, 0.09, 0.08]
+
+[materials.28]    # wood, 50 to 100 cm
+body_bounce = 0.25
+sound_absorption = [0.15, 0.09, 0.08]
+
+[materials.29]    # plank floor, bulletproof
+body_bounce = 0.25
+sound_absorption = [0.15, 0.09, 0.08]
+
+[materials.30]    # wooden pier, massive wood
+body_bounce = 0.25
+sound_absorption = [0.15, 0.09, 0.08]
+
+[materials.31]    # water to wade in
+water = true
+pass_effect = true
+body_bounce = 0.75
+sound_absorption = [0.01, 0.02, 0.03]
+
+[materials.32]    # water to swim in
+water = true
+pass_effect = true
+body_bounce = 0.75
+sound_absorption = [0.01, 0.02, 0.03]
+
+[materials.33]    # ice
+pass_effect = true
+body_bounce = 0.75
+sound_absorption = [0.01, 0.02, 0.03]
+
+[materials.34]    # snow
+footprint = "snow"
+pass_effect = true
+body_bounce = 0.75
+sound_absorption = [0.45, 0.8, 0.95]
+
+[materials.35]    # deep snow, glacier
+footprint = "snow"
+body_bounce = 0.75
+sound_absorption = [0.45, 0.8, 0.95]
+
+[materials.36]    # snow, bulletproof
+footprint = "snow"
+body_bounce = 0.75
+sound_absorption = [0.45, 0.8, 0.95]
+
+[materials.37]    # ice, bulletproof
+body_bounce = 0.75
+sound_absorption = [0.01, 0.02, 0.03]
+
+[materials.38]    # carpet
+body_bounce = 0.25
+sound_absorption = [0.08, 0.35, 0.6]
+
+[materials.39]    # stone stairs
+body_bounce = 0.25
+sound_absorption = [0.02, 0.03, 0.05]
+
+[materials.40]    # stone stairs, bulletproof
+body_bounce = 0.25
+sound_absorption = [0.02, 0.03, 0.05]
+
+[materials.41]    # sand
+step_dust = true
+footprint = "sand"
+pass_effect = true
+body_bounce = 0.25
+sound_absorption = [0.2, 0.45, 0.6]
+
+[materials.42]    # deep sand
+strafe_shots = true
+strafe_dust = true
+step_dust = true
+footprint = "sand"
+body_bounce = 0.25
+sound_absorption = [0.2, 0.45, 0.6]
+
+[materials.43]    # earth
+footprint = "dirt"
+pass_effect = true
+body_bounce = 0.25
+sound_absorption = [0.1, 0.25, 0.4]
+
+[materials.44]    # deep earth
+footprint = "dirt"
+body_bounce = 0.25
+sound_absorption = [0.1, 0.25, 0.4]
+
+[materials.45]    # sandbags
+body_bounce = 0.25
+sound_absorption = [0.2, 0.45, 0.6]
+
+[materials.46]    # forest floor, needles
+body_bounce = 0.25
+sound_absorption = [0.2, 0.5, 0.65]
+
+[materials.47]    # forest floor, leaves
+body_bounce = 0.25
+sound_absorption = [0.2, 0.5, 0.65]
+
+[materials.48]    # road
+tyre_squeal = true
+skid_marks = true
+body_bounce = 0.25
+sound_absorption = [0.1, 0.25, 0.4]
+
+[materials.49]    # gravel
+body_bounce = 0.25
+sound_absorption = [0.2, 0.5, 0.65]
+
+[materials.50]    # grass
+body_bounce = 0.25
+sound_absorption = [0.2, 0.5, 0.65]
+
+[materials.51]    # rock, 50 to 80 mm
+tyre_squeal = true
+skid_marks = true
+body_bounce = 0.25
+sound_absorption = [0.02, 0.03, 0.05]
+
+[materials.52]    # rock, over 80 mm
+tyre_squeal = true
+skid_marks = true
+body_bounce = 0.25
+sound_absorption = [0.02, 0.03, 0.05]
+
+[materials.53]    # concrete, 20 cm
+tyre_squeal = true
+skid_marks = true
+body_bounce = 0.25
+sound_absorption = [0.02, 0.03, 0.05]
+
+[materials.54]    # concrete, 50 to 80 cm
+tyre_squeal = true
+skid_marks = true
+body_bounce = 0.25
+sound_absorption = [0.02, 0.03, 0.05]
+
+[materials.55]    # concrete, over 80 cm
+tyre_squeal = true
+skid_marks = true
+body_bounce = 0.25
+sound_absorption = [0.02, 0.03, 0.05]
+
+[materials.56]    # house walls, 15 cm
+body_bounce = 0.25
+sound_absorption = [0.1, 0.12, 0.16]
+
+[materials.57]    # house walls, 30 to 45 cm
+body_bounce = 0.25
+sound_absorption = [0.1, 0.12, 0.16]
+
+[materials.58]    # house walls, 60 to 80 cm
+body_bounce = 0.25
+sound_absorption = [0.04, 0.06, 0.09]
+
+[materials.59]    # house walls, 80 to 100 cm
+body_bounce = 0.25
+sound_absorption = [0.04, 0.06, 0.09]
+
+[materials.60]    # house walls, over 100 cm
+body_bounce = 0.25
+sound_absorption = [0.04, 0.06, 0.09]
+
+[materials.61]    # rubble
+body_bounce = 0.25
+sound_absorption = [0.2, 0.5, 0.65]
+
+[materials.62]    # glass
+fragile = true
+pass_effect = true
+body_bounce = 0.25
+sound_absorption = [0.2, 0.07, 0.04]
+
+[materials.63]    # armoured glass
+body_bounce = 0.25
+sound_absorption = [0.2, 0.07, 0.04]
+
+[materials.64]    # stone paving
+tyre_squeal = true
+skid_marks = true
+body_bounce = 0.25
+sound_absorption = [0.02, 0.03, 0.05]
+
+[materials.65]    # stone paving, bulletproof
+tyre_squeal = true
+skid_marks = true
+body_bounce = 0.25
+sound_absorption = [0.02, 0.03, 0.05]
+
+[materials.66]    # living beings and bodies
+body_bounce = 0.5
+sound_absorption = [0.35, 0.6, 0.7]
+
+[materials.67]    # tent canvas
+always_solid = true
+body_bounce = 0.5
+sound_absorption = [0.1, 0.3, 0.5]
+
+[materials.68]    # minefield
+minefield = true
+strafe_dust = true
+body_bounce = 0.5
+sound_absorption = [0.1, 0.25, 0.4]
+
+[materials.69]    # minefield
+minefield = true
+body_bounce = 0.5
+sound_absorption = [0.1, 0.25, 0.4]
+
+[materials.70]    # cold water
+water = true
+ground_damage = 0.12
+dog_ground_damage = 0.01
+ground_damage_kind = "cold_water"
+pass_effect = true
+body_bounce = 0.5
+sound_absorption = [0.01, 0.02, 0.03]
+
+[materials.71]    # fire
+ground_damage = 0.16
+dog_ground_damage = 0.03
+body_bounce = 0.5
+
+[materials.72]    # deadly ground
+ground_damage = -1
+dog_ground_damage = 0.5
+body_bounce = 0.5
+
+[materials.73]    # "die in pieces", without any effect
+body_bounce = 0.75
+
+[materials.74]    # ladder, wood
+body_bounce = 0.75
+sound_absorption = [0.15, 0.09, 0.08]
+
+[materials.75]    # ladder, metal
+body_bounce = 0.75
+
+[materials.76]    # border of the level
+border = "stops_shots"
+body_bounce = 0.75
+
+[materials.77]    # border of the level for enemies
+border = "passes_shots"
+body_bounce = 0.75
+
+[materials.78]    # metal stairs
+body_bounce = 0.75
+sound_absorption = [0.12, 0.06, 0.05]
+
+[materials.79]    # metal stairs, bulletproof
+body_bounce = 0.75
+sound_absorption = [0.12, 0.06, 0.05]
+
+[materials.80]    # tiled roof
+body_bounce = 0.75
+sound_absorption = [0.12, 0.1, 0.12]
+
+[materials.81]    # tiled roof, bulletproof
+body_bounce = 0.75
+sound_absorption = [0.12, 0.1, 0.12]
+
+[materials.82]    # wall tiles, 15 to 40 mm
+body_bounce = 0.75
+sound_absorption = [0.01, 0.02, 0.03]
+
+[materials.83]    # wall tiles, 40 to 80 mm
+body_bounce = 0.75
+sound_absorption = [0.01, 0.02, 0.03]
+
+[materials.84]    # wall tiles, over 80 mm
+body_bounce = 0.75
+sound_absorption = [0.01, 0.02, 0.03]
+
+[materials.85]    # paper
+always_solid = true
+body_bounce = 0.5
+sound_absorption = [0.1, 0.3, 0.5]
+
+[materials.86]    # mud
+footprint = "sand"
+body_bounce = 0.5
+sound_absorption = [0.1, 0.25, 0.4]
+
+[materials.87]    # mattresses
+body_bounce = 0.5
+sound_absorption = [0.35, 0.6, 0.7]
+
+[materials.88]    # leather, of furniture
+body_bounce = 0.5
+sound_absorption = [0.35, 0.6, 0.7]
+
+[materials.89]    # books
+body_bounce = 0.5
+sound_absorption = [0.35, 0.6, 0.7]
+
+[materials.90]    # barbed wire
+ground_damage = 0.14
+dog_ground_damage = 0.02
+body_bounce = 0.5
+sound_absorption = [0.3, 0.3, 0.3]
+
+[materials.91]    # snow with grass, bulletproof
+footprint = "snow"
+body_bounce = 0.5
+sound_absorption = [0.45, 0.8, 0.95]
+
+[materials.92]    # grass, the second
+body_bounce = 0.5
+sound_absorption = [0.2, 0.5, 0.65]
+
+[materials.93]    # swamp
+ground_damage = -1
+dog_ground_damage = -1
+ground_damage_kind = "swamp"
+body_bounce = 0.5
+sound_absorption = [0.1, 0.25, 0.4]
+
+[materials.94]    # sea bed
+body_bounce = 0.5
+sound_absorption = [0.2, 0.45, 0.6]
+
+[materials.95]    # road of stones and earth
+tyre_squeal = true
+skid_marks = true
+body_bounce = 0.5
+sound_absorption = [0.1, 0.25, 0.4]
+
+[materials.96]    # fallen trees
+sound_absorption = [0.15, 0.09, 0.08]
+
+[materials.97]    # gravel, for objects
+sound_absorption = [0.2, 0.5, 0.65]
+
+[materials.98]    # grass, the third: a minefield
+minefield = true
+sound_absorption = [0.2, 0.5, 0.65]
+
+[materials.99]    # grass, the fourth
+sound_absorption = [0.2, 0.5, 0.65]
+
+[materials.100]   # water to wade in, the second
+sound_absorption = [0.01, 0.02, 0.03]

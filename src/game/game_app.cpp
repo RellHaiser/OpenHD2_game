@@ -18,19 +18,23 @@
 #include "game/game.h"
 #include "game/game_internal.h"
 #include "game/game_menu.h"
+#include "game/game_texts.h"
 #include "game/improved_options.h"
-#include "game/options_handler.h"
 #include "game/pending.h"
 #include "game/profile.h"
 #include "game/resource_cache.h"
 #include "game/sound_module.h"
 #include "game/team.h"
+#include "game/update_check.h"
 #include "game/world.h"
 #include "ls3d/igraph.h"
 #ifdef HD2_DEDICATED
 #include "net/rpc_game.h"
 #endif
 #include "script/script_module.h"
+#if LS3D_PORTABLE && !defined(HD2_DEDICATED)
+#include "common/settings_store.h"
+#endif
 
 // The engine's diagnostic event schema (header only: this module keeps its own stream; nothing
 // crosses the DLL boundary). Off unless LS3DF.ini [Diagnostics] Events=1.
@@ -52,7 +56,7 @@ enum : int {
     TEXT_JOINED_MAP = 0x92C,                        // the in-game menu of a client entering a map
 };
 
-// (Port) The menu's message for a saved game whose campaign is gone (PortText); the message box's kind.
+// (Port) The menu's message for a saved game whose campaign is gone; the message box's kind.
 constexpr int TEXT_CAMPAIGN_MISSING = 24100;
 constexpr int MESSAGE_KIND_INFO = 2;
 // Sabre Squadron: a save made after its last mission takes one step more.
@@ -102,8 +106,7 @@ void ClearScreens()
 void ShowCampaignMissing(C_MenuState *menu)
 {
 #ifndef HD2_DEDICATED   // the server loads no saved games
-    menu->ShowMessage(MESSAGE_KIND_INFO, PortText(TEXT_CAMPAIGN_MISSING, "The campaign of this saved game is not installed."),
-                      0, 0);
+    menu->ShowMessage(MESSAGE_KIND_INFO, g_texts.Get(TEXT_CAMPAIGN_MISSING), 0, 0);
 #endif
 }
 
@@ -222,6 +225,14 @@ bool C_GameApp::StartIntro()                            // 0x006c0fc0 (DS 0x0070
     if (StartFromCommandLine())
         return false;
 #ifndef HD2_DEDICATED   // DS 0x00706bb0: no movie
+#if LS3D_PORTABLE
+    // (Port) A newer version? Asked for now, so that the answer is there when the main menu is (C_MainMenu::OfferUpdate).
+    if (improved::UpdateCheck() && settings::HoldsPortSettings()) {
+        settings::S_Value skipped;
+        settings::Store().Get("Game", "UpdateSkipped", skipped);
+        update_check::Start(skipped.data);
+    }
+#endif
     // (Port: the menu at once, as after the last movie. This is before RunGame makes the speech sets and hooks the
     // window's messages: C_MainMenu::OnStart needs neither.)
     if (improved::SkipIntro())

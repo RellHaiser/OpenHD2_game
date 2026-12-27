@@ -14,6 +14,7 @@
 #include "game/human_internal.h"
 #include "game/items.h"
 #include "game/pending.h"
+#include "game/soldier_tables.h"
 #include "game/world.h"
 #include "ls3d/i3d.h"
 #include "common/ms_rand.h"
@@ -23,13 +24,8 @@ namespace {
 constexpr int EVENT_TIME = 10000;                       // ms
 constexpr int HIT_STIMULUS_TIME = 50000;                // ms (the attacker of a dead human)
 
-// The sight test: the meleeTrackers' range, the humans' half field of view (degrees; the squad's is
-// wider and they see 1.3 times as far), the widest a side of the view goes (radians).
-constexpr float MELEE_TRACKER_SIGHT_RANGE = 100.0f;
-constexpr float MELEE_TRACKER_HALF_FOV = 1.0471975803375244f;    // 60 degrees
-constexpr float HUMAN_HALF_FOV = 50.0f;
-constexpr float SQUAD_HALF_FOV = 60.0f;
-constexpr float SQUAD_SIGHT_FACTOR = 1.3f;
+// The sight test: the widest a side of the view goes (radians). (The fields of view: ai.toml; the squad's is wider and
+// they see farther: squad.toml, which has how they see the meleeTrackers too.)
 constexpr float MAX_VIEW_SIDE = 1.4f;
 constexpr float DEG_TO_RAD = 0.017453292f;
 constexpr float TWO_PI = 6.2831855f;
@@ -139,13 +135,14 @@ bool IsTargetable(const C_Human *enemy)
 // at or fired at, noise, stance.
 float TargetAwarenessScore(const C_Human *enemy, const C_Human *self, float dirX, float dirY, float dirZ)
 {
+    const soldier_tables::S_Targets &points = soldier_tables::Ai().targets;   // (ai.toml)
     float score = 0.0f;
     const C_HumanController *controller = enemy->GetController();
     if (controller->GetType() == HUMAN_CONTROLLER_PLAYER) {
         const S_vector &view = enemy->GetViewDir();
-        score += ((-dirZ * view.z + -dirY * view.y) + -dirX * view.x > 0.9f) ? 50.0f : 30.0f;   // (the original's order)
+        score += ((-dirZ * view.z + -dirY * view.y) + -dirX * view.x > 0.9f) ? points.firesBack : points.player;   // (the original's order)
     } else if (FireTargetOf(controller) == self) {
-        score += 50.0f;
+        score += points.firesBack;
     }
     return score;
 }
@@ -175,10 +172,11 @@ void C_AIController::TestSightOfMeleeTracker(C_Actor *meleeTracker, int *status,
         *visibility = 0.0f;
         return;
     }
-    float range = MELEE_TRACKER_SIGHT_RANGE;
+    const soldier_tables::S_SquadSight &sight = soldier_tables::Squad().sight;
+    float range = sight.dogRange;
     *status = SIGHT_TESTED;
     const float viewDistance = GetCameraModule()->GetViewDistance();
-    if (viewDistance < MELEE_TRACKER_SIGHT_RANGE)
+    if (viewDistance < sight.dogRange)
         range = viewDistance;
     const I3D_frame *meleeTrackerFrame = static_cast<C_MeleeTracker *>(meleeTracker)->GetBodyFrame();
     const I3D_frame *eye = m_human->GetBodyFrame();
@@ -191,7 +189,7 @@ void C_AIController::TestSightOfMeleeTracker(C_Actor *meleeTracker, int *status,
     SightDirection(m_human, dirX, dirZ);
     const S_vector &eyePos = m_human->GetBodyFrame()->GetWorldPos();
     const S_vector &target = meleeTracker->GetFrame()->GetWorldPos();
-    *visibility = InViewTriangle(eyePos.x, eyePos.z, dirX, dirZ, range, -MELEE_TRACKER_HALF_FOV, MELEE_TRACKER_HALF_FOV, target.x, target.z)
+    *visibility = InViewTriangle(eyePos.x, eyePos.z, dirX, dirZ, range, -sight.dogHalfAngle, sight.dogHalfAngle, target.x, target.z)
                       ? 100.0f
                       : 0.0f;
 }
@@ -207,10 +205,10 @@ void C_AIController::TestSightOfHuman(C_Human *target, int *status, float *visib
     float range = target->GetVisibility();
     float halfFov;
     if (m_type == HUMAN_CONTROLLER_SQUAD) {
-        range *= SQUAD_SIGHT_FACTOR;
-        halfFov = SQUAD_HALF_FOV;
+        range *= soldier_tables::Squad().sight.range;
+        halfFov = soldier_tables::Squad().sight.halfAngle;
     } else {
-        halfFov = HUMAN_HALF_FOV;
+        halfFov = soldier_tables::Ai().sight.halfAngle;
     }
     const float viewDistance = GetCameraModule()->GetViewDistance();
     if (viewDistance < range)
@@ -279,6 +277,7 @@ C_Human *C_AIController::PickTargetFromSeat()
         return nullptr;
     const bool projectileWeapon = weapon->GetComponentKind() == ICK_PROJECTILE_WEAPON;
     const I3D_frame *frame = m_human->GetFrame();
+    const soldier_tables::S_GunTargets &points = soldier_tables::Ai().gunTargets;   // (ai.toml)
     C_Human *best = nullptr;
     float bestScore = -100000.0f;
     const std::vector<C_Human *> &enemies = m_human->m_seenEnemies;
@@ -317,17 +316,17 @@ C_Human *C_AIController::PickTargetFromSeat()
             watched = FireTargetOf(controller) == m_human;
         }
         if (watched)
-            score = 50.0f;
+            score = points.firesBack;
         if (vehicle->CanSeatWeaponAim(seat, const_cast<float *>(&enemyPos.x)))
-            score += 20.0f;
-        score += (100.0f - distance) * 0.25f;
+            score += points.inReach;
+        score += (100.0f - distance) * points.nearness;
         if (controller->GetQuietTime() < 400)
-            score += 20.0f;
+            score += points.noisy;
         const uint32_t flags = controller->GetMoveFlags();
         if (!(flags & (MOVE_LYING | MOVE_CROUCHING)))
-            score += 10.0f;
+            score += points.standing;
         else if (flags & MOVE_CROUCHING)
-            score += 5.0f;
+            score += points.crouching;
         if (score > bestScore) {
             best = enemy;
             bestScore = score;
@@ -351,6 +350,7 @@ C_Human *C_AIController::PickTarget(const S_vector *dir)
         C_Human *enemy = enemies[0];
         return !enemy->IsUnconscious() && !enemy->IsSurrendered() && enemy->GetStat(STAT_HEALTH) > 0 ? enemy : nullptr;
     }
+    const soldier_tables::S_Targets &points = soldier_tables::Ai().targets;
     const I3D_frame *frame = m_human->GetFrame();
     C_Human *best = nullptr;
     float bestScore = -100000.0f;
@@ -381,31 +381,31 @@ C_Human *C_AIController::PickTarget(const S_vector *dir)
         uint32_t parts = 0;
         g_sightModule.GetVisibleParts(m_human->GetSightId(), enemy->GetSightTargetId(), &parts);
         if (parts & SIGHT_PART_BODY)
-            score += 30.0f;
+            score += points.bodySeen;
         if (parts & SIGHT_PART_LEGS)
-            score += 10.0f;
+            score += points.legsSeen;
         if (parts & SIGHT_PART_HEAD)
-            score += 10.0f;
+            score += points.headSeen;
         if (parts & SIGHT_PART_LEFT_ARM)
-            score += 5.0f;
+            score += points.armSeen;
         if (parts & SIGHT_PART_RIGHT_ARM)
-            score += 5.0f;
+            score += points.armSeen;
         const C_HumanController *controller = enemy->GetController();
         if (controller->GetQuietTime() < 400)
-            score += 20.0f;
+            score += points.noisy;
         const uint32_t flags = controller->GetMoveFlags();
         if (!(flags & (MOVE_LYING | MOVE_CROUCHING)))
-            score += 10.0f;
+            score += points.standing;
         else if (flags & MOVE_CROUCHING)
-            score += 5.0f;
+            score += points.crouching;
         if (viewDot > 0.95f)
-            score += 5.0f;
+            score += points.ahead;
         // Spread the fire over the enemies.
         const std::vector<C_Human *> &friends = m_human->m_seenFriends;
         for (size_t j = friends.size(); j-- > 0;) {
             C_Human *other = friends[j];
             if (other != m_human && other->GetController()->GetLastTarget() == enemy)
-                score -= 20.0f;
+                score -= points.taken;
         }
         if (score > bestScore) {
             bestScore = score;
@@ -638,7 +638,7 @@ void C_AIController::OnHit(int type, int zone, int health, C_Actor *attacker, co
             if (C_Item *headgear = head ? head->GetItem() : nullptr)
                 knockAway(headgear->GetUid());
         }
-        if (!seatWeapon && m_type != HUMAN_CONTROLLER_AI && zone == 3 && MsRand() % 20 == 0) {
+        if (!seatWeapon && m_type != HUMAN_CONTROLLER_AI && zone == 3 && MsRand() % soldier_tables::Soldiers().hits.weaponDrop == 0) {
             UpdateHandsItem();
             if (m_handsItem) {
                 const int carryMode = m_handsItem->GetDef()->GetCarryMode();

@@ -41,9 +41,6 @@ enum : uint32_t {
 uint32_t KindOf(uint32_t id) { return id >> 12 & 0xFF; }
 uint32_t ChildOf(uint32_t id) { return id >> 4 & 0xFF; }
 
-// The item that cannot be held in the hands (a type the hands place is masked off for).
-constexpr int16_t ITEM_NOT_IN_HANDS = 0x105;
-
 // Texts and styles.
 constexpr int TEXT_WEIGHT = 0xAB4;                      // "Weight" (its "%s: %3.1f / %d Kg")
 constexpr int TEXT_NO_BACKPACK = 0xAA7;
@@ -533,7 +530,7 @@ S_SoldierItem C_EquipmentPanel::DropItem(S_SoldierItem &item, bool force)
         }
     }
     uint32_t allowed = def->GetAllowedContainers();
-    if (item.typeId == ITEM_NOT_IN_HANDS)
+    if (!def->GetRules().equipInHands)
         allowed &= ~ITEM_FITS_HANDS;
     const auto putAt = [&](uint32_t slot) {
         S_SoldierItem left = PutItem(slot, item);

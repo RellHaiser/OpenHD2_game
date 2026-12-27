@@ -12,7 +12,9 @@
 #include "game/actors_module.h"                         // g_temporaryActors
 #include "game/car_internal.h"
 #include "game/collision.h"
+#include "game/combat_tables.h"
 #include "game/game.h"
+#include "game/game_tables.h"
 #include "game/human.h"
 #include "game/pending.h"                               // GetGEffects
 #include "game/physics.h"
@@ -77,7 +79,7 @@ T_ActorArg FloatArg(float value) { return static_cast<int>(FloatBits(value)); }
 // The water the car sinks into: neither the body nor the wheels meet it.
 bool IsWater(int material)
 {
-    return material == MATERIAL_COLD_WATER || material == MATERIAL_WADING_WATER || material == MATERIAL_SWIMMING_WATER;
+    return GetMaterialRules(material).water;
 }
 
 // The original 0x004d5140 (the car, the frame, the parameters, their kind, the index; the car
@@ -199,24 +201,25 @@ void __fastcall CarOnBodyActorImpulse(void *context, S_CollisionVolume *hit, con
     }
     // A human: the one of the volume is hurt (the frame's gets the contact).
     C_Actor *human = hit->actor;
-    // Network games: none within 3 s of anyone leaving a seat. (Quirk kept: whoever it was.)
+    const combat_tables::S_RunOver &rules = combat_tables::Vehicles().runOver;
+    // Network games: none within 3 s (vehicles.toml) of anyone leaving a seat. (Quirk kept: whoever it was.)
     if (!IsLocalGame()) {
         for (int seat = 0; seat < car->GetEntryCount(); ++seat) {
             if (car->m_seatLeftIds[seat] != -1 &&
-                static_cast<int>(GetPerfTimeMs()) < car->m_seatLeftTimes[seat] + 3000)
+                static_cast<int>(GetPerfTimeMs()) < car->m_seatLeftTimes[seat] + rules.leaving)
                 return;
         }
     }
     other->OnCollisionEx(car, pos, PointerArg(&car->GetVelocity()), PointerArg(normal), FloatArg(mass), 0,
                          PointerArg(car->GetDriver()));
-    // Run over at 4 m/s or more: 1000 damage, the driver the culprit (a client tells the server).
-    if (car->GetSpeed() < 4.0f || !static_cast<C_Human *>(human)->IsAlive())
+    // Run over at 4 m/s or more: 1000 damage (vehicles.toml), the driver the culprit (a client tells the server).
+    if (car->GetSpeed() < rules.damageSpeed || !static_cast<C_Human *>(human)->IsAlive())
         return;
     if (g_gameRole & GAME_ROLE_SERVER) {
-        human->Hit(HIT_THROWN_OBJECT, 1000.0f, XYZ(*point), XYZ(*impulse), car->GetSeatOccupant(0), 0);
+        human->Hit(HIT_THROWN_OBJECT, static_cast<float>(rules.damage), XYZ(*point), XYZ(*impulse), car->GetSeatOccupant(0), 0);
         return;
     }
-    C_CarHitMessage msg(human->GetNetId(), 1000, XYZ(*impulse), XYZ(*point));
+    C_CarHitMessage msg(human->GetNetId(), rules.damage, XYZ(*impulse), XYZ(*point));
     car->SendMessageEx(msg);
 }
 
@@ -247,9 +250,9 @@ bool __fastcall CarIsActorFirm(void *context, S_CollisionVolume *hit, bool * /*d
         return false;
     switch (static_cast<int>(actor->GetType())) {
     case ACTOR_HUMAN:
-        return car->GetSpeed() < 4.0f && car->GetPosition4().y + 0.3f > actor->GetPosition4().y;
+        return car->GetSpeed() < combat_tables::Vehicles().runOver.damageSpeed && car->GetPosition4().y + 0.3f > actor->GetPosition4().y;
     case ACTOR_MELEE_TRACKER:
-        return car->GetSpeed() < 4.0f;
+        return car->GetSpeed() < combat_tables::Vehicles().runOver.damageSpeed;
     case 0:
     case 1:
     case ACTOR_MINE:
@@ -286,17 +289,18 @@ void __fastcall CarOnVehicleImpact(void *context, const S_vector *impulse, const
         }
     }
     const float perMass = LengthOf(SquareZXY(*impulse)) / car->m_vehicle.m_currentMass;
-    float damage = perMass * (actor ? 3.0f : 5.0f);
+    const combat_tables::S_Crash &crash = combat_tables::Vehicles().crash;
+    float damage = perMass * (actor ? crash.other : crash.world);
     // The world against the roof (the impulse over 2.7 rad off the model's y axis): 15 times, or
-    // 1000 with the vehicle's +0x2289 clear.
+    // 1000 with the vehicle's +0x2289 clear (vehicles.toml).
     // (The angle compared unrounded, FPATAN's x87 result: 0x004d4877.)
-    if (AngleToUnrounded(*impulse, XYZ(car->m_vehicle.m_modelAxisY)) > 2.7f && !actor) {
+    if (AngleToUnrounded(*impulse, XYZ(car->m_vehicle.m_modelAxisY)) > crash.roofAngle && !actor) {
         if (!car->m_vehicle.m_unknown2289)
-            damage = 1000.0f;
+            damage = crash.roofDamage;
         else
-            damage *= 15.0f;
+            damage *= crash.roof;
     }
-    if (!(damage > 20.0f))
+    if (!(damage > crash.least))
         return;
     GetGame()->Print("Damage driver - Damage :%.2f, impuls %.2f ", damage, perMass);
     // Not when the body met a human taken as the world.
@@ -304,7 +308,8 @@ void __fastcall CarOnVehicleImpact(void *context, const S_vector *impulse, const
         volume->actor->GetType() == ACTOR_HUMAN)
         return;
     if (!(g_gameRole & GAME_ROLE_SERVER)) {
-        C_CarHitMessage msg(-1, static_cast<int>(damage), *impulse, XYZ(*point));
+        // (Fix: at most what the message holds: more arrives as a negative damage.)
+        C_CarHitMessage msg(-1, damage < 32767.0f ? static_cast<int>(damage) : 32767, *impulse, XYZ(*point));
         car->SendMessageEx(msg);
         return;
     }
@@ -322,24 +327,25 @@ bool __fastcall CarOnPartOff(void *context, int index, const S_vector *velocity,
     C_Car *car = static_cast<C_Car *>(context);
     C_Vehicle &vehicle = car->m_vehicle;
     S_VehiclePart &part = vehicle.m_parts[index];
-    // The weight (kg); glass, the body, the roof and the spare wheel stay.
+    // The weight (kg; vehicles.toml); glass, the body, the roof and the spare wheel stay.
+    const combat_tables::S_LooseParts &weights = combat_tables::Vehicles().parts;
     S_DebrisParams params;
     switch (part.type) {
     case VEHICLE_PART_BUMPER:
-        params.weight = 10.0f;
+        params.weight = weights.bumper;
         break;
     case VEHICLE_PART_MIRROR:
     case VEHICLE_PART_PLATE:
-        params.weight = 2.0f;
+        params.weight = weights.mirror;
         break;
     case VEHICLE_PART_LIGHT:
-        params.weight = 4.0f;
+        params.weight = weights.light;
         break;
     case VEHICLE_PART_WING:
-        params.weight = 7.0f;
+        params.weight = weights.wing;
         break;
     case VEHICLE_PART_DOOR:
-        params.weight = 20.0f;
+        params.weight = weights.door;
         break;
     default:
         return false;
@@ -469,12 +475,12 @@ S_CollisionVolume *__fastcall CarOnWheelGround(void *context, S_CollisionVolume 
         static_cast<C_Mine *>(ground->actor)->OnSteppedOn(car, wheel);
         return nullptr;
     }
-    // Single player: a minefield blows up at the wheel's contact, the driver the culprit.
-    if (IsLocalGame() && (material == MATERIAL_MINEFIELD || material == MATERIAL_MINEFIELD_2 || material == MATERIAL_62)) {
+    // Single player: a minefield (shots.toml) blows up at the wheel's contact, the driver the culprit.
+    if (IsLocalGame() && GetMaterialRules(material).minefield) {
         const S_vector pos = XYZ(car->m_vehicle.m_wheels[wheel]->unknown050);
-        g_shotManager.Explode(car->GetDriver(), pos, 3.0f, 5000.0f, 3);
-        static const int EFFECTS[3] = {0x2B, 0x30, 0x31};
-        const int effect = EFFECTS[MsRand() % 3];
+        const combat_tables::S_Minefields &mines = combat_tables::Shots().minefields;
+        g_shotManager.Explode(car->GetDriver(), pos, mines.vehicleRange, mines.vehicleDamage, 3);
+        const int effect = game_tables::Effects().explosions[MsRand() % 3];
         g_shotManager.PlayExplosion(pos, S_vector(0.0f, 1.0f, 0.0f), effect, material, 3);
     }
     return ground;

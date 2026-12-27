@@ -92,9 +92,14 @@ The packages of both builds are in [the table on `main`](https://github.com/Rell
   as a console without a window.
 - **Everything together:** the package's `LS3DF.dll` and `rw_data.dll` belong to `OpenHD2.exe`. It crashes with the original
   `LS3DF.dll`, and mods need this `rw_data.dll`.
-- **Linux** also needs `libvorbisfile`, OpenAL Soft and a Vulkan or OpenGL 3.3 driver.
+- **Linux** also needs OpenAL Soft and a Vulkan or OpenGL 3.3 driver.
+- **New versions:** when it starts, the game asks GitHub for the newest version's number, sends nothing about you, and offers
+  the download page if yours is older. LOOK FOR UPDATES in the game options turns it off. (Not in the 32-bit Windows version.)
 - **After a crash,** `OpenHD2.RPT` beside the executable says where it was. Please attach it to an
   [issue](https://github.com/RellHaiser/OpenHD2_game/issues). The next crash overwrites it.
+- **A more useful crash report (Windows x64):** if you can make the crash happen again, first put the `.pdb` files of your version beside
+  `OpenHD2.exe`. The report then names the functions it was in. You don't need them to play.
+  Download: <!-- symbols: made by tools/build/downloads.py, do not edit -->in the package itself, up to v1.13.1<!-- /symbols -->.
 
 </details>
 
@@ -131,7 +136,8 @@ python rw_data/tools/dta_pack.py MyMod Mods/MyMod.dta --key blank
 ```
 
 More in [rw_data's documentation](rw_data/README.md#mods), and in the
-[mission scripting reference](docs/HD2_Mission_Scripting_Language.md) for missions of your own.
+[mission scripting reference](docs/HD2_Mission_Scripting_Language.md) for missions of your own. Values of items, holsters and materials can be
+changed in text files, but not in the 1.12-compatible build: [data tables](docs/Data_Tables.md).
 
 ### Custom campaigns
 
@@ -186,6 +192,7 @@ The other presets, what each needs, the options, the packages and CI are in [too
 | [`rw_data`](rw_data/README.md) | The game's archives and the `Mods` folder |
 | [`hd2ds_sabresquadron`](hd2ds_sabresquadron/README.md) | What only the dedicated server has; the rest of it is `src` |
 | [`tools`](tools/README.md) | Building, tests, debugging, the server launcher, model tools |
+| [`data`](data) | OpenHD2's own [data tables](docs/Data_Tables.md) and the texts of its menus, built into the programs |
 | [`docs`](docs) | Documentation |
 | [`licenses`](licenses) | Licences of the [third-party code](#licences) in this repository |
 
@@ -200,12 +207,14 @@ Paths under `_re/` in comments and documents are in [HD2_SabreSquadron](https://
 - In detail: [graphics and engine options](ls3df/docs/ls3df_ini.md), [fixes and game options](docs/HD2_1.12_Improved_Fixes.md)
 - [Custom campaigns and missions](docs/Custom_Campaigns.md)
 - [Mission scripting language](docs/HD2_Mission_Scripting_Language.md)
+- [Making weapons](docs/Weapon_Pipeline.md)
 - [`.4ds` models](ls3df/docs/4ds_format.md) and [`.5ds` animations](ls3df/docs/5ds_format.md)
 - [Flowing rivers, rippling water, swaying trees](docs/Features.md#for-makers-of-maps-and-models) for maps of your own
 
 **Working on the code**
 
 - [Known bugs and quirks of the game](docs/HD2_Known_Bugs_and_Quirks.md) and [of the server](docs/HD2DS_Known_Bugs_and_Quirks.md)
+- [Data tables: items, holsters and materials](docs/Data_Tables.md)
 - [Game data that is fixed in the code](docs/HD2_Hardcoded_Game_Data.md)
 - [64-bit and other systems](docs/Cross_Platform_64bit_Plan.md)
 - [Renderers](ls3df/docs/render_device.md), [sound](ls3df/docs/sound_device.md), [video](ls3df/docs/video_device.md) and
@@ -232,13 +241,14 @@ OpenHD2 uses these projects, with thanks to their authors:
 | [FFmpeg](https://ffmpeg.org) | Video | LGPL 2.1 or later |
 | [libogg](https://github.com/xiph/ogg) and [libvorbis](https://github.com/xiph/vorbis) | Music | BSD 3-Clause |
 | [LZ4](https://github.com/lz4/lz4) | Compression in mod archives (`rw_data`, changed) | BSD 2-Clause |
+| [toml++](https://github.com/marzer/tomlplusplus) | Reading the data tables | MIT |
 | [FidelityFX CAS](https://github.com/GPUOpen-Effects/FidelityFX-CAS) | Sharpening (changed) | MIT |
 | [DirectShow base classes](https://github.com/microsoft/Windows-classic-samples) | Video in the 32-bit Windows build (rewritten) | MIT |
 
-[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) has the details. Every package has it too, with the licence texts in its
-`licenses` folder. The source code of FFmpeg and OpenAL Soft is beside the packages, as `third-party-sources`.
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) has the details. Every package has it too, with the licence texts at
+its end. The source code of FFmpeg and OpenAL Soft is beside the packages, as `third-party-sources`.
 
-**Sharing a package:** keep `THIRD-PARTY-NOTICES.txt` and the `licenses` folder in it, and offer `third-party-sources` with it.
+**Sharing a package:** keep `THIRD-PARTY-NOTICES.txt` in it, and offer `third-party-sources` with it.
 
 ## Legal
 

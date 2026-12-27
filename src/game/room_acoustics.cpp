@@ -6,6 +6,7 @@
 
 #include "game/collision.h"
 #include "game/collision_internal.h"
+#include "game/materials.h"
 
 namespace room_acoustics {
 
@@ -32,58 +33,7 @@ constexpr float MAX_DECAY = 5.0f;               // s: the longest they gave indo
 struct S_Absorption {
     float band[BANDS];
 };
-
-// The surfaces of tables\hdmaterials.def by their numbers (its names are Czech; maps pick from them). The values
-// are building acoustics' usual ones; those of houses' walls are higher, for the curtains and furniture the levels
-// do not have.
-S_Absorption MaterialAbsorption(int material)
-{
-    switch (material) {
-    case 11: case 12:                                   // sheet metal
-    case 18: case 78: case 79:                          // pipes, metal stairs
-        return {{0.12f, 0.06f, 0.05f}};
-    case 13: case 14: case 15: case 16: case 17:        // armour
-        return {{0.03f, 0.03f, 0.03f}};
-    case 19: case 20: case 90:                          // grates, wire
-        return {{0.30f, 0.30f, 0.30f}};
-    case 21: case 22:                                   // parquet
-        return {{0.05f, 0.06f, 0.08f}};
-    case 23: case 24: case 25: case 26: case 27: case 28: case 29: case 30: case 74: case 96:   // wood
-        return {{0.15f, 0.09f, 0.08f}};
-    case 31: case 32: case 33: case 37: case 70: case 100:      // water, ice
-        return {{0.01f, 0.02f, 0.03f}};
-    case 34: case 35: case 36: case 91:                 // snow
-        return {{0.45f, 0.80f, 0.95f}};
-    case 38:                                            // carpet
-        return {{0.08f, 0.35f, 0.60f}};
-    case 39: case 40: case 51: case 52: case 64: case 65:       // stone, rock
-        return {{0.02f, 0.03f, 0.05f}};
-    case 41: case 42: case 45: case 94:                 // sand, sandbags
-        return {{0.20f, 0.45f, 0.60f}};
-    case 43: case 44: case 48: case 68: case 69: case 86: case 93: case 95:     // earth, roads, mud
-        return {{0.10f, 0.25f, 0.40f}};
-    case 46: case 47: case 49: case 50: case 61: case 92: case 97: case 98: case 99:    // forest floor, gravel, grass, rubble
-        return {{0.20f, 0.50f, 0.65f}};
-    case 53: case 54: case 55:                          // concrete
-        return {{0.02f, 0.03f, 0.05f}};
-    case 56: case 57:                                   // houses' walls, to 45 cm
-        return {{0.10f, 0.12f, 0.16f}};
-    case 58: case 59: case 60:                          // thicker ones
-        return {{0.04f, 0.06f, 0.09f}};
-    case 62: case 63:                                   // glass
-        return {{0.20f, 0.07f, 0.04f}};
-    case 66: case 87: case 88: case 89:                 // mattresses, leather, books
-        return {{0.35f, 0.60f, 0.70f}};
-    case 67: case 85:                                   // canvas, paper
-        return {{0.10f, 0.30f, 0.50f}};
-    case 80: case 81:                                   // tiled roof
-        return {{0.12f, 0.10f, 0.12f}};
-    case 82: case 83: case 84:                          // wall tiles
-        return {{0.01f, 0.02f, 0.03f}};
-    default:
-        return {{0.08f, 0.10f, 0.12f}};
-    }
-}
+static_assert(sizeof(S_Absorption) == sizeof(S_MaterialRules::soundAbsorption), "materials.toml has a value for each band");
 
 struct S_End {
     float distance;
@@ -92,7 +42,7 @@ struct S_End {
 };
 
 // What a sound passes: the level's borders (they only stop players), and what lets bullets through.
-bool IsBorder(int material) { return material == 76 || material == 77; }
+bool IsBorder(const S_MaterialRules &material) { return material.border != MATERIAL_NO_BORDER; }
 
 // `pos` moved up to WALL_DEPTH towards `to` on each axis (along a line that grazes the wall it would stay outside).
 S_vector Towards(const S_vector &pos, const S_vector &to)
@@ -113,13 +63,13 @@ S_End FindEnd(const C_Shape &shape, const S_vector &from, const S_vector &dir, f
         if (!hit)
             break;
         distance += (pos - start).Magnitude();
-        const int material = GetVolumeMaterial(*hit);
+        const S_MaterialRules &material = GetMaterialRules(GetVolumeMaterial(*hit));
         if (IsBorder(material)) {
             distance += 0.01f;
             continue;
         }
         if (shape.IsIndoors(Towards(pos, from)))
-            return {distance, MaterialAbsorption(material), false};
+            return {distance, {{material.soundAbsorption[0], material.soundAbsorption[1], material.soundAbsorption[2]}}, false};
         break;
     }
     // Outside: lost where the line leaves the room.

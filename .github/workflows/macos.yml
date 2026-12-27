@@ -62,19 +62,23 @@ jobs:
           python-version: "3.12"
       - name: Ninja, and FFmpeg's assembler
         run: brew install --quiet ninja nasm
-      # SDL3, OpenAL Soft, FFmpeg and libvorbisfile, built for this architecture. Kept in the cache until the script or a
-      # pinned tag changes.
+      # OpenAL Soft and FFmpeg, and SDL3 and Vorbis, which LS3DF has inside it, built for this architecture. Kept in the
+      # cache until a script or a pinned tag changes.
       - name: Cache
         id: cache
         uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}/bundle
-          key: macos-bundle-${{ matrix.arch }}-${{ hashFiles('tools/build/macos_bundle.sh', 'tools/build/engine_headers.sh', 'tools/build/third_party.py') }}
+          path: |
+            ${{ runner.temp }}/bundle
+            ${{ runner.temp }}/static-libs
+          key: macos-bundle-${{ matrix.arch }}-${{ hashFiles('tools/build/macos_bundle.sh', 'tools/build/ffmpeg.sh', 'tools/build/static_libs.py', 'tools/build/engine_headers.sh', 'tools/build/third_party.py', 'ls3df/src/video/ffmpeg/video_ffmpeg.cpp') }}
       - name: Libraries to bring along
         if: steps.cache.outputs.cache-hit != 'true'
-        run: sh tools/build/macos_bundle.sh ${{ matrix.arch }} "$RUNNER_TEMP/bundle"
+        run: |
+          sh tools/build/macos_bundle.sh ${{ matrix.arch }} "$RUNNER_TEMP/bundle"
+          python tools/build/static_libs.py --arch ${{ matrix.arch }} "$RUNNER_TEMP/static-libs"
       - name: Configure
-        run: cmake --preset macos-${{ matrix.arch }} -DVORBISFILE_LIBRARY="$RUNNER_TEMP/bundle/libvorbisfile.3.dylib"
+        run: cmake --preset macos-${{ matrix.arch }} -DSTATIC_LIBS_DIR="$RUNNER_TEMP/static-libs"
       - name: Build
         run: cmake --build --preset macos-${{ matrix.arch }}
       - name: Tests
@@ -82,6 +86,8 @@ jobs:
         run: ctest --preset macos-${{ matrix.arch }}
       - name: Package
         run: python tools/build/package.py build/macos-${{ matrix.arch }} --bundle "$RUNNER_TEMP/bundle"
+      - name: Its files and licences
+        run: python tools/checks/check_package.py build/macos-${{ matrix.arch }}/package/*.tar.gz
       - name: Upload the package
         uses: actions/upload-artifact@v4
         with:

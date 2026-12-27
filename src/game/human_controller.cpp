@@ -15,6 +15,7 @@
 #include <cstdint>
 
 #include "common/chunk.h"
+#include "game/actor_net.h"
 #include "game/actors_module.h"
 #include "game/carry_bodies.h"
 #include "game/checkpoints.h"
@@ -33,7 +34,9 @@
 #include "game/knife_takedown.h"
 #include "game/pending.h"
 #include "game/prisoners.h"
+#include "game/soldier_tables.h"
 #include "game/sound_module.h"
+#include "game/submarine.h"
 #include "game/team.h"
 #include "game/world.h"
 #include "ls3d/i3d.h"
@@ -67,14 +70,9 @@ enum : int {
     TEXT_HEALED_HIMSELF = 0x2278,                       // %s: the medic
 };
 
-// The photo camera (item type) the photo places need.
-constexpr int ITEM_PHOTO_CAMERA = 0xE5;
 // A fuse of a mine laid on the ground: the ray down from half a metre in front of the body.
 constexpr float MINE_PLACE_DISTANCE = 0.5f;
 constexpr float MINE_PLACE_RAY = 2.0f;
-// (DISGUISE_LOSS_*: game/controller_internal.h.)
-// The stamina a dive takes, and the stamina needed for it.
-constexpr float DIVE_STAMINA = 10.0f;
 // cos(10 degrees): IsFacing().
 constexpr float FACING_COS = 0.98481f;
 // Players taken into account by Say() on a server (the actors module's player slots).
@@ -479,6 +477,9 @@ void C_HumanController::ControlVehicle()
     if (vehicle->GetType() == ACTOR_CAR) {
         static_cast<C_Car *>(vehicle)->ApplyControls(m_axes, m_buttons);
     } else if (vehicle->GetType() == ACTOR_SUBMARINE) {
+        // (Port: in a network game the pilot only.)
+        if (SyncsActors() && m_human->m_seat != 0)
+            return;
         const float *axes = m_axes;
         static_cast<C_Submarine *>(vehicle)->SetControls(axes[AXIS_FORWARD] - axes[AXIS_BACK],
                                                          axes[AXIS_LEFT] - axes[AXIS_RIGHT], axes[8] - axes[9]);
@@ -606,10 +607,10 @@ void C_HumanController::ApplyMoveControls()
         IssueCommand(command);
         return;
     }
-    if (buttons[BUTTON_DIVE] != 0.0f && (wanted & MOVE_FORWARD) && m_human->m_stamina > DIVE_STAMINA) {
+    if (buttons[BUTTON_DIVE] != 0.0f && (wanted & MOVE_FORWARD) && m_human->m_stamina > soldier_tables::Soldiers().stamina.dive) {
         m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_PLAY, ANIM_DIVE));
         m_moveFlags = (m_moveFlags & ~MOVE_DIRECTION_BITS) | MOVE_DIVE;
-        m_human->m_stamina -= DIVE_STAMINA;
+        m_human->m_stamina -= soldier_tables::Soldiers().stamina.dive;
         if (m_human->m_stamina < 0.0f)
             m_human->m_stamina = 0.0f;
     } else if ((previous & MOVE_WALKING_MASK) && !(wanted & MOVE_WALKING_MASK)) {
@@ -822,7 +823,7 @@ void C_HumanController::EndInteraction(bool completed)
         m_human->ExecuteBodyCommand(Interact(INTERACT_MANIPULATE_END, target));
         if (completed && IsServer() && target) {
             static_cast<C_Door *>(target)->PickLock();
-            m_human->AddLockpick(0.5f);
+            m_human->AddLockpick(soldier_tables::Soldiers().training.lockpickUse);
         }
         break;
     case HUMAN_COMMAND_HEAL:
@@ -961,6 +962,15 @@ void C_HumanController::UpdateInteraction(int timeDelta)
         EndInteraction(true);
 }
 
+void C_HumanController::JumpNetPosition()
+{
+    // The network position jumps to where the human gets out.
+    if (C_NetProperty *property = m_netObject->GetProperty(1)) {
+        const S_matrix &m = m_human->GetFrame()->GetMatrix();
+        property->GetTrack().SetValue(reinterpret_cast<const S_vector4 &>(m.m[3]));
+    }
+}
+
 void C_HumanController::LeaveVehicle()
 {
     C_Actor *vehicle = m_human->m_vehicle;
@@ -983,17 +993,14 @@ void C_HumanController::LeaveVehicle()
     case ACTOR_CAR:
         vehicle->SetSeatBlocked(seat, false);
         m_human->ExecuteBodyCommand(Interact(INTERACT_FLAG_BODY | INTERACT_LEAVE_CAR, vehicle, seat));
-        if (!IsLocalGame()) {
-            // The network position jumps to where the human gets out.
-            if (C_NetProperty *property = m_netObject->GetProperty(1)) {
-                const S_matrix &m = m_human->GetFrame()->GetMatrix();
-                property->GetTrack().SetValue(reinterpret_cast<const S_vector4 &>(m.m[3]));
-            }
-        }
+        if (!IsLocalGame())
+            JumpNetPosition();
         break;
     case ACTOR_SUBMARINE:
         vehicle->SetSeatBlocked(seat, false);
         m_human->ExecuteBodyCommand(Interact(INTERACT_FLAG_BODY | INTERACT_LEAVE_SUBMARINE, vehicle, seat));
+        if (SyncsActors())
+            JumpNetPosition();
         break;
     case ACTOR_STATIC_WEAPON:
         vehicle->SetSeatBlocked(seat, false);
@@ -1028,13 +1035,13 @@ bool C_HumanController::UseActor(const S_HumanCommand &command)
         static_cast<C_Switch *>(actor)->Toggle();
         return true;
     case ACTOR_PHOTO_PLACE: {
-        C_Item *camera = m_human->FindItem(ITEM_PHOTO_CAMERA);
+        C_Item *camera = m_human->FindItemOfKind(IsCameraType);
         if (!camera)
             return false;
         m_interactionTarget = actor;
         LowerWeapon();
-        m_human->SetDisguise(DISGUISE_LOSS_ACTION);
-        m_interactionTime = 2000;
+        m_human->SetDisguise(soldier_tables::Soldiers().disguise.action);
+        m_interactionTime = soldier_tables::Soldiers().actions.photo;
         m_interaction = command.type;
         if (IsClient()) {
             m_human->ExecuteBodyCommand(
@@ -1045,7 +1052,7 @@ bool C_HumanController::UseActor(const S_HumanCommand &command)
         return true;
     }
     case ACTOR_SUBMARINE:
-        if (actor->IsSeatBlocked(seat))
+        if (actor->IsSeatBlocked(seat) || static_cast<C_Submarine *>(actor)->HasEnemyAboard(m_human))
             return false;
         actor->SetSeatBlocked(seat, true);
         m_human->ExecuteBodyCommand(Interact(INTERACT_FLAG_BODY | INTERACT_ENTER_SUBMARINE, actor, seat));
@@ -1095,7 +1102,7 @@ bool C_HumanController::ExecuteCommand(const S_HumanCommand &command)
             m_interactionTarget = nullptr;
         if (m_interactionTarget) {
             m_interaction = command.type;
-            m_interactionTime = 4000;
+            m_interactionTime = soldier_tables::Soldiers().actions.defuseMine;
             m_human->ExecuteBodyCommand(Interact(INTERACT_MANIPULATE_LONG, m_interactionTarget));
             ShowAction(m_human, m_interactionTime, TEXT_ACTION_DEFUSE);
             return true;
@@ -1106,9 +1113,9 @@ bool C_HumanController::ExecuteCommand(const S_HumanCommand &command)
     case HUMAN_COMMAND_PLANT_EXPLOSIVE:
         m_interactionTarget = ActorOfType(command.param1, ACTOR_EXPLOSIVE_PLACE);   // (1.12-improved, N6)
         if (m_interactionTarget) {
-            m_human->SetDisguise(DISGUISE_LOSS_ACTION);
+            m_human->SetDisguise(soldier_tables::Soldiers().disguise.action);
             m_interaction = command.type;
-            m_interactionTime = 3000;
+            m_interactionTime = soldier_tables::Soldiers().actions.plantExplosive;
             m_human->ExecuteBodyCommand(Interact(INTERACT_MANIPULATE_LONG_2, m_interactionTarget));
             ShowAction(m_human, m_interactionTime, TEXT_ACTION_PLANT_EXPLOSIVE);
             return true;
@@ -1122,7 +1129,7 @@ bool C_HumanController::ExecuteCommand(const S_HumanCommand &command)
         if (!body || body->GetType() != ACTOR_HUMAN)
             return false;
         m_interaction = command.type;
-        m_interactionTime = 1500;
+        m_interactionTime = soldier_tables::Soldiers().actions.pickUpBody;
         m_human->m_carried = body;
         m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_ACTION, BODY_ACTION_CARRY_BODY, FrameArg(body->GetFrame())));
         return true;
@@ -1130,10 +1137,11 @@ bool C_HumanController::ExecuteCommand(const S_HumanCommand &command)
     case HUMAN_COMMAND_PICK_LOCK:
         m_interactionTarget = ActorOfType(command.param1, ACTOR_DOOR);   // (1.12-improved, N6)
         if (m_interactionTarget) {
-            m_human->SetDisguise(DISGUISE_LOSS_ACTION);
+            m_human->SetDisguise(soldier_tables::Soldiers().disguise.action);
             m_interaction = command.type;
-            // 5.5 s without the skill, 0.5 s with all of it.
-            m_interactionTime = static_cast<int>((1.0f - m_human->GetStatFactor(STAT_LOCKPICK)) * 5000.0f + 500.0f);
+            // 5.5 s without the skill, 0.5 s with all of it (soldiers.toml).
+            const S_Span &time = soldier_tables::Soldiers().actions.pickLock;
+            m_interactionTime = static_cast<int>((1.0f - m_human->GetStatFactor(STAT_LOCKPICK)) * time.more + time.least);
             m_human->ExecuteBodyCommand(Interact(INTERACT_MANIPULATE, m_interactionTarget));
             ShowAction(m_human, m_interactionTime, TEXT_ACTION_PICK_LOCK);
             return true;
@@ -1144,7 +1152,7 @@ bool C_HumanController::ExecuteCommand(const S_HumanCommand &command)
         if (m_interactionTarget) {
             C_Human *patient = static_cast<C_Human *>(m_interactionTarget);
             m_interaction = command.type;
-            m_interactionTime = 3000;
+            m_interactionTime = soldier_tables::Soldiers().actions.heal;
             m_human->ExecuteBodyCommand(Interact(INTERACT_HEAL, patient));
             patient->ExecuteBodyCommand(Interact(INTERACT_HEAL_HERE, m_human));
             ShowAction(m_human, m_interactionTime, TEXT_ACTION_HEAL);
@@ -1162,8 +1170,8 @@ bool C_HumanController::ExecuteCommand(const S_HumanCommand &command)
             m_interactionTarget = nullptr;
         if (m_interactionTarget) {
             m_interaction = command.type;
-            m_interactionTime = 3900;
-            m_human->SetDisguise(DISGUISE_LOSS_ACTION);
+            m_interactionTime = soldier_tables::Soldiers().actions.cutWire;
+            m_human->SetDisguise(soldier_tables::Soldiers().disguise.action);
             m_human->ExecuteBodyCommand(Interact(INTERACT_CUT, m_interactionTarget, FrameArg(cutter->GetFrame(0))));
             ShowAction(m_human, m_interactionTime, TEXT_ACTION_CUT_WIRE);
             return true;
@@ -1175,7 +1183,7 @@ bool C_HumanController::ExecuteCommand(const S_HumanCommand &command)
         // (Fix: the original reads a missing hands item's definition on the server.)
         if (!IsServer() || (m_handsItem && BehaviourOf(m_handsItem) == ITEM_BEHAVIOUR_MINE)) {
             m_interaction = command.type;
-            m_interactionTime = 2000;
+            m_interactionTime = soldier_tables::Soldiers().actions.layMine;
             m_human->ExecuteBodyCommand(Interact(INTERACT_MANIPULATE_LONG_2, nullptr));
             ShowAction(m_human, m_interactionTime, TEXT_ACTION_LAY_MINE);
             return true;
@@ -1189,7 +1197,7 @@ bool C_HumanController::ExecuteCommand(const S_HumanCommand &command)
         m_interactionTarget = actor;
         if (actor && actor->GetType() == ACTOR_HUMAN && static_cast<C_Human *>(actor)->m_stats[STAT_HEALTH] > 0) {
             m_interaction = command.type;
-            m_interactionTime = 5000;
+            m_interactionTime = soldier_tables::Soldiers().actions.tieUp;
             static_cast<C_Human *>(actor)->ExecuteBodyCommand(Interact(INTERACT_BE_TIED_UP, m_human));
             m_human->ExecuteBodyCommand(Interact(INTERACT_TIE_UP, actor));
             ShowAction(m_human, m_interactionTime, TEXT_ACTION_TIE_UP);
@@ -1255,7 +1263,7 @@ bool C_HumanController::ExecuteCommand(const S_HumanCommand &command)
             m_human->m_body.GetClimbState() == 0 && !InVehicleSeat(m_human->m_vehicle) &&
             !m_human->m_body.IsWorkState5()) {
             m_interactionTarget = m_human;
-            m_interactionTime = 3000;
+            m_interactionTime = soldier_tables::Soldiers().actions.healSelf;
             m_interaction = command.type;
             m_interactionArg = command.param1;           // the medkit's uid
             m_human->ExecuteBodyCommand(Interact(INTERACT_24, m_human));
@@ -1267,7 +1275,7 @@ bool C_HumanController::ExecuteCommand(const S_HumanCommand &command)
         m_interactionTarget = ActorOfType(command.param1, ACTOR_HUMAN);   // (1.12-improved, N6)
         if (m_interactionTarget) {
             m_interaction = command.type;
-            m_interactionTime = 1000;
+            m_interactionTime = soldier_tables::Soldiers().actions.backstab;
             // (Port: asked once for both, before the victim's stance changes; in co-op the server has, for every machine.)
             const bool crouching = IsLocalGame() ? knife_takedown::IsLow(static_cast<C_Human *>(m_interactionTarget))
                                                  : knife_takedown::IsOn() && command.param2 == 1;
@@ -1282,7 +1290,7 @@ bool C_HumanController::ExecuteCommand(const S_HumanCommand &command)
         m_interactionTarget = ActorOfType(command.param1, ACTOR_EXPLOSIVE_PLACE);   // (1.12-improved, N6)
         if (m_interactionTarget) {
             m_interaction = command.type;
-            m_interactionTime = 4000;
+            m_interactionTime = soldier_tables::Soldiers().actions.disarmExplosive;
             m_human->ExecuteBodyCommand(Interact(INTERACT_MANIPULATE_LONG, m_interactionTarget));
             ShowAction(m_human, m_interactionTime, TEXT_ACTION_DEFUSE);
             return true;
@@ -1459,23 +1467,24 @@ void C_HumanController::UpdateStamina(uint32_t timeDelta)
     // (An integer division: 1 at the full endurance, 0 below it.)
     const float endurance =
         static_cast<float>(human->m_stats[STAT_ENDURANCE] / human->m_initialStats[STAT_ENDURANCE]);
+    const soldier_tables::S_Stamina &rules = soldier_tables::Soldiers().stamina;
     float rate;
     switch (human->GetMoveSpeedClass()) {
     case 0:
-        rate = (1.0f - load + endurance) * 1.5f;
+        rate = (1.0f - load + endurance) * rules.slow;
         break;
     case 1:
-        rate = (1.0f - load + endurance) * 1.0f;
+        rate = (1.0f - load + endurance) * rules.walk;
         break;
     case 2:
-        rate = load * -1.0f;
+        rate = load * -rules.run;
         break;
     case 5:
-        rate = load * -20.0f;
+        rate = load * -rules.sprint;
         break;
     default: {
         const int stance = human->GetStance();
-        const float factor = stance == 1 ? 4.0f : stance == 2 ? 6.0f : 2.0f;
+        const float factor = stance == 1 ? rules.crouching : stance == 2 ? rules.lying : rules.standing;
         rate = (1.0f - load + endurance) * factor;
         break;
     }
@@ -1516,8 +1525,7 @@ void C_HumanController::Heal(int humanId, int itemUid, int health, bool removeIt
     if (!IsServer() && patient->m_stats[STAT_HEALTH] != patient->m_initialStats[STAT_HEALTH]) {
         C_Item *medkit = m_human->FindItemByUid(itemUid);
         if (medkit && BehaviourOf(medkit) == ITEM_BEHAVIOUR_MEDKIT) {
-            medkit->Consume(((100.0f - static_cast<float>(m_human->m_stats[STAT_FIRST_AID])) * 0.01f + 1.0f) *
-                            static_cast<float>(health));
+            medkit->Consume(soldier_tables::MedkitUse(m_human->m_stats[STAT_FIRST_AID], health));
             patient->m_stats[STAT_HEALTH] += health;
             if (removeItem)
                 m_human->RemoveItem(itemUid, true);
@@ -1549,10 +1557,10 @@ bool C_HumanController::UseMedkit(int humanId, int itemUid)
         health = static_cast<int>(medkit->GetCharges());
     if (patient->m_stats[STAT_HEALTH] + health > patient->m_initialStats[STAT_HEALTH])
         health = patient->m_initialStats[STAT_HEALTH] - patient->m_stats[STAT_HEALTH];
-    medkit->Consume(((100.0f - static_cast<float>(firstAid)) * 0.01f + 1.0f) * static_cast<float>(health));
+    medkit->Consume(soldier_tables::MedkitUse(firstAid, health));
     patient->m_stats[STAT_HEALTH] += health;
     if (IsLocalGame()) {
-        m_human->AddFirstAid(0.1f);
+        m_human->AddFirstAid(soldier_tables::Soldiers().training.firstAidUse);
         Heal(humanId, itemUid, health, false);
     }
     if (static_cast<int>(medkit->GetCharges()) == 0)
@@ -1646,7 +1654,7 @@ void C_HumanController::ApplyWeaponControls(int timeDelta, uint32_t fireFlags)
             return;
         m_human->ExecuteBodyCommand(
             MakeBodyCommand(BODY_COMMAND_ACTION, BODY_ACTION_THROW_BELT_GRENADE, FrameArg(grenade->GetFrame(0))));
-        m_human->SetDisguise(DISGUISE_LOSS_SHOT);
+        m_human->SetDisguise(soldier_tables::Soldiers().disguise.shot);
         RequestAction(CONTROLLER_ACTION_START_BELT_THROW, &zero, &zero, 1.0f, -1, -1);
         return;
     }
@@ -1666,13 +1674,12 @@ void C_HumanController::ApplyWeaponControls(int timeDelta, uint32_t fireFlags)
     case ITEM_BEHAVIOUR_SIDEARM:
     case ITEM_BEHAVIOUR_RIFLE:
     case ITEM_BEHAVIOUR_LAUNCHER:
-        // No automatic fire.
-        m_axes[AXIS_FIRE] = 0.0f;
-        break;
     case ITEM_BEHAVIOUR_SMG:
     case ITEM_BEHAVIOUR_LMG:
     case 7:
     case ITEM_BEHAVIOUR_ASSAULT:
+        if (!m_handsItem->GetDef()->GetRules().automatic)
+            m_axes[AXIS_FIRE] = 0.0f;
         break;
     default:
         return;
@@ -1723,7 +1730,7 @@ void C_HumanController::ApplyWeaponControls(int timeDelta, uint32_t fireFlags)
     weapon->SetAttackTime(GetGame()->GetMissionTime() + static_cast<int>(component->GetAttackDelay()));
     m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_ACTION, BODY_ACTION_FIRE));
     m_quietTime = 0;
-    m_human->SetDisguise(DISGUISE_LOSS_SHOT);
+    m_human->SetDisguise(soldier_tables::Soldiers().disguise.shot);
     NotifyHud(FPV_EVENT_FIRE);
     RequestAction(CONTROLLER_ACTION_FIRE, &origin, &dir, 0.0f, -1, -1);
 }

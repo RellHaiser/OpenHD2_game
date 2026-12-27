@@ -14,7 +14,9 @@
 #include "common/chunk.h"
 #include "game/actor.h"
 #include "game/collision.h"
+#include "game/combat_tables.h"
 #include "game/game.h"
+#include "game/game_tables.h"
 #include "game/item_defs.h"
 #include "game/items.h"
 #include "game/particles.h"
@@ -88,12 +90,7 @@ void NormalizeIn(S_vector &v, E_SumOrder order)
 constexpr float PI = 3.14159274f;
 constexpr float TWO_PI = 6.28318548f;
 
-// Item type of the signal pistol: its bullets are flares.
-constexpr int ITEM_SIGNAL_PISTOL = 261;
-// Particle effect of a burning flare.
-constexpr int EFFECT_FLARE_SPARKS = 23;
-// Explosion effects of SendExplosionMessage() on the clients (one at random).
-const int g_messageExplosionEffects[3] = {43, 48, 49};   // 0x00839024
+// The sound of SendExplosionMessage() on the clients.
 constexpr int MESSAGE_EXPLOSION_SOUND = 30;
 // Sound group (chapter 4) of a bullet passing the listener.
 constexpr int SOUND_GROUP_NEAR_MISS = 11;
@@ -116,13 +113,6 @@ enum : uint16_t {
 // Projector visual mode of decals (3) and of a flying blood drop (0); not identified.
 constexpr int PROJECTOR_BUFFERED_DECAL = 3;
 constexpr int PROJECTOR_BUFFERED_DROP = 0;
-
-// Materials whose hit sound and effect a projectile plays when it passes through.
-bool HasProjectileHitEffect(int material)
-{
-    return (material > 30 && material < 35) || material == 41 || material == 43 || material == 62 ||
-           material == 70;
-}
 
 bool DecalsEnabled() { return g_gameProfile.GetDetailSettings()->IsEnabled(DETAIL_DECALS); }
 
@@ -446,7 +436,8 @@ void C_BulletShot::CheckNearMiss(const S_vector &from, const S_vector &to)
         const S_vector rel = m_pos - listener;
         const float along = DotZyx(rel, segment) / lengthSq;
         const S_vector closest = rel - segment * along;
-        if (SquareIn(closest, SUM_ZYX) >= 9.0f)
+        const float range = combat_tables::Shots().flight.nearMiss;
+        if (SquareIn(closest, SUM_ZYX) >= range * range)
             return;                                         // farther than 3 m
     }
     g_shotManager.PlayNearMissSound(listener);
@@ -477,7 +468,7 @@ void C_BulletShot::Update(int timeDelta)
 #ifdef HD2_DEDICATED   // the server creates no particles (the id stays -1)
                     m_flareSparks = -1;
 #else
-                    m_flareSparks = g_particlesModule.Create(EFFECT_FLARE_SPARKS, m_visual->GetMatrix(), m_visual, true,
+                    m_flareSparks = g_particlesModule.Create(game_tables::Effects().flare, m_visual->GetMatrix(), m_visual, true,
                                                              true);
 #endif
                 }
@@ -540,11 +531,12 @@ bool C_BulletShot::Tick(int timeDelta)
     S_vector dir = m_velocity;
     NormalizeIn(dir, SUM_ZYX);
 
+    const combat_tables::S_Flight &flight = combat_tables::Shots().flight;
     S_CollisionQuery query;
-    if (m_distance < 5.0f)
+    if (m_distance < flight.ownBody)
         RemoveShooterCollision(m_shooter);
     const int count = QueryShotSegment(m_pos, step, query);
-    if (m_distance < 5.0f)
+    if (m_distance < flight.ownBody)
         RestoreShooterCollision(m_shooter);
     SortHits(query);
 
@@ -571,9 +563,10 @@ bool C_BulletShot::Tick(int timeDelta)
                 if (IsServer() && hitFrame)
                     NotifyFrameHit(hitFrame);
             }
-            if (material == MATERIAL_PASS)
+            const int border = GetMaterialRules(material).border;
+            if (border == MATERIAL_BORDER_PASSES_SHOTS)
                 continue;
-            if (material == MATERIAL_STOP) {
+            if (border == MATERIAL_BORDER_STOPS_SHOTS) {
                 m_finished = true;
                 end = hit.pos;
                 break;
@@ -681,13 +674,14 @@ bool C_BulletShot::Tick(int timeDelta)
         const S_MaterialDef &def = g_materials[material];
         if (power < static_cast<float>(def.absorption)) {
             // Too weak to go on: stops, or ricochets once unless it hits head-on.
-            if (m_ricocheted || DotZyx(dir, hit.normal) < -0.95f) {
+            const combat_tables::S_Ricochet &ricochet = combat_tables::Shots().ricochet;
+            if (m_ricocheted || DotZyx(dir, hit.normal) < -ricochet.headOn) {
                 m_finished = true;
             } else {
                 m_ricocheted = true;
-                DeflectVector(m_velocity, hit.normal, RandFloat() * 0.1f + 1.1f);
-                m_velocity *= 0.2f;
-                m_damage *= 0.3f;
+                DeflectVector(m_velocity, hit.normal, RandFloat() * ricochet.turn.more + ricochet.turn.least);
+                m_velocity *= ricochet.speed;
+                m_damage *= ricochet.damage;
             }
             end = hit.pos;
             break;
@@ -701,10 +695,10 @@ bool C_BulletShot::Tick(int timeDelta)
         break;
     }
 
-    m_velocity.y -= dt * 0.001f * 9.8f;
+    m_velocity.y -= dt * 0.001f * flight.gravity;
     if (!m_finished) {
         m_distance += MagnitudeZyx(end - m_pos);
-        if (m_distance > 600.0f)
+        if (m_distance > flight.range)
             m_finished = true;
         if (IsClient())
             CheckNearMiss(m_pos, end);
@@ -908,11 +902,12 @@ bool C_ProjectileShot::Tick(int timeDelta)
     S_vector dir = m_velocity;
     NormalizeIn(dir, SUM_XZY);
 
+    const combat_tables::S_Flight &flight = combat_tables::Shots().flight;
     S_CollisionQuery query;
-    if (m_distance < 5.0f)
+    if (m_distance < flight.ownBody)
         RemoveShooterCollision(m_shooter);
     const int count = QueryShotSegment(m_pos, step, query);
-    if (m_distance < 5.0f)
+    if (m_distance < flight.ownBody)
         RestoreShooterCollision(m_shooter);
     SortHits(query);
 
@@ -924,7 +919,8 @@ bool C_ProjectileShot::Tick(int timeDelta)
     C_Actor *lastActor = nullptr;
     bool explode = false;
     // Share of the explosion damage: halved by thin materials passed through, full for a
-    // human, a tenth for a vehicle (which takes the direct hit as well).
+    // human, a tenth for a vehicle, which takes the direct hit as well (shots.toml).
+    const combat_tables::S_ExplosionShares &shares = combat_tables::Shots().explosions;
     float damageScale = 1.0f;
     const float directDamage = weapon->GetExplosionDamage();
     for (int i = 0; i < count; ++i) {
@@ -940,9 +936,10 @@ bool C_ProjectileShot::Tick(int timeDelta)
                 if (hitFrame && IsServer())
                     NotifyFrameHit(hitFrame);
             }
-            if (material == MATERIAL_PASS)
+            const int border = GetMaterialRules(material).border;
+            if (border == MATERIAL_BORDER_PASSES_SHOTS)
                 continue;
-            if (material == MATERIAL_STOP) {
+            if (border == MATERIAL_BORDER_STOPS_SHOTS) {
                 // Vanishes without an explosion.
                 m_exploded = true;
                 m_removeDelay = 0;
@@ -950,7 +947,7 @@ bool C_ProjectileShot::Tick(int timeDelta)
                 endNormal = hit.normal;
                 break;
             }
-            damageScale = 0.5f;
+            damageScale = shares.level;
         } else {
             C_Actor *actor = volume->actor;
             if (lastActor && lastActor == actor)
@@ -988,18 +985,17 @@ bool C_ProjectileShot::Tick(int timeDelta)
                 }
                 material = human->GetMaterialId(nullptr);
                 explode = true;
-                damageScale = 1.0f;
+                damageScale = shares.human;
             } else if (actor->GetType() == ACTOR_CAR) {
                 if (shooter->GetVehicle() == actor)
                     continue;
                 if (IsServer()) {
-                    // A direct hit; in single player on difficulty 1 the player's shots count four times.
+                    // A direct hit; in single player the difficulty changes the damage of the player's.
                     const S_vector at = hit.pos - dir * 0.1f;
-                    if (IsLocalGame() && g_gameProfile.GetDifficulty() == 1 && shooter->GetRole() == HUMAN_ROLE_PLAYER &&
-                        m_visual)
-                        actor->Hit(HIT_PROJECTILE, directDamage * 4.0f, at, dir, m_shooter, 0);
-                    else
-                        actor->Hit(HIT_PROJECTILE, directDamage, at, dir, m_shooter, 0);
+                    float damage = directDamage;
+                    if (IsLocalGame() && shooter->GetRole() == HUMAN_ROLE_PLAYER && m_visual)
+                        damage *= g_gameProfile.GetDifficultyRules().vehicleDamage;
+                    actor->Hit(HIT_PROJECTILE, damage, at, dir, m_shooter, 0);
                 }
                 material = static_cast<C_Car *>(actor)->GetHitMaterial(m_pos, step);
                 if (material == MATERIAL_NONE) {
@@ -1014,7 +1010,7 @@ bool C_ProjectileShot::Tick(int timeDelta)
                 }
                 if (IsServer())
                     NotifyFrameHit(actor->GetFrame());
-                damageScale = 0.1f;
+                damageScale = shares.vehicle;
                 explode = true;
             } else {
                 hitFrame = IntersectVisual(m_pos, step, dir, actor->GetFrame(), hit);
@@ -1036,16 +1032,16 @@ bool C_ProjectileShot::Tick(int timeDelta)
             break;
         }
         m_damage -= static_cast<float>(static_cast<int>(cost));
-        if (IsClient() && HasProjectileHitEffect(material)) {
+        if (IsClient() && GetMaterialRules(material).passEffect) {
             g_shotManager.PlayHitSound(m_shooter, material, hit.pos, false, m_fake);
             g_shotManager.PlayHitEffect(material, hit.pos, hit.normal);
         }
     }
 
-    m_velocity.y -= dt * 0.001f * 9.8f;
+    m_velocity.y -= dt * 0.001f * flight.gravity;
     if (!m_exploded) {
         m_distance += MagnitudeZyx(end - m_pos);
-        if (m_distance > 600.0f) {
+        if (m_distance > flight.range) {
             m_exploded = true;
             m_removeDelay = 0;
         }
@@ -1076,8 +1072,8 @@ void C_ThrownShot::Init(C_Actor *thrower, const S_vector &pos, const S_vector &d
     auto *weapon = static_cast<C_ProjectileWeaponComp *>(item->GetDef()->GetComponent());
     C_Shot::Init(thrower, pos, dir, weapon, item->GetFrame(0), fake);
     float speed = static_cast<C_WeaponItem *>(item)->GetThrowStrength() * weapon->GetMuzzleVelocity();
-    if (speed < 5.0f)
-        speed = 5.0f;
+    if (const float least = combat_tables::Shots().throwing.leastSpeed; speed < least)
+        speed = least;
     m_velocity *= speed;
 
     static_cast<I3D_object_visual *>(m_visual)->SetAlpha(1.0f);
@@ -1165,7 +1161,7 @@ void C_ThrownShot::Simulate(int timeDelta)
                                             weapon->GetExplosionSound());
             m_state = STATE_FINISHED;
         }
-        if (m_time < 15001)
+        if (m_time <= combat_tables::Shots().throwing.longest)
             return;
     }
     m_state = STATE_FINISHED;                               // (also: lost after 15 s)
@@ -1195,8 +1191,9 @@ int __fastcall C_ThrownShot::OnContact(int event, int, void *context, const S_Ri
     auto *shot = static_cast<C_ThrownShot *>(context);
     auto *thrower = static_cast<C_Human *>(shot->m_shooter);
     // In single player the grenades of the player's AI team mates pass what they touch
-    // in the first 200 ms (the thrower's neighbours).
-    if (IsLocalGame() && !thrower->IsLocalPlayer() && thrower->GetRole() == HUMAN_ROLE_PLAYER && shot->m_time <= 200)
+    // in the first 200 ms (shots.toml; the thrower's neighbours).
+    if (IsLocalGame() && !thrower->IsLocalPlayer() && thrower->GetRole() == HUMAN_ROLE_PLAYER &&
+        shot->m_time <= combat_tables::Shots().throwing.friends)
         return RIGID_BODY_REFUSE;
 
     const float damage = shot->m_weapon->GetDamage();
@@ -1204,9 +1201,10 @@ int __fastcall C_ThrownShot::OnContact(int event, int, void *context, const S_Ri
     C_Actor *actor = nullptr;
     if (!(volume->flags & COLLISION_FLAG_DYNAMIC)) {
         const int material = GetVolumeMaterial(*volume);
-        if (material == MATERIAL_PASS)
+        const int border = GetMaterialRules(material).border;
+        if (border == MATERIAL_BORDER_PASSES_SHOTS)
             return RIGID_BODY_REFUSE;
-        if (material == MATERIAL_STOP) {
+        if (border == MATERIAL_BORDER_STOPS_SHOTS) {
             shot->m_state = STATE_FINISHED;
             return 3;                                       // (counts: any value but 1)
         }
@@ -1231,7 +1229,7 @@ int __fastcall C_ThrownShot::OnContact(int event, int, void *context, const S_Ri
                         material == MATERIAL_NONE ? MATERIAL_IMPENETRABLE : g_materials[material].penetrationCost;
                     if (cost != MATERIAL_IMPENETRABLE && static_cast<float>(cost) < damage) {
                         if (IsServer())
-                            master->DamageFrame(part, material == MATERIAL_FRAGILE ? 10000 : static_cast<int>(damage));
+                            master->DamageFrame(part, GetMaterialRules(material).fragile ? 10000 : static_cast<int>(damage));
                         return RIGID_BODY_REFUSE;
                     }
                 }
@@ -1246,7 +1244,7 @@ int __fastcall C_ThrownShot::OnContact(int event, int, void *context, const S_Ri
     if (shot->m_fuseTime != 0) {
         // A bounce.
         if (IsServer() && actor && actor->GetType() == ACTOR_HUMAN)
-            actor->Hit(HIT_THROWN_OBJECT, 1.0f, contact.pos, contact.normal, shot->m_shooter, 0);
+            actor->Hit(HIT_THROWN_OBJECT, combat_tables::Shots().throwing.bounce, contact.pos, contact.normal, shot->m_shooter, 0);
         if (IsClient())
             shot->PlayBounceSound();
         return 2;                                           // (counts)
@@ -2060,7 +2058,7 @@ bool C_ShotManager::OnMessage(C_BitStream *msg)
         S_vector pos;
         static_cast<C_NetMessage *>(msg)->ReadPosition(pos);
         const int material = static_cast<int>(msg->ReadBits(8));
-        PlayExplosion(pos, S_vector(0.0f, 1.0f, 0.0f), g_messageExplosionEffects[MsRand() % 3], material,
+        PlayExplosion(pos, S_vector(0.0f, 1.0f, 0.0f), game_tables::Effects().explosions[MsRand() % 3], material,
                       MESSAGE_EXPLOSION_SOUND);
     }
     return true;
@@ -2094,7 +2092,7 @@ void C_ShotManager::FireBulletFrom(C_Human *shooter, C_WeaponItem *weapon, const
                                    I3D_frame *muzzle, I3D_frame *ejectDummy, bool tracer, uint32_t flags,
                                    int shellSound)
 {
-    const bool flare = weapon->GetTypeId() == ITEM_SIGNAL_PISTOL;
+    const bool flare = weapon->GetDef()->GetRules().flare;
     auto *firearm = static_cast<C_FirearmComp *>(weapon->GetDef()->GetComponent());
     const bool fake = (flags & 0xFF) != 0;
     I3D_frame *trace = tracer ? m_traceModel : nullptr;
@@ -2461,10 +2459,10 @@ void MeleeAttack(C_Actor *attacker, C_Item *weapon, bool backstab, const S_vecto
     auto *human = static_cast<C_Human *>(attacker);
     S_vector hitPos, normal;
     if (backstab) {
-        // Half a metre ahead, horizontally; kills a human who faces away.
+        // Half a metre (items.toml) ahead, horizontally; kills a human who faces away.
         S_vector reach(dir.x, 0.0f, dir.z);
         reach.Normalize();
-        reach *= 0.5f;
+        reach *= weapon->GetDef()->GetRules().backstabReach;
         human->RemoveCollision(false);
         S_CollisionVolume *volume = g_collisionWorld.RayTestDynamic(pos, reach, &hitPos, &normal, 0, 0);
         human->RestoreCollision(false);
@@ -2480,7 +2478,7 @@ void MeleeAttack(C_Actor *attacker, C_Item *weapon, bool backstab, const S_vecto
 
     const float damage = static_cast<C_WeaponComp *>(weapon->GetDef()->GetComponent())->GetDamage();
     const S_vector from = pos;
-    const S_vector reach = dir * 1.2f;
+    const S_vector reach = dir * weapon->GetDef()->GetRules().reach;
     human->RemoveCollision(false);
     S_CollisionVolume *volume = g_collisionWorld.RayTest(from, reach, &hitPos, &normal, 1, 0);
     human->RestoreCollision(false);
@@ -2535,8 +2533,9 @@ void SendExplosionMessage(const S_vector &pos, int material)
 {
     S_Explosion explosion;
     explosion.pos = pos;
-    explosion.range = 5.0f;
-    explosion.damage = 1000.0f;
+    const combat_tables::S_Minefields &rules = combat_tables::Shots().minefields;
+    explosion.range = rules.range;
+    explosion.damage = rules.damage;
     explosion.unknown18 = false;
     explosion.source = nullptr;
     explosion.Execute();

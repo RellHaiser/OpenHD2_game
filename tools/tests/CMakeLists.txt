@@ -47,6 +47,11 @@ foreach(build 0 1)
   add_test(NAME test_version_${build} COMMAND test_version_${build})
 endforeach()
 
+# The engine's .dds files that take the place of pictures: their header, name and flags.
+port_test(test_dds_file)
+target_sources(test_dds_file PRIVATE "${PROJECT_SOURCE_DIR}/ls3df/src/igraph/dds_file.cpp")
+target_include_directories(test_dds_file PRIVATE "${PROJECT_SOURCE_DIR}/ls3df/src")
+
 # An option that is as another when it is not set.
 port_test(test_improved_options SOURCES game/improved_options.cpp)
 # (Of a feature the 1.12-compatible build leaves out: game/compat_112.h.)
@@ -57,6 +62,16 @@ if(NOT WIN32 OR CMAKE_SIZEOF_VOID_P EQUAL 8)
   port_test(test_settings_store ARGS .)
   if(WIN32)
     target_link_libraries(test_settings_store PRIVATE advapi32.lib)
+  endif()
+endif()
+
+# The update check: what it makes of the update file, and the file itself (tools/build/downloads.py).
+if(NOT WIN32 OR CMAKE_SIZEOF_VOID_P EQUAL 8)
+  port_test(test_update_check SOURCES game/update_check.cpp common/https_get.cpp common/json.cpp)
+  if(WIN32)
+    target_link_libraries(test_update_check PRIVATE winhttp.lib shell32.lib)
+  else()
+    target_link_libraries(test_update_check PRIVATE ${CMAKE_DL_LIBS})
   endif()
 endif()
 
@@ -78,10 +93,42 @@ else()
   target_link_libraries(test_crash_report PRIVATE ${CMAKE_DL_LIBS})
 endif()
 
+# The item table and the holsters, with the files of data/tables. It includes the game's headers, so the game's flags.
+port_test(test_item_table SOURCES common/c_str.cpp common/toml_file.cpp game/holster_table.cpp game/item_defs.cpp game/item_table.cpp)
+target_sources(test_item_table PRIVATE ${data_tables_source})
+set_property(TARGET test_item_table PROPERTY COMPILE_OPTIONS)
+hd2_compile_flags(test_item_table)
+target_compile_definitions(test_item_table PRIVATE LS3D_API= RW_DATA_API=)
+
+# The tables of what the original has in its code, with their files of data/tables.
+foreach(name IN ITEMS test_combat_tables test_game_tables test_mp_table test_soldier_tables)
+  port_test(${name} SOURCES common/chunk.cpp common/toml_file.cpp game/combat_tables.cpp game/game_tables.cpp game/mp_table.cpp
+            game/soldier_tables.cpp)
+  target_sources(${name} PRIVATE ${data_tables_source})
+  set_property(TARGET ${name} PROPERTY COMPILE_OPTIONS)
+  hd2_compile_flags(${name})
+  target_compile_definitions(${name} PRIVATE LS3D_API= RW_DATA_API=)
+endforeach()
+
+# The materials' table, with its file of data/tables.
+port_test(test_material_table SOURCES common/toml_file.cpp game/material_table.cpp)
+target_sources(test_material_table PRIVATE ${data_tables_source})
+set_property(TARGET test_material_table PROPERTY COMPILE_OPTIONS)
+hd2_compile_flags(test_material_table)
+
+# The port's own texts, with the files of data/texts.
+port_test(test_port_texts SOURCES common/c_str.cpp game/game_texts.cpp game/port_texts.cpp)
+target_sources(test_port_texts PRIVATE ${port_texts_source})
+set_property(TARGET test_port_texts PROPERTY COMPILE_OPTIONS)
+hd2_compile_flags(test_port_texts)
+target_compile_definitions(test_port_texts PRIVATE LS3D_API= RW_DATA_API=)
+
 # The code of each engine that belongs in a backend stays there.
 if(NOT Python3_EXECUTABLE)
   find_package(Python3 REQUIRED COMPONENTS Interpreter)
 endif()
+add_test(NAME test_downloads COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_downloads.py")
+add_test(NAME port_texts COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tools/checks/port_texts.py")
 add_test(NAME ls3df_boundaries COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/ls3df/tools/check.py")
 add_test(NAME ls3drf_boundaries COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/ls3drf/tools/check.py")
 

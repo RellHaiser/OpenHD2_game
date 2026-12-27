@@ -3,10 +3,13 @@
 
 #include <cstring>
 #include <iterator>
+#include <string>
+#include <vector>
 #include "common/crt.h"
 
 #include "game/control.h"
 #include "game/controls.h"
+#include "game/data_tables.h"
 #include "game/game_texts.h"
 #include "game/equipment_menu.h"
 #include "game/item_defs.h"
@@ -51,6 +54,9 @@ constexpr int TEAM_NONE = 3;
 constexpr int GROUP_UNIFORMS = 6;
 constexpr int BEHAVIOUR_HEADGEAR_ITEM = 16;
 constexpr int FIRST_GROUP = 1;
+// (Port) The entries a page has room for: a control's id has 8 bits for its place in the page, from 1
+// (S_ControlDesc::AddChild).
+constexpr size_t MAX_PAGE_ENTRIES = 0xFF;
 // The description's controls: the group, its tabs (their header's and their lines' styles, the
 // groups' texts: none for group 4) and its scroll bar; the pages by their names' and groups.
 constexpr int DESC_TYPE_GROUP = 5, DESC_TYPE_TABS = 0x11, DESC_TYPE_SCROLL_BAR = 8;
@@ -69,10 +75,9 @@ constexpr S_StorePage STORE_PAGE_GROUPS[] = {{"GR_SmallWeapons", 1}, {"GR_Middle
 constexpr int GROUP_HEADGEAR = 8;
 constexpr int HEADGEAR_PAGE_AFTER = 4;                  // STORE_PAGE_GROUPS' index of GR_Dresses
 const char *const HEADGEAR_PAGE = "GR_Headgear";
-// Its tab's text: id 2741 (none of the game's text files has it; it follows the store's texts), else
-// this English one.
-constexpr uint32_t TEXT_HEADGEAR = 0xAB5;
-const char *const TEXT_HEADGEAR_DEFAULT = "HEADGEAR";
+// Its tab's text: one of the port's (data/texts; none of the game's text files has 2741, which follows the
+// store's texts).
+constexpr uint32_t TEXT_HEADGEAR = 2741;
 
 uintptr_t FloatValue(float value)
 {
@@ -123,19 +128,14 @@ void C_StoreList::Describe(S_ScreenDesc *desc, I3D_frame *model, const char *scr
     AddDescMessage(tabs, 0, CONTROL_MSG_SET_HEADER_TEXT_ID, TABS_HEADER_STYLE, TAB_TEXTS[0]);
     for (size_t i = 0; i < std::size(TAB_TEXTS); ++i) {
         AddDescMessage(tabs, 0, CONTROL_MSG_ADD_TEXT_ID, TAB_STYLE, TAB_TEXTS[i]);
-        if (headgearPage && i == HEADGEAR_PAGE_AFTER) {
-            if (g_texts.Has(static_cast<int>(TEXT_HEADGEAR)))
-                AddDescMessage(tabs, 0, CONTROL_MSG_ADD_TEXT_ID, TAB_STYLE, TEXT_HEADGEAR);
-            else
-                AddDescMessage(tabs, 0, CONTROL_MSG_ADD_TEXT, TAB_STYLE, C_str(TEXT_HEADGEAR_DEFAULT));
-        }
+        if (headgearPage && i == HEADGEAR_PAGE_AFTER)
+            AddDescMessage(tabs, 0, CONTROL_MSG_ADD_TEXT_ID, TAB_STYLE, TEXT_HEADGEAR);
     }
     if (inactive)
         AddDescMessage(tabs, 0, CONTROL_MSG_DEACTIVATE, 0);
     AddDescMessage(group->AddChild(DESC_TYPE_SCROLL_BAR, scrollBar), 0, CONTROL_MSG_SET_VALUE,
                    BaseId() | STORE_FIRST_PAGE << 12);
-    for (int i = 0; i < MAX_ITEM_TYPES; ++i)
-        m_entries.push_back(0);
+    m_entries.resize(m_entries.size() + static_cast<size_t>(g_itemsModule.GetItemTypeEnd()));
     // (Their results not checked.)
     // (The pages in the tabs' order: a tab's line picks the page of its index.)
     for (size_t i = 0; i < std::size(STORE_PAGE_GROUPS); ++i) {
@@ -202,11 +202,12 @@ bool C_StoreList::BuildPageOf(S_ControlDesc *parent, I3D_frame *model, const C_s
     if (group == FIRST_GROUP)
         m_shownPage = page->id;
     // (The menus size the entries for every type.)
-    if (m_entries.size() < static_cast<size_t>(MAX_ITEM_TYPES))
-        m_entries.resize(MAX_ITEM_TYPES);
+    if (m_entries.size() < static_cast<size_t>(g_itemsModule.GetItemTypeEnd()))
+        m_entries.resize(static_cast<size_t>(g_itemsModule.GetItemTypeEnd()));
 
     // An entry per item type of the group.
-    for (int type = 0; type < MAX_ITEM_TYPES; ++type) {
+    int leftOut = 0, firstLeftOut = -1;
+    for (const int type : g_itemsModule.GetItemTypes()) {
         C_ItemDef *def = GetItemDef(type);
         if (!def || def->GetTeam() == TEAM_NONE)
             continue;
@@ -218,6 +219,12 @@ bool C_StoreList::BuildPageOf(S_ControlDesc *parent, I3D_frame *model, const C_s
         }
         if (group == GROUP_UNIFORMS && def->GetBehaviour() == BEHAVIOUR_HEADGEAR_ITEM)
             continue;
+        if (page->children.size() >= MAX_PAGE_ENTRIES) {
+            // (Its id would be another entry's or the page's own. The item is still one a soldier can have.)
+            if (leftOut++ == 0)
+                firstLeftOut = type;
+            continue;
+        }
         I3D_frame *visual = nullptr;
         CloneFrameTree(visual, m_template, nullptr);
         // Fix: the original kept the last type's copy in the menu's frames (a null the first time,
@@ -236,6 +243,10 @@ bool C_StoreList::BuildPageOf(S_ControlDesc *parent, I3D_frame *model, const C_s
                        reinterpret_cast<uintptr_t>(&C_StoreList::OnItem));
         m_entries[static_cast<size_t>(type)] = entry->id;
     }
+    if (leftOut > 0)
+        data_tables::Report({"the equipment menu's page " + std::to_string(group) + " has room for " +
+                             std::to_string(MAX_PAGE_ENTRIES) + " items: " + std::to_string(leftOut) + " more, from item " +
+                             std::to_string(firstLeftOut) + " on, are not in it"});
     AddDescMessage(page, 0, CONTROL_MSG_HIDE_ALL, 0);
     AddDescMessage(page, 0, CONTROL_MSG_REFRESH, 0);
     m_template->SetOn(false);
@@ -315,34 +326,39 @@ bool C_StoreList::UpdateType(int typeId)
         return false;
     // (The stock asked only for a message.)
     const auto count = [&] { return static_cast<uint32_t>(m_stock->Get(typeId)); };
+    // A type's entry (none: 0).
+    const auto entryOf = [this](int type) {
+        return static_cast<size_t>(type) < m_entries.size() ? m_entries[static_cast<size_t>(type)] : 0;
+    };
+    const std::vector<int> &types = g_itemsModule.GetItemTypes();
     if (def->GetRecordType() == ITEM_AMMO) {
         // The weapons it loads show it as their second count.
-        for (size_t i = m_entries.size(); i-- > 0;) {
-            C_ItemDef *weapon = GetItemDef(static_cast<int>(i));
-            if (weapon && weapon->GetRecordType() == ITEM_ANIMATED && weapon->GetAmmoItemId() == typeId && m_entries[i] != 0)
-                Post(m_entries[i], CONTROL_MSG_SET_SECOND_COUNT, count());
+        for (size_t i = types.size(); i-- > 0;) {
+            C_ItemDef *weapon = GetItemDef(types[i]);
+            if (weapon->GetRecordType() == ITEM_ANIMATED && weapon->GetAmmoItemId() == typeId && entryOf(types[i]) != 0)
+                Post(entryOf(types[i]), CONTROL_MSG_SET_SECOND_COUNT, count());
         }
     } else if (def->GetBehaviour() == BEHAVIOUR_HEADGEAR) {
         // The uniforms that come with it.
-        for (size_t i = m_entries.size(); i-- > 0;) {
-            C_ItemDef *uniform = GetItemDef(static_cast<int>(i));
-            if (uniform && uniform->GetBehaviour() == BEHAVIOUR_UNIFORM && uniform->GetHeadgearItemId() == typeId &&
-                m_entries[i] != 0)
-                Post(m_entries[i], CONTROL_MSG_SET_SECOND_COUNT, count());
+        for (size_t i = types.size(); i-- > 0;) {
+            C_ItemDef *uniform = GetItemDef(types[i]);
+            if (uniform->GetBehaviour() == BEHAVIOUR_UNIFORM && uniform->GetHeadgearItemId() == typeId &&
+                entryOf(types[i]) != 0)
+                Post(entryOf(types[i]), CONTROL_MSG_SET_SECOND_COUNT, count());
         }
         // Its own entry (the headgear page's).
-        if (m_entries[static_cast<size_t>(typeId)] != 0)
-            Post(m_entries[static_cast<size_t>(typeId)], CONTROL_MSG_SET_ITEM_COUNT, count());
-    } else if (m_entries[static_cast<size_t>(typeId)] != 0) {
-        Post(m_entries[static_cast<size_t>(typeId)], CONTROL_MSG_SET_ITEM_COUNT, count());
+        if (entryOf(typeId) != 0)
+            Post(entryOf(typeId), CONTROL_MSG_SET_ITEM_COUNT, count());
+    } else if (entryOf(typeId) != 0) {
+        Post(entryOf(typeId), CONTROL_MSG_SET_ITEM_COUNT, count());
     }
     return true;
 }
 
 void C_StoreList::UpdateAll()
 {
-    for (int i = 0; i < MAX_ITEM_TYPES; ++i)
-        UpdateType(i);
+    for (const int type : g_itemsModule.GetItemTypes())
+        UpdateType(type);
 }
 
 bool C_StoreList::UpdateAllIfStock()

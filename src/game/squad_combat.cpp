@@ -14,6 +14,7 @@
 #include "game/actors_module.h"
 #include "game/air_attack.h"
 #include "game/ai_parts.h"
+#include "game/burst_times.h"
 #include "game/checkpoints.h"
 #include "game/collision.h"
 #include "game/controller_internal.h"
@@ -22,6 +23,7 @@
 #include "game/item_defs.h"
 #include "game/items.h"
 #include "game/pending.h"
+#include "game/soldier_tables.h"
 #include "game/soldier.h"
 #include "game/squad_commander.h"
 #include "game/squad_internal.h"
@@ -35,19 +37,8 @@ namespace {
 
 // The cosine of 80 degrees: the squad fires within 10 degrees of the horizontal.
 constexpr float LEVEL_FIRE_SIN = 0.173648f;
-// The bursts and pauses by the weapon's carry mode (1..4; 0x0083c160): the burst far / near,
-// the squared distances of near and far, the pause near / far, their squared distances.
-struct S_BurstTable {
-    int burstFar, burstNear, burstNear2, burstFar2;
-    int pauseNear, pauseFar, pauseNear2, pauseFar2;
-};
-constexpr S_BurstTable BURST_TABLES[4] = {
-    {95, 380, 25, 2500, 480, 1000, 1, 2500},
-    {50, 380, 25, 625, 480, 1000, 1, 900},
-    {93, 380, 25, 4900, 480, 2000, 100, 10000},
-    {380, 580, 100, 10000, 1200, 2000, 1, 10000},
-};
-// The weapon preferences (BuildWeaponPrefs / PickWeapon bits).
+// The weapon preferences (BuildWeaponPrefs / PickWeapon bits): in the order of their names in squad.toml (WeaponKinds,
+// soldier_tables.cpp).
 enum : uint32_t {
     PREF_SIDEARM = 0x001,                               // behaviour 2
     PREF_SMG = 0x002,                                     // behaviour 3
@@ -221,23 +212,24 @@ void C_SquadController::CoverStance(bool firing)
 
 S_HumanEvent *C_SquadController::HandleEvent(S_HumanEvent *event)
 {
+    const soldier_tables::S_SquadAlerts &rules = soldier_tables::Squad().alerts;   // (squad.toml)
     switch (event->type) {
     case AI_EVENT_ENEMY_SEEN:
-        m_alertTime = 16000;
+        m_alertTime = rules.enemySeen;
         // (The source is looked up and not used.)
         if (IdToActor(event->sourceId))
             IdToActor(event->sourceId);
         return event;
     case AI_EVENT_BODY_SEEN:
     case AI_EVENT_BODY_HEARD:
-        m_alertTime = 10000;
+        m_alertTime = rules.body;
         return event;
     case AI_EVENT_ENEMY_LOST:
-        m_alertTime = 10000;
+        m_alertTime = rules.enemyLost;
         m_events->AddStimulus(3000, event, false);
         return nullptr;
     case AI_EVENT_KILLED_ENEMY:
-        m_alertTime = 5000;
+        m_alertTime = rules.enemyKilled;
         event->actorId = -1;
         event->sourceId = -1;
         m_events->AddStimulus(2000, event, false);
@@ -245,13 +237,13 @@ S_HumanEvent *C_SquadController::HandleEvent(S_HumanEvent *event)
     case AI_EVENT_SHOT_AT:
         if (m_combatMode == 0)
             SetCombatOrder(SQUAD_ORDER_MODE1);
-        m_alertTime = 15000;
+        m_alertTime = rules.shotAt;
         m_events->AddStimulus(1000, event, false);
         return nullptr;
     case AI_EVENT_SOUND_0:
     case AI_EVENT_SOUND_2: {
         if (event->type == AI_EVENT_SOUND_0) {
-            m_alertTime = 5000;
+            m_alertTime = rules.steps;
         } else {
             // An enemy aiming at a member within 30 m: the squad fights.
             C_Actor *source = IdToActor(event->sourceId);
@@ -260,13 +252,13 @@ S_HumanEvent *C_SquadController::HandleEvent(S_HumanEvent *event)
                 if (enemy->GetHealth() > 0 && enemy->GetController()) {
                     if (C_Actor *target = enemy->GetController()->GetLastTarget()) {
                         const S_vector d = target->GetFrame()->GetWorldPos() - m_human->GetFrame()->GetWorldPos();
-                        if (d.x * d.x + d.y * d.y + d.z * d.z < 900.0f
+                        if (d.x * d.x + d.y * d.y + d.z * d.z < rules.threatRange * rules.threatRange
                             && g_teamManager.GetPlayerTeam()->IsMember(static_cast<C_Human *>(target)) && m_combatMode == 0)
                             SetCombatOrder(SQUAD_ORDER_MODE1);
                     }
                 }
             }
-            m_alertTime = 10000;
+            m_alertTime = rules.gunfire;
         }
         // Tracked while its source is not seen.
         C_Actor *source = IdToActor(event->sourceId);
@@ -282,7 +274,7 @@ S_HumanEvent *C_SquadController::HandleEvent(S_HumanEvent *event)
         C_Actor *source = IdToActor(event->sourceId);
         if (source && !m_human->HasSeenEnemy(static_cast<C_Human *>(source))) {
             m_events->AddStimulus(10000, event, false);
-            m_alertTime = 15000;
+            m_alertTime = rules.bulletHit;
             return nullptr;
         }
         return event;
@@ -295,7 +287,7 @@ S_HumanEvent *C_SquadController::HandleEvent(S_HumanEvent *event)
         if (m_combatMode == 0 || m_combatMode == 2)
             SetCombatOrder(SQUAD_ORDER_MODE1);
         SayReply(SENTENCE_ENEMY_HIT, true, 2000, false);
-        m_alertTime = 15000;
+        m_alertTime = rules.hit;
         m_events->AddStimulus(6000, event, false);
         return nullptr;
     }
@@ -435,7 +427,7 @@ void C_SquadController::TakeHit(int type, int zone, int health, C_Actor *attacke
             // Shot too often by the local player: the squad turns on the player.
             if (human->m_role == HUMAN_ROLE_PLAYER && type == HIT_BULLET && human->IsLocalPlayer()) {
                 m_friendlyFire += force;
-                if (m_friendlyFire > 400.0f) {
+                if (m_friendlyFire > soldier_tables::Squad().alerts.friendlyFire) {
                     m_friendlyFire = 0.0f;
                     GetSquadCommander()->OnFriendlyFire(attacker);
                 }
@@ -455,7 +447,7 @@ void C_SquadController::TakeHit(int type, int zone, int health, C_Actor *attacke
         }
     } else if (zone == 3) {
         // A hit on the arm now and then drops the gun.
-        if (MsRand() % 20 == 0) {
+        if (MsRand() % soldier_tables::Soldiers().hits.weaponDrop == 0) {
             UpdateHandsItem();
             if (m_handsItem) {
                 const int carryMode = m_handsItem->GetDef()->GetCarryMode();
@@ -628,7 +620,7 @@ void C_SquadController::UpdateCombat(int timeDelta, bool ordersDone)
     if (m_handsItem && !m_human->m_vehicle) {
         const int behaviour = BehaviourOf(m_handsItem);
         const bool onRoute = (m_move->flags & S_AIMoveOrder::FLAG_ROUTE) != 0;
-        bool proneOnly = behaviour == ITEM_BEHAVIOUR_LMG;   // (fires only lying)
+        bool proneOnly = StanceOf(m_handsItem) == ITEM_STANCE_PRONE;    // (the LMGs)
         if (m_fireOrder->target || FireDirSquare(m_fireOrder->fireDir) >= 1e-16f) {
             if (onRoute && !m_move->unknown58) {
                 // Walking: now and then the member stops to fire.
@@ -747,79 +739,31 @@ C_Actor *C_SquadController::FindAirTarget(I3D_frame **frame)
 
 void C_SquadController::SetBurstTimes(C_Actor *target)
 {
-    // The bursts longer and the pauses shorter the nearer the target (by the weapon's carry
-    // mode); -1: the defaults.
-    int burst = -1;
-    int burstSpread = -1;
-    int pause = -1;
-    int pauseSpread = -1;
+    // The bursts longer and the pauses shorter the nearer the target (items.toml; the original's table by the weapon's
+    // carry mode: 0x0083c160); -1: the defaults.
+    S_BurstTimes times = {-1, -1, -1, -1};
     if (target) {
         UpdateHandsItem();
         if (m_handsItem) {
-            const int carryMode = m_handsItem->GetDef()->GetCarryMode();
-            if (carryMode >= 1 && carryMode <= 4) {
-                const S_BurstTable &t = BURST_TABLES[carryMode - 1];
-                if (t.burstFar != -1) {
-                    const S_vector d = m_human->GetFrame()->GetWorldPos() - target->GetFrame()->GetWorldPos();
-                    const float distance2 = d.z * d.z + d.x * d.x + d.y * d.y;
-                    if (distance2 <= static_cast<float>(t.burstNear2)) {
-                        burst = t.burstNear;
-                    } else if (static_cast<float>(t.burstFar2) <= distance2) {
-                        burst = t.burstFar;
-                    } else {
-                        const float x = (distance2 - static_cast<float>(t.burstNear2)) / static_cast<float>(t.burstFar2 - t.burstNear2);
-                        burst = static_cast<int>((1.0f - x) * static_cast<float>(t.burstNear - t.burstFar) + static_cast<float>(t.burstFar));
-                    }
-                    burstSpread = static_cast<int>(static_cast<float>(burst) * 0.1f);
-                    if (distance2 <= static_cast<float>(t.pauseNear2)) {
-                        pause = t.pauseNear;
-                    } else if (static_cast<float>(t.pauseFar2) <= distance2) {
-                        pause = t.pauseFar;
-                    } else {
-                        const float x = (distance2 - static_cast<float>(t.pauseNear2)) / static_cast<float>(t.pauseFar2 - t.pauseNear2);
-                        pause = static_cast<int>(x * static_cast<float>(t.pauseFar - t.pauseNear) + static_cast<float>(t.pauseNear));
-                    }
-                    pauseSpread = static_cast<int>(static_cast<float>(pause) * 0.1f);
-                }
-            }
+            const S_ItemRules &rules = RulesOf(m_handsItem);
+            const S_vector d = m_human->GetFrame()->GetWorldPos() - target->GetFrame()->GetWorldPos();
+            times = BurstTimesAt(d.z * d.z + d.x * d.x + d.y * d.y, rules.squadBurst, rules.squadBurstRange, rules.squadPause,
+                                 rules.squadPauseRange);
         }
     }
-    m_fireOrder->SetBurstTime(burst, burstSpread);
-    m_fireOrder->SetPauseTime(pause, pauseSpread);
+    m_fireOrder->SetBurstTime(times.burst, times.burstSpread);
+    m_fireOrder->SetPauseTime(times.pause, times.pauseSpread);
 }
 
 void C_SquadController::GetBurstDefaults(int *stopMin, int *stopSpread, int *fireMin, int *fireSpread)
 {
-    // How long the member stops to fire and walks on (by the weapon's behaviour).
-    if (m_handsItem) {
-        switch (BehaviourOf(m_handsItem)) {
-        case ITEM_BEHAVIOUR_SMG:
-        case ITEM_BEHAVIOUR_ASSAULT:
-            *stopMin = 1000;
-            *stopSpread = 1000;
-            *fireMin = 1000;
-            *fireSpread = 1500;
-            return;
-        case ITEM_BEHAVIOUR_RIFLE:
-            *stopMin = 2500;
-            *stopSpread = 500;
-            *fireMin = 1500;
-            *fireSpread = 500;
-            return;
-        case ITEM_BEHAVIOUR_LMG:
-            *stopMin = 4500;
-            *stopSpread = 2000;
-            *fireMin = 2000;
-            *fireSpread = 2000;
-            return;
-        default:
-            break;
-        }
-    }
-    *stopMin = 1500;
-    *stopSpread = 1000;
-    *fireMin = 1500;
-    *fireSpread = 1000;
+    // How long the member stops to fire and walks on (by the weapon: items.toml).
+    static const S_ItemRules NONE;
+    const S_ItemRules &rules = m_handsItem ? RulesOf(m_handsItem) : NONE;
+    *stopMin = rules.squadStopTime[0];
+    *stopSpread = rules.squadStopTime[1] - rules.squadStopTime[0];
+    *fireMin = rules.squadWalkTime[0];
+    *fireSpread = rules.squadWalkTime[1] - rules.squadWalkTime[0];
 }
 
 bool C_SquadController::CanFireAt()
@@ -837,16 +781,8 @@ bool C_SquadController::CanFireAt()
     const float length = S_vector(d.x, d.y, d.z).Magnitude();
     if (std::fabs(d.y / length) > LEVEL_FIRE_SIN)
         return false;
-    switch (BehaviourOf(m_handsItem)) {
-    case ITEM_BEHAVIOUR_MELEE:
-    case ITEM_BEHAVIOUR_SIDEARM:
-    case ITEM_BEHAVIOUR_LAUNCHER:
-    case 7:
-    case ITEM_BEHAVIOUR_THROWN:
+    if (!RulesOf(m_handsItem).squadLiesDown)
         return false;
-    default:
-        break;
-    }
     if (m_human->m_body.GetSector() != GetGame()->GetScene()->GetPrimarySector())
         return false;
     S_vector xz(d.x, 0.0f, d.z);
@@ -870,15 +806,8 @@ bool C_SquadController::HasClearLine()
     const float length = d.Magnitude();
     if (std::fabs(d.y / length) > LEVEL_FIRE_SIN)
         return false;
-    switch (BehaviourOf(m_handsItem)) {
-    case ITEM_BEHAVIOUR_MELEE:
-    case ITEM_BEHAVIOUR_LAUNCHER:
-    case 7:
-    case ITEM_BEHAVIOUR_THROWN:
+    if (!RulesOf(m_handsItem).squadCrouches)
         return false;
-    default:
-        break;
-    }
     if (m_human->m_body.GetSector() != GetGame()->GetScene()->GetPrimarySector())
         return false;
     // From the crouching eyes (0.75 m up, half a metre on) to the body.
@@ -1044,19 +973,8 @@ C_Human *C_SquadController::PickCombatTarget(const S_vector *dir)
         const float dy = own.y - to.y;
         const float dz = own.z - to.z;
         const float distance2 = dx * dx + dy * dy + dz * dz;
-        float range2;
-        switch (BehaviourOf(m_handsItem)) {
-        case ITEM_BEHAVIOUR_MELEE:
-        case 1: range2 = 1.44f; break;
-        case ITEM_BEHAVIOUR_SIDEARM: range2 = 225.0f; break;
-        case ITEM_BEHAVIOUR_SMG: range2 = 1600.0f; break;
-        case ITEM_BEHAVIOUR_RIFLE:
-        case ITEM_BEHAVIOUR_ASSAULT: range2 = 22500.0f; break;
-        case ITEM_BEHAVIOUR_LMG: range2 = 4900.0f; break;
-        case ITEM_BEHAVIOUR_LAUNCHER: range2 = 2500.0f; break;
-        case ITEM_BEHAVIOUR_THROWN: range2 = 400.0f; break;
-        default: range2 = 625.0f; break;
-        }
+        const float range = RulesOf(m_handsItem).squadAttackRange;
+        const float range2 = range * range;
         const bool inRange = !(distance2 >= range2);
         if (!(m_move->flags & S_AIMoveOrder::FLAG_ROUTE)) {
             if (!inRange && !IsActorDead(attacked) && m_action.slot == 0) {
@@ -1152,14 +1070,15 @@ bool C_SquadController::WeaponCheckDue()
 {
     if (m_weaponCheckTime != 0)
         return false;
-    m_weaponCheckTime = m_human->m_seenEnemies.empty() ? 5000 : 400;
+    m_weaponCheckTime = m_human->m_seenEnemies.empty() ? soldier_tables::Squad().weapons.checkTime : soldier_tables::Squad().weapons.checkTimeEnemies;
     return true;
 }
 
 void C_SquadController::BuildWeaponPrefs(C_Actor *target, std::vector<uint32_t> &prefs)
 {
     // The weapons to try by their kind, best first, by the target, its distance and whether
-    // the member is outdoors.
+    // the member is outdoors: squad.toml's lists.
+    const soldier_tables::S_SquadWeapons &rules = soldier_tables::Squad().weapons;
     prefs.clear();
     uint32_t mask = PREF_ALL;
     auto add = [&](uint32_t bit) {
@@ -1167,52 +1086,34 @@ void C_SquadController::BuildWeaponPrefs(C_Actor *target, std::vector<uint32_t> 
             prefs.push_back(bit);
         mask &= ~bit;
     };
-    auto addAll = [&](std::initializer_list<uint32_t> bits) {
-        for (uint32_t bit : bits)
-            add(bit);
+    auto addAll = [&](const std::vector<int> &kinds) {
+        for (const int kind : kinds)
+            add(1u << kind);
     };
     if (IsArmoured(target)) {
         prefs.push_back(PREF_LAUNCHER);
         mask = PREF_ALL & ~PREF_LAUNCHER;
     }
     if (m_silentMode)
-        addAll({PREF_SMG_SILENCED, PREF_RIFLE_SILENCED, PREF_SIDEARM_SILENCED});
+        addAll(rules.silent);
     if (m_human->m_body.GetSector() != GetGame()->GetScene()->GetPrimarySector()) {
         // Indoors.
-        addAll({PREF_SMG_SILENCED, PREF_SIDEARM_SILENCED, PREF_RIFLE_SILENCED, PREF_SMG, PREF_RIFLE, PREF_SIDEARM, PREF_RIFLE_SCOPED, PREF_LMG,
-                PREF_LAUNCHER, PREF_GRENADE});
+        addAll(rules.indoors);
         return;
     }
     if (!target) {
-        addAll({PREF_RIFLE_SCOPED, PREF_LMG, PREF_RIFLE_SILENCED, PREF_SMG_SILENCED, PREF_SIDEARM_SILENCED, PREF_RIFLE, PREF_SMG, PREF_SIDEARM,
-                PREF_LAUNCHER, PREF_GRENADE});
+        addAll(rules.noTarget);
         return;
     }
     const S_vector d = m_human->GetFrame()->GetWorldPos() - target->GetFrame()->GetWorldPos();
     const float distance2 = d.y * d.y + d.x * d.x + d.z * d.z;
     const bool human = target->GetType() == ACTOR_HUMAN;
-    if (1600.0f < distance2) {
-        if (!human)
-            addAll({PREF_LMG, PREF_RIFLE, PREF_LAUNCHER, PREF_RIFLE_SCOPED, PREF_RIFLE_SILENCED, PREF_SMG, PREF_SMG_SILENCED, PREF_SIDEARM_SILENCED,
-                    PREF_SIDEARM, PREF_GRENADE});
-        else
-            addAll({PREF_RIFLE_SCOPED, PREF_LMG, PREF_RIFLE, PREF_RIFLE_SILENCED, PREF_SMG_SILENCED, PREF_SMG, PREF_LAUNCHER, PREF_SIDEARM_SILENCED,
-                    PREF_SIDEARM, PREF_GRENADE});
-    } else if (distance2 <= 400.0f) {
-        if (human)
-            addAll({PREF_SIDEARM_SILENCED, PREF_SMG_SILENCED, PREF_RIFLE_SILENCED, PREF_SMG, PREF_SIDEARM, PREF_RIFLE, PREF_RIFLE_SCOPED, PREF_LMG,
-                    PREF_LAUNCHER, PREF_GRENADE});
-        else
-            addAll({PREF_SMG, PREF_RIFLE, PREF_LMG, PREF_SMG_SILENCED, PREF_RIFLE_SILENCED, PREF_RIFLE_SCOPED, PREF_SIDEARM_SILENCED, PREF_SIDEARM,
-                    PREF_LAUNCHER, PREF_GRENADE});
-    } else {
-        if (!human)
-            addAll({PREF_LMG, PREF_SMG, PREF_SMG_SILENCED, PREF_RIFLE, PREF_RIFLE_SILENCED, PREF_RIFLE_SCOPED, PREF_LAUNCHER, PREF_GRENADE,
-                    PREF_SIDEARM_SILENCED, PREF_SIDEARM});
-        else
-            addAll({PREF_SMG_SILENCED, PREF_SIDEARM_SILENCED, PREF_RIFLE_SILENCED, PREF_SMG, PREF_RIFLE, PREF_RIFLE_SCOPED, PREF_LMG, PREF_LAUNCHER,
-                    PREF_SIDEARM, PREF_GRENADE});
-    }
+    if (rules.farRange * rules.farRange < distance2)
+        addAll(human ? rules.soldierFar : rules.vehicleFar);
+    else if (distance2 <= rules.nearRange * rules.nearRange)
+        addAll(human ? rules.soldierNear : rules.vehicleNear);
+    else
+        addAll(human ? rules.soldierMiddle : rules.vehicleMiddle);
 }
 
 C_Item *C_SquadController::FindWeapon(int behaviour, bool scoped, bool silenced, int *container)
@@ -1315,7 +1216,7 @@ void C_SquadController::ChooseWeapon(C_Actor *target)
     if (item && item != m_handsItem) {
         // (The original's format has a second %s it passes nothing for.)
         GetGame()->Print("%s: Switching to %s", m_human->GetLastName(), "");
-        m_weaponCheckTime = 4000;
+        m_weaponCheckTime = soldier_tables::Squad().weapons.switchTime;
         Equip(item, &container);
     }
 }
@@ -1328,6 +1229,9 @@ bool C_SquadController::IsWeaponSuitable(C_Actor *target, C_Item *item)
         return false;
     if (item->GetAmount() == 0.0f && m_human->CountAmmo(item->GetDef()->GetAmmoItemId(), true) == 0)
         return false;
+    // (squad.toml has the distances.)
+    const soldier_tables::S_SquadWeapons &rules = soldier_tables::Squad().weapons;
+    const auto square = [](float range) { return range * range; };
     const int carryMode = item->GetDef()->GetCarryMode();
     if (IsArmoured(target))
         return carryMode == 5;
@@ -1338,24 +1242,24 @@ bool C_SquadController::IsWeaponSuitable(C_Actor *target, C_Item *item)
     }
     switch (carryMode) {
     case 1:
-        return distance2 <= 1600.0f;
+        return distance2 <= square(rules.smgRange);
     case 2:
         if (!target && !IsSilencedType(item->GetDef()->GetId()))
             return false;
-        return !(distance2 >= 100.0f);
+        return !(distance2 >= square(rules.sidearmRange));
     case 3:
     case 4:
         return true;
     case 5:
         if (!target)
             return true;
-        if (distance2 <= 100.0f)
+        if (distance2 <= square(rules.launcherRange[0]))
             return false;
-        return !(distance2 >= 2500.0f);
+        return !(distance2 >= square(rules.launcherRange[1]));
     case 6:
-        if (distance2 <= 225.0f)
+        if (distance2 <= square(rules.grenadeRange[0]))
             return false;
-        return !(distance2 >= 1600.0f);
+        return !(distance2 >= square(rules.grenadeRange[1]));
     default:
         return false;
     }
@@ -1423,7 +1327,7 @@ void C_SquadController::Melee(C_Actor *target)
     weapon->PlayShotSound(m_human, m_handsItem->GetFrame(0), quiet);
     const float delay = static_cast<C_WeaponComp *>(m_handsItem->GetDef()->GetComponent())->GetAttackDelay();
     weapon->SetAttackTime(GetGame()->GetMissionTime() + static_cast<int>(delay));
-    m_human->SetDisguise(-10.0f);
+    m_human->SetDisguise(soldier_tables::Soldiers().disguise.action);
 }
 
 // ------------------------------------------------------------------------- vehicles

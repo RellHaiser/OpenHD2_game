@@ -22,6 +22,7 @@
 #include "game/camera_module.h"
 #include "game/car.h"
 #include "game/collision.h"
+#include "game/combat_tables.h"
 #include "game/controller_internal.h"
 #include "game/first_person_view.h"
 #include "game/game.h"
@@ -35,6 +36,7 @@
 #include "game/knife_takedown.h"
 #include "game/player_internal.h"
 #include "game/profile.h"
+#include "game/soldier_tables.h"
 #include "game/world.h"
 #include "ls3d/i3d.h"
 #undef private
@@ -199,6 +201,21 @@ bool C_CameraModule::GetCameraDir(int, S_vector4 *) { return false; }
 bool C_CameraModule::GetCameraPos(int, S_vector4 *) { return false; }
 bool C_Car::IsDestroyed() const { return false; }
 int C_GameProfile::GetDifficulty() const { return 0; }
+const game_tables::S_Difficulty &game_tables::Difficulty(int)
+{
+    static const S_Difficulty NONE;
+    return NONE;
+}
+const combat_tables::S_Shots &combat_tables::Shots()
+{
+    static const S_Shots NONE;
+    return NONE;
+}
+const soldier_tables::S_Soldiers &soldier_tables::Soldiers()
+{
+    static const S_Soldiers NONE;
+    return NONE;
+}
 bool C_GameProfile::IsCooperativeGame() const { return g_cooperative; }
 C_Actor *C_ActorsModule::GetActorById(int id) const
 {
@@ -221,6 +238,7 @@ bool CoopDisguise() { return false; }
 bool Compass() { return false; }
 bool SimulationFixes() { return false; }
 bool ClimbVehicles() { return false; }
+bool CheckTables() { return false; }
 }
 
 namespace {
@@ -239,6 +257,8 @@ C_WeaponItem *Item(int typeId)
     C_WeaponComp *comp = Raw<C_WeaponComp>();
     comp->m_attackDelay = 1000.0f;
     def->m_component = comp;
+    new (&def->m_rules) S_ItemRules();
+    def->m_rules.takedown = typeId != EMPTY_HANDS;  // (items.toml)
     C_WeaponItem *item = Raw<C_WeaponItem>();
     item->m_kind = ITEM_KIND_WEAPON;
     item->m_typeId = typeId;

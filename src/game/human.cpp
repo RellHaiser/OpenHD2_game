@@ -22,6 +22,7 @@
 #include "game/items_module.h"
 #include "game/pending.h"
 #include "game/shots.h"
+#include "game/soldier_tables.h"
 #include "game/sound_module.h"
 #include "game/surface_marks.h"
 #include "game/world.h"
@@ -789,26 +790,13 @@ void C_Human::SetTexture(const char *name)
 // Enemies: the difficulty scales their health and skills (0x005a8990).
 void C_Human::ApplyDifficulty()
 {
-    switch (g_gameProfile.GetDifficulty()) {
-    case 1:
-        m_initialStats[STAT_HEALTH] = static_cast<int>(m_initialStats[STAT_HEALTH] * 0.7f);
-        m_initialStats[STAT_MORALE] = static_cast<int>(m_initialStats[STAT_MORALE] * 0.9f);
-        for (int i = STAT_SHOOTING; i <= STAT_LOCKPICK; ++i)
-            m_initialStats[i] = static_cast<int>(m_initialStats[i] * 0.7f);
-        break;
-    case 2:
-        m_initialStats[STAT_HEALTH] = static_cast<int>(m_initialStats[STAT_HEALTH] * 0.85f);
-        m_initialStats[STAT_MORALE] = static_cast<int>(m_initialStats[STAT_MORALE] * DIFFICULTY_NORMAL_MORALE);
-        for (int i = STAT_SHOOTING; i <= STAT_LOCKPICK; ++i)
-            m_initialStats[i] = static_cast<int>(m_initialStats[i] * 0.85f);
-        break;
-    case 4:
-        for (int i = STAT_ENDURANCE; i <= STAT_LOCKPICK; ++i)
-            m_initialStats[i] = 100;
-        break;
-    default:
-        break;
-    }
+    const game_tables::S_Difficulty &rules = g_gameProfile.GetDifficultyRules();
+    m_initialStats[STAT_HEALTH] = static_cast<int>(m_initialStats[STAT_HEALTH] * rules.enemyHealth);
+    m_initialStats[STAT_MORALE] = static_cast<int>(m_initialStats[STAT_MORALE] * rules.enemyMorale);
+    for (int i = STAT_SHOOTING; i <= STAT_LOCKPICK; ++i)
+        m_initialStats[i] = static_cast<int>(m_initialStats[i] * rules.enemySkills);
+    for (int i = STAT_ENDURANCE; rules.enemyExperts && i <= STAT_LOCKPICK; ++i)
+        m_initialStats[i] = 100;
 }
 
 // ------------------------------------------------------------------------ mission start
@@ -1104,7 +1092,7 @@ void C_Human::Tick(int timeDelta)
     UpdateSeenHumans();
     ForgetOldSounds();
     if ((IsLocalGame() && g_teamManager.GetPlayerTeam()->IsMember(this)) || coop_disguise::Counts(this))   // (Port: co-op's)
-        UpdateDisguise(0.5f);
+        UpdateDisguise(soldier_tables::Soldiers().disguise.gain);
     m_events->Tick(timeDelta);
     m_controller->Tick(timeDelta);
     if (IsServer() || IsLocalGame()) {
@@ -1120,12 +1108,24 @@ void C_Human::Tick(int timeDelta)
     if (m_stats[STAT_HEALTH] <= 0)
         return;
     UpdateVelocity(timeDelta);
-    // Stepping on a mine (its trigger volume) while walking or crawling sets it off.
+    // Stepping near a mine while walking or crawling sets it off: the first one within its step_radius (items.toml; the
+    // original has 0.5 m here for all).
     if (GetVelocity().Square() >= 1e-16f && (GetStateFlags() & STATE_TREADING) != 0) {
+        const S_vector pos = m_frame->GetWorldPos();
         std::vector<S_CollisionVolume *> volumes;
-        if (g_collisionWorld.GetVolumesInRadius(m_frame->GetWorldPos(), 0.5f, ~COLLISION_TYPE_MINE, volumes) &&
-            (volumes.front()->type & COLLISION_TYPE_MINE) != 0 && volumes.front()->actor)
-            static_cast<C_Mine *>(volumes.front()->actor)->OnSteppedOn(this, -1);
+        g_collisionWorld.GetVolumesInRadius(pos, C_Mine::GetLargestStepRadius(), ~COLLISION_TYPE_MINE, volumes);
+        for (const S_CollisionVolume *volume : volumes) {
+            if (!(volume->type & COLLISION_TYPE_MINE) || !volume->actor)
+                continue;
+            C_Mine *mine = static_cast<C_Mine *>(volume->actor);
+            const C_ItemDef *def = GetItemDef(mine->GetItemId());
+            const float radius = def ? def->GetRules().mineStepRadius : S_ItemRules().mineStepRadius;
+            const float dx = volume->center.x - pos.x, dz = volume->center.z - pos.z;
+            if (dx * dx + dz * dz <= radius * radius) {
+                mine->OnSteppedOn(this, -1);
+                break;
+            }
+        }
     }
     if (IsLocalGame() && m_role == HUMAN_ROLE_PLAYER)
         TrainSkills(timeDelta);
@@ -1138,19 +1138,20 @@ void C_Human::TrainSkills(int timeDelta)
 {
     if (GetMoveMode() == 0)
         return;
+    const soldier_tables::S_Training &training = soldier_tables::Soldiers().training;
     if ((GetStateFlags() & STATE_MARCHING) != 0 && (GetMoveMode() & MOVE_8) != 0) {
         m_enduranceTime += timeDelta;
-        if (m_enduranceTime < 25001)
+        if (m_enduranceTime <= training.sprintingTime)
             return;
-        m_enduranceTime -= 25000;
-        AddEndurance(0.1f);
+        m_enduranceTime -= training.sprintingTime;
+        AddEndurance(training.enduranceSprinting);
         return;
     }
     if ((GetStateFlags() & STATE_SNEAKING) != 0) {
         m_stealthTime += timeDelta;
-        if (m_stealthTime > 20000) {
-            m_stealthTime -= 20000;
-            AddStealth(0.05f);
+        if (m_stealthTime > training.sneakingTime) {
+            m_stealthTime -= training.sneakingTime;
+            AddStealth(training.stealthSneaking);
         }
     }
 }
@@ -1161,8 +1162,9 @@ void C_Human::AddEndurance(float amount)
     if (!IsLocalGame())
         return;
     m_progress.endurance += amount;
-    if (m_progress.endurance > 5.0f)
-        m_progress.endurance = 5.0f;
+    const float most = soldier_tables::Soldiers().training.enduranceMost;
+    if (m_progress.endurance > most)
+        m_progress.endurance = most;
     GetGame()->Print("%s Update Endurance by %.3f to %.3f", GetShortName(), amount, m_progress.endurance);
 }
 
@@ -1190,8 +1192,9 @@ void C_Human::AddShooting(float amount)
     if (!IsLocalGame())
         return;
     m_progress.shooting += amount;
-    if (m_progress.shooting > 2.0f)
-        m_progress.shooting = 2.0f;
+    const float most = soldier_tables::Soldiers().training.shootingMost;
+    if (m_progress.shooting > most)
+        m_progress.shooting = most;
     GetGame()->Print("%s Update Shooting by %.3f to %.3f", GetShortName(), amount, m_progress.shooting);
 }
 
@@ -1200,8 +1203,9 @@ void C_Human::AddStealth(float amount)
     if (!IsLocalGame())
         return;
     m_progress.stealth += amount;
-    if (m_progress.stealth > 2.0f)
-        m_progress.stealth = 2.0f;
+    const float most = soldier_tables::Soldiers().training.stealthMost;
+    if (m_progress.stealth > most)
+        m_progress.stealth = most;
     GetGame()->Print("%s Update Stealth by %.3f to %.3f", GetShortName(), amount, m_progress.stealth);
 }
 
@@ -1210,8 +1214,9 @@ void C_Human::AddFirstAid(float amount)
     if (!IsLocalGame())
         return;
     m_progress.firstAid += amount;
-    if (m_progress.firstAid > 5.0f)
-        m_progress.firstAid = 5.0f;
+    const float most = soldier_tables::Soldiers().training.firstAidMost;
+    if (m_progress.firstAid > most)
+        m_progress.firstAid = most;
     GetGame()->Print("%s Update FirstAid by %.3f to %.3f", GetShortName(), amount, m_progress.firstAid);
 }
 
@@ -1220,8 +1225,9 @@ void C_Human::AddLockpick(float amount)
     if (!IsLocalGame())
         return;
     m_progress.lockpick += amount;
-    if (m_progress.lockpick > 5.0f)
-        m_progress.lockpick = 5.0f;
+    const float most = soldier_tables::Soldiers().training.lockpickMost;
+    if (m_progress.lockpick > most)
+        m_progress.lockpick = most;
     GetGame()->Print("%s Update Lockpick by %.3f to %.3f", GetShortName(), amount, m_progress.lockpick);
 }
 

@@ -48,10 +48,10 @@ struct S_CarSurface {
     int dustEffect;                                 // +0x20 its +0xF4: a rolling wheel's car effect (UpdateWheelEffects)
     int skidEffect;                                 // +0x24 its +0xF8: a skidding wheel's
     int contactEffect;                              // +0x28 its +0xFC: the body contacts' (its absolute value; UpdateContactEffects)
-    // +0x2C set for materials 0x30, 0x33..0x37, 0x40, 0x41, 0x5F: the tyres squeal on it
+    // +0x2C (Port: S_MaterialRules; the original by the material's number) the tyres squeal on it
     // (C_Vehicle::UpdateTyreSqueal).
     uint8_t tyreSqueal;
-    uint8_t skidMarks;                              // +0x2D (the same materials: roads, rock, concrete, paving) the wheels leave skid marks
+    uint8_t skidMarks;                              // +0x2D (the original: the same materials) the wheels leave skid marks
 };
 extern std::vector<S_CarSurface> g_carSurfaces;     // 0x0089c160 (data 0x0089c164)
 extern int g_carSurfaceOfMaterial[256];             // 0x0089bd60 a material's entry

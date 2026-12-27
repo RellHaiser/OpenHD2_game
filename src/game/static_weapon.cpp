@@ -12,6 +12,7 @@
 #include "common/chunk.h"
 #include "game/actors_module.h"                         // CreateActorMessage, SendActorMessage
 #include "game/checkpoints.h"
+#include "game/combat_tables.h"
 #include "game/compat_112.h"                            // STORE_ITEM_TYPE_BITS
 #include "game/game.h"
 #include "game/human.h"
@@ -46,9 +47,6 @@ constexpr uint16_t CHUNK_WEAPON = 0x3E9;
 constexpr uint16_t CHUNK_STORE = 0x3EA;
 
 constexpr uint32_t WEAPON_VOLUME_TYPE = COLLISION_TYPE_PLACE;
-// Network games: the ammunition refills (ms; a launcher's twice as often).
-constexpr uint32_t REFILL_INTERVAL = 30000;
-constexpr uint32_t REFILL_INTERVAL_LAUNCHER = 15000;
 constexpr float EXIT_BEHIND = 0.5f;                     // m (FindExit)
 constexpr float EXIT_FALLBACK = 1.0f;                   // m (ExitSeat without a way out)
 constexpr float EXIT_MIN_SQUARE = 1e-16f;
@@ -418,8 +416,9 @@ void C_StaticWeapon::Tick(int timeDelta)                // 0x00603070 (DS 0x0062
     C_ItemDef *def = m_weapon.GetItemDef();
     if (!def)
         return;
-    const uint32_t interval =
-        def->GetComponentKind() == ICK_PROJECTILE_WEAPON ? REFILL_INTERVAL_LAUNCHER : REFILL_INTERVAL;
+    // (A launcher's twice as often: vehicles.toml.)
+    const combat_tables::S_GunRefills &refills = combat_tables::Vehicles().guns;
+    const uint32_t interval = def->GetComponentKind() == ICK_PROJECTILE_WEAPON ? refills.fixedCannonRefill : refills.fixedRefill;
     if (!(m_weapon.GetRefillTime() + interval < GetGame()->GetMissionTime()))
         return;
     const int below = m_weapon.GetRefillBelow();

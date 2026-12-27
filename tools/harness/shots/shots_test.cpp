@@ -35,6 +35,7 @@
 #include "game/camera_module.h"
 #include "game/car.h"
 #include "game/collision.h"
+#include "game/combat_tables.h"
 #include "game/first_person_view.h"
 #include "game/game.h"
 #include "game/human.h"
@@ -79,10 +80,21 @@ bool Same(const S_vector &a, const S_vector &b) { return Same(a.x, b.x) && Same(
 uint32_t g_gameRole;
 S_MaterialDef *g_materials;
 uint32_t g_materialCount;
+S_MaterialRules g_materialRules[MAX_MATERIALS + 1];
 S_PhysicsHandle g_noPhysicsHandle;
 T_PhysicsObject const g_noPhysicsObject = &g_noPhysicsHandle;
 
 namespace {
+// Materials with rules (materials.toml's, which are the original's): the borders, and what a grenade's touch destroys.
+enum { MATERIAL_STOP = 76, MATERIAL_PASS = 77, MATERIAL_FRAGILE = 62 };
+void SetMaterialRules()
+{
+    g_materialRules[MATERIAL_STOP].border = MATERIAL_BORDER_STOPS_SHOTS;
+    g_materialRules[MATERIAL_PASS].border = MATERIAL_BORDER_PASSES_SHOTS;
+    g_materialRules[MATERIAL_FRAGILE].fragile = true;
+    for (const int id : {31, 32, 33, 34, 41, 43, 62, 70})
+        g_materialRules[id].passEffect = true;
+}
 // The collision query: the hits handed back (unsorted on purpose), the query seen.
 std::vector<S_CollisionHit> g_queryHits;
 std::vector<S_CollisionQuery> g_queries;
@@ -262,6 +274,44 @@ void C_ParticlesModule::ToggleEmission(int id, int on) { g_particleLog.push_back
 C_PlayerOptions *C_GameProfile::GetDetailSettings() { return reinterpret_cast<C_PlayerOptions *>(g_soundModuleBytes); }
 bool C_PlayerOptions::IsEnabled(int option) const { return option == DETAIL_DECALS && g_decalsOn; }
 int C_GameProfile::GetDifficulty() const { return g_difficulty; }
+// (difficulty.toml's)
+const game_tables::S_Difficulty &game_tables::Difficulty(int level)
+{
+    static S_Difficulty rules;
+    rules.vehicleDamage = level == 1 ? 4.0f : 1.0f;
+    return rules;
+}
+// (effects.toml's)
+const game_tables::S_Effects &game_tables::Effects()
+{
+    static const S_Effects effects = [] {
+        S_Effects original;
+        original.explosions[0] = 43;
+        original.explosions[1] = 48;
+        original.explosions[2] = 49;
+        original.flare = 23;
+        return original;
+    }();
+    return effects;
+}
+// (shots.toml's)
+const combat_tables::S_Shots &combat_tables::Shots()
+{
+    static const S_Shots shots = [] {
+        S_Shots original;
+        original.flight = {9.8f, 600.0f, 5.0f, 3.0f};
+        original.ricochet = {0.95f, {1.1f, 0.1f}, 0.2f, 0.3f};
+        original.explosions = {0.5f, 1.0f, 0.1f};
+        original.minefields.range = 5.0f;
+        original.minefields.damage = 1000.0f;
+        original.throwing.leastSpeed = 5.0f;
+        original.throwing.bounce = 1.0f;
+        original.throwing.friends = 200;
+        original.throwing.longest = 15000;
+        return original;
+    }();
+    return shots;
+}
 C_Human *C_Team::GetActivePlayer() const { return g_activePlayer; }
 namespace {
 std::vector<std::string> g_teamLog;
@@ -3801,6 +3851,7 @@ void TestMelee()
     C_Human *attacker = reinterpret_cast<C_Human *>(g_shooter);
     static C_ItemDef *def = static_cast<C_ItemDef *>(::operator new(sizeof(C_ItemDef)));
     std::memset(static_cast<void *>(def), 0, sizeof(C_ItemDef));
+    new (&def->m_rules) S_ItemRules();
     static C_FirearmComp knifeComp;
     knifeComp.m_damage = 40.0f;
     def->m_component = &knifeComp;
@@ -4292,6 +4343,7 @@ constexpr int EngineSlot(int off) { return I3D_SLOT_INDEX(off, 0x5C); }
 int main()
 {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
+    SetMaterialRules();
     for (void *&slot : g_sceneVt) slot = nullptr;
     g_sceneVt[EngineSlot(0x104)] = reinterpret_cast<void *>(F_IntersectFrame);
     g_frameVt[0x00 / 4] = reinterpret_cast<void *>(F_FrRelease);

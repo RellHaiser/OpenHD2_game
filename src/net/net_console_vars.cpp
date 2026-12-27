@@ -32,7 +32,6 @@ enum {
     CONSOLE_OUT_OF_RANGE = 5,
 };
 
-constexpr int DIFFICULTY_NO_CHEATS = 4;
 constexpr int CHAT_TEXT_SIZE = 100;
 constexpr int LINE_LIMIT = 500;
 constexpr int GIVEN_AMMO = 6;
@@ -274,7 +273,7 @@ int SetVariable(int index, int value)                   // 0x00720e50
 
 bool CheatsAllowed()
 {
-    return (g_gameRole & GAME_ROLE_LOCAL) == GAME_ROLE_LOCAL && g_gameProfile.GetDifficulty() != DIFFICULTY_NO_CHEATS;
+    return (g_gameRole & GAME_ROLE_LOCAL) == GAME_ROLE_LOCAL && g_gameProfile.GetDifficultyRules().cheats;
 }
 
 C_Human *ActivePlayer()

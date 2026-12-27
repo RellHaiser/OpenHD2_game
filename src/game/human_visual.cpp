@@ -10,6 +10,7 @@
 #include "game/actor.h"
 #include "game/collision.h"
 #include "game/game.h"
+#include "game/game_tables.h"
 #include "game/human.h"
 #include "game/human_anim_tables.h"
 #include "game/human_body.h"
@@ -18,6 +19,7 @@
 #include "game/ladder.h"
 #include "game/particles.h"
 #include "game/pending.h"
+#include "game/soldier_tables.h"
 #include "game/sound_module.h"
 #include "game/world.h"
 #include "ls3d/i3d.h"
@@ -44,7 +46,6 @@ enum : uint16_t {
     CHUNK_VISUAL_GLIDE_DONE = 0x1B,
 };
 
-constexpr int PARTICLE_BREATH = 0x21;
 constexpr int CARRY_ANIM_DRAW = 0x1F;
 constexpr int CARRY_ANIM_NONE = 0x5B;
 constexpr int ACTIVITY_NONE = 0x4B;
@@ -200,18 +201,18 @@ void C_HumanVisual::UpdateStandingFlag()
         switch (anim.anim) {
         case 0x12:
             if (anim.stance == HUMAN_STANCE_STAND) {
-                speed = g_moveSpeeds[8][anim.sub];
+                speed = soldier_tables::MoveSpeed(soldier_tables::MOVE_WAY_JUMP, anim.sub, HUMAN_STANCE_STAND);
                 known = true;
             }
             break;
         case 0x17:
             if (anim.stance != HUMAN_STANCE_STAND) {
-                speed = g_moveSpeeds[10][anim.sub + anim.stance * 6];
+                speed = soldier_tables::MoveSpeed(soldier_tables::MOVE_WAY_JUMP_CROUCHED, anim.sub, anim.stance);
                 known = true;
             }
             break;
         case 0x18:
-            speed = g_moveSpeeds[8][anim.sub + anim.stance * 6];
+            speed = soldier_tables::MoveSpeed(soldier_tables::MOVE_WAY_JUMP, anim.sub, anim.stance);
             known = true;
             break;
         case 0x59:
@@ -816,7 +817,7 @@ void C_HumanVisual::ProcessAnimEvents()
                 const S_vector dir = head->GetWorldDir();
                 S_vector pos = head->GetWorldPos() + dir * 0.15f;
                 pos.y += 0.04f;
-                g_particlesModule.CreateAt(PARTICLE_BREATH, pos, dir, nullptr, true, false);
+                g_particlesModule.CreateAt(game_tables::Effects().cigarette, pos, dir, nullptr, true, false);
 #endif
                 break;
             }

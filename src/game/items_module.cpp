@@ -13,6 +13,7 @@
 #include "common/chunk.h"
 #include "game/actor.h"
 #include "game/actors_module.h"
+#include "game/data_tables.h"
 #include "game/game.h"
 #include "game/pending.h"
 #include "game/resource_cache.h"
@@ -24,13 +25,6 @@
 C_ItemsModule g_itemsModule(MODULE_ITEMS, "Items");
 
 namespace {
-
-// Tables\items.sav: 500 slots; a slot is an int (0 = empty) or 508 bytes (the int, the
-// record type, the definition's 500-byte stream).
-constexpr int ITEMS_TABLE_SIZE = 0x3D860;
-constexpr int ITEM_SLOT_SIZE = 508;
-constexpr int ITEM_RECORD_HEADER = 8;
-constexpr int ITEM_RECORD_STREAM = 500;
 
 // Missions\<mission>\items.dat.
 constexpr int MISSION_ITEMS_VERSION = 0x10;
@@ -224,10 +218,10 @@ void C_ItemsModule::Done()
 #ifndef HD2_DEDICATED   // no surface marks on the server
     SurfaceMarks_Free();
 #endif
-    for (C_ItemDef *&def : m_items) {
+    for (C_ItemDef *def : m_items)
         delete def;
-        def = nullptr;
-    }
+    m_items.clear();
+    m_itemTypes.clear();
     // (The original's loop forgets only every other instance; the rest stay listed.)
     for (size_t i = 0; i < m_instances.size(); ++i) {
         m_instances[i] = m_instances.back();
@@ -355,73 +349,64 @@ void C_ItemsModule::EnsureItemsLoaded()
 
 C_ItemDef *C_ItemsModule::GetItemDef(int typeId) const
 {
-    return typeId >= 0 && typeId < MAX_ITEM_TYPES ? m_items[typeId] : nullptr;
+    return typeId >= 0 && typeId < GetItemTypeEnd() ? m_items[static_cast<size_t>(typeId)] : nullptr;
+}
+
+bool ReadGameItemTable(ItemTable &table, std::vector<std::string> &problems)
+{
+    const int file = dtaOpen("Tables\\items.sav", 0);
+    if (file == DTA_INVALID_HANDLE)
+        return false;
+    // (A shorter file's missing slots are empty.)
+    std::vector<uint8_t> data(ITEMS_TABLE_SIZE);
+    const int size = dtaRead(file, data.data(), ITEMS_TABLE_SIZE);
+    dtaClose(file);
+    if (size == -1)
+        return false;
+    table = ReadItemTable(data.data(), data.size());
+    ApplyItemLayers(table, data_tables::Read("items", CheckItemLayer, problems), problems);
+    return true;
 }
 
 void C_ItemsModule::LoadItemsTable()
 {
-    const C_fstr path("Tables\\items.sav");
-    const int file = dtaOpen(path, 0);
-    if (file == DTA_INVALID_HANDLE) {
+    ItemTable table;
+    std::vector<std::string> problems;
+    if (!ReadGameItemTable(table, problems)) {
         ShowMessage("KRITICKA chyba pri nahravani souboru items.sav", "I/O ERROR", 0);
-        dtaClose(file);
         GetGame()->SetState(GAME_STATE_QUIT);
         return;
     }
-    std::vector<uint8_t> data(ITEMS_TABLE_SIZE);
-    if (dtaRead(file, data.data(), ITEMS_TABLE_SIZE) == -1) {
-        ShowMessage("KRITICKA chyba pri nahravani souboru items.sav", "I/O ERROR", 0);
-        dtaClose(file);
-        GetGame()->SetState(GAME_STATE_QUIT);
-        return;
-    }
-    dtaClose(file);
-
-    const uint8_t *cursor = data.data();
-    for (int id = 0; id < MAX_ITEM_TYPES; ++id) {
-        int present;
-        std::memcpy(&present, cursor, sizeof(int));
-        if (!present) {
-            m_items[id] = nullptr;
-            cursor += sizeof(int);
+    data_tables::Report(problems);
+    m_items.assign(table.size(), nullptr);
+    for (size_t type = 0; type < table.size(); ++type) {
+        const S_ItemRecord &record = table[type];
+        if (!record.present)
             continue;
-        }
-        int type;
-        std::memcpy(&type, cursor + sizeof(int), sizeof(int));
-        C_ItemDef *def = nullptr;
-        if (type == ITEM_AMMO)
+        const int id = static_cast<int>(type);
+        C_ItemDef *def;
+        if (record.type == ITEM_AMMO)
             def = new C_AmmoItemDef(id);
-        else if (type == ITEM_ANIMATED)
+        else if (record.type == ITEM_ANIMATED)
             def = new C_AnimatedItemDef(id);
-        else if (type == ITEM_STATIC)
+        else
             def = new C_StaticItemDef(id);
-        m_items[id] = def;
-        if (!def) {
-            // (An unknown record type only skips 8 bytes and desynchronises the rest.)
-            cursor += ITEM_RECORD_HEADER;
-            continue;
-        }
+        m_items[type] = def;
+        m_itemTypes.push_back(id);
         int size = ITEM_RECORD_STREAM;
-        def->Load(&size, cursor + ITEM_RECORD_HEADER);
-        cursor += ITEM_SLOT_SIZE;
+        def->SetRules(record.rules);
+        def->Load(&size, record.stream.data());
     }
 }
 
 std::vector<bool> ReadItemTypes()
 {
     std::vector<bool> types;
-    const int file = dtaOpen("Tables\\items.sav", 0);
-    if (file == DTA_INVALID_HANDLE)
-        return types;
-    std::vector<uint8_t> data(ITEMS_TABLE_SIZE);
-    const int size = dtaRead(file, data.data(), ITEMS_TABLE_SIZE);
-    dtaClose(file);
-    // (LoadItemsTable's steps.)
-    for (int at = 0; at + static_cast<int>(sizeof(int)) <= size && types.size() < MAX_ITEM_TYPES;) {
-        int present;
-        std::memcpy(&present, &data[static_cast<size_t>(at)], sizeof(int));
-        types.push_back(present != 0);
-        at += present ? ITEM_SLOT_SIZE : static_cast<int>(sizeof(int));
+    ItemTable table;
+    std::vector<std::string> problems;                  // (LoadItemsTable reports them)
+    if (ReadGameItemTable(table, problems)) {
+        for (const S_ItemRecord &record : table)
+            types.push_back(record.present);
     }
     return types;
 }
@@ -431,7 +416,7 @@ std::vector<bool> ReadItemTypes()
 
 C_Item *C_ItemsModule::NewItem(int typeId) const
 {
-    const C_ItemDef *def = m_items[typeId];
+    const C_ItemDef *def = m_items[static_cast<size_t>(typeId)];
     C_Item *item;
     if (def->GetRecordType() == ITEM_ANIMATED)
         item = new C_WeaponItem;                        // 0x007dd9c0
@@ -523,7 +508,7 @@ C_Item *C_ItemsModule::GiveItem(int typeId, int unused, C_Actor *actor, int /*un
 {
     if (!IsLocalGame() || !actor || !GetItemDef(typeId) || unused != 0)
         return nullptr;
-    const C_ItemDef *def = m_items[typeId];
+    const C_ItemDef *def = m_items[static_cast<size_t>(typeId)];
     int container = ITEM_CONTAINER_HEAD;
     switch (def->GetComponentKind()) {
     case ICK_PROJECTILE_WEAPON:

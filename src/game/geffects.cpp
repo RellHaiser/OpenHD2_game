@@ -13,6 +13,7 @@
 #include "game/air_attack.h"
 #include "game/collision.h"
 #include "game/game.h"
+#include "game/game_tables.h"
 #include "game/human.h"
 #include "game/human_movement.h"
 #include "game/improved_options.h"
@@ -39,10 +40,6 @@ C_GEffectsModule *GetGEffects()
 #ifndef HD2_DEDICATED   // the server's module is a shell (the end of the file)
 
 namespace {
-
-// The rain's particle effects: a drop on the ground, a ring on the water.
-constexpr int EFFECT_RAIN_DROP = 0x2C;
-constexpr int EFFECT_RAIN_RING = 0x2D;
 
 // The fade's quad (pre-transformed; z, rhw and the texture coordinates stay 0).
 S_TLVertex g_fadeQuad[4];                               // 0x0089b7f8
@@ -629,9 +626,10 @@ void C_GEffectsModule::UpdateRain(int timeDelta)
             const S_vector up(0.0f, 1.0f, 0.0f);
             if (volume->flags & COLLISION_FLAG_WATER) {
                 const S_vector pos(hit.x, hit.y + 0.02f, hit.z);
-                g_particlesModule.CreateAt(EFFECT_RAIN_RING, pos, up, nullptr, false, false);
+                g_particlesModule.CreateAt(game_tables::Effects().rainRing, pos, up, nullptr, false, false);
             } else {
-                g_particlesModule.CreateAt(EFFECT_RAIN_DROP, S_vector(hit.x, hit.y, hit.z), up, nullptr, true, false);
+                g_particlesModule.CreateAt(game_tables::Effects().rainDrop, S_vector(hit.x, hit.y, hit.z), up, nullptr, true,
+                                           false);
             }
         }
         if (--g_rainTeamSteps == 0) {
@@ -685,7 +683,7 @@ void C_GEffectsModule::RainOnTeam()
             continue;
         I3D_frame *volume = team->GetRandomVolume(i);
         const S_vector &at = volume->GetWorldPos();
-        g_particlesModule.CreateAt(EFFECT_RAIN_DROP, S_vector(at.x, at.y + 0.1f, at.z), S_vector(0.0f, 1.0f, 0.0f),
+        g_particlesModule.CreateAt(game_tables::Effects().rainDrop, S_vector(at.x, at.y + 0.1f, at.z), S_vector(0.0f, 1.0f, 0.0f),
                                    volume, true, false);
     }
 }

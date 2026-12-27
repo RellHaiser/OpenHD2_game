@@ -6,7 +6,6 @@
 #include <cstdlib>
 #include <cstring>
 
-#include "common/chunk.h"
 #include "game/actor.h"
 #include "game/actors_module.h"
 #include "game/collision.h"
@@ -14,6 +13,7 @@
 #include "game/controller_internal.h"
 #include "game/game.h"
 #include "game/game_internal.h"
+#include "game/game_tables.h"
 #include "game/human.h"
 #include "game/particles.h"
 #include "game/pending.h"
@@ -46,14 +46,8 @@ const char *const SPEECH_ARTILLERY_FILE = "90005600";
 const char *const SPEECH_ARTILLERY_ARRIVAL_FILE = "90005602";
 const char *const SPEECH_FRAME_NAME = "airsupport_speech";
 
-// The blasts' effects (particles) and sound.
-constexpr int EFFECT_BLAST_0 = 0x2B;
-constexpr int EFFECT_BLAST_1 = 0x30;
-constexpr int EFFECT_BLAST_2 = 0x31;
+// The blasts' sound.
 constexpr int SOUND_GROUP_BLAST = 3;                    // SOUND_CHAPTER_EXPLOSION
-
-// (Port) The range of an artillery shell after the first (m): a bomb's (S_AirSupportKind).
-constexpr float SHELL_RANGE = 10.0f;
 
 // (Port) The 1.12-compatible build's server does not send its clients an artillery strike: an original client crashes when
 // one ends. (It clears the flag of the client's team, 2, past the module: the low byte of g_vertexAnimModule's vtable
@@ -86,20 +80,7 @@ void Blast(const S_vector &from, uint32_t soundFlags)
     S_vector hit;
     if (!FindGround(from, &hit))
         return;
-    int effect = -1;
-    switch (MsRand() % 3) {
-    case 0:
-        effect = EFFECT_BLAST_0;
-        break;
-    case 1:
-        effect = EFFECT_BLAST_1;
-        break;
-    case 2:
-        effect = EFFECT_BLAST_2;
-        break;
-    default:
-        break;
-    }
+    const int effect = game_tables::Effects().explosions[MsRand() % 3];
     g_particlesModule.CreateAt(effect, hit, S_vector(0.0f, 1.0f, 0.0f), nullptr, true, false);
     S_SoundRequest sound;
     sound.pos = S_vector(hit.x, hit.y + 1.0f, hit.z);
@@ -171,16 +152,6 @@ I_HeavyFireSupport *GetHeavyFireSupport()              // 0x00471fb0
 
 // ------------------------------------------------------------------------------ air attack
 
-void S_AirSupportKind::SetDefaults()                    // 0x00472210
-{
-    model = "";
-    speed = 30.0f;
-    soundGroup = 0;
-    bombsPerPlane = 2;
-    damage = 1000.0f;
-    range = 10.0f;
-}
-
 C_AirStrike::S_Plane::~S_Plane()                        // 0x00471750
 {
     if (model) {
@@ -191,22 +162,22 @@ C_AirStrike::S_Plane::~S_Plane()                        // 0x00471750
         GetSoundModule()->Stop(&sound);
 }
 
-C_AirStrike::C_AirStrike(const S_vector4 &target, const S_vector4 &dir, const S_AirSupportKind &kind, int planes,
+C_AirStrike::C_AirStrike(const S_vector4 &target, const S_vector4 &dir, const game_tables::S_Planes &kind, int planes,
                          int team, C_Human *caller)     // 0x00470530 (DS 0x0048c7c0)
 {
     S_vector way = XYZ(dir);
     NormalizeBy(way, (way.y * way.y + way.z * way.z) + way.x * way.x);
     m_target = target;
-    m_time = 15000;
+    m_time = game_tables::FireSupport().airAttack.arrival;
     m_speed = kind.speed;
     m_dir = ToVector4(way, dir.w);
-    // The lead plane starts 15 s from the target.
+    // The lead plane starts so far from the target.
     const float t = static_cast<float>(m_time) * 0.001f;
     m_pos.x = m_target.x - t * m_dir.x * m_speed;
     m_pos.y = m_target.y - t * m_dir.y * m_speed;
     m_pos.z = m_target.z - t * m_dir.z * m_speed;
     m_pos.w = dir.w;
-    m_bombsPerPlane = kind.bombsPerPlane;
+    m_bombsPerPlane = kind.bombs;
     m_range = kind.range;
     m_damage = kind.damage;
     m_team = team;
@@ -246,7 +217,7 @@ C_AirStrike::C_AirStrike(const S_vector4 &target, const S_vector4 &dir, const S_
         sound.flags = SOUND_SILENT_TO_AI | SOUND_KEEP_SLOT | SOUND_LOOP;
         sound.attachTo = plane->model;
         sound.chapter = SOUND_CHAPTER_VEHICLE_NOT_CAR;
-        sound.group = kind.soundGroup;
+        sound.group = kind.sound;
         plane->sound = GetSoundModule()->Play(sound);
         if (I3D_sound *engine = GetSoundModule()->GetSound(plane->sound)) {
             engine->SetVelocity(S_vector(m_dir.x * m_speed, m_dir.y * m_speed, m_dir.z * m_speed));
@@ -373,7 +344,7 @@ bool C_AirStrike::Update(int timeDelta)                 // 0x00471170 (DS 0x0048
         }
     }
 #endif
-    return m_time >= -15000;
+    return m_time >= -game_tables::FireSupport().airAttack.aftermath;
 }
 
 // --------------------------------------------------------------------------------- artillery
@@ -381,13 +352,16 @@ bool C_AirStrike::Update(int timeDelta)                 // 0x00471170 (DS 0x0048
 C_ArtilleryStrike::C_ArtilleryStrike(const S_vector4 &target, int team, C_Human *caller)   // 0x004719f0 (DS 0x0048d490)
     : m_target(target), m_team(team), m_caller(caller)
 {
-    m_shells[0] = {target.x, target.z, 0};
+    const game_tables::S_Artillery &rules = game_tables::FireSupport().artillery;
+    m_time = rules.arrival;
+    m_shells.push_back({target.x, target.z, 0});
     C_TargetRandom random(target);
-    for (int i = 1; i < SHELL_COUNT; ++i) {
-        S_Shell &shell = m_shells[i];
-        shell.x = target.x + random.Spread() * m_range;
-        shell.z = target.z + random.Spread() * m_range;
-        shell.time = m_shells[i - 1].time + random.Next() % SHELL_GAP;
+    for (int i = 1; i < rules.shells; ++i) {
+        S_Shell shell;
+        shell.x = target.x + random.Spread() * (rules.spread * 2.0f);
+        shell.z = target.z + random.Spread() * (rules.spread * 2.0f);
+        shell.time = m_shells.back().time + random.Next() % rules.gap;
+        m_shells.push_back(shell);
     }
 #ifndef HD2_DEDICATED   // no sounds on the server
     // The caller's radio: the request (by the request file's name; the game is asked for but
@@ -416,7 +390,7 @@ void C_ArtilleryStrike::HitGround(const S_Shell &shell, float range)
 {
     const S_vector from(shell.x, m_target.y, shell.z);
     // (On every side: the explosion decides itself what it does where.)
-    Strike(from, range, m_damage, m_caller);
+    Strike(from, range, game_tables::FireSupport().artillery.damage, m_caller);
     if (SHELLS_AS_EXPLOSIONS && IsServer()) {
         S_vector hit;
         if (const S_CollisionVolume *ground = FindGround(from, &hit)) {
@@ -459,84 +433,15 @@ bool C_ArtilleryStrike::Update(int timeDelta)           // 0x00471b50 (DS 0x0048
     }
 
     // The shells.
-    while (m_nextShell < SHELL_COUNT && m_time <= -m_shells[m_nextShell].time) {
-        HitGround(m_shells[m_nextShell], m_nextShell == 0 ? m_range : SHELL_RANGE);
+    const game_tables::S_Artillery &rules = game_tables::FireSupport().artillery;
+    while (m_nextShell < m_shells.size() && m_time <= -m_shells[m_nextShell].time) {
+        HitGround(m_shells[m_nextShell], m_nextShell == 0 ? rules.firstRange : rules.range);
         ++m_nextShell;
     }
-    return m_time >= -7000 || m_nextShell < SHELL_COUNT;
+    return m_time >= -rules.aftermath || m_nextShell < m_shells.size();
 }
 
 // ------------------------------------------------------------------------------- the module
-
-C_HeavyFireSupport::C_HeavyFireSupport(int id, const char *name)   // 0x00471fc0
-    : C_Module(id, name)
-{
-    // (At static initialisation: without the data archives open the defaults stay.)
-    LoadTable();
-}
-
-bool C_HeavyFireSupport::LoadTable()                    // 0x004732b0
-{
-    C_chunk chunk;
-    if (!chunk.Open("tables\\airsupport.tbl", false))
-        return false;
-    uint16_t id = 0;
-    if (!chunk.Descend(id))
-        return false;
-    for (S_AirSupportKind &kind : m_kinds)
-        kind.SetDefaults();
-    // A chunk per kind; its model (1000) starts it, the values after it are its. (Fix: values
-    // before the first model and kinds past 16 are skipped; the original writes them before
-    // and past the table.)
-    int index = -1;
-    while (!chunk.AtEnd()) {
-        if (!chunk.Descend(id))
-            return false;
-        while (!chunk.AtEnd()) {
-            uint16_t field = 0;
-            if (!chunk.Descend(field))
-                return false;
-            S_AirSupportKind *kind = index >= 0 && index < KIND_COUNT ? &m_kinds[index] : nullptr;
-            switch (field) {
-            case 1000: {
-                char modelName[1000];
-                chunk.ReadString(modelName, sizeof modelName);
-                ++index;
-                if (index < KIND_COUNT)
-                    m_kinds[index].model = modelName;
-                break;
-            }
-            case 2000:
-                if (kind)
-                    chunk.Read(kind->speed);
-                break;
-            case 3000:
-                if (kind)
-                    chunk.Read(kind->soundGroup);
-                break;
-            case 4000:
-                if (kind)
-                    chunk.Read(kind->bombsPerPlane);
-                break;
-            case 5000:
-                if (kind)
-                    chunk.Read(kind->range);
-                break;
-            case 6000:
-                if (kind)
-                    chunk.Read(kind->damage);
-                break;
-            default:
-                break;
-            }
-            chunk.Ascend();
-        }
-        chunk.Ascend();
-    }
-    chunk.Ascend();
-    chunk.Close();
-    return true;
-}
 
 bool *C_HeavyFireSupport::BusyFlag(int index)
 {
@@ -551,12 +456,12 @@ int C_HeavyFireSupport::RequestAirAttack(const S_AirAttackRequest &request)   //
     bool *busy = BusyFlag(request.team);
     if (busy && *busy)
         return REQUEST_BUSY;
-    if (request.kind < 0 || request.kind >= KIND_COUNT)
+    if (request.kind < 0 || request.kind >= game_tables::S_FireSupport::KINDS)
         return REQUEST_BAD_KIND;
     const S_vector4 target = {request.x, request.height, request.z, 0.0f};
     const S_vector4 dir = {request.dirX, 0.0f, request.dirZ, 0.0f};
-    m_airStrikes.push_back(new C_AirStrike(target, dir, m_kinds[request.kind], request.planes, request.team,
-                                           request.caller));
+    m_airStrikes.push_back(new C_AirStrike(target, dir, game_tables::FireSupport().planes[request.kind], request.planes,
+                                           request.team, request.caller));
     if (busy)
         *busy = true;
     C_BitStream *msg = g_netGame.CreateMessage(MODULE_HEAVY_FIRE_SUPPORT, NET_DELIVERY_RELIABLE);
@@ -581,7 +486,7 @@ int C_HeavyFireSupport::RequestArtillery(const S_ArtilleryRequest &request)   //
     bool *busy = BusyFlag(2 + request.team);
     if (busy && *busy)
         return REQUEST_BUSY;
-    const S_vector4 target = {request.x, 300.0f, request.z, 0.0f};
+    const S_vector4 target = {request.x, game_tables::FireSupport().artillery.height, request.z, 0.0f};
     m_artillery.push_back(new C_ArtilleryStrike(target, request.team, request.caller));
     if (busy)
         *busy = true;
@@ -681,8 +586,9 @@ bool C_HeavyFireSupport::OnMessage(C_BitStream *msg)    // 0x00472590
         if (!IsServer()) {
             C_Human *caller = ReadCaller(callerId);
             // Fix: a kind past the table (the original reads past it).
-            if (kind < KIND_COUNT)
-                m_airStrikes.push_back(new C_AirStrike(target, dir, m_kinds[kind], planes, 2, caller));
+            if (kind < static_cast<uint32_t>(game_tables::S_FireSupport::KINDS))
+                m_airStrikes.push_back(
+                    new C_AirStrike(target, dir, game_tables::FireSupport().planes[kind], planes, 2, caller));
         }
     } else {
         S_vector4 target = {};

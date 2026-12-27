@@ -532,6 +532,8 @@ void C_NetGame::Process(int timeDelta, bool replicate)
             m_joinStatus = NET_JOIN_TIMED_OUT;
         m_transport->FlushAll(true);
     }
+    if (g_gameRole & GAME_ROLE_SERVER)
+        UpdateTableCheck();
     UpdateLags(timeDelta);
     for (C_NetMessage &msg : m_messages) {
         if (msg.BitPosition() == 0)

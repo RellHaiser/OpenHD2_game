@@ -20,6 +20,7 @@
 #include "game/game.h"
 #include "game/game_app.h"
 #include "game/game_texts.h"
+#include "game/host_options.h"
 #include "game/human.h"
 #include "game/items.h"
 #include "game/item_defs.h"
@@ -368,6 +369,18 @@ long C_NetGame::OnConnectRequest(const void *data, uint32_t size, const net::Pee
         *reply = NET_JOIN_BAD_PASSWORD;
         return -1;
     }
+#if !HD2_COMPAT_112
+    // (Port) The client's tables are the server's (game/table_checksums.h), or the host takes others.
+    const int others = CompareTables(request->tables, m_ownTables);
+    if (others != 0 && m_checkTables) {
+        constexpr size_t MOST_TOLD = 16;
+        if (m_refusedJoins.size() < MOST_TOLD)
+            m_refusedJoins.push_back({request->name, others});
+        net->m_playersLock.Leave();
+        *reply = static_cast<uint8_t>(NET_JOIN_OTHER_TABLES | others);
+        return -1;
+    }
+#endif
     S_NetPlayerState fresh;
     fresh.connection = -1;
     size_t slot = 0;
@@ -395,6 +408,21 @@ long C_NetGame::OnConnectRequest(const void *data, uint32_t size, const net::Pee
     *context = reinterpret_cast<void *>(static_cast<intptr_t>(slot));
     *reply = static_cast<uint8_t>((net->m_transport->m_session & 0xFF) << 7 | slot);
     return 0;
+}
+
+void C_NetGame::UpdateTableCheck()
+{
+    const bool check = !HD2_COMPAT_112 && host_options::GetOwn(host_options::CHECK_TABLES);
+    m_playersLock.Enter();
+    m_checkTables = check;
+    std::vector<S_RefusedJoin> refused;
+    refused.swap(m_refusedJoins);
+    m_playersLock.Leave();
+    for (const S_RefusedJoin &join : refused) {
+        const std::string line = join.name + " refused: other game data than the server's (" + TableNames(join.tables) +
+                                 "). \"checktables 0\" lets such players in.";
+        GetGameApp()->PrintMessage(line.c_str());
+    }
 }
 
 void C_NetGame::OnConnectAborted(void *context)

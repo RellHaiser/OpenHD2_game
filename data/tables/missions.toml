@@ -1,0 +1,76 @@
+# OpenHD2: what is special about missions, by the names of their folders in Missions.
+#
+# "Arcti*" is every folder whose name begins with Arcti, "Africa4" that folder alone; capital and small letters are the same.
+# Of several that a folder fits, the longer one counts, and its whole name before all others, value by value.
+#
+# The game reads what is built into the program, which is this file, and then Tables\OpenHD2\missions.toml. The later one
+# counts, value by value: that file may be this one with changes, or have the changed values alone. docs/Data_Tables.md
+# describes every value. What is wrong in a file is in Tables\OpenHD2\errors.log. What the file of a custom campaign says
+# about its missions goes before both.
+#
+# cold              the soldiers' breath is seen
+# camouflage        the paint on the faces of the player's soldiers: 0 none, 1 or 2
+# soldier_light     how far soldiers in the dark are lit up, 0 to 1: for levels with snow
+# footprint_light   the brightest a footprint gets, 0 to 1
+# wheel_effects     wheels raise dust (always in network games)
+
+[missions."Arcti*"]
+cold = true
+
+[missions."Norwa*"]
+cold = true
+
+[missions."Prole*"]
+cold = true
+camouflage = 2
+
+[missions."Arden*"]
+cold = true
+
+[missions."Co_Ar*"]
+cold = true
+
+[missions."Bre*"]
+camouflage = 1
+
+[missions."Co_Bre*"]
+camouflage = 1
+
+[missions."Norway*"]
+camouflage = 1
+
+[missions."Sicily1*"]
+camouflage = 1
+
+[missions."Co_Sicily1*"]
+camouflage = 1
+
+[missions."Bur*"]
+camouflage = 2
+
+[missions."Co_Bu*"]
+camouflage = 2
+
+[missions."Cze*"]
+camouflage = 2
+
+[missions."Sicily2*"]
+camouflage = 2
+
+[missions."Co_Sicily2*"]
+camouflage = 2
+
+[missions."Arctic1*"]
+soldier_light = 0.32
+footprint_light = 0.45
+
+[missions."Arctic3*"]
+soldier_light = 0.26
+footprint_light = 0.45
+
+[missions."Africa4*"]
+soldier_light = 1
+footprint_light = 0.45
+
+[missions.Africa4]
+wheel_effects = false

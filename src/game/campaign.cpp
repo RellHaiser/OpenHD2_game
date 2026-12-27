@@ -74,8 +74,6 @@ enum : uint16_t {
 
 // The id the multiplayer map's mission gets.
 constexpr int MP_MISSION_ID = 2002;
-// The mission without an equipment screen in a single mission.
-constexpr int MISSION_WITHOUT_EQUIPMENT = 10;
 
 const char *const CAMPAIGN_DIRECTORY = "GameData";
 
@@ -1315,12 +1313,20 @@ const S_PackMission *C_Campaign::GetPackMission(int campaign, int missionNumber)
     return &pack->operations[static_cast<size_t>(operation)].missions[static_cast<size_t>(mission)];
 }
 
+const game_tables::S_CampaignMission &C_Campaign::GetMissionRules(int campaign, int missionNumber) const
+{
+    return game_tables::CampaignMission(GetKey(campaign).IsEmpty() ? campaign : -1, missionNumber);
+}
+
+const game_tables::S_CampaignOperation &C_Campaign::GetOperationRules(int campaign, int operation) const
+{
+    return game_tables::CampaignOperation(GetKey(campaign).IsEmpty() ? campaign : -1, operation);
+}
+
 bool C_Campaign::IsSoloMission()
 {
-    if (const S_PackMission *mission = GetCurrentPackMission())
-        return mission->solo;
-    const int number = GetMissionNumber(m_current);
-    return m_current == 0 && (number == 2 || number == 15);
+    const S_PackMission *mission = GetCurrentPackMission();
+    return mission ? mission->solo : GetMissionRules().solo;
 }
 
 int C_Campaign::FindKey(const char *key)
@@ -1496,8 +1502,8 @@ bool C_Campaign::SetupSingleMission(int campaign, int missionNumber)   // 0x006b
     auto *screen = new C_CampaignScreen();
     screen->m_kind = 2;
     m_singleMission.AddChild(screen);
-    // (The number is a mission of the game's own; a custom campaign's has the screen if it has it in the campaign.)
-    bool equipment = missionNumber != MISSION_WITHOUT_EQUIPMENT;
+    // (A custom campaign's has the screen if it has it in the campaign.)
+    bool equipment = GetMissionRules(campaign, missionNumber).equipmentScreen;
     if (!GetKey(campaign).IsEmpty()) {
         equipment = false;
         for (int i = 0; i < source->GetChildCount(); ++i) {

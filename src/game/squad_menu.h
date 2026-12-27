@@ -16,9 +16,6 @@ class I3D_frame;
 struct S_ScreenDesc;
 struct S_SoldierProfile;
 
-// The soldiers each operation of the first campaign gives the Defence Medal (medal 6) on its squad
-// screen of kind 2 (roster indexes; a negative one ends them).
-extern const int g_operationMedalSoldiers[8][10];      // 0x00841cb8
 // The medals the squad screen shows (S_SoldierProfile::unknown28's ids).
 constexpr int SQUAD_MEDALS = 12;
 

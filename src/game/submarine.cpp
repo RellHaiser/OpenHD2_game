@@ -11,9 +11,12 @@
 #include "common/chunk.h"
 #include "game/camera_module.h"
 #include "game/collision.h"
+#include "game/frame_steps.h"
 #include "game/frame_volume.h"
 #include "game/game.h"
+#include "game/human.h"
 #include "game/pending.h"                               // g_gameRole, g_texts
+#include "game/profile.h"                               // g_mpSettings
 #include "game/sound_module.h"
 #include "ls3d/i3d.h"
 
@@ -249,8 +252,21 @@ void C_Submarine::AddVolume(I3D_frame *frame, uint32_t flags, uint32_t type)   /
 void C_Submarine::StartMission(bool server)             // 0x005df3d0
 {
     Activate(server);
-    if (!server)
+    // (Port: in a network game each machine sets it up, once.)
+    if (!server && (!SyncsActors() || IsServer()))
         return;
+    m_allowed = !SyncsActors() || g_mpSettings->allowVehicles != 0;
+    if (SyncsActors()) {
+        C_ActorPlace::S_Setup setup;
+        setup.maxSpeed = MAX_SPEED;
+        setup.maxClimb = MAX_CLIMB;
+        m_place.Start(GetNetId(), m_position, m_direction, setup);
+        if (!m_allowed) {
+            // As the cars, which nobody sees either.
+            m_frame->SetOn(false);
+            return;
+        }
+    }
     if (I3D_frame *hull = m_frame->FindChildFrame("BODYCOLB00", FRAME_MASK_ANY)) {
         for (int i = 0; i < hull->NumChildren(); ++i)
             AddVolume(hull->GetChild(i), HULL_VOLUME_FLAGS, HULL_VOLUME_TYPE);
@@ -291,6 +307,7 @@ void C_Submarine::StopMission(bool server)              // 0x005dfca0
     Deactivate(server);
     if (!server && IsServer())
         return;
+    m_place.Stop();
     if (m_body) {
         m_body->SetPosInline(S_vector(m_bodyPos.x, m_bodyPos.y, m_bodyPos.z));
         m_body->Update();
@@ -371,7 +388,20 @@ bool C_Submarine::LoadGame(C_chunk &chunk)              // 0x005dea30
 
 bool C_Submarine::IsSeatBlocked(int seat)               // 0x005e0270
 {
-    return seat >= 0 && seat < SEAT_COUNT && m_seats[seat].blocked;
+    return seat >= 0 && seat < SEAT_COUNT && (m_seats[seat].blocked || !m_allowed);
+}
+
+bool C_Submarine::HasEnemyAboard(const C_Human *human)
+{
+    if (!SyncsActors())
+        return false;
+    for (const S_Seat &seat : m_seats) {
+        const C_Human *occupant = static_cast<const C_Human *>(seat.occupant);
+        if (occupant && occupant->IsAlive() && occupant->IsInPlay() && !occupant->IsSpectating() &&
+            occupant->GetTeam(false) != human->GetTeam(false))
+            return true;
+    }
+    return false;
 }
 
 bool C_Submarine::SetSeatBlocked(int seat, bool blocked)   // 0x005e0290
@@ -585,6 +615,10 @@ void C_Submarine::Tick(int timeDelta)                   // 0x005e0e00 (DS 0x005f
 
 void C_Submarine::Update(int frameTime)                 // 0x005e0e20
 {
+    if (SyncsActors()) {
+        UpdateNetwork(frameTime);
+        return;
+    }
     Bob(GetGame()->GetTime());
     ApplyControls(frameTime);
     Move(frameTime);
@@ -592,9 +626,51 @@ void C_Submarine::Update(int frameTime)                 // 0x005e0e20
         m_camera->Update(frameTime);
 }
 
+void C_Submarine::UpdateNetwork(int frameTime)
+{
+    if (!m_allowed) {
+        if (m_frame->IsOn())                            // (a script may show it)
+            m_frame->SetOn(false);
+        return;
+    }
+    Bob(GetGame()->GetTime());
+    const auto *pilot = static_cast<const C_Human *>(m_seats[0].occupant);
+    const bool player = pilot && pilot->GetRole() == HUMAN_ROLE_PLAYER;
+    if (player ? pilot->GetNetId() == g_localPlayerSlot : IsServer()) {
+        // Moved here. (From where the frame is: a script may have put it elsewhere.)
+        const S_matrix &world = m_frame->GetMatrix();
+        m_position = {world.m[3][0], world.m[3][1], world.m[3][2], world.m[3][3]};
+        m_direction = FrameHeading(m_frame);
+        const S_vector from = GetPosition();
+        ApplyControls(frameTime);
+        MoveHull(frameTime);
+        // The way it really went: none against a wall, or up at the surface.
+        const float perSecond = frameTime > 0 ? 1000.0f / static_cast<float>(frameTime) : 0.0f;
+        const S_vector to = GetPosition();
+        m_place.Send(m_position, m_direction, 0.0f,
+                     S_vector((to.x - from.x) * perSecond, (to.y - from.y) * perSecond, (to.z - from.z) * perSecond), frameTime);
+    } else if (m_place.IsOn()) {
+        m_place.Receive(frameTime);
+        m_position = m_place.GetPosition();
+        m_direction = m_place.GetDirection();
+        m_frame->SetPos(GetPosition());
+        m_frame->SetDir(GetDirection(), 0.0f);
+        m_frame->Update();
+        UpdateVolumes();
+        // Its speeds, for the sounds, the propeller and the camera, and to go on with once it is moved here.
+        const S_vector rate = m_place.GetRate();
+        m_speed = rate.x * m_direction.x + rate.z * m_direction.z;
+        m_climb = rate.y;
+        m_turn = 0.0f;
+    }
+    UpdateEffects(frameTime);
+    if (m_camera)
+        m_camera->Update(frameTime);
+}
+
 void C_Submarine::Bob(uint32_t time)                    // 0x005e14d0
 {
-    if (!IsServer() || !m_body)
+    if ((!IsServer() && !SyncsActors()) || !m_body)
         return;
     const float bobAngle = static_cast<float>(static_cast<double>(time) * 0.002f);
     m_bob = static_cast<float>(std::cos(static_cast<double>(bobAngle)) * 0.05f);
@@ -746,12 +822,16 @@ bool C_Submarine::CheckCollision(float time)            // 0x005e1090
 
 void C_Submarine::Move(int frameTime)                   // 0x005e15e0
 {
+    if (IsServer() && MoveHull(frameTime))
+        UpdateEffects(frameTime);
+}
+
+bool C_Submarine::MoveHull(int frameTime)
+{
     const float time = static_cast<float>(static_cast<uint32_t>(frameTime)) * 0.001f;
-    if (!IsServer())
-        return;
     if (m_speed != 0.0f || m_climb != 0.0f) {
         if (!m_frame)
-            return;
+            return false;
         const S_matrix &world = m_frame->GetMatrix();
         m_position = {world.m[3][0], world.m[3][1], world.m[3][2], world.m[3][3]};
         m_direction = FrameHeading(m_frame);
@@ -784,11 +864,18 @@ void C_Submarine::Move(int frameTime)                   // 0x005e15e0
         m_frame->SetDir(GetDirection(), 0.0f);
         m_frame->Update();
         UpdateVolumes();
-        if (std::fabs(m_speed) > MOVING_SPEED && m_propeller) {
-            const S_quat rot = m_propeller->GetRot().RotateByMatrix(RotateZMatrix(m_speed * -0.04f));
-            m_propeller->SetRot(rot);
-            m_propeller->Update();
-        }
+    }
+    return true;
+}
+
+void C_Submarine::UpdateEffects(int frameTime)
+{
+    if (std::fabs(m_speed) > MOVING_SPEED && m_propeller) {
+        // (Port: the original's turn a frame, at the pace of 100 frames a second above them.)
+        const float turn = m_speed * -0.04f * FrameStepPart(frameTime);
+        const S_quat rot = m_propeller->GetRot().RotateByMatrix(RotateZMatrix(turn));
+        m_propeller->SetRot(rot);
+        m_propeller->Update();
     }
     // The engine's pitch by the speed; the water sounds when fast: at the surface (within 1 m of
     // the highest level) or below; climbing and diving.

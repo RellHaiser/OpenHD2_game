@@ -11,7 +11,8 @@
 //   RefreshRate=0                                  ; (OpenAL: 0 turns HRTF on, 1-3 off, 4 as Windows says)
 //                                  ; (OpenAL: Software means nothing, NoEAX=1 turns the missions' reverb off)
 //                                    [Game]
-//   Fullscreen=1                     Language=english   ; a folder of Text (english, Czech, ...)
+//   Fullscreen=1                     Language=english   ; a folder of Text (english, Czech, ...); without its texts
+//                                                       ; another one that has them is played (ChooseLanguage)
 //   Antialiasing=0         ; 0, 2 or 4 samples
 //   HardwareTnL=1
 //   VSync=0                ; full screen only
@@ -161,6 +162,15 @@ inline std::string ReadLanguage(settings::C_Store &store, bool write)
     if (write)
         store.AddMissing({{kGameSection, {{kLanguageKey, settings::TYPE_TEXT, language}}}});
     return language;
+}
+
+// The language played: `set` (ReadLanguage's; none: english) when `hasTexts` says the game has its texts, else the first
+// of `installed`, else `set` all the same. A game sold in one language has no other's texts, english neither.
+template <class T_HasTexts>
+std::string ChooseLanguage(const std::string &set, const std::vector<std::string> &installed, T_HasTexts hasTexts)
+{
+    const std::string wanted = set.empty() ? "english" : set;
+    return installed.empty() || hasTexts(wanted) ? wanted : installed.front();
 }
 
 }  // namespace setup_settings

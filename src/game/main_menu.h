@@ -47,6 +47,9 @@ enum : uint32_t {
 enum : uint32_t {
     MAIN_MSG_PLAY_MOVIE = 0x200003A,                // the menu's movie (m_movie; empty: the credits)
     MAIN_MSG_LOAD_GAME = 0x2000075,                 // the saved game picked (m_saveName) loaded
+    // (Port) The answers to the newer version's question (game/update_check.h). (0x2000300: the options'.)
+    MAIN_MSG_UPDATE_PAGE = 0x2000301,               // its page opened in the browser
+    MAIN_MSG_UPDATE_SKIP = 0x2000302,               // that version not offered again
 };
 
 // The game info screen's text styles (made by its description, released when the menu stops).
@@ -97,6 +100,9 @@ public:
     const C_str &GetMovie() const { return m_movie; }
 
 protected:
+    // (Port) A newer version found when the game started: the player is asked about it, once, when the main screen is
+    // shown and nothing over it.
+    void OfferUpdate();
     // The servers the browser's thread found (under the lock), from the last: those in neither of the
     // settings' lists deleted, all taken off.
     void DrainFoundServers();                           // 0x00636400 (__fastcall)

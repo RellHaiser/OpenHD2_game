@@ -93,7 +93,8 @@ on its first `Open`. With `[Video] FFmpeg=1` in LS3DF.ini ([ls3df_ini.md](ls3df_
 the backend loads FFmpeg's libraries at run time (`avutil-59.dll`, `avcodec-61.dll`,
 `avformat-61.dll`, `swscale-8.dll`, `swresample-5.dll`, through `platform::OpenLibrary`). If they are
 missing, Bink and DirectShow stay; `log.txt` says which. The choice is made once, so every movie
-and graph has one backend.
+and graph has one backend. In the 64-bit packages the five are one library, `openhd2_ffmpeg`, with only the functions the
+backend calls ([`tools/build/ffmpeg.sh`](../../tools/build/ffmpeg.sh)): a 64-bit build tries it first, then the five.
 
 **Movies keep Bink's model:**
 

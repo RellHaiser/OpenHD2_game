@@ -72,15 +72,8 @@ bool C_game::CanQuickSave() const                   // 0x0069c550
 {
     if (AreObjectivesDecided())
         return false;
-    const int difficulty = g_gameProfile.GetDifficulty();
-    if (difficulty == DIFFICULTY_NO_SAVES)
-        return false;
-    if (difficulty == DIFFICULTY_LIMITED_SAVES && m_savesUsed > 2)
-        return false;
-    // Not in the very first mission.
-    const int campaign = g_campaign->GetCurrentIndex();
-    const int number = g_campaign->GetMissionNumber(campaign);
-    return campaign != 0 || number != 0;
+    const int saves = g_gameProfile.GetDifficultyRules().saves;
+    return (saves < 0 || m_savesUsed < saves) && g_campaign->GetMissionRules().saves;
 }
 
 bool C_game::LoadSavedGame(C_chunk &chunk)          // 0x0069c610
@@ -204,7 +197,8 @@ void C_game::RestartMission(bool newRound)          // 0x0069c660 (DS 0x006dd500
 bool C_game::SaveGame(C_chunk &chunk)               // 0x0069cbb0 (DS 0x006dd9a0)
 {
     // (Counted also when nothing is saved.)
-    if (g_gameProfile.GetDifficulty() == DIFFICULTY_LIMITED_SAVES)
+    const int saves = g_gameProfile.GetDifficultyRules().saves;
+    if (saves > 0)
         ++m_savesUsed;
     if (m_state != GAME_STATE_RUNNING || !IsServer())
         return false;
@@ -254,8 +248,8 @@ bool C_game::SaveGame(C_chunk &chunk)               // 0x0069cbb0 (DS 0x006dd9a0
     }
     chunk.Ascend();
     PrintMessage(MESSAGE_WHITE, g_texts.Get(TEXT_GAME_SAVED));
-    if (g_gameProfile.GetDifficulty() == DIFFICULTY_LIMITED_SAVES) {
-        const C_fstr text(g_texts.Get(TEXT_SAVES_LEFT), 3 - m_savesUsed);
+    if (saves > 0) {
+        const C_fstr text(g_texts.Get(TEXT_SAVES_LEFT), saves - m_savesUsed);
         PrintMessage(MESSAGE_WHITE, text);
     }
     m_hasQuickSave = true;

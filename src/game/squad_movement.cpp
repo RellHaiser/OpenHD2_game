@@ -14,6 +14,7 @@
 #include "game/controller_internal.h"
 #include "game/game.h"
 #include "game/human.h"
+#include "game/soldier_tables.h"
 #include "game/squad_internal.h"
 #include "game/team.h"
 #include "ls3d/i3d.h"
@@ -100,14 +101,17 @@ void C_SquadController::UpdatePace(int /*timeDelta*/, bool ordersDone)
     uint32_t pace = m_pace;
     const bool onRoute = (m_move->flags & S_AIMoveOrder::FLAG_ROUTE) != 0;
     if (onRoute) {
-        // (Following with a delay: within 1.5 m / 0.5 m; else 6 m / 3 m.)
+        // (Following with a delay: within 1.5 m / 0.5 m; else 6 m / 3 m. squad.toml)
+        const soldier_tables::S_SquadFollowing &rules = soldier_tables::Squad().following;
         const S_vector4 &pos = m_human->GetPosition4();
         const float dx = pos.x - m_move->pos.x;
         const float dy = pos.y - m_move->pos.y;
         const float dz = pos.z - m_move->pos.z;
         const float distance2 = dx * dx + dy * dy + dz * dz;
-        const float far2 = m_followDelay == 0 ? 36.0f : 2.25f;
-        const float near2 = m_followDelay == 0 ? 9.0f : 0.25f;
+        const float beyond = m_followDelay == 0 ? rules.catchUp : rules.catchUpWaiting;
+        const float within = m_followDelay == 0 ? rules.slowDown : rules.slowDownWaiting;
+        const float far2 = beyond * beyond;
+        const float near2 = within * within;
         if (far2 < distance2)
             pace = fast;
         else if (distance2 < near2)
@@ -203,12 +207,14 @@ void C_SquadController::MakeRoomForLeader()
     const float dy = own.y - other.y;
     const float dz = own.z - other.z;
     const float distance2 = dx * dx + dy * dy + dz * dz;
-    float room2;
+    const soldier_tables::S_SquadFollowing &rules = soldier_tables::Squad().following;   // (squad.toml)
+    float room;
     switch (m_moveFlags & MOVE_STANCE_MASK) {
-    case MOVE_LYING: room2 = 2.25f; break;
-    case MOVE_CROUCHING: room2 = 1.0f; break;
-    default: room2 = 0.36f; break;
+    case MOVE_LYING: room = rules.roomLying; break;
+    case MOVE_CROUCHING: room = rules.roomCrouching; break;
+    default: room = rules.roomStanding; break;
     }
+    const float room2 = room * room;
     if (!(distance2 < room2))
         return;
     // Along the way it walks (standing: its facing).
@@ -237,7 +243,8 @@ void C_SquadController::OnGrenadeThrown(const S_vector &pos, const S_vector &dir
     away.Normalize();
     const float gx = grenade.x - own.x;
     const float gz = grenade.z - own.z;
-    if (900.0f < gz * gz + gx * gx)
+    const float reach = soldier_tables::Squad().following.grenadeRange;
+    if (reach * reach < gz * gz + gx * gx)
         return;
     if (along.z * away.z + away.x * along.x + away.y * along.y < 0.0f)
         return;
