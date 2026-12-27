@@ -26,6 +26,7 @@
 #include "game/human_movement.h"                        // the target's stance volumes, RotateAboutY
 #include "game/pending.h"                               // g_texts, g_sightModule, GetGEffects
 #include "game/resource_cache.h"                        // g_modelCache (ReloadModel)
+#include "game/soldier_tables.h"
 #include "game/sound_module.h"
 #include "game/sound_table.h"                           // SOUND_CHAPTER_*
 #include "ls3d/i3d.h"
@@ -1505,33 +1506,34 @@ void __stdcall C_MeleeTracker::OnSoundHeard(const S_HeardSound *sound)   // 0x00
     if (distance > static_cast<float>(tracker->m_stats.hearRange))
         return;
 
-    // How loud the kind of sound is to the tracker (OnHeardSound alarms over 10).
+    // How loud the kind of sound is to the tracker (OnHeardSound alarms over 10). (ai.toml)
+    const soldier_tables::S_DogHearing &rules = soldier_tables::Ai().dogHearing;
     float loudness = 0.0f;
     switch (sound->chapter) {
     case SOUND_CHAPTER_PUPPET_MOVEMENT:                 // footsteps, by the human's pace
         switch (static_cast<C_Human *>(source)->GetMoveSpeedClass()) {
         case 0:
-            loudness = 10.0f;
+            loudness = rules.stepsSlow;
             break;
         case 2:
-            loudness = 14.0f;
+            loudness = rules.stepsRun;
             break;
         case 5:
-            loudness = 16.0f;
+            loudness = rules.stepsSprint;
             break;
         default:
-            loudness = 12.0f;
+            loudness = rules.stepsWalk;
             break;
         }
         break;
     case SOUND_CHAPTER_OBJECT_MANIPULATION:
-        loudness = 3.0f;
+        loudness = rules.things;
         break;
     case SOUND_CHAPTER_WEAPON_SHOOTING:
-        loudness = 1.0f;
+        loudness = rules.shot;
         break;
     case SOUND_CHAPTER_WEAPON_MANIPULATION:
-        loudness = 2.0f;
+        loudness = rules.weapon;
         break;
     case SOUND_CHAPTER_BULLET_HIT:
         // A hit close by (3 x intensity over 0.95) calls the controller's hook (empty in every
@@ -1544,7 +1546,7 @@ void __stdcall C_MeleeTracker::OnSoundHeard(const S_HeardSound *sound)   // 0x00
         return;
     case SOUND_CHAPTER_SPEECH:
     case SOUND_CHAPTER_INTERFACE:
-        loudness = 15.0f;
+        loudness = rules.speech;
         break;
     default:                                            // explosions, vehicles, ...: remembered, silent
         break;

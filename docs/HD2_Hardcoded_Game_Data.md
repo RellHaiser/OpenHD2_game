@@ -265,10 +265,10 @@ same.
   - The sniper repeats the thresholds with `>` instead of `>=` (`src/game/sniper_controller.cpp:97-100, 228-230`).
   - → **Done:** `[morale]` in `ai.toml`, for both; the comparisons are as they were.
 - **Surrender and fleeing** (`src/game/enemy_tasks.cpp:1003-1102`, `:27-31`). → **Done** for a soldier whose morale is broken: `[broken]` in `ai.toml`.
-- **Inline thresholds**: about 50 distance and time literals across `src/game/enemy_tasks.cpp`, `src/game/enemy_combat.cpp` and `src/game/enemy_gunner.cpp`. Each has an explanatory comment. Still in the code. → Collect them into one enemy-AI tuning struct first, then load it.
+- **Inline thresholds**: about 50 distance and time literals across `src/game/enemy_tasks.cpp`, `src/game/enemy_combat.cpp` and `src/game/enemy_gunner.cpp`. Each has an explanatory comment. → **Done** in `ai.toml`: `[memory]`, `[search]`, `[fight]`, `[attack]`, `[guard]`, `[launcher]`, `[hide]`, `[gunner]`, `[fixed_gun]`, and `[sniper]` for `src/game/sniper_controller.cpp`. Still in the code: angles, how the places are compared, how often a soldier on his way checks (once a second), and 20..60 m for one without a weapon.
 - **Fire timing**: `src/game/enemy_controller.cpp:919-935`, `src/game/enemy_gunner.cpp:372-379`, `src/game/scripted_controller.cpp:91, 859`. → **Done:** `[fire_wait]` in `ai.toml`, but for the scripted soldiers' 0.5 s.
 - **Hit reactions**: a head hit (zone 11) knocks off headgear; a zone-3 hit has a 1 in 20 chance to drop an SMG, rifle or LMG. This is written twice: `src/game/ai_senses.cpp:624-649` and `src/game/player_controller.cpp:982-995`. → **Done** for the chance: `weapon_drop` in `soldiers.toml`.
-- **Dog AI** (`src/game/melee_tracker_ai.cpp:450, 955, 977-985`, `src/game/melee_tracker.cpp:417-508`): bark timer, bite ranges.
+- **Dog AI** (`src/game/melee_tracker_ai.cpp:450, 955, 977-985`, `src/game/melee_tracker.cpp:417-508`): bark timer, bite ranges. → **Done:** `[dog]`, `[dog_sight]` and `[dog_hearing]` in `ai.toml`. Still in the code: how much a hit on each part of a dog's body does (`HitDamage`, `src/game/melee_tracker.cpp`), how fast it turns, how it keeps at its master's side, and its short random wait after a noise.
 
 ---
 
@@ -737,7 +737,7 @@ No table holds anything like these:
 - **Per-mission climate, cold weather and camouflage set. Done:** `missions.toml`. No field is known; whether something like "the scene uses snow materials" could stand in has not been checked.
 - **Difficulty rules. Done:** `difficulty.toml`.
 - **AI perception, morale and tuning; squad weapon preferences; formations. Done:** `ai.toml`, `squad.toml` and `formations.toml`, but for the
-  distances and times inside single tasks of the enemies (§8), the squad commander, the dogs and the sentences they say (§9).
+  squad commander, the sentences they say (§9) and what is left of the dogs (§8).
 - **Human tuning:** body-zone damage, movement speeds, stamina, interaction times, progression, ranks and medals. **Done:** `soldiers.toml`.
 
 Still in the code:

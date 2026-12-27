@@ -22,6 +22,7 @@
 #include "game/game_internal.h"                         // IsServer / IsClient / IsLocalGame
 #include "game/human.h"                                 // the target's health / vehicle / velocity
 #include "game/melee_tracker_movement.h"
+#include "game/soldier_tables.h"
 #include "game/sound_module.h"
 #include "game/world.h"
 #include "ls3d/i3d.h"
@@ -35,6 +36,16 @@ namespace {
 C_MeleeTrackerMovement *MeleeTrackerMovement(C_MeleeTracker *meleeTracker)
 {
     return &meleeTracker->GetMovement();
+}
+
+// (Port) The dogs' distances and times (ai.toml). The numbers in the comments below are the original's, which that file has.
+const soldier_tables::S_Dog &Rules() { return soldier_tables::Ai().dog; }
+
+// ms by chance, as the original's `MsRand() % more + least`.
+int TimeIn(const S_Span &span)
+{
+    const int more = static_cast<int>(span.more);
+    return (more > 0 ? MsRand() % more : 0) + static_cast<int>(span.least);
 }
 
 // The human actor a frame carries (meleeTrackers take orders about / attack humans), null otherwise.
@@ -449,7 +460,7 @@ void C_MeleeTrackerScriptedAI::Tick(int timeDelta)      // 0x005cfa20
     m_barkTimer -= timeDelta;
     if (m_barkTimer > 0)
         return;
-    m_barkTimer = MsRand() % 25000 + 1000;
+    m_barkTimer = TimeIn(Rules().idleBark);
     // An idle bark from the mouth bone, positioned relative to (and moving with) the actor's frame.
     I3D_frame *frame = m_meleeTracker->GetFrame();
     const S_vector &mouth = frame->FindChildFrame("d", FRAME_MASK_ANY)->GetWorldPos();   // 0x008387e4
@@ -559,7 +570,7 @@ void C_MeleeTrackerAI::BeginAttack()
             return;
         }
         if (m_0b0 < 1) {
-            m_0b0 = MsRand() % 0x708 + 100;
+            m_0b0 = TimeIn(Rules().bark);
             m_flags |= 0x80000;
         }
     }
@@ -661,10 +672,10 @@ void C_MeleeTrackerAI::SetMoveToward(const float *from, const float *to)
 
 void C_MeleeTrackerAI::OnHeardSound(S_MeleeTrackerSighting *sighting)   // 0x005cddd0
 {
-    if (sighting->loudness > 9 && m_0bc < 1) {
+    if (sighting->loudness >= soldier_tables::Ai().dogHearing.notice && m_0bc < 1) {
         m_changed = 1;
         m_flags |= 0x80000;
-        m_0bc = MsRand() % 300 + 800;
+        m_0bc = TimeIn(Rules().noticeBark);
     }
 }
 
@@ -673,7 +684,7 @@ void C_MeleeTrackerAI::OnSpottedEnemy(C_Actor * /*target*/)   // 0x005cde20 (the
     if (m_0bc < 1) {
         m_changed = 1;
         m_flags |= 0x80000;
-        m_0bc = MsRand() % 300 + 800;
+        m_0bc = TimeIn(Rules().noticeBark);
     }
 }
 
@@ -928,6 +939,7 @@ float C_MeleeTrackerAI::DistanceToTarget()
 void C_MeleeTrackerAI::CullSightings(int /*timeDelta*/)          // 0x005cdff0 (the frame time is pushed but unread)
 {
     C_MeleeTracker *meleeTracker = m_meleeTracker;
+    const uint32_t memory = static_cast<uint32_t>(Rules().memory) * 1000u;
     // Drops sightings whose timestamp runs more than 2.5 s past the performance counter's low half
     // (the original's literal unsigned comparison). Swap-removes with the last; i always advances
     // (so the swapped-in entry is left for the next pass), matching the original.
@@ -938,7 +950,7 @@ void C_MeleeTrackerAI::CullSightings(int /*timeDelta*/)          // 0x005cdff0 (
         S_MeleeTrackerSighting *sighting = meleeTracker->m_sightingsBegin[i];
         // (1.12-improved, B10: with the simulation fixes on, a sighting older than 2.5 s is dropped: the stamps are all
         // the counter's then. The original's test drops only a stamp 2.5 s ahead of the counter.)
-        const bool expired = host_options::SimulationFixes() ? nowLow - sighting->time > 2500000u
+        const bool expired = host_options::SimulationFixes() ? nowLow - sighting->time > memory
                                                          : nowLow + 2500000u < sighting->time;
         if (expired) {
             if (sighting)
@@ -971,7 +983,7 @@ void C_MeleeTrackerAI::DecideTarget(int timeDelta)      // 0x005cd1f0
         const bool seen = m_meleeTracker->m_seenBegin && m_meleeTracker->m_seenEnd != m_meleeTracker->m_seenBegin;
         const bool heard =
             m_meleeTracker->m_sightingsBegin && m_meleeTracker->m_sightingsEnd != m_meleeTracker->m_sightingsBegin;
-        if ((seen || heard) && m_0b4 > 1200)
+        if ((seen || heard) && m_0b4 > Rules().attackWait)
             BeginAttack();
         return;
     }
@@ -994,13 +1006,13 @@ void C_MeleeTrackerAI::DecideTarget(int timeDelta)      // 0x005cd1f0
         const float dz = theirs.z + velocity.z * 0.1f - own.z;
         const float distance = SafeLength(dz * dz + dy * dy + dx * dx);
         // Close enough to bite: a held-back tracker keeps 4.2 m, else 2.1 m on the run, 1.3 m.
-        float nearRange = 1.4f;                         // and within this it stops moving
+        float nearRange = Rules().nearRange;            // and within this it stops moving
         float biteRange;
         if (holdBack) {
-            biteRange = 4.2f;
-            nearRange = 4.2f;
+            biteRange = Rules().defensiveRange;
+            nearRange = biteRange;
         } else {
-            biteRange = MeleeTrackerAnimClass(body->m_364) == 1 ? 2.1f : 1.3f;
+            biteRange = MeleeTrackerAnimClass(body->m_364) == 1 ? Rules().biteRangeRunning : Rules().biteRange;
         }
 
         if (distance >= biteRange) {
@@ -1031,7 +1043,7 @@ void C_MeleeTrackerAI::DecideTarget(int timeDelta)      // 0x005cd1f0
                 const uint32_t flags = m_flags;
                 m_flags &= ~0xCu;
                 if ((flags & MELEE_TRACKER_ORDER_DEFENSIVE) != 0 && m_0b0 < 1) {
-                    m_0b0 = MsRand() % 1800 + 100;
+                    m_0b0 = TimeIn(Rules().bark);
                     m_flags |= 0x80000;
                 }
             }
@@ -1074,7 +1086,7 @@ void C_MeleeTrackerAI::DecideMove(int /*timeDelta*/)    // 0x005cd890
         margin = (1.0f - dot * 1.17f) + 0.2f;
 
     float speed = 1.0f;
-    if (margin + 5.0f < distance) {
+    if (margin + Rules().runDistance < distance) {
         m_flags |= MELEE_TRACKER_ORDER_RUN;
     } else {
         m_flags |= MELEE_TRACKER_ORDER_WALK;
@@ -1310,16 +1322,17 @@ void C_MeleeTrackerController::TestSight(C_Actor *target, int *status, float *vi
         else if (stance == 2)
             bits |= MELEE_TRACKER_ORDER_LIE;
     }
+    const soldier_tables::S_DogSight &rules = soldier_tables::Ai().dogSight;   // (ai.toml)
     if ((bits & MELEE_TRACKER_ORDER_LIE) != 0)
-        range *= 0.6f;
+        range *= rules.lying;
     else if ((bits & MELEE_TRACKER_ORDER_STAND) != 0)
-        range *= 0.8f;
+        range *= rules.crouching;
     if ((bits & 0x1000) != 0)
-        range *= 1.05f;
+        range *= rules.slow;
     else if ((bits & MELEE_TRACKER_ORDER_WALK) != 0)
-        range *= 1.2f;
+        range *= rules.walk;
     else if ((bits & MELEE_TRACKER_ORDER_RUN) != 0)
-        range *= 1.4f;
+        range *= rules.run;
     // Fix: no target, nothing seen (the original reads its frame regardless).
     if (!target) {
         *visibility = 0.0f;
@@ -1334,7 +1347,7 @@ void C_MeleeTrackerController::TestSight(C_Actor *target, int *status, float *vi
     look.Normalize();
     S_vector flat(look.x, 0.0f, look.z);
     flat.Normalize();
-    const float halfWidth = std::tan(0.6981317f) * range;
+    const float halfWidth = std::tan(rules.halfAngle) * range;
     const float sideX = (flat.y * 0.0f - flat.z * -1.0f) * halfWidth;
     const float sideZ = (flat.x * -1.0f - flat.y * 0.0f) * halfWidth;
     const float ax = eye.m[3][0];
@@ -1414,7 +1427,7 @@ void C_MeleeTrackerAI::FindTarget(bool force)           // 0x005cc8d0
     for (std::size_t i = 0;
          tracker->m_sightingsBegin && i < static_cast<std::size_t>(tracker->m_sightingsEnd - tracker->m_sightingsBegin); ++i) {
         const S_MeleeTrackerSighting *sighting = tracker->m_sightingsBegin[i];
-        if (sighting->loudness > 19)
+        if (sighting->loudness >= soldier_tables::Ai().dogHearing.attack)
             ScoreTarget(sighting->source, &bestScore, &m_target);
     }
     if (!m_target)
@@ -1476,7 +1489,7 @@ bool C_MeleeTrackerAI::CheckReached(int /*unused*/)     // 0x005cccc0
 
 void C_MeleeTrackerScriptedAI::OnHeardSound(S_MeleeTrackerSighting *sighting)   // 0x005cfb70
 {
-    if (sighting->loudness <= 10)
+    if (sighting->loudness < soldier_tables::Ai().dogHearing.alarm)
         return;
     SetAlarm(sighting->type != 0 ? 1 : 4);
 }

@@ -247,6 +247,8 @@ struct S_FireWait {
     S_Span walkingWait;                                 // farther, walking
     float farWait[2] = {};                              // and not walking, for each metre
     S_Span gunWait;                                     // at a gun, for each metre
+    int gunWaitUnseen = 0;                              // and without an enemy in view
+    S_Span hit;                                         // a hit makes his burst longer by this
 };
 // When an enemy throws a grenade.
 struct S_GrenadeRules {
@@ -270,6 +272,107 @@ struct S_Post {
     float alertLeast = 0.0f;                            // and at least (m)
     S_Span alertTime;                                   // ms
 };
+// How long an enemy keeps in mind what he noticed (ms).
+struct S_Memory {
+    int lostEnemy = 0;
+    int sound = 0;
+    int shotAt = 0;
+    int hit = 0;
+};
+// An enemy who searches for what he noticed (m, ms).
+struct S_Search {
+    S_Span look;                                        // before he goes there
+    S_Span lookAggressive;
+    float coverRange = 0.0f;                            // from here on he can run to cover first,
+    float coverReach = 0.0f;                            // so far
+    S_Span runRange;                                    // an aggressive one runs from here on,
+    float walkRange = 0.0f;                             // and walks from here on, times 1 .. 2
+    float slowDown = 0.0f;                              // has his weapon ready: about here
+    S_Span sneak;
+    float nearRange = 0.0f;                             // at the place
+    float nearLook = 0.0f;                              // times 1 .. 2
+    float moved = 0.0f;                                 // a new place this far from the old one: a new way
+    float otherRange = 0.0f;                            // looks only toward another's noise from here on,
+    S_Span otherLook;                                   // for so long
+    S_Span aimTime;
+    float around[2] = {};                               // the points he goes to then: the least, and the way
+    float aroundChance = 0.0f;                          // percent
+    float againChance = 0.0f;                           // percent
+    S_Span wait;                                        // at the end
+    int waitNothing = 0;
+    S_Span homeTime;
+};
+// An enemy in a fight (m, ms).
+struct S_Fight {
+    int searchAfter = 0;                                // without an enemy in view
+    float lyingRange = 0.0f;                            // can lie down to fire from here on
+    float targetLeast = 0.0f;                           // his cover from the target
+};
+// An aggressive one.
+struct S_Attack {
+    int stayTime = 0;                                   // after an enemy came into view
+    int coverTime = 0;                                  // in cover
+    int fireTime = 0;
+    float coverReach = 0.0f;                            // in range
+    float retreatReach = 0.0f;                          // back from a target too near,
+    float retreatLeast = 0.0f;                          // but not from one nearer than this
+    S_Span approachReach;                               // to cover toward one too far
+    S_Span runTime;                                     // none: at him; fires after so long
+    float runStop = 0.0f;                               // or so far before his weapon's least distance
+    float runCoverReach = 0.0f;                         // cover on the way
+};
+// One who holds his post.
+struct S_Guard {
+    int fireTime = 0;
+    float nearRange = 0.0f;                             // with an enemy so near:
+    int fireTimeNear = 0;
+};
+// An enemy with a launcher against a vehicle.
+struct S_LauncherRules {
+    int takeTime = 0;
+    float range[2] = {};                                // from the vehicle
+    float frontRange = 0.0f;                            // not before it, nearer than this
+    float reach = 0.0f;                                 // an aggressive one's way there
+    float giveUp = 0.0f;                                // so near
+    int fireTime = 0;
+    int fireTimeMoved = 0;
+};
+// An enemy without one hides from a vehicle.
+struct S_Hide {
+    float least = 0.0f;                                 // from the vehicle
+    float reach = 0.0f;                                 // an aggressive one's way there
+    float coverRange = 0.0f;                            // crouching or lying cover will do from here on
+    int flee[2] = {};                                   // (S_AIMoveOrder::SetFlee) an aggressive one
+    int fleePost[2] = {};                               // one who holds his post
+    float runRange = 0.0f;                              // runs from an enemy so near
+    float nearRange = 0.0f;                             // the vehicle so near: decides again
+    int time = 0;
+    int timeMoved = 0;                                  // at a place he went to
+};
+// An enemy at a vehicle's or fixed gun.
+struct S_Gunner {
+    S_Span fireTime;                                    // at one in view
+    S_Span fireTimeSound;                               // at one heard
+    S_Span fireTimeBody;                                // at a friend's killer
+    S_Span watch;
+    float leaveRange = 0.0f;                            // leaves a fixed gun with an enemy so near,
+    float leaveRangeAside = 0.0f;                       // or here, out of the gun's reach
+    S_Span scatter;                                     // of the distance: with all of the shooting skill, and without
+    S_Span cannonScatter;
+};
+// Who goes to a fixed gun of his post.
+struct S_FixedGun {
+    float reach = 0.0f;
+    float enemyLeast = 0.0f;                            // no enemy nearer than this,
+    float enemyAside = 0.0f;                            // nor than this out of the gun's reach
+    float reachCalm = 0.0f;                             // while no enemy is nearer than enemyAside
+};
+struct S_Sniper {
+    S_Span fireTime;
+    int turnTime = 0;                                   // to one he heard
+    S_Span wait;                                        // with nothing to do
+    S_Span waitPassive;
+};
 // The enemies' morale, up to 100 (the mission has it).
 struct S_Morale {
     int brave = 0;                                      // who begins with this never breaks
@@ -290,6 +393,46 @@ struct S_Broken {
     float runRange = 0.0f;                              // m: runs from one so near
     int calmTime = 0;                                   // ms
     float fightRange = 0.0f;                            // m: a steady one goes so near to his target
+    int fightTime = 0;                                  // ms he fires at him
+    int unarmedTime = 0;                                // ms without a weapon in the hands: breaks
+};
+// The dogs (m, ms).
+struct S_Dog {
+    int attackWait = 0;                                 // between two decisions
+    float lungeRange = 0.0f;                            // straight at the target
+    float biteRange = 0.0f;                             // begins to bite
+    float biteRangeRunning = 0.0f;
+    float biteReach = 0.0f;                             // a bite hits
+    float nearRange = 0.0f;                             // stops at one who stands still
+    float defensiveRange = 0.0f;                        // a defensive one keeps away
+    S_Span bark;                                        // between two barks: at the target,
+    S_Span noticeBark;                                  // at something noticed,
+    S_Span idleBark;                                    // at nothing
+    int memory = 0;                                     // of a sound
+    float runDistance = 0.0f;                           // runs after his master
+};
+// How a dog sees: how much farther, times these. (Degrees in the file, radians here.)
+struct S_DogSight {
+    float halfAngle = 0.0f;                             // radians
+    float crouching = 0.0f;
+    float lying = 0.0f;
+    float slow = 0.0f;
+    float walk = 0.0f;
+    float run = 0.0f;
+};
+// How loud things are to a dog.
+struct S_DogHearing {
+    float stepsSlow = 0.0f;
+    float stepsWalk = 0.0f;
+    float stepsRun = 0.0f;
+    float stepsSprint = 0.0f;
+    float speech = 0.0f;
+    float things = 0.0f;
+    float weapon = 0.0f;
+    float shot = 0.0f;
+    int notice = 0;                                     // barks at this or more
+    int alarm = 0;                                      // tells the script
+    int attack = 0;                                     // goes for the one who was so loud
 };
 struct S_Ai {
     S_Sight sight;
@@ -302,8 +445,21 @@ struct S_Ai {
     S_GrenadeRules grenades;
     S_Aggressive aggressive;
     S_Post defensive, passive;
+    S_Memory memory;
+    S_Search search;
+    S_Fight fight;
+    S_Attack attack;
+    S_Guard guard;
+    S_LauncherRules launcher;
+    S_Hide hide;
+    S_Gunner gunner;
+    S_FixedGun fixedGun;
+    S_Sniper sniper;
     S_Morale morale;
     S_Broken broken;
+    S_Dog dog;
+    S_DogSight dogSight;
+    S_DogHearing dogHearing;
 };
 const S_Ai &Ai();
 

@@ -18,6 +18,8 @@
 #include "game/world.h"
 #include "ls3d/i3d.h"
 
+// (The distances and times are ai.toml's; the numbers in the comments are the original's, which that file has.)
+
 namespace {
 
 S_vector4 Dir4Of(const S_vector &dir)
@@ -65,6 +67,7 @@ S_vector4 GetLeadPoint(const C_Human *human)
 
 void C_EnemyController::GunnerEvent(S_HumanEvent *event)
 {
+    const soldier_tables::S_Gunner &rules = soldier_tables::Ai().gunner;
     switch (event->type) {
     case AI_EVENT_BODY_SEEN:
     case AI_EVENT_BODY_HEARD: {
@@ -83,7 +86,7 @@ void C_EnemyController::GunnerEvent(S_HumanEvent *event)
         if (killer->GetHealth() < 1 || IsOutOfGunReach(killer))
             return;
         m_target = killer;
-        m_task->unknown10 = static_cast<int>(Rand01() * 2000.0f + 1500.0f);
+        m_task->unknown10 = static_cast<int>(Rand01() * rules.fireTimeBody.more + rules.fireTimeBody.least);
         m_task->unknown08 = GUNNER_FIRE;
         m_targetChanged = true;
         return;
@@ -107,7 +110,7 @@ void C_EnemyController::GunnerEvent(S_HumanEvent *event)
         if (source->GetType() != ACTOR_HUMAN || IsOutOfGunReach(static_cast<C_Human *>(source)))
             return;
         m_target = static_cast<C_Human *>(source);
-        m_task->unknown10 = static_cast<int>(Rand01() * 2500.0f + 1000.0f);
+        m_task->unknown10 = static_cast<int>(Rand01() * rules.fireTimeSound.more + rules.fireTimeSound.least);
         m_task->unknown08 = GUNNER_FIRE;
         m_targetChanged = true;
         return;
@@ -127,7 +130,7 @@ void C_EnemyController::GunnerEvent(S_HumanEvent *event)
             return;
         // (The original also tests a function that returns true, 0x0054d560.)
         if (!IsAtStaticWeapon()
-            || (!(GetDistanceTo(source) < 8.0f) && !IsOutOfGunReach(static_cast<C_Human *>(source)))) {
+            || (!(GetDistanceTo(source) < rules.leaveRange) && !IsOutOfGunReach(static_cast<C_Human *>(source)))) {
             if (m_task->unknown08 == GUNNER_WATCH)
                 m_task->unknown08 = GUNNER_PICK;
             return;
@@ -142,6 +145,7 @@ void C_EnemyController::GunnerEvent(S_HumanEvent *event)
 
 void C_EnemyController::UpdateGunner(int /*timeDelta*/)
 {
+    const soldier_tables::S_Gunner &rules = soldier_tables::Ai().gunner;
     if (m_task->unknown08 == GUNNER_START) {
         // Alert; a seat weapon of component kind 2 is a cannon.
         SetAlertState(2);
@@ -175,7 +179,7 @@ void C_EnemyController::UpdateGunner(int /*timeDelta*/)
             } else {
                 // Watches for 15..25 s.
                 m_facing->SetLookAround(true, 4000);
-                m_task->unknown10 = static_cast<int>(Rand01() * 10000.0f + 15000.0f);
+                m_task->unknown10 = static_cast<int>(Rand01() * rules.watch.more + rules.watch.least);
                 m_task->unknown08 = GUNNER_WATCH;
             }
         } else if (IsOutOfGunReach(m_target)) {
@@ -184,7 +188,7 @@ void C_EnemyController::UpdateGunner(int /*timeDelta*/)
             m_task->unknown08 = GUNNER_PAUSE;
         } else {
             // Turns the gun to it for 0.5..3.5 s, firing.
-            m_task->unknown10 = static_cast<int>(Rand01() * 3000.0f + 500.0f);
+            m_task->unknown10 = static_cast<int>(Rand01() * rules.fireTime.more + rules.fireTime.least);
             m_task->unknown08 = GUNNER_FIRE;
             m_targetChanged = true;
         }
@@ -351,10 +355,11 @@ C_Human *C_EnemyController::PickSeenTarget()
 bool C_EnemyController::IsThreatToGunner(C_Human *human)
 {
     // Within 8 m, or within 20 m out of the gun's reach.
+    const soldier_tables::S_Gunner &rules = soldier_tables::Ai().gunner;
     const float distance = GetDistanceTo(human);
-    if (distance < 8.0f)
+    if (distance < rules.leaveRange)
         return true;
-    return distance < 20.0f && IsOutOfGunReach(human);
+    return distance < rules.leaveRangeAside && IsOutOfGunReach(human);
 }
 
 bool C_EnemyController::IsGunnerThreatened()
@@ -375,7 +380,7 @@ int C_EnemyController::GetGunnerDelay()
 {
     // ms between bursts: 35..100 a metre (ai.toml) to the nearest enemy (none in view: 0.5 s).
     if (!SeesEnemies())
-        return 500;
+        return soldier_tables::Ai().fireWait.gunWaitUnseen;
     const S_Span &wait = soldier_tables::Ai().fireWait.gunWait;
     return static_cast<int>((Rand01() * wait.more + wait.least) * GetNearestEnemyDistance());
 }
@@ -404,6 +409,7 @@ S_vector C_EnemyController::GetGunAimDir(bool scatter)
     point.y += velocity.y * 0.125f;
     point.z += velocity.z * 0.125f;
     if (scatter) {
+        const soldier_tables::S_Gunner &rules = soldier_tables::Ai().gunner;
         const float dx = point.x - origin.x;
         const float dy = point.y - origin.y;
         const float dz = point.z - origin.z;
@@ -413,12 +419,12 @@ S_vector C_EnemyController::GetGunAimDir(bool scatter)
         const float r2 = Rand01();
         const float r3 = Rand01();
         if (!(m_enemyFlags & FLAG_CANNON)) {
-            const float k = (miss * 0.04f + 0.06f) * distance;
+            const float k = (miss * rules.scatter.more + rules.scatter.least) * distance;
             point.x = k * ((r3 + r3) - 1.0f) + point.x;
             point.y = point.y + (r2 * 1.2f - 1.0f) * k;
             point.z = point.z + ((r1 + r1) - 1.0f) * k;
         } else {
-            const float k = (miss * 0.04f + 0.04f) * distance;
+            const float k = (miss * rules.cannonScatter.more + rules.cannonScatter.least) * distance;
             point.x = k * ((r3 + r3) - 1.0f) + point.x;
             point.y = point.y + (r2 - 0.3f) * k;
             point.z = point.z + k * ((r1 + r1) - 1.0f);
@@ -635,6 +641,7 @@ bool C_EnemyController::IsGunUseless(C_Actor *gun)
     // Within 6 m of it: useless with an enemy within 12 m, or one within 30 m it cannot point
     // at. 6..10 m: of use when every enemy in view is 30 m away or more and it can point at
     // one. Farther: useless.
+    const soldier_tables::S_FixedGun &rules = soldier_tables::Ai().fixedGun;
     const S_vector &own = m_human->GetFrame()->GetWorldPos();
     const S_vector origin = gun->GetSeatWeaponOrigin(0);
     const float dx = origin.x - own.x;
@@ -642,11 +649,11 @@ bool C_EnemyController::IsGunUseless(C_Actor *gun)
     const float dz = origin.z - own.z;
     const float distance2 = dz * dz + dx * dx + dy * dy;
     const std::vector<C_Human *> &enemies = m_human->m_seenEnemies;
-    if (distance2 < 36.0f) {
-        if (GetNearestEnemyDistance() < 12.0f)
+    if (distance2 < rules.reach * rules.reach) {
+        if (GetNearestEnemyDistance() < rules.enemyLeast)
             return true;
         for (size_t i = enemies.size(); i-- > 0;) {
-            if (!(GetDistanceTo(enemies[i]) < 30.0f))
+            if (!(GetDistanceTo(enemies[i]) < rules.enemyAside))
                 continue;
             S_vector4 point = GetLeadPoint(enemies[i]);
             if (!gun->CanSeatWeaponAim(0, &point.x))
@@ -654,7 +661,7 @@ bool C_EnemyController::IsGunUseless(C_Actor *gun)
         }
         return false;
     }
-    if (!(distance2 < 100.0f) || GetNearestEnemyDistance() < 30.0f)
+    if (!(distance2 < rules.reachCalm * rules.reachCalm) || GetNearestEnemyDistance() < rules.enemyAside)
         return true;
     for (size_t i = enemies.size(); i-- > 0;) {
         S_vector4 point = GetLeadPoint(enemies[i]);

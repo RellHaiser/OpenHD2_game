@@ -14,6 +14,7 @@ using namespace table_fields;
 using toml_file::S_Value;
 
 constexpr float MANY = 60000.0f;                        // ms
+constexpr float RANDOM = 32767.0f;                      // the largest of the dogs' random times (MsRand's)
 constexpr double DEGREE = 3.14159265358979323846 / 180.0;
 
 // --- the keys --------------------------------------------------------------------------------------
@@ -298,6 +299,8 @@ const Fields<S_FireWait> &FireWaitFields()
         Field("walking_wait", &T::walkingWait, 0.0f, MANY, USE_RULE),
         Field("far_wait", &T::farWait, 0.0f, 1000.0f, USE_RULE),
         Field("gun_wait", &T::gunWait, 0.0f, 1000.0f, USE_RULE),
+        Field("gun_wait_unseen", &T::gunWaitUnseen, 0.0f, MANY, USE_RULE),
+        Field("hit", &T::hit, 0.0f, MANY, USE_RULE),
     };
     return fields;
 }
@@ -339,6 +342,158 @@ const Fields<S_Post> &PostFields()
     return fields;
 }
 
+const Fields<S_Memory> &MemoryFields()
+{
+    using T = S_Memory;
+    static const Fields<T> fields = {
+        Field("lost_enemy", &T::lostEnemy, 0.0f, 10000000.0f, USE_RULE),
+        Field("sound", &T::sound, 0.0f, 10000000.0f, USE_RULE),
+        Field("shot_at", &T::shotAt, 0.0f, 10000000.0f, USE_RULE),
+        Field("hit", &T::hit, 0.0f, 10000000.0f, USE_RULE),
+    };
+    return fields;
+}
+
+const Fields<S_Search> &SearchFields()
+{
+    using T = S_Search;
+    static const Fields<T> fields = {
+        Field("look", &T::look, 0.0f, MANY, USE_RULE),
+        Field("look_aggressive", &T::lookAggressive, 0.0f, MANY, USE_RULE),
+        Field("cover_range", &T::coverRange, 0.0f, 10000.0f, USE_RULE),
+        Field("cover_reach", &T::coverReach, 0.0f, 1000.0f, USE_RULE),
+        Field("run_range", &T::runRange, 0.0f, 10000.0f, USE_RULE),
+        Field("walk_range", &T::walkRange, 0.0f, 10000.0f, USE_RULE),
+        Field("slow_down", &T::slowDown, 0.0f, 1000.0f, USE_RULE),
+        Field("sneak", &T::sneak, 0.0f, 1000.0f, USE_RULE),
+        Field("near", &T::nearRange, 0.0f, 1000.0f, USE_RULE),
+        Field("near_look", &T::nearLook, 0.0f, MANY, USE_RULE),
+        Field("moved", &T::moved, 0.0f, 1000.0f, USE_RULE),
+        Field("other_range", &T::otherRange, 0.0f, 10000.0f, USE_RULE),
+        Field("other_look", &T::otherLook, 0.0f, MANY, USE_RULE),
+        Field("aim_time", &T::aimTime, 0.0f, MANY, USE_RULE),
+        Field("around", &T::around, 0.0f, 1000.0f, USE_RULE),
+        Field("around_chance", &T::aroundChance, 0.0f, 100.0f, USE_RULE),
+        Field("again_chance", &T::againChance, 0.0f, 100.0f, USE_RULE),
+        Field("wait", &T::wait, 0.0f, 10000000.0f, USE_RULE),
+        Field("wait_nothing", &T::waitNothing, 0.0f, 10000000.0f, USE_RULE),
+        Field("home_time", &T::homeTime, 0.0f, 10000000.0f, USE_RULE),
+    };
+    return fields;
+}
+
+const Fields<S_Fight> &FightFields()
+{
+    using T = S_Fight;
+    static const Fields<T> fields = {
+        Field("search_after", &T::searchAfter, 0.0f, MANY, USE_RULE),
+        Field("lying_range", &T::lyingRange, 0.0f, 10000.0f, USE_RULE),
+        Field("target_least", &T::targetLeast, 0.0f, 1000.0f, USE_RULE),
+    };
+    return fields;
+}
+
+const Fields<S_Attack> &AttackFields()
+{
+    using T = S_Attack;
+    static const Fields<T> fields = {
+        Field("stay_time", &T::stayTime, 0.0f, 10000000.0f, USE_RULE),
+        Field("cover_time", &T::coverTime, 0.0f, 10000000.0f, USE_RULE),
+        Field("fire_time", &T::fireTime, 0.0f, MANY, USE_RULE),
+        Field("cover_reach", &T::coverReach, 0.0f, 1000.0f, USE_RULE),
+        Field("retreat_reach", &T::retreatReach, 0.0f, 1000.0f, USE_RULE),
+        Field("retreat_least", &T::retreatLeast, 0.0f, 1000.0f, USE_RULE),
+        Field("approach_reach", &T::approachReach, 0.0f, 1000.0f, USE_RULE),
+        Field("run_time", &T::runTime, 0.0f, MANY, USE_RULE),
+        Field("run_stop", &T::runStop, 0.0f, 1000.0f, USE_RULE),
+        Field("run_cover_reach", &T::runCoverReach, 0.0f, 1000.0f, USE_RULE),
+    };
+    return fields;
+}
+
+const Fields<S_Guard> &GuardFields()
+{
+    using T = S_Guard;
+    static const Fields<T> fields = {
+        Field("fire_time", &T::fireTime, 0.0f, MANY, USE_RULE),
+        Field("near", &T::nearRange, 0.0f, 1000.0f, USE_RULE),
+        Field("fire_time_near", &T::fireTimeNear, 0.0f, MANY, USE_RULE),
+    };
+    return fields;
+}
+
+const Fields<S_LauncherRules> &LauncherRulesFields()
+{
+    using T = S_LauncherRules;
+    static const Fields<T> fields = {
+        Field("take_time", &T::takeTime, 0.0f, MANY, USE_RULE),
+        Field("range", &T::range, 0.0f, 1000.0f, USE_RULE),
+        Field("front_range", &T::frontRange, 0.0f, 1000.0f, USE_RULE),
+        Field("reach", &T::reach, 0.0f, 1000.0f, USE_RULE),
+        Field("give_up", &T::giveUp, 0.0f, 1000.0f, USE_RULE),
+        Field("fire_time", &T::fireTime, 0.0f, MANY, USE_RULE),
+        Field("fire_time_moved", &T::fireTimeMoved, 0.0f, MANY, USE_RULE),
+    };
+    return fields;
+}
+
+const Fields<S_Hide> &HideFields()
+{
+    using T = S_Hide;
+    static const Fields<T> fields = {
+        Field("least", &T::least, 0.0f, 1000.0f, USE_RULE),
+        Field("reach", &T::reach, 0.0f, 1000.0f, USE_RULE),
+        Field("cover_range", &T::coverRange, 0.0f, 1000.0f, USE_RULE),
+        Field("flee", &T::flee, 0.0f, 1000.0f, USE_RULE),
+        Field("flee_post", &T::fleePost, 0.0f, 1000.0f, USE_RULE),
+        Field("run_range", &T::runRange, 0.0f, 1000.0f, USE_RULE),
+        Field("near", &T::nearRange, 0.0f, 1000.0f, USE_RULE),
+        Field("time", &T::time, 0.0f, MANY, USE_RULE),
+        Field("time_moved", &T::timeMoved, 0.0f, MANY, USE_RULE),
+    };
+    return fields;
+}
+
+const Fields<S_Gunner> &GunnerFields()
+{
+    using T = S_Gunner;
+    static const Fields<T> fields = {
+        Field("fire_time", &T::fireTime, 0.0f, MANY, USE_RULE),
+        Field("fire_time_sound", &T::fireTimeSound, 0.0f, MANY, USE_RULE),
+        Field("fire_time_body", &T::fireTimeBody, 0.0f, MANY, USE_RULE),
+        Field("watch", &T::watch, 0.0f, 10000000.0f, USE_RULE),
+        Field("leave_range", &T::leaveRange, 0.0f, 1000.0f, USE_RULE),
+        Field("leave_range_aside", &T::leaveRangeAside, 0.0f, 1000.0f, USE_RULE),
+        Field("scatter", &T::scatter, 0.0f, 10.0f, USE_RULE),
+        Field("cannon_scatter", &T::cannonScatter, 0.0f, 10.0f, USE_RULE),
+    };
+    return fields;
+}
+
+const Fields<S_FixedGun> &FixedGunFields()
+{
+    using T = S_FixedGun;
+    static const Fields<T> fields = {
+        Field("reach", &T::reach, 0.0f, 1000.0f, USE_RULE),
+        Field("enemy_least", &T::enemyLeast, 0.0f, 1000.0f, USE_RULE),
+        Field("enemy_aside", &T::enemyAside, 0.0f, 1000.0f, USE_RULE),
+        Field("reach_calm", &T::reachCalm, 0.0f, 1000.0f, USE_RULE),
+    };
+    return fields;
+}
+
+const Fields<S_Sniper> &SniperFields()
+{
+    using T = S_Sniper;
+    static const Fields<T> fields = {
+        Field("fire_time", &T::fireTime, 0.0f, MANY, USE_RULE),
+        Field("turn_time", &T::turnTime, 0.0f, MANY, USE_RULE),
+        Field("wait", &T::wait, 0.0f, 10000000.0f, USE_RULE),
+        Field("wait_passive", &T::waitPassive, 0.0f, 10000000.0f, USE_RULE),
+    };
+    return fields;
+}
+
 const Fields<S_Morale> &MoraleFields()
 {
     using T = S_Morale;
@@ -366,6 +521,61 @@ const Fields<S_Broken> &BrokenFields()
         Field("run_range", &T::runRange, 0.0f, 1000.0f, USE_RULE),
         Field("calm_time", &T::calmTime, 0.0f, MANY, USE_RULE),
         Field("fight_range", &T::fightRange, 0.0f, 1000.0f, USE_RULE),
+        Field("fight_time", &T::fightTime, 0.0f, MANY, USE_RULE),
+        Field("unarmed_time", &T::unarmedTime, 0.0f, MANY, USE_RULE),
+    };
+    return fields;
+}
+
+const Fields<S_Dog> &DogFields()
+{
+    using T = S_Dog;
+    static const Fields<T> fields = {
+        Field("attack_wait", &T::attackWait, 0.0f, MANY, USE_RULE),
+        Field("lunge_range", &T::lungeRange, 0.1f, 1000.0f, USE_RULE),
+        Field("bite_range", &T::biteRange, 0.0f, 100.0f, USE_RULE),
+        Field("bite_range_running", &T::biteRangeRunning, 0.0f, 100.0f, USE_RULE),
+        Field("bite_reach", &T::biteReach, 0.0f, 100.0f, USE_RULE),
+        Field("near", &T::nearRange, 0.0f, 100.0f, USE_RULE),
+        Field("defensive_range", &T::defensiveRange, 0.0f, 1000.0f, USE_RULE),
+        Field("bark", &T::bark, 0.0f, RANDOM, USE_RULE),
+        Field("notice_bark", &T::noticeBark, 0.0f, RANDOM, USE_RULE),
+        Field("idle_bark", &T::idleBark, 0.0f, RANDOM, USE_RULE),
+        Field("memory", &T::memory, 0.0f, MANY, USE_RULE),
+        Field("run_distance", &T::runDistance, 0.0f, 1000.0f, USE_RULE),
+    };
+    return fields;
+}
+
+const Fields<S_DogSight> &DogSightFields()
+{
+    using T = S_DogSight;
+    static const Fields<T> fields = {
+        Field("half_angle", &T::halfAngle, 1.0f, 80.0f, USE_RULE),
+        Field("crouching", &T::crouching, 0.0f, 100.0f, USE_RULE),
+        Field("lying", &T::lying, 0.0f, 100.0f, USE_RULE),
+        Field("slow", &T::slow, 0.0f, 100.0f, USE_RULE),
+        Field("walk", &T::walk, 0.0f, 100.0f, USE_RULE),
+        Field("run", &T::run, 0.0f, 100.0f, USE_RULE),
+    };
+    return fields;
+}
+
+const Fields<S_DogHearing> &DogHearingFields()
+{
+    using T = S_DogHearing;
+    static const Fields<T> fields = {
+        Field("steps_slow", &T::stepsSlow, 0.0f, 1000.0f, USE_RULE),
+        Field("steps_walk", &T::stepsWalk, 0.0f, 1000.0f, USE_RULE),
+        Field("steps_run", &T::stepsRun, 0.0f, 1000.0f, USE_RULE),
+        Field("steps_sprint", &T::stepsSprint, 0.0f, 1000.0f, USE_RULE),
+        Field("speech", &T::speech, 0.0f, 1000.0f, USE_RULE),
+        Field("things", &T::things, 0.0f, 1000.0f, USE_RULE),
+        Field("weapon", &T::weapon, 0.0f, 1000.0f, USE_RULE),
+        Field("shot", &T::shot, 0.0f, 1000.0f, USE_RULE),
+        Field("notice", &T::notice, 0.0f, 1000000.0f, USE_RULE),
+        Field("alarm", &T::alarm, 0.0f, 1000000.0f, USE_RULE),
+        Field("attack", &T::attack, 0.0f, 1000000.0f, USE_RULE),
     };
     return fields;
 }
@@ -530,8 +740,21 @@ template <class F> void ForEach(S_Ai &table, F section)
     section("aggressive", table.aggressive, AggressiveFields());
     section("defensive", table.defensive, PostFields());
     section("passive", table.passive, PostFields());
+    section("memory", table.memory, MemoryFields());
+    section("search", table.search, SearchFields());
+    section("fight", table.fight, FightFields());
+    section("attack", table.attack, AttackFields());
+    section("guard", table.guard, GuardFields());
+    section("launcher", table.launcher, LauncherRulesFields());
+    section("hide", table.hide, HideFields());
+    section("gunner", table.gunner, GunnerFields());
+    section("fixed_gun", table.fixedGun, FixedGunFields());
+    section("sniper", table.sniper, SniperFields());
     section("morale", table.morale, MoraleFields());
     section("broken", table.broken, BrokenFields());
+    section("dog", table.dog, DogFields());
+    section("dog_sight", table.dogSight, DogSightFields());
+    section("dog_hearing", table.dogHearing, DogHearingFields());
 }
 template <class F> void ForEach(S_Squad &table, F section)
 {
@@ -601,6 +824,7 @@ void ReadAi(S_Ai &ai, Problems &problems)
     ReadFile("ai", ai, problems);
     ai.sight.playerCosine = static_cast<float>(std::cos(static_cast<double>(ai.sight.playerHalfAngle) * DEGREE));
     ai.sight.playerHalfAngle = Radians(ai.sight.playerHalfAngle);
+    ai.dogSight.halfAngle = Radians(ai.dogSight.halfAngle);
 }
 
 void ReadSquad(S_Squad &squad, Problems &problems)

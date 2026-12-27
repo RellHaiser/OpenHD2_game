@@ -26,6 +26,7 @@ namespace {
 // Whether the span has the original's two numbers: `r * more + least`.
 bool Is(const S_Span &span, float more, float least) { return span.more == more && span.least == least; }
 bool Is(const float (&pair)[2], float first, float second) { return pair[0] == first && pair[1] == second; }
+bool Is(const int (&pair)[2], int first, int second) { return pair[0] == first && pair[1] == second; }
 // Whether a distance's square is the original's (in memory, not in an x87 register).
 bool Squared(float distance, float square)
 {
@@ -162,6 +163,63 @@ void TestAi()
     Use();
 }
 
+void TestTasks()
+{
+    const S_Ai &table = Ai();
+    CHECK(table.fireWait.gunWaitUnseen == 500 && Is(table.fireWait.hit, 300.0f, 100.0f));
+    CHECK(table.memory.lostEnemy == 30000 && table.memory.sound == 20000 && table.memory.shotAt == 10000 && table.memory.hit == 10000);
+    const S_Search &search = table.search;
+    CHECK(Is(search.look, 2000.0f, 500.0f) && Is(search.lookAggressive, 600.0f, 200.0f) && Squared(search.coverRange, 400.0f) && search.coverReach == 10.0f);
+    CHECK(Is(search.runRange, 20.0f, 60.0f) && search.walkRange == 20.0f && Squared(search.slowDown, 100.0f) && Squared(search.slowDown, 150.0f / 1.5f));
+    CHECK(Squared(search.sneak.least, 25.0f) && Squared(search.sneak.least + search.sneak.more, 25.0f + 24.0f));
+    CHECK(Squared(search.nearRange, 36.0f) && search.nearLook == 1500.0f && Squared(search.moved, 100.0f) && search.otherRange == 20.0f);
+    CHECK(Is(search.otherLook, 6000.0f, 4000.0f) && Is(search.aimTime, 2000.0f, 1500.0f) && Squared(search.around[0], 100.0f) && search.around[1] == 20.0f);
+    CHECK(search.aroundChance == 80.0f && search.againChance == 60.0f && Is(search.wait, 10000.0f, 15000.0f) && search.waitNothing == 5000);
+    CHECK(Is(search.homeTime, 3000.0f, 2000.0f));
+    CHECK(table.fight.searchAfter == 200 && table.fight.lyingRange == 20.0f && table.fight.targetLeast == 6.0f);
+    const S_Attack &attack = table.attack;
+    CHECK(attack.stayTime == 2000 && attack.coverTime == 7001 - 1 && attack.fireTime == 3000 && attack.coverReach == 15.0f);
+    CHECK(attack.retreatReach == 20.0f && attack.retreatLeast == 12.0f && Is(attack.approachReach, 10.0f, 15.0f));
+    CHECK(Is(attack.runTime, 3000.0f, 4000.0f) && attack.runStop == 10.0f && attack.runCoverReach == 10.0f);
+    CHECK(table.guard.fireTime == 6000 && table.guard.nearRange == 10.0f && table.guard.fireTimeNear == 3000);
+    const S_LauncherRules &launcher = table.launcher;
+    CHECK(launcher.takeTime == 1000 && Squared(launcher.range[0], 225.0f) && Squared(launcher.range[1], 1600.0f) && Squared(launcher.frontRange, 900.0f));
+    CHECK(launcher.reach == 15.0f && launcher.giveUp == 8.0f && launcher.fireTime == 4000 && launcher.fireTimeMoved == 3000);
+    const S_Hide &hide = table.hide;
+    CHECK(Squared(hide.least, 25.0f) && hide.reach == 25.0f && Squared(hide.coverRange, 100.0f) && Is(hide.flee, 6, 40) && Is(hide.fleePost, 3, 20));
+    CHECK(hide.runRange == 20.0f && hide.nearRange == 10.0f && hide.time == 1000 && hide.timeMoved == 2000);
+    const S_Gunner &gunner = table.gunner;
+    CHECK(Is(gunner.fireTime, 3000.0f, 500.0f) && Is(gunner.fireTimeSound, 2500.0f, 1000.0f) && Is(gunner.fireTimeBody, 2000.0f, 1500.0f));
+    CHECK(Is(gunner.watch, 10000.0f, 15000.0f) && gunner.leaveRange == 8.0f && gunner.leaveRangeAside == 20.0f);
+    CHECK(Is(gunner.scatter, 0.04f, 0.06f) && Is(gunner.cannonScatter, 0.04f, 0.04f));
+    const S_FixedGun &gun = table.fixedGun;
+    CHECK(Squared(gun.reach, 36.0f) && gun.enemyLeast == 12.0f && gun.enemyAside == 30.0f && Squared(gun.reachCalm, 100.0f));
+    // The original has the sniper's as how much they can differ, and the middle.
+    const S_Sniper &sniper = table.sniper;
+    const auto around = [](const S_Span &span, float spread, float middle) { return span.more == spread && span.least + span.more * 0.5f == middle; };
+    CHECK(around(sniper.fireTime, 2000.0f, 4000.0f) && sniper.turnTime == 1000);
+    CHECK(around(sniper.wait, 8000.0f, 16000.0f) && around(sniper.waitPassive, 6000.0f, 8000.0f));
+    CHECK(table.broken.fightTime == 6000 && table.broken.unarmedTime == 1000);
+}
+
+void TestDogs()
+{
+    const S_Dog &dog = Ai().dog;
+    CHECK(dog.attackWait == 1200 && dog.lungeRange == 4.5f && dog.biteRange == 1.3f && dog.biteRangeRunning == 2.1f && dog.biteReach == 2.1f);
+    CHECK(dog.nearRange == 1.4f && dog.defensiveRange == 4.2f && dog.runDistance == 5.0f && static_cast<uint32_t>(dog.memory) * 1000u == 2500000u);
+    CHECK(Is(dog.bark, 0x708, 100.0f) && Is(dog.noticeBark, 300.0f, 800.0f) && Is(dog.idleBark, 25000.0f, 1000.0f));
+    const S_DogSight &sight = Ai().dogSight;
+    CHECK(sight.halfAngle == 0.6981317f && sight.lying == 0.6f && sight.crouching == 0.8f && sight.slow == 1.05f && sight.walk == 1.2f && sight.run == 1.4f);
+    const S_DogHearing &hearing = Ai().dogHearing;
+    CHECK(hearing.stepsSlow == 10.0f && hearing.stepsWalk == 12.0f && hearing.stepsRun == 14.0f && hearing.stepsSprint == 16.0f && hearing.speech == 15.0f);
+    CHECK(hearing.things == 3.0f && hearing.weapon == 2.0f && hearing.shot == 1.0f && hearing.notice == 9 + 1 && hearing.alarm == 10 + 1 && hearing.attack == 19 + 1);
+
+    Use("ai", "[dog]\nbark = [5, 5]\n[dog_sight]\nhalf_angle = 45\n[hide]\nflee = [0, 10]\n[attack]\nrun_time = [1, 3]\n");
+    CHECK(Is(Ai().dog.bark, 0.0f, 5.0f) && std::fabs(Ai().dogSight.halfAngle - 0.785398f) < 1e-5f && Is(Ai().hide.flee, 0, 10) && Is(Ai().hide.fleePost, 3, 20));
+    CHECK(Is(Ai().attack.runTime, 2.0f, 1.0f) && g_reported.empty());
+    Use();
+}
+
 // --- squad.toml
 
 // The original's lists have bits (C_SquadController::BuildWeaponPrefs).
@@ -261,7 +319,10 @@ void TestChecksum()
         CHECK(!differs("soldiers", look));
     for (const char *rule : {"[sight]\nhalf_angle = 51", "[sight]\nplayer_half_angle = 61", "[visibility]\nrun = [1.6, 11]", "[hearing]\nmemory = 1", "[targets]\ntaken = 0",
                              "[gun_targets]\nnearness = 0", "[aim]\nrun = [0.4, 0.6]", "[fire_wait]\ngun_wait = [35, 101]", "[grenades]\ngroup = 11",
-                             "[aggressive]\nleast_health = 0", "[defensive]\nalert_least = 0", "[passive]\nalert_least = 0", "[morale]\ngain = 3", "[broken]\ncalm_time = 1"})
+                             "[aggressive]\nleast_health = 0", "[defensive]\nalert_least = 0", "[passive]\nalert_least = 0", "[morale]\ngain = 3", "[broken]\ncalm_time = 1",
+                             "[fire_wait]\nhit = [100, 401]", "[memory]\nsound = 1", "[search]\nwait_nothing = 1", "[fight]\nsearch_after = 1", "[attack]\nstay_time = 1",
+                             "[guard]\nnear = 1", "[launcher]\nrange = [15, 41]", "[hide]\nflee_post = [3, 21]", "[gunner]\nscatter = [0.06, 0.2]",
+                             "[fixed_gun]\nreach = 1", "[sniper]\nwait = [1, 2]", "[dog]\nnear = 1", "[dog_sight]\nrun = 1", "[dog_hearing]\nattack = 1"})
         CHECK(differs("ai", rule));
     CHECK(!differs("ai", "[aim]\nsquad = 1\n"));
     CHECK(!differs("squad", "[sight]\nrange = 2\n[weapons]\nindoors = []\n[following]\ndelay = 1\n"));
@@ -286,6 +347,8 @@ void TestProblems()
         {"ai", "[aim]\nwalk = 1\n", "test.toml, line 2: aim.walk has to be two numbers from 0 to 1000, the second no smaller, as [1, 2]"},
         {"ai", "[aim]\nwalk = [2, 1]\n", "test.toml, line 2: aim.walk has to be two numbers from 0 to 1000, the second no smaller, as [1, 2]"},
         {"ai", "[sight]\nplayer_half_angle = 90\n", "test.toml, line 2: sight.player_half_angle has to be a number from 1 to 80"},
+        {"ai", "[hide]\nflee = 40\n", "test.toml, line 2: hide.flee has to be two whole numbers from 0 to 1000, as [1, 2]"},
+        {"ai", "[dog]\nbark = [1, 40000]\n", "test.toml, line 2: dog.bark has to be two numbers from 0 to 32767, the second no smaller, as [1, 2]"},
         {"squad", "[weapons]\nindoors = [\"smg\", \"knife\"]\n",
          "test.toml, line 2: weapons.indoors has to be some of these, each once: \"sidearm\", \"smg\", \"rifle\", \"lmg\", \"launcher\", "
          "\"grenade\", \"rifle_scoped\", \"rifle_silenced\", \"smg_silenced\", \"sidearm_silenced\""},
@@ -312,6 +375,8 @@ int main()
     TestSoldiers();
     TestSpeeds();
     TestAi();
+    TestTasks();
+    TestDogs();
     TestSquad();
     TestFormations();
     TestChecksum();

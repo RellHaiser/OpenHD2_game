@@ -1,4 +1,4 @@
-# OpenHD2: how the computer's soldiers see, hear, aim and fight, and when they give up.
+# OpenHD2: how the computer's soldiers see, hear, aim and fight, when they give up, and how the dogs do.
 #
 # The game reads what is built into the program, which is this file, and then Tables\OpenHD2\ai.toml. The later one
 # counts, value by value: that file may be this one with changes, or have the changed values alone. What is wrong in a file is
@@ -91,6 +91,8 @@ middle_wait = [300, 800]    # ms
 walking_wait = [700, 1800]  # farther away, walking
 far_wait = [20, 60]         # farther away, not walking: for each metre
 gun_wait = [35, 100]        # at a vehicle's or a fixed gun: for each metre
+gun_wait_unseen = 500       # and there without an enemy in view: ms
+hit = [100, 400]            # a hit on him makes his burst so many ms longer
 
 # When an enemy throws a grenade, and how far.
 [grenades]
@@ -121,6 +123,108 @@ alert_sight = 0.33333334   # how far an enemy alerts him: this part of his sight
 alert_least = 25           # and so many metres at least
 alert_time = [5000, 9000]  # how long, in ms
 
+# How long an enemy keeps in mind what he noticed, in ms. While he does, he can go and search for it.
+[memory]
+lost_enemy = 30000        # an enemy he no longer sees
+sound = 20000
+shot_at = 10000           # somebody fired at him
+hit = 10000               # and hit him
+
+# An enemy who searches for what he noticed: he looks that way, goes there and looks around.
+[search]
+look = [500, 2500]        # ms he looks before he goes
+look_aggressive = [200, 800]  # an aggressive one
+cover_range = 20          # metres: outdoors he can run to cover first when it is farther away than this
+cover_reach = 10          # metres he goes for that cover
+run_range = [60, 80]      # metres: an aggressive one runs when it is farther away than this, outdoors
+walk_range = 20           # he walks when it is farther away than this, times 1 to 2; nearer with his weapon ready
+slow_down = 10            # metres: about so near he has his weapon ready
+sneak = [5, 7]            # metres: so near he sneaks
+near = 6                  # metres: so near he looks at the place, or sneaks up to the one who is there
+near_look = 1500          # ms he looks at it, times 1 to 2
+moved = 10                # metres: what he searches for is so far from where it was: he takes a new way
+other_range = 20          # metres: on his way he only looks towards a noise of another that is this far away
+other_look = [4000, 10000]  # for so many ms
+aim_time = [1500, 3500]   # ms he aims at the place once he is there
+around = [10, 20]         # metres he then goes to look around
+around_chance = 80        # percent: he does so after he sneaked up to somebody
+again_chance = 60         # percent: he goes on to one more place
+wait = [15000, 25000]     # ms he waits at the end, then he goes back to his post
+wait_nothing = 5000       # ms he waits when there is nothing to search for
+home_time = [2000, 5000]  # ms at his post, then the mission's script has him again
+
+# An enemy in a fight. How far his weapon reaches is in items.toml.
+[fight]
+search_after = 200        # ms without an enemy in view, then he searches
+lying_range = 20          # metres: he can lie down to fire at a target this far away
+target_least = 6          # metres: he takes no cover that is nearer to his target
+
+# An aggressive one in a fight: he goes to where he can hit his target.
+[attack]
+stay_time = 2000          # ms he stays where he is after an enemy came into view
+cover_time = 7000         # ms he stays in cover from his target
+fire_time = 3000          # ms he fires, then he decides again
+cover_reach = 15          # metres he goes for cover while he can hit his target
+retreat_reach = 20        # metres he goes back from one who is too near
+retreat_least = 12        # but not from one nearer than this, unless he can fire his weapon walking
+approach_reach = [15, 25]   # metres he goes for the next cover towards one who is too far away
+run_time = [4000, 7000]   # without such cover he runs at him; after so many ms he fires
+run_stop = 10             # metres: or so much before the least distance of his weapon
+run_cover_reach = 10      # metres he goes for cover on the way, once he can hit him
+
+# One who holds his post in a fight: he fires from the cover there.
+[guard]
+fire_time = 6000          # ms he fires, then he decides again
+near = 10                 # metres: with an enemy so near
+fire_time_near = 3000     # only so long
+
+# An enemy with a launcher against a vehicle.
+[launcher]
+take_time = 1000          # ms he tries to take it in his hands
+range = [15, 40]          # metres: how far from the vehicle he fires it, the least and the most
+front_range = 30          # metres: not from the vehicle's front, unless it is farther away than this
+reach = 15                # metres an aggressive one goes for such a place
+give_up = 8               # metres: not while the vehicle is so near
+fire_time = 4000          # ms he fires from where he stood
+fire_time_moved = 3000    # ms he fires from a place he went to
+
+# An enemy without one, and without another target, hides from a vehicle.
+[hide]
+least = 5                 # metres: how far from the vehicle at least
+reach = 25                # metres an aggressive one goes for a place beside it
+cover_range = 10          # metres: from a vehicle this far away he can also hide crouching or lying
+flee = [6, 40]            # no such place: an aggressive one flees so far, not past an enemy nearer than the first number
+flee_post = [3, 20]       # one who holds his post
+run_range = 20            # metres: he runs while an enemy is so near
+near = 10                 # metres: on his way he decides again when the vehicle is so near
+time = 1000               # ms he stays hidden, then he decides again
+time_moved = 2000         # at a place he went to
+
+# An enemy at a vehicle's or a fixed gun.
+[gunner]
+fire_time = [500, 3500]       # ms he fires at one he sees
+fire_time_sound = [1000, 3500]  # at one he heard
+fire_time_body = [1500, 3500]   # at the one who killed a friend
+watch = [15000, 25000]    # ms he watches without an enemy, then he leaves a gun he went to
+leave_range = 8           # metres: he leaves a fixed gun when an enemy is so near
+leave_range_aside = 20    # or so near where the gun cannot be turned to
+scatter = [0.06, 0.1]     # his shots miss by up to this part of the distance: with all of the shooting skill, without any
+cannon_scatter = [0.04, 0.08]   # a cannon's
+
+# When one who holds his post goes to a fixed gun there.
+[fixed_gun]
+reach = 6                 # metres he goes for it
+enemy_least = 12          # unless an enemy is so near,
+enemy_aside = 30          # or so near where the gun cannot be turned to
+reach_calm = 10           # he goes this far while no enemy is nearer than enemy_aside
+
+# A sniper.
+[sniper]
+fire_time = [3000, 5000]  # ms he fires, then he decides again
+turn_time = 1000          # ms he looks for one he heard
+wait = [12000, 20000]     # ms without anything to do, then the mission's script has him again
+wait_passive = [5000, 11000]    # one who does not move
+
 # The enemies' morale. A soldier has it from the mission, 100 at most; difficulty.toml changes it.
 [morale]
 brave = 90                # one who begins with this never breaks
@@ -141,3 +245,43 @@ flee_distance = 40        # else he flees so far
 run_range = 20            # and runs while one is so near
 calm_time = 6000          # ms until he is calm again
 fight_range = 10          # a steady one goes up to his target until it is so near
+fight_time = 6000         # ms he fires, then he decides again
+unarmed_time = 1000       # ms without a weapon in his hands, though he has one, and he breaks
+
+# The dogs. How fast they move is in their animations.
+[dog]
+attack_wait = 1200        # ms between two decisions to attack somebody
+lunge_range = 4.5         # metres: so near he goes straight at him
+bite_range = 1.3          # metres: so near he bites,
+bite_range_running = 2.1  # running
+bite_reach = 2.1          # and a bite hits one who is so near
+near = 1.4                # metres: he stops before one who stands still
+defensive_range = 4.2     # metres: a defensive one keeps so far away, and barks
+bark = [100, 1900]        # ms between two barks at the one he attacks
+notice_bark = [800, 1100]   # ms between two barks at what he notices
+idle_bark = [1000, 26000]   # ms between two barks when nothing happens
+memory = 2500             # ms he keeps a sound in mind; only with the simulation fixes
+run_distance = 5          # metres: he runs after his master from this far away
+
+# How a dog sees. How far: the mission has it.
+[dog_sight]
+half_angle = 40           # degrees to each side
+crouching = 0.8           # one who crouches: times this
+lying = 0.6
+slow = 1.05               # moving
+walk = 1.2
+run = 1.4
+
+# How loud things are to a dog. How far he hears: the mission has it. What the same one does adds up while he keeps it in mind.
+[dog_hearing]
+steps_slow = 10           # steps, by the pace
+steps_walk = 12
+steps_run = 14
+steps_sprint = 16
+speech = 15
+things = 3                # doors and other things that are used
+weapon = 2                # a weapon is handled
+shot = 1
+notice = 10               # he barks at this, or more, unless he has a script in the mission
+alarm = 11                # and his script is told of this, or more
+attack = 20               # he can go for the one who was so loud

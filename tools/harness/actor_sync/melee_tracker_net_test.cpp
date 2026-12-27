@@ -40,6 +40,7 @@
 #include "game/resource_cache.h"
 #include "game/shots.h"
 #include "game/sight.h"
+#include "game/soldier_tables.h"
 #include "game/sound_module.h"
 #include "game/team.h"
 #include "ls3d/i3d.h"
@@ -687,6 +688,30 @@ void TestLocalGame()
 }
 
 }  // namespace
+
+// (ai.toml's)
+const soldier_tables::S_Ai &soldier_tables::Ai()
+{
+    static const S_Ai table = [] {
+        S_Ai ai;
+        ai.dog.attackWait = 1200;
+        ai.dog.lungeRange = 4.5f;
+        ai.dog.biteRange = 1.3f;
+        ai.dog.biteRangeRunning = 2.1f;
+        ai.dog.biteReach = 2.1f;
+        ai.dog.nearRange = 1.4f;
+        ai.dog.defensiveRange = 4.2f;
+        ai.dog.bark = {100.0f, 1800.0f};
+        ai.dog.noticeBark = {800.0f, 300.0f};
+        ai.dog.idleBark = {1000.0f, 25000.0f};
+        ai.dog.memory = 2500;
+        ai.dog.runDistance = 5.0f;
+        ai.dogSight = {0.6981317f, 0.8f, 0.6f, 1.05f, 1.2f, 1.4f};
+        ai.dogHearing = {10.0f, 12.0f, 14.0f, 16.0f, 15.0f, 3.0f, 2.0f, 1.0f, 10, 11, 20};
+        return ai;
+    }();
+    return table;
+}
 
 // ---- fakes
 uint32_t g_gameRole = GAME_ROLE_LOCAL;
