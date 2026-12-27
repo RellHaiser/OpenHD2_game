@@ -575,7 +575,7 @@ void TestClose()
     CHECK(!Logged("stop voice client") && !Logged("stop gamespy") && !Logged("server close 0"));
 }
 
-// The window closed (the engine's close handler, game/app.cpp): the other machines told, the game's state left alone.
+// The window closed (the engine's close handlers, game/app.cpp): the other machines told, the game's state left alone.
 void TestCloseConnections()
 {
     C_NetGame &net = Fresh();

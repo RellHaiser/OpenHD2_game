@@ -96,7 +96,7 @@ uint64_t MicrosecondsNow()
 namespace {
 
 // (1.12-improved) The user's Sticky Keys setting as it was at start-up, and its restoring (by WinMain on exit, by the
-// crash handler on a crash).
+// crash handler on a crash, by the engine when the window is closed).
 STICKYKEYS g_savedStickyKeys = {sizeof(STICKYKEYS), 0};
 
 void RestoreStickyKeys()
@@ -490,22 +490,26 @@ static std::string WriteFirstStartSettings()
 #ifndef HD2_DEDICATED   // (the server's console window quits the game: game/console.cpp)
 // Fix: closing the window (with SDL's window Alt+F4 too, and the system's quit events and signals off Windows) ends the
 // process inside the engine, without ShutdownGame: a server kept the player until the link timed out, and a host's players
-// waited for it as long. The engine calls this first. (The original's DLL has no LS3DF_SetCloseHandler: nothing changes
-// with it.)
-static void SetCloseHandler()
+// waited for it as long. The engine closes the connections first now. WinMain's end does not run either, and the Sticky Keys
+// shortcut stayed off: put back after the engine has closed, because its Close sets what it found at its own start, after
+// WinMain had turned the shortcut off. (The original's DLL has no LS3DF_SetCloseHandlers: nothing changes with it.)
+static void SetCloseHandlers()
 {
-    using T_set = void (*)(void (*)());
+    using T_set = void (*)(void (*closing)(), void (*closed)());
 #if !LS3D_POSIX
     const HMODULE engine = GetModuleHandleA("LS3DF.dll");
-    const auto set = engine ? reinterpret_cast<T_set>(reinterpret_cast<void *>(GetProcAddress(engine, "LS3DF_SetCloseHandler")))
+    const auto set = engine ? reinterpret_cast<T_set>(reinterpret_cast<void *>(GetProcAddress(engine, "LS3DF_SetCloseHandlers")))
                             : nullptr;
+    void (*const closed)() = RestoreStickyKeys;
 #elif !defined(_WIN32)
-    const auto set = reinterpret_cast<T_set>(dlsym(RTLD_DEFAULT, "LS3DF_SetCloseHandler"));
+    const auto set = reinterpret_cast<T_set>(dlsym(RTLD_DEFAULT, "LS3DF_SetCloseHandlers"));
+    void (*const closed)() = nullptr;               // (no such setting)
 #else
     const T_set set = nullptr;      // (a LS3D_FORCE_POSIX check build on Windows)
+    void (*const closed)() = nullptr;
 #endif
     if (set)
-        set([] { g_netGame.CloseConnections(); });
+        set([] { g_netGame.CloseConnections(); }, closed);
 }
 #endif
 
@@ -551,7 +555,7 @@ bool InitGame(HINSTANCE instance)                  // 0x006dc390 (DS 0x00725690)
 
     g_netGame.Init();
 #ifndef HD2_DEDICATED
-    SetCloseHandler();
+    SetCloseHandlers();
 #endif
     if (!InitGraphics())
         return false;
