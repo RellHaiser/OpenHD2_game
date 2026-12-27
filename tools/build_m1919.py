@@ -492,6 +492,9 @@ def build_ground(a, gun, levels, belt_meshes):
         # on the ground brings the box down there. Without it a soldier who leaves the gun gets under the box, and is stuck.
         ground = old['stupacka01']
         frames.append(dict(ground, parent=0, lods=[dict(d, groups=[dict(q, material=2) for q in d['groups']]) for d in ground['lods']]))
+    if gun.model == 'Lie':
+        # A soldier who lies can turn only over a low gun, and the raised sight makes the game's box too high (37 cm): the box leaves the gun out.
+        next(f for f in frames if f['name'] == 'BARREL00_00')['rflags'] |= h.VISUAL_NOT_IN_BOX
     rig['frames'] = frames
     name = 'w_1919' + gun.model
     h.save(rig, os.path.join(a.out, 'Models', name + '.4ds'))

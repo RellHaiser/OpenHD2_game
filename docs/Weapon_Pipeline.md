@@ -439,9 +439,13 @@ Only `fpv_weapon`, its **direct** children and `magazine` are animated: a part b
 - **Clearance:** `tools/gun_clearance.py` finds the angles at which gun, mount and vehicle touch. It is slow with more than a few thousand triangles;
   `BVHTree.overlap` in Blender does the same for a detailed gun in seconds.
 - **The model must reach the ground.** The game keeps soldiers out of one box about all meshes of a static gun (`GetWeaponBox` in `src/game/static_weapon.cpp`). A gunner
-  who leaves stands half a metre behind the model's origin, or at the mission's checkpoint for the gun. If the box ends above the ground, the soldier's legs get under it, and
-  they are stuck. The stock Browning's feet stand on a wall 40 cm up, and only its `stupacka01`, a triangle of a few centimetres on the ground, brings the box down:
-  keep it. `weapon_check.py` warns. The box also grows with a wide tripod: compare it with the donor's, above all behind the gun.
+  who leaves stands at the mission's checkpoint for the gun, which is often right at the model's origin, so inside the box, or half a metre behind the origin if there is
+  none. Out of a box that goes down to the ground they walk freely. One that ends above it presses a lying soldier into the ground, and they are stuck. The stock Browning's
+  feet stand on a wall 40 cm up, and only its `stupacka01`, a triangle of a few centimetres on the ground, brings the box down: keep it. `weapon_check.py` warns. The same
+  happens to a sound model that a mission puts on something with the soldier on the floor below: try a lying gun on the ground, not on a counter.
+- **A lying gun's box must be low**, at most 31 cm. The game sweeps the head and feet of a soldier who lies and turns (`C_HumanSpecialMoves::CanTurn`), and beside a higher box
+  they cannot turn until they crouch. The MG 34 and MG 42 are 27 cm high, the M1919A4 with its sight up 37. A visual with the flag 0x1000 is left out of the box
+  (`VISUAL_NOT_IN_BOX`), so the lying M1919A4's `BARREL00_00` has it. `weapon_check.py` warns.
 - **A belt that hangs free** must end above the legs. It turns and tilts with the gun and they do not: the M1919A4's could hang down 6 to 10 cm below the pivot
   before a rear leg of its tripod came through it. Measure that over the limits before choosing the number of rounds.
 - **Look through the sights once with a narrow picture** (a field of view of 14 degrees, from `cameraFPV`): the front blade's tip belongs in the middle of the
