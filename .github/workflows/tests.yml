@@ -1,8 +1,8 @@
-# Runs the test harness's portable suites (tools/harness): parts of src/ built with a faked engine and checked. They
-# need no game files.
+# Runs the test harness's portable suites (tools/harness): parts of src/ built with a faked engine and checked. And the
+# check of the game's mirror of the engines' classes. They need no game files.
 #
-# x86_64 only: the suites' build scripts ask for SSE2, which arm64 does not have. Apart from build.yml, whose Linux jobs
-# are allowed to fail and which release.yml runs: a failure here shows on the commit or pull request, and does not hold
+# The suites on x86_64 only: their build scripts ask for SSE2, which arm64 does not have. Apart from build.yml, whose Linux
+# jobs are allowed to fail and which release.yml runs: a failure here shows on the commit or pull request, and does not hold
 # back a release.
 name: Tests
 
@@ -46,3 +46,20 @@ jobs:
           name: harness-report
           path: ${{ runner.temp }}/suites
           retention-days: 14
+
+  # Builds nothing: it reads the compilers' reports of the class layouts, MSVC's for 32-bit and 64-bit and Clang's. (The
+  # 32-bit one is the original's: the offsets in src/ls3d are its. No other job compiles for it.)
+  engine-layout:
+    name: The game's engine mirror against the engines' layouts
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Engine headers (SDL3, OpenAL Soft, FFmpeg)
+        shell: bash
+        run: sh tools/build/engine_headers.sh "$RUNNER_TEMP/engine-headers" >> "$GITHUB_ENV"
+      - name: Layouts (x86 and x64)
+        run: python tools/checks/engine_layout.py

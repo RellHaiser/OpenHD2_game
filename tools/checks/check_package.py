@@ -8,7 +8,10 @@ Usage: python tools/checks/check_package.py ARCHIVE...
 Without FFmpeg the game has no videos and without OpenAL Soft no sound, and it only says so in its log: so a package that
 lost one, or has one under another name or without a function that the engine calls, has to be found here.
 
-- The files: exactly those in SYSTEMS below, and the data tables. A file that is added or taken away is changed there too.
+- The files: exactly those in SYSTEMS below, and the data tables, with no folder around them. A file that is added or taken
+  away is changed there too.
+- The data: the game and the server have every file of data/tables and data/texts built in, and the tables beside them are
+  the same. (So check a package with the sources it was made of.)
 - The licences: THIRD-PARTY-NOTICES.txt has every text that third_party.py wants for these files.
 - The libraries: the engine's source looks for them by these names, and they have the functions it takes from them.
 - SDL3 and Vorbis are inside LS3DF, but for 32-bit Windows: no file links them, LS3DF does not hand them on to other
@@ -21,6 +24,7 @@ It runs on the package's own system; the 32-bit Windows DLLs are not loaded. Exi
 """
 import argparse
 import ctypes
+import glob
 import os
 import re
 import struct
@@ -110,18 +114,36 @@ def check(what, problems):
 
 
 def extract(archive, folder):
-    """Extracts a package into `folder`. The folder its files are in."""
+    """Extracts a package into `folder`."""
     if archive.endswith(".tar.gz"):
         with tarfile.open(archive) as tar:
             tar.extractall(folder, filter="tar")
-        top = os.listdir(folder)
-        return os.path.join(folder, top[0]) if len(top) == 1 else folder
-    if archive.endswith(".zip"):
+    elif archive.endswith(".zip"):
         with zipfile.ZipFile(archive) as z:
             z.extractall(folder)
     else:
         subprocess.run(["7z", "x", "-y", "-o" + folder, archive], check=True, stdout=subprocess.DEVNULL)
-    return folder
+
+
+def check_data(folder, programs):
+    """The files of data/ are in the package: built into its programs byte for byte, and the tables in Tables/OpenHD2."""
+    def read(path):
+        with open(path, "rb") as fh:
+            return fh.read()
+
+    def lines(data):        # (A checkout on Windows can have other line ends.)
+        return data.replace(b"\r\n", b"\n")
+    tables, texts = (sorted(glob.glob(os.path.join(ROOT, "data", *p))) for p in (("tables", "*.toml"), ("texts", "*.txt")))
+    data = {path: lines(read(path)) for path in tables + texts}
+    if not tables or not texts:
+        sys.exit("check_package: no tables or no texts in data/")
+    for name in programs:
+        program = read(os.path.join(folder, name))
+        check("%s: the %d files of data/ built in" % (name, len(data)),
+              [os.path.basename(path) for path, text in data.items()
+               if text not in program and text.replace(b"\n", b"\r\n") not in program])
+    check("Tables/OpenHD2: the same tables", [os.path.basename(path) for path in tables if lines(read(
+        os.path.join(folder, "Tables", "OpenHD2", os.path.basename(path)))) != data[path]])
 
 
 def pe_names(path):
@@ -244,7 +266,8 @@ def check_package(archive, work):
         sys.exit("check_package: %s is not a package's name" % archive)
     own, wanted = SYSTEMS[system]
     print("%s:" % os.path.basename(archive))
-    folder = extract(archive, work)
+    folder = work
+    extract(archive, folder)
     libraries = [name for files in wanted.values() for name in files]
     expected = own + libraries
     if not system.endswith("-symbols"):
@@ -263,8 +286,9 @@ def check_package(archive, work):
     for library, files in wanted.items():
         if library in SOURCES:
             check_names(library, files)
-    if any(name not in present for name in own + libraries):
+    if any(name not in present for name in expected):
         return
+    check_data(folder, [name for name in own if name.partition(".")[0] in ("OpenHD2", "OpenHD2DS") and not name.endswith(".pdb")])
     if windows:
         check_windows(folder, binaries, wanted, x86)
     elif system != "macos":

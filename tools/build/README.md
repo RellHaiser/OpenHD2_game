@@ -1,6 +1,7 @@
 # Building the port
 
-The port builds with CMake and Ninja, here, in CI and for the release packages.
+The port builds with CMake and Ninja, here, in CI and for the release packages. To publish a version, see
+[Making a release](#making-a-release).
 
 `CMakeLists.txt` builds the game, the dedicated server, their engines (LS3DF and LS3DRF) and rw_data, all into
 `build/<preset>/bin`. It needs CMake 3.21, Ninja and Python 3 (3.12 for making packages).
@@ -12,7 +13,10 @@ The port builds with CMake and Ninja, here, in CI and for the release packages.
 | `freebsd` | Clang | `pkg install cmake ninja python3 curl libvorbis` |
 | `windows-x86`, `windows-x86-debug` | MSVC, 32-bit: **the reference build** | Visual Studio's *x86 Native Tools* prompt; LLVM or MinGW, for `dlltool` |
 | `windows-x86-coverage` | the same, recording which functions of the game run ([client_coverage.py](../debug/client_coverage.py)) | the same |
-| `windows-x86-clang`, `windows-x64-clang` | Clang (`clang-cl`), 32-bit and 64-bit: **the Windows releases** ([more](#clang-on-windows)) | Visual Studio's *x86* or *x64 Native Tools* prompt, and its *C++ Clang compiler for Windows* component |
+| `windows-x64-clang`, `windows-x86-clang` | Clang (`clang-cl`), 64-bit, **the Windows release**, and 32-bit ([more](#clang-on-windows)) | Visual Studio's *x64* or *x86 Native Tools* prompt, and its *C++ Clang compiler for Windows* component |
+
+The 32-bit Windows presets are for building by hand: CI does not build them, and no release has their packages. After a change to
+code that only they compile, or that has to match the original's layouts (`LS3D_LAYOUT32`), build `windows-x86` yourself.
 
 ```bash
 cmake --preset linux
@@ -95,7 +99,7 @@ python tools/build/compare_builds.py A/OpenHD2.exe B/OpenHD2.exe
 ## Clang on Windows
 
 `windows-x86-clang` and `windows-x64-clang` build everything with Clang and its linker, against Microsoft's headers and
-C runtime. The Windows releases are theirs. MSVC's `windows-x86` stays the reference, whose code the port's
+C runtime. The Windows release is the 64-bit one's. MSVC's `windows-x86` stays the reference, whose code the port's
 changes are checked against. Before Clang took over the releases (2026-12-23), its build was played, and the engines'
 tests against the original DLLs passed with it.
 
@@ -134,8 +138,7 @@ python ls3drf\tests\run_tests.py build\windows-x86-clang\ls3drf-tests
 
 LS3DF's tests are run one by one, from `build\windows-x86-clang\ls3df-tests`: see [ls3df](../../ls3df/README.md#tests).
 
-When the release has a bug, try MSVC's build of the same commit, to see whether Clang is the cause: CI keeps it for 14
-days as the artifact `test-windows-x86-msvc`.
+When the release has a bug, build the same commit with MSVC (`windows-x86`), to see whether Clang is the cause.
 
 To compare two compilers' arithmetic, build `--target compiler_floats` with each preset, then:
 
@@ -147,15 +150,20 @@ python tools\tests\compare_compilers.py msvc.bin clang.bin
 
 ## Packages
 
-`package.py` gathers a build into a folder and an archive, to be copied into an installed game's folder:
+`package.py` gathers a build into a folder and an archive, to be extracted into an installed game's folder:
 
 ```bash
 python tools/build/package.py build/linux
 ```
 
-It makes `build/linux/package/OpenHD2-linux-x64.tar.gz`, or `OpenHD2-windows-x86.7z` from
-`build/windows-x86-clang` and `OpenHD2-windows-x64.7z` from `build/windows-x64-clang`. Each has the game and the
-dedicated server. The 64-bit Windows build's `.pdb` files, for the function names in a crash report, go into
+It makes `build/linux/package/OpenHD2-linux-x64.tar.gz`, or `OpenHD2-windows-x64.7z` from `build/windows-x64-clang` (and
+`OpenHD2-windows-x86.7z` from `build/windows-x86-clang`, by hand only). Each has the game and the dedicated server, with the files
+at the top of the archive: no folder is around them.
+
+Of `data/`, the tables are in `Tables/OpenHD2`, where players and mods can change them. The programs have the tables and the texts
+built in as well. The texts are not files in the package: a player's or a mod's own text file changes them ([how](../../CLAUDE.md#texts)).
+
+The 64-bit Windows build's `.pdb` files, for the function names in a crash report, go into
 `OpenHD2-windows-x64-symbols.7z`; the 32-bit package has them in it.
 `--bundle DIR` adds the libraries that `ffmpeg.sh` (Linux), `windows_bundle.py` or `macos_bundle.sh` gathered (FFmpeg, OpenAL
 Soft but on Linux, and SDL3 for 32-bit Windows). The build of a 64-bit package needs `STATIC_LIBS_DIR` ([above](#building-the-port)):
@@ -174,7 +182,7 @@ python3 tools/checks/macos_package.py build/macos-arm64/package/OpenHD2-macos-ar
 
 The last line loads every library of the package and starts the server and the game without data.
 
-CI checks every package with [`check_package.py`](../checks/check_package.py): its files, its licences, and that its libraries
+CI checks every package with [`check_package.py`](../checks/check_package.py): its files, its licences, that all of `data/` is in it, and that its libraries
 load and have the functions the engine calls. It has the list of each package's files: a new one goes in there.
 
 ```bash
@@ -221,14 +229,13 @@ jobs needs game files.
 
 | Job | Preset | Also | Package |
 |---|---|---|---|
-| Windows x86 Clang (required) | `windows-x86-clang` | the tests | `OpenHD2-windows-x86.7z` |
-| Windows x86 MSVC, the reference (required) | `windows-x86` | the tests | (`test-windows-x86-msvc`, not released) |
-| Windows x64 Clang | `windows-x64-clang` | the tests, the engine layouts | `OpenHD2-windows-x64.7z`, `OpenHD2-windows-x64-symbols.7z` |
+| Windows x64 Clang (required) | `windows-x64-clang` | the tests | `OpenHD2-windows-x64.7z`, `OpenHD2-windows-x64-symbols.7z` |
 | Ubuntu Clang, x86_64 and arm64 | `linux` | the tests | `OpenHD2-linux-<arch>.tar.gz` |
 | FreeBSD x86_64 Clang, in a VM | `freebsd` | the same | `OpenHD2-server-freebsd-x64.tar.gz` |
 | Third-party sources (required) | – | – | `OpenHD2-third-party-sources.tar.gz` |
 
-Only the two Windows x86 jobs and the sources must pass for a release: another one that fails leaves its package out.
+Only Windows x64 (with the job that makes its FFmpeg) and the sources must pass for a release: another one that fails leaves its
+package out.
 
 - `macos.yml` builds, tests and packages the `macos-arm64` and `macos-x64` presets, on `main` and by hand (Actions, macOS,
   Run workflow), and `release.yml` runs it for a tag. Its packages are the artifacts `OpenHD2-macos-arm64` and
@@ -241,4 +248,58 @@ Only the two Windows x86 jobs and the sources must pass for a release: another o
   and the custom domain `updates.openhd2.org`: the address built into the released games, so it has to stay.
 - A release's tag has to be its code's version, `v1.13.1` or `v1.13` for 1.13.0: `release.yml` stops at another one
   ([`check_tag.py`](check_tag.py)). A tag that is no version (`v2026-12-17-1.12`) makes a release that the update check never offers.
-- `tests.yml` runs the harness suites ([tools/harness](../harness/README.md)).
+- `tests.yml` runs the harness suites ([tools/harness](../harness/README.md)), and the check of the game's mirror of the engines' classes
+  ([`engine_layout.py`](../checks/engine_layout.py), 32-bit and 64-bit). A release does not wait for it.
+
+## Making a release
+
+There are two lines of releases, each from its own branch with its own version in
+[`game_version.h`](../../src/game/game_version.h):
+
+| Build | Branch | Tag |
+|---|---|---|
+| Full game | `main` | `v1.14`, `v1.14.1` |
+| 1.12-compatible | `1.12-compatible` | `v1.12.3` |
+
+The tag's own copy of `release.yml`, `package.py` and `downloads.yml` makes the release. So merge `main` into `1.12-compatible`
+before a release there: without that it has the old ones.
+
+1. **Set the version** in `game_version.h`, higher than the last release's of that build. A fix raises the third number. The second
+   one locks out all players of older versions, so raise it only when they could not play together. Commit it, and see
+   that Build, macOS and Tests pass on that commit. They run by themselves on `main`; on `1.12-compatible` start them by hand (Actions,
+   Run workflow).
+2. **Tag that commit and push the tag.** The tag is `v` and the version; a third number of 0 may be left out.
+
+   ```bash
+   git tag v1.14
+   git push origin v1.14
+   ```
+
+   `release.yml` stops at once when the tag is not the code's version.
+3. **Look at the draft** that it makes on the Releases page, `OpenHD2 v1.14`:
+   - Every system's package is there: windows-x64 (and its symbols), linux-x64, linux-arm64, macos-x64, macos-arm64 and
+     server-freebsd-x64. A warning in the run names each that is missing. **Get it before you publish** (*Re-run failed jobs*: the
+     draft's job runs again after them): players of a system without a package are not told of the version.
+   - Write the text. Try a package.
+4. **Publish it**, with *Set as a pre-release* off. *Set as the latest release* is for the full game only.
+5. **Look at the update file**, some minutes later. Publishing runs `downloads.yml` (the README's table), and after it `updates.yml`:
+
+   ```bash
+   curl https://updates.openhd2.org/updates.json
+   ```
+
+   It has to name the new version, its tag and all its packages (FreeBSD's is not in the list). From then on, older versions offer it
+   when they start.
+
+What the update check never offers: a draft, a pre-release, a tag that is no version (`v1.14-rc1`), and a version that is not
+higher than the player's. Versions up to v1.13.1 and v1.12.2 have no update check, nor have 32-bit Windows builds.
+
+| When | Do |
+|---|---|
+| The update file still has the old version | See whether *Downloads* and then *Updates* ran (Actions). Run *Updates* by hand, on `main` |
+| Files were added to a published release, or replaced | Run *Downloads* by hand: GitHub starts nothing for that. *Updates* follows |
+| A published release is bad | Make it a draft or a pre-release: the update file goes back to the version before. Then release a higher version: whoever has the bad one is offered nothing else |
+| `updates.openhd2.org` does not answer | Settings, Pages: the source is *GitHub Actions*, the custom domain is set. Its CNAME record points to `rellhaiser.github.io` |
+
+To see the question in the game before publishing, start an older version with `HD2_UPDATE_FILE` naming a file like `updates.json` that has
+a higher version.

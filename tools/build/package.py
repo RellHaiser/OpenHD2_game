@@ -9,7 +9,10 @@ Usage: python tools/build/package.py BUILD [--bundle DIR] [--server-only] [--out
                 server has been tried (FreeBSD). The folder and tarball are OpenHD2-server-<os>-<arch>.
     --out DIR   where the folder and the archive go (default: BUILD/package).
 
-Windows (the releases are build/windows-x86-clang's and build/windows-x64-clang's):
+Every archive has its files at the top, without a folder around them: players extract it into the game's folder. Each has
+the data tables (data/tables) in Tables/OpenHD2. The programs have those and the texts (data/texts) built in as well.
+
+Windows (the release is build/windows-x64-clang's; the 32-bit packages, build/windows-x86-clang's, are only made by hand):
 
     The game (OpenHD2.exe), the server (OpenHD2DS.exe), LS3DF.dll, LS3DRF.dll and rw_data.dll (the original's exports
     and ordinals, and the Mods folder: these three replace the game's), in OpenHD2-windows-<arch>.7z (.zip without
@@ -58,7 +61,7 @@ SERVER_EXECUTABLES, SERVER_LIBRARIES = ["OpenHD2DS"], ["ls3drf", "rw_data"]
 README = """\
 Hidden & Dangerous 2: Sabre Squadron, the port ({os}, {arch})
 
-Copy every file here into an installed game's folder (the one with HD2_SabreSquadron.exe and its
+Extract this package into an installed game's folder (the one with HD2_SabreSquadron.exe and its
 Maps, Missions and *.dta files), then run ./OpenHD2 there, or ./OpenHD2DS -c ServerConfigs/<file>.cfg
 for the dedicated server. The settings go to settings.ini in that folder (if it can be written; otherwise
 $XDG_DATA_HOME/HD2SabreSquadron, else ~/.local/share/HD2SabreSquadron).
@@ -75,7 +78,7 @@ Hidden & Dangerous 2: Sabre Squadron, the port (macOS, {arch})
 
 For {macs}, macOS {minimum} or later.
 
-Copy every file here into a copy of an installed game's folder (the one with HD2_SabreSquadron.exe and its Maps, Missions
+Extract this package into a copy of an installed game's folder (the one with HD2_SabreSquadron.exe and its Maps, Missions
 and *.dta files). The build is not signed by an Apple developer, so macOS blocks it when a browser downloaded it. In
 Terminal, in that folder, allow it once:
 
@@ -95,7 +98,7 @@ Third-party code and its licences: THIRD-PARTY-NOTICES.txt.
 README_SERVER = """\
 Hidden & Dangerous 2: Sabre Squadron, the port's dedicated server ({os}, {arch})
 
-Copy every file here into a folder with an installed game's data (its Maps, Missions, ServerConfigs and *.dta
+Extract this package into a folder with an installed game's data (its Maps, Missions, ServerConfigs and *.dta
 files: real copies, not links), then run ./OpenHD2DS -c ServerConfigs/<file>.cfg there.
 
 Only the dedicated server is packaged for this system: the game itself has not been tried on it yet.
@@ -155,9 +158,7 @@ def main():
                                          macs="Macs with Apple silicon" if arch == "arm64" else "Intel Macs"))
         else:
             fh.write(README.format(os=osname, arch=arch, bundled=", ".join(bundled) if bundled else "none bundled"))
-    tarball = os.path.join(out, stem + ".tar.gz")
-    with tarfile.open(tarball, "w:gz") as tar:
-        tar.add(folder, arcname=stem)
+    tarball = write_tarball(out, stem, folder)
     for name in sorted(os.listdir(folder)):
         print("  %s" % name)
     print("package:", tarball)
@@ -249,6 +250,16 @@ def windows_arch(binary):
         header = f.read(4096)
     machine = struct.unpack_from("<H", header, struct.unpack_from("<I", header, 0x3C)[0] + 4)[0]
     return {0x14C: "x86", 0x8664: "x64"}.get(machine, "machine 0x%X" % machine)
+
+
+def write_tarball(out, stem, folder):
+    """The files of `folder` in OUT/STEM.tar.gz, without the folder itself, as in write_archive. Its path."""
+    tarball = os.path.join(out, stem + ".tar.gz")
+    with tarfile.open(tarball, "w:gz") as tar:
+        # (Each by its name, not the folder as ".": tar would give its date and rights to the folder it extracts into.)
+        for name in sorted(os.listdir(folder)):
+            tar.add(os.path.join(folder, name), arcname=name)
+    return tarball
 
 
 def write_archive(out, stem, folder):
