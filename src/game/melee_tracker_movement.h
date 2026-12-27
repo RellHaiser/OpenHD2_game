@@ -223,8 +223,8 @@ public:
     void SetFacing(const float *dir);                   // 0x005c1e60
     // The target animation speed the mode eases to.
     void SetAnimSpeed(float speed) { m_speedTarget = speed; }   // 0x005c4b50
-    // How far the tracker lunges at a target: 4.5 m, none after more than 5 Move steps airborne.
-    float GetLungeRange() const { return m_airSteps > 5 ? 0.0f : 4.5f; }   // 0x005c8b10
+    // How far the tracker lunges at a target: 4.5 m (ai.toml), none after more than 5 Move steps airborne.
+    float GetLungeRange() const;                        // 0x005c8b10
     // Removes the collision volumes and stops the looped sounds (on death / cleanup).
     void FreeVolumesAndSounds();                        // 0x005c83a0
 

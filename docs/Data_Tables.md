@@ -16,7 +16,7 @@ every value of the original table they belong to.
 | Cameras | [`data/tables/cameras.toml`](../data/tables/cameras.toml) | `Tables\gamecam.set` | How the camera turns and shakes. It can give any value of `gamecam.set` too |
 | Vehicles | [`data/tables/vehicles.toml`](../data/tables/vehicles.toml) | none | The sound of a wheel without its tyre |
 | Soldiers | [`data/tables/soldiers.toml`](../data/tables/soldiers.toml) | none | What hits and falls do, stamina, speeds, how long actions take, the disguise; experience, skills, ranks and medals |
-| AI | [`data/tables/ai.toml`](../data/tables/ai.toml) | none | How the computer's soldiers see, hear, aim and fight, and when they give up |
+| AI | [`data/tables/ai.toml`](../data/tables/ai.toml) | none | How the computer's soldiers see, hear, search, aim and fight, and when they give up; how the dogs do |
 | Squad | [`data/tables/squad.toml`](../data/tables/squad.toml) | none | How the player's squad sees, chooses weapons, heals and follows in single player |
 | Formations | [`data/tables/formations.toml`](../data/tables/formations.toml) | none | The places of soldiers who walk together |
 
@@ -447,7 +447,7 @@ standing = [0.63, 1.3, 3, 0.781, 0.457, 4.5]
 
 ## ai.toml
 
-How the computer's soldiers behave, the enemies and their opponents; the built-in file says what each value is.
+How the computer's soldiers behave, the enemies and their opponents, and the dogs; the built-in file says what each value is.
 
 | Table | What it holds |
 |---|---|
@@ -455,15 +455,23 @@ How the computer's soldiers behave, the enemies and their opponents; the built-i
 | `[hearing]` | How long a sound is remembered, and what a soldier who has just fired misses |
 | `[targets]`, `[gun_targets]` | Points: which enemy he fires at, by hand and at a vehicle's or fixed gun |
 | `[aim]` | How far his shots scatter, by skill, stance, pace, noise and weapon |
-| `[fire_wait]` | How long he waits between two bursts, by the distance |
+| `[fire_wait]` | How long he waits between two bursts, by the distance, and how much longer a burst gets when he is hit |
 | `[grenades]` | When he throws a grenade, and how far |
 | `[aggressive]`, `[defensive]`, `[passive]` | The three ways to fight that a mission's script can give him (`HUMAN_SETAIMODE_Aggressive`, `Defensive`, `Zombie`): how far he goes from his post, and what alerts him for how long |
+| `[memory]`, `[search]` | How long he keeps in mind what he noticed, and how he searches for it: how long he looks, from where he runs, walks and sneaks, how far he looks around, when he gives up |
+| `[fight]`, `[attack]`, `[guard]` | A fight: what holds for all, for an aggressive one and for one who holds his post: how long he stays and fires, and how far he goes for cover |
+| `[launcher]`, `[hide]` | Against a vehicle: from where he fires a launcher, and how he hides without one |
+| `[gunner]`, `[fixed_gun]` | At a vehicle's or a fixed gun: how long he fires, how well he aims, when he leaves it; and when he goes to one |
+| `[sniper]` | How long a sniper fires and waits |
 | `[morale]`, `[broken]` | What changes the morale, and what he does when it breaks |
+| `[dog]`, `[dog_sight]`, `[dog_hearing]` | The dogs: when they attack, bite and bark, how they see, and how loud things are to them |
 
 - Where the file has two numbers, as in `walk = [0.3, 0.5]`, a random one between them counts each time, unless its comment says otherwise.
 - `[sight]`'s values for the player are where the compass shows somebody whom he sees, and what his soldier reports.
 - `aim.squad` counts in single player alone.
 - The bursts, and how far he fires with a weapon, are in `items.toml`.
+- How far a soldier or a dog sees and hears, and how hard a dog bites, are in the mission.
+- `dog.memory` counts only with the simulation fixes: the original's dogs do not forget a sound by its time.
 
 ## squad.toml
 

@@ -24,6 +24,7 @@
 #include "game/melee_tracker.h"
 #include "game/resource_cache.h"
 #include "game/shots.h"
+#include "game/soldier_tables.h"
 #include "game/sound_module.h"
 #include "game/team.h"
 #include "game/world.h"
@@ -859,13 +860,18 @@ void C_MeleeTrackerMovement::CheckGround()
 // ---------------------------------------------------------------------------
 // the bite
 
+float C_MeleeTrackerMovement::GetLungeRange() const
+{
+    return m_airSteps > 5 ? 0.0f : soldier_tables::Ai().dog.lungeRange;   // (ai.toml: 4.5 m)
+}
+
 void C_MeleeTrackerMovement::Bite()
 {
     C_Actor *target = AiTarget(m_meleeTracker);
     if (!target || (m_364 != 5 && m_364 != 6))
         return;
-    // Within 2.1 m of the target (exactly 2.1 bites; a NaN does not) and on the ground.
-    if (!(AiTargetDistance(m_meleeTracker) <= 2.1f) || m_airSteps != 0)
+    // Within 2.1 m (ai.toml) of the target (exactly 2.1 bites; a NaN does not) and on the ground.
+    if (!(AiTargetDistance(m_meleeTracker) <= soldier_tables::Ai().dog.biteReach) || m_airSteps != 0)
         return;
     if (IsServer()) {
         // Dropped: the copy protection makes a cracked copy bite for ten times the damage

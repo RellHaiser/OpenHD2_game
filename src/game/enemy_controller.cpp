@@ -422,13 +422,15 @@ S_HumanEvent *C_EnemyController::HandleCommonEvent(S_HumanEvent *event)
     // The morale goes with what happens; most events are tracked as stimuli. (The speech
     // sentences 0x76 / 0x79 / 0x7A are said by humans that did not surrender.)
     const soldier_tables::S_Morale &morale = soldier_tables::Ai().morale;   // (ai.toml)
+    const soldier_tables::S_Memory &memory = soldier_tables::Ai().memory;
+    const S_Span &longer = soldier_tables::Ai().fireWait.hit;
     switch (event->type) {
     case AI_EVENT_BODY_SEEN:
     case AI_EVENT_BODY_HEARD:
         ChangeMorale(morale.body);
         return event;
     case AI_EVENT_ENEMY_LOST:
-        m_events->AddStimulus(30000, event, false);
+        m_events->AddStimulus(memory.lostEnemy, event, false);
         return nullptr;
     case AI_EVENT_KILLED_ENEMY:
         ChangeMorale(morale.killedEnemy);
@@ -443,19 +445,19 @@ S_HumanEvent *C_EnemyController::HandleCommonEvent(S_HumanEvent *event)
     case AI_EVENT_SOUND_2:
     case AI_EVENT_SOUND_1:
     case AI_EVENT_SOUND_8:
-        m_events->AddStimulus(20000, event, false);
+        m_events->AddStimulus(memory.sound, event, false);
         return nullptr;
     case AI_EVENT_SHOT_AT:
     case AI_EVENT_LOUD_SOUND:
         ChangeMorale(morale.shotAt);
-        m_events->AddStimulus(10000, event, false);
+        m_events->AddStimulus(memory.shotAt, event, false);
         if (!IsSurrendered())
             Say(0x7A, 5000, 1, false);
         return nullptr;
     case AI_EVENT_HIT_5:
-        ExtendBurst(static_cast<uint32_t>(static_cast<int>(static_cast<float>(MsRand()) * (1.0f / 32767.0f) * 300.0f + 100.0f)));
+        ExtendBurst(static_cast<uint32_t>(static_cast<int>(static_cast<float>(MsRand()) * (1.0f / 32767.0f) * longer.more + longer.least)));
         ChangeMorale(morale.hit);
-        m_events->AddStimulus(10000, event, false);
+        m_events->AddStimulus(memory.hit, event, false);
         return nullptr;
     default:
         return event;
@@ -593,7 +595,7 @@ S_AITask *C_EnemyController::UpdateTask(int timeDelta)
         if (m_human->GetStat(STAT_MORALE) >= soldier_tables::Ai().morale.broken || (m_enemyFlags & FLAG_BRAVE)) {
             if (m_handsItem)
                 break;
-            if (HasWeapon() && m_unarmedTime < 1000) {
+            if (HasWeapon() && m_unarmedTime < soldier_tables::Ai().broken.unarmedTime) {
                 DrawWeapon();
                 break;
             }
@@ -676,7 +678,7 @@ none:
     m_event = nullptr;
     const S_vector4 zero = {0.0f, 0.0f, 0.0f, 0.0f};    // (w: stale locals in the original)
     m_task = AllocTask2(zero, zero, SEARCH_IDLE);
-    m_task->unknown10 = 5000;
+    m_task->unknown10 = soldier_tables::Ai().search.waitNothing;
 }
 
 void C_EnemyController::StartCombat()
