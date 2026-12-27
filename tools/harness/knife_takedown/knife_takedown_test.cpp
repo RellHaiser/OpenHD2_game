@@ -22,6 +22,7 @@
 #include "game/camera_module.h"
 #include "game/car.h"
 #include "game/collision.h"
+#include "game/combat_tables.h"
 #include "game/controller_internal.h"
 #include "game/first_person_view.h"
 #include "game/game.h"
@@ -203,6 +204,11 @@ int C_GameProfile::GetDifficulty() const { return 0; }
 const game_tables::S_Difficulty &game_tables::Difficulty(int)
 {
     static const S_Difficulty NONE;
+    return NONE;
+}
+const combat_tables::S_Shots &combat_tables::Shots()
+{
+    static const S_Shots NONE;
     return NONE;
 }
 const soldier_tables::S_Soldiers &soldier_tables::Soldiers()

@@ -77,7 +77,9 @@ inline bool IsName(const toml_file::S_Value &value, size_t longest)
 inline std::string NumberText(float number)
 {
     char text[32];
-    std::snprintf(text, sizeof text, "%g", static_cast<double>(number));
+    // (Large ones whole, not as 3.6e+06.)
+    const bool large = number >= 100000.0f || number <= -100000.0f;
+    std::snprintf(text, sizeof text, large ? "%.0f" : "%g", static_cast<double>(number));
     return text;
 }
 

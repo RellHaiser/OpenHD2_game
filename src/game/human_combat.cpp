@@ -10,6 +10,7 @@
 #include <cstring>
 
 #include "game/actors_module.h"
+#include "game/combat_tables.h"
 #include "game/coop_disguise.h"
 #include "game/game.h"
 #include "game/human_body.h"
@@ -650,8 +651,8 @@ bool C_Human::OnCollisionEx(C_Actor *other, const S_vector *pos, T_ActorArg a3, 
 {
     if (!m_controller)
         return false;
-    // Run over by a car faster than 2 m/s: killed by its driver.
-    if (IsServer() && other->GetType() == ACTOR_CAR && !(static_cast<C_Car *>(other)->GetSpeed() <= 2.0f)) {
+    // Run over by a car faster than 2 m/s (vehicles.toml): killed by its driver.
+    if (IsServer() && other->GetType() == ACTOR_CAR && !(static_cast<C_Car *>(other)->GetSpeed() <= combat_tables::Vehicles().runOver.speed)) {
         if (IsLocalGame() || coop_disguise::IsOn()) {   // (Port: co-op's)
             // The car's crew loses its disguise.
             for (int seat = other->GetSeatCount(); seat-- > 0;) {

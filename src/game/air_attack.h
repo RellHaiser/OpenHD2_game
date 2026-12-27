@@ -126,6 +126,7 @@ private:
     void StartSmoke();
     void Vanish();                                      // m_gone: the smoke and the dust end
 
+    void SetClearance(float clearance, float ceiling);
     void SetTurn(float turnRate, float climbRate)       // 0x005e7550
     {
         m_turnRate = turnRate;

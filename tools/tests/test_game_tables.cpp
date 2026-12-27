@@ -275,15 +275,6 @@ void TestCameras()
     Use();
 }
 
-void TestVehicles()
-{
-    const S_RimSound &rim = RimSound();
-    CHECK(rim.sound == "PNEU_PUNC.WAV" && rim.insideRange[0] == 6.0f && rim.insideRange[1] == 30.0f);
-    CHECK(rim.insideVolume[0] == 0.3f && rim.insideVolume[1] == 0.2f);
-    CHECK(rim.insidePitch[0] == 0.55f && rim.insidePitch[1] == 1.3f && rim.outsidePitch[0] == 0.55f && rim.outsidePitch[1] == 1.4f);
-    CHECK(rim.startSpeed == 0.01f && rim.fullSpeed == 0.3f && rim.topSpeed == 0.6f);
-}
-
 // What counts in a network game is in the checksum, what does not is not.
 void TestChecksum()
 {
@@ -338,12 +329,10 @@ void TestProblems()
         {"effects", "[effects]\nexplosions = [1, 2]\n",
          "test.toml, line 2: effects.explosions has to be three whole numbers from -1 to 60000, as [1, 2, 3]"},
         {"cameras", "[camera]\nvehicle_yaw = \"far\"\n", "test.toml, line 2: camera.vehicle_yaw has to be a number from 0 to 180"},
-        {"vehicles", "[rim_sound]\ninside_range = [1, 2, 3]\n",
-         "test.toml, line 2: rim_sound.inside_range has to be two numbers from 0 to 1000, as [1, 2]"},
     };
     for (const auto &one : wrong) {
         Use(one.table, one.text);
-        Difficulty(1), MissionLook("a"), CampaignMission(0, 0), FireSupport(), Effects(), Camera(), RimSound();
+        Difficulty(1), MissionLook("a"), CampaignMission(0, 0), FireSupport(), Effects(), Camera();
         if (!CHECK(g_reported == Problems{one.problem}))
             std::printf("  %s\n  not %s\n", g_reported.empty() ? "nothing" : g_reported[0].c_str(), one.problem);
     }
@@ -364,7 +353,6 @@ int main()
     TestFireSupport();
     TestEffects();
     TestCameras();
-    TestVehicles();
     TestChecksum();
     TestProblems();
     std::puts(g_failed ? "FAILED" : "all right");

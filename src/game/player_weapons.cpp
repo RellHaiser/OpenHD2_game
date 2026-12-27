@@ -9,6 +9,7 @@
 #include <cstdint>
 
 #include "game/collision.h"
+#include "game/combat_tables.h"
 #include "game/controller_internal.h"
 #include "game/game.h"
 #include "game/human.h"
@@ -26,14 +27,9 @@
 
 namespace {
 
-// A throw: charged for 1 s at most (its strength the share of it, at most 0.85 crouching and
+// A throw (shots.toml): charged for 1 s at most (its strength the share of it, at most 0.85 crouching and
 // 0.7 lying); the hands are busy for a while after, the next throw waits 2.5 s.
-constexpr int MAX_CHARGE_TIME = 1000;
-constexpr float MAX_STRENGTH_CROUCHING = 0.85f;         // 0x3F59999A
-constexpr float MAX_STRENGTH_LYING = 0.7f;              // 0x3F333333
-constexpr int HANDS_LOCK_BELT_THROW = 1000;
-constexpr int HANDS_LOCK_THROW = 1500;
-constexpr int THROW_DELAY = 2500;
+const combat_tables::S_Throwing &Throwing() { return combat_tables::Shots().throwing; }
 
 // The knife: from behind (the victim's facing within about 37 degrees of the strike) on a
 // standing human, a backstab.
@@ -84,12 +80,15 @@ bool IsFirearm(int behaviour)
 // A throw's strength from the charge.
 float ThrowStrength(int chargeTime, uint32_t moveFlags)
 {
-    float strength = static_cast<float>(chargeTime) * 0.001f;
+    const combat_tables::S_Throwing &rules = Throwing();
+    float strength = static_cast<float>(chargeTime) * rules.perMs;
+    if (strength > 1.0f)                                // (a file's time, rounded; the message has no more)
+        strength = 1.0f;
     if (moveFlags & MOVE_CROUCHING) {
-        if (strength > MAX_STRENGTH_CROUCHING)
-            strength = MAX_STRENGTH_CROUCHING;
-    } else if ((moveFlags & MOVE_LYING) && strength > MAX_STRENGTH_LYING) {
-        strength = MAX_STRENGTH_LYING;
+        if (strength > rules.crouching)
+            strength = rules.crouching;
+    } else if ((moveFlags & MOVE_LYING) && strength > rules.lying) {
+        strength = rules.lying;
     }
     return strength;
 }
@@ -172,7 +171,7 @@ void C_PlayerController::WeaponControls(int timeDelta)
         m_charging = true;
         m_chargeTime = 0;
         m_chargeAction = BODY_ACTION_THROW_BELT_GRENADE;
-        m_human->SetActionProgress(MAX_CHARGE_TIME, grenade->GetDef()->GetTextId());
+        m_human->SetActionProgress(Throwing().charge, grenade->GetDef()->GetTextId());
         return;
     }
     if (UpdateCharge(timeDelta))
@@ -209,7 +208,7 @@ void C_PlayerController::WeaponControls(int timeDelta)
         }
         m_charging = true;
         m_chargeTime = 0;
-        m_human->SetActionProgress(MAX_CHARGE_TIME, m_handsItem->GetDef()->GetTextId());
+        m_human->SetActionProgress(Throwing().charge, m_handsItem->GetDef()->GetTextId());
         return;
     case ITEM_BEHAVIOUR_MINE:
         // Lays the mine (the human's own id with the command).
@@ -434,8 +433,8 @@ bool C_PlayerController::UpdateCharge(int timeDelta)
     if (!m_charging)
         return false;
     m_chargeTime += timeDelta;
-    if (static_cast<float>(m_chargeTime) > static_cast<float>(MAX_CHARGE_TIME)) {
-        m_chargeTime = MAX_CHARGE_TIME;
+    if (m_chargeTime > Throwing().charge) {
+        m_chargeTime = Throwing().charge;
         m_human->SetActionProgress(0, 0);
     }
     if (m_human->m_body.GetEquipmentFlag1()) {
@@ -456,7 +455,7 @@ bool C_PlayerController::UpdateCharge(int timeDelta)
             m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_ACTION, m_chargeAction, FrameArg(grenade->GetFrame(0))));
             RequestAction(CONTROLLER_ACTION_START_BELT_THROW, &ZERO, &ZERO, strength, -1, -1);
             GetGame()->GetFirstPersonView()->OnInventoryEvent(FPV_EVENT_BELT_GRENADE, 0);
-            LockHands(m_human, now + HANDS_LOCK_BELT_THROW);
+            LockHands(m_human, now + Throwing().handsBelt);
         }
         break;
     }
@@ -474,7 +473,7 @@ bool C_PlayerController::UpdateCharge(int timeDelta)
             const int action =
                 m_chargeAction == BODY_ACTION_THROW ? CONTROLLER_ACTION_START_THROW : CONTROLLER_ACTION_START_THROW_2;
             RequestAction(action, &ZERO, &ZERO, strength, -1, -1);
-            LockHands(m_human, now + HANDS_LOCK_THROW);
+            LockHands(m_human, now + Throwing().hands);
         }
         break;
     }
@@ -484,7 +483,7 @@ bool C_PlayerController::UpdateCharge(int timeDelta)
     m_charging = false;
     m_chargeTime = 0;
     m_human->SetActionProgress(0, 0);
-    m_throwDelay = THROW_DELAY;
+    m_throwDelay = Throwing().wait;
     return true;
 }
 
@@ -534,9 +533,9 @@ void C_PlayerController::ApplyRecoil(S_vector4 &view)
     const bool reticle = scope && scope->GetKind() == ICK_SCOPE &&
                          static_cast<const C_ScopeComp *>(scope)->GetAimMode() < SCOPE_RETICLE_MODES;
     recoil *= reticle && rules.recoilThroughReticle >= 0.0f ? rules.recoilThroughReticle : rules.recoil;
-    // Aimed, half of it; tired, up to twice as much.
+    // Aimed, half of it (shots.toml); tired, up to twice as much.
     if (IsClient() && GetGame()->GetFirstPersonView()->IsAimViewOn())
-        recoil *= 0.5f;
+        recoil *= combat_tables::Shots().recoil.aimed;
     recoil = ((1.0f - static_cast<float>(m_human->GetStaminaPercent()) * 0.01f) + 1.0f) * recoil;
     if (IsLocalGame())
         recoil *= g_gameProfile.GetDifficultyRules().recoil;

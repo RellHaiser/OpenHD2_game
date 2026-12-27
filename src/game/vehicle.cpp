@@ -1,5 +1,5 @@
 // C_Vehicle: the parameter block (original 0x004ed270 ApplyParams, 0x004f2000 GetParams).
-#include "game/game_tables.h"
+#include "game/combat_tables.h"
 #include "game/host_options.h"
 #include "game/vehicle.h"
 
@@ -535,7 +535,7 @@ bool C_Vehicle::ApplyParams(S_VehicleParams &p, uint8_t flags)                //
         return false;
     for (int i = 0; i < 4; ++i)
         m_unknownF10[i] = p.unknown11B8[5 + i];
-    const game_tables::S_RimSound &rim = game_tables::RimSound();
+    const combat_tables::S_RimSound &rim = combat_tables::Vehicles().rimSound;
     for (int i = 0; i < 2; ++i) {
         m_unknownC20[i] = rim.insidePitch[i];
         m_unknownF20[i] = rim.outsidePitch[i];

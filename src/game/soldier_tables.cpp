@@ -11,7 +11,6 @@ namespace {
 
 using namespace table_check;
 using namespace table_fields;
-using toml_file::S_Value;
 
 constexpr float MANY = 60000.0f;                        // ms
 constexpr float RANDOM = 32767.0f;                      // the largest of the dogs' random times (MsRand's)
@@ -707,10 +706,11 @@ const Fields<S_Formation> &FormationFields()
     return fields;
 }
 
-// --- the files' tables -----------------------------------------------------------------------------
+}  // namespace
 
-// `section(name, struct, fields)` for each table of a file; those of a group have its name and a dot before theirs.
-template <class F> void ForEach(S_Soldiers &table, F section)
+// --- the files' tables (see table_fields.h) -------------------------------------------------------
+
+template <class F> static void ForEach(S_Soldiers &table, F section)
 {
     section("hits", table.hits, HitsFields());
     section("falls", table.falls, FallsFields());
@@ -727,7 +727,7 @@ template <class F> void ForEach(S_Soldiers &table, F section)
     for (int i = 0; i < MOVE_WAYS; ++i)
         section(std::string("speeds.") + WAYS[i], table.speeds[i], SpeedFields());
 }
-template <class F> void ForEach(S_Ai &table, F section)
+template <class F> static void ForEach(S_Ai &table, F section)
 {
     section("sight", table.sight, SightFields());
     section("visibility", table.visibility, VisibilityFields());
@@ -756,7 +756,7 @@ template <class F> void ForEach(S_Ai &table, F section)
     section("dog_sight", table.dogSight, DogSightFields());
     section("dog_hearing", table.dogHearing, DogHearingFields());
 }
-template <class F> void ForEach(S_Squad &table, F section)
+template <class F> static void ForEach(S_Squad &table, F section)
 {
     section("sight", table.sight, SquadSightFields());
     section("weapons", table.weapons, SquadWeaponsFields());
@@ -764,56 +764,14 @@ template <class F> void ForEach(S_Squad &table, F section)
     section("healing", table.healing, SquadHealingFields());
     section("following", table.following, SquadFollowingFields());
 }
-template <class F> void ForEach(S_Formations &table, F section)
+template <class F> static void ForEach(S_Formations &table, F section)
 {
     section("rules", table.rules, FormationRulesFields());
     for (int i = 0; i < FORMATIONS; ++i)
         section("formations." + std::to_string(i), table.types[i], FormationFields());
 }
 
-template <class T> void CheckFile(S_Value &layer, Problems &problems)
-{
-    T names;
-    // Checks `value` as the table `wanted`; false: there is none of that name.
-    const auto check = [&](const std::string &wanted, S_Value &value) {
-        bool known = false;
-        ForEach(names, [&](const std::string &name, auto &, const auto &fields) {
-            if (name != wanted)
-                return;
-            Check(value, name, fields, problems);
-            known = true;
-        });
-        return known;
-    };
-    CheckTables(layer, problems, [&](const std::string &key, S_Value &table) {
-        if (check(key, table))
-            return true;
-        bool group = false;
-        ForEach(names, [&](const std::string &name, auto &, const auto &) { group = group || name.compare(0, key.size() + 1, key + ".") == 0; });
-        if (!group || !IsTable(table, key, problems))
-            return group;
-        Keep(table, [&](const std::string &part, S_Value &value) {
-            const std::string name = key + "." + part;
-            if (check(name, value))
-                return value.kind == toml_file::TABLE;
-            Say(problems, value, name, "is not known");
-            return false;
-        });
-        return true;
-    });
-}
-
-template <class T> void ReadFile(const char *file, T &table, Problems &problems)
-{
-    const S_Value values = data_tables::Read(file, &CheckFile<T>, problems);
-    ForEach(table, [&](const std::string &name, auto &object, const auto &fields) {
-        const size_t dot = name.find('.');
-        const S_Value *entry = values.Find(name.substr(0, dot));
-        if (entry && dot != std::string::npos)
-            entry = entry->Find(name.substr(dot + 1));
-        Apply(object, entry, fields);
-    });
-}
+namespace {
 
 float Radians(float degrees) { return static_cast<float>(static_cast<double>(degrees) * DEGREE); }
 
@@ -839,11 +797,6 @@ using SoldierTable = C_Table<S_Soldiers, &ReadSoldiers>;
 using AiTable = C_Table<S_Ai, &ReadAi>;
 using SquadTable = C_Table<S_Squad, &ReadSquad>;
 using FormationTable = C_Table<S_Formations, &ReadFormations>;
-
-template <class T> void AddRules(C_Fnv &sum, const T &table)
-{
-    ForEach(const_cast<T &>(table), [&](const std::string &, const auto &object, const auto &fields) { table_fields::AddTo(sum, object, fields); });
-}
 
 }  // namespace
 

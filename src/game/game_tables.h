@@ -1,7 +1,7 @@
 // (Port) Values that the original has in its code, from OpenHD2's own tables (data/tables, docs/Data_Tables.md): the
 // difficulty levels, what is special about missions and campaigns, the fire support, the effects that the code starts by
-// their number, the cameras and the vehicles. Each table is read when it is first asked for, so not before the archives are
-// open, and stays as it is until the program ends.
+// their number and the cameras. (Vehicles, shots and planes: combat_tables.h; the soldiers: soldier_tables.h.) Each table is
+// read when it is first asked for, so not before the archives are open, and stays as it is until the program ends.
 //
 // What a struct has here is of an entry that no file says anything about; where it is 0 or empty, the built-in file has the
 // value. test_game_tables compares them all with the original's code.
@@ -141,21 +141,9 @@ const S_Camera &Camera();
 // Changes the views of Tables\gamecam.set.
 void ChangeCameraViews(S_CameraSettings *views, int count);
 
-// --- vehicles.toml ---------------------------------------------------------------------------------
-// The sound of a wheel without its tyre. The speeds are parts of the vehicle's highest.
-struct S_RimSound {
-    std::string sound;
-    float insideRange[2] = {};                          // m: near and far, in the vehicle
-    float insideVolume[2] = {};                         // and the volumes there
-    float insidePitch[2] = {}, outsidePitch[2] = {};    // at the start's and the top speed
-    float startSpeed = 0.0f;                            // it is heard from this speed on
-    float fullSpeed = 0.0f;                             // from this one on at its full volume
-    float topSpeed = 0.0f;                              // to this one its pitch rises
-};
-const S_RimSound &RimSound();
-
 // ---------------------------------------------------------------------------------------------------
-// A number for what the machines of a network game have to have alike: of the difficulty and the fire support.
+// A number for what the machines of a network game have to have alike: of the difficulty and the fire support, and of
+// combat_tables.h and soldier_tables.h.
 uint32_t Checksum();
 // (The test: the tables are read again.)
 void Forget();
