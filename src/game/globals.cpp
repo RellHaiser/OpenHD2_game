@@ -133,7 +133,8 @@ void MeleeTrackerBarkTurn(C_MeleeTracker *meleeTracker)
 S_MultiplayerSettings::S_MultiplayerSettings()
     : setup(nullptr)
 {
-    Reset();
+    // (Port: the original's Reset, which reads a table here: InitGame's.)
+    ResetWithoutRules();
 }
 
 S_MultiplayerSettings::~S_MultiplayerSettings()

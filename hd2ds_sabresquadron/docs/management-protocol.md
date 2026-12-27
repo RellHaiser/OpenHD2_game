@@ -87,7 +87,8 @@ The `bans` capability is not offered.
 
 - A number may be sent as a JSON number or as a string of digits.
 - `-32014` for a value the console would not keep as given: a rule outside its limits (the console itself changes
-  such a value without a word: `maxclients 99` becomes 32; here it is refused and nothing changes), a switch (`compass`, `climbvehicles`, `checktables`,
+  such a value without a word: `maxclients 99` becomes 32; here it is refused and nothing changes. The limits are those of
+  [`multiplayer.toml`](../../docs/Data_Tables.md#multiplayertoml), which an operator can change), a switch (`compass`, `climbvehicles`, `checktables`,
   the three co-op ones and `simulationfixes`) that is not 0 or 1, a word `voicechat`
   or `style` does not know, an empty `adminpass`.
 - A `password`, `adminpass` or `sessionname` cannot start with a digit or `-` and cannot hold `"`: the console's

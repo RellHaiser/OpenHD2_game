@@ -23,6 +23,7 @@
 #include "game/host_options.h"
 #include "game/improved_options.h"
 #include "game/mp_game_setup.h"
+#include "game/mp_table.h"
 #include "game/options_handler.h"
 #include "game/pending.h"
 #include "game/profile.h"
@@ -2548,13 +2549,15 @@ bool C_MainMenu::DescribeOptionsPanel(S_ScreenDesc *desc, I3D_frame *model)
         AddDescMessage(line, 0, CONTROL_MSG_SET_TEXT_ID, STYLE_BUTTON, text);
         return line;
     };
-    // A number: digits only, its default, its range and length; edited: OnServerOptionChanged.
-    const auto number = [&](const char *name, uint32_t text, uint32_t value, int min, uint32_t max, uint32_t length) {
+    // A number: digits only, its default, its range and length (Port: the longer limit's, and one more); edited:
+    // OnServerOptionChanged.
+    const auto number = [&](const char *name, uint32_t text, int value, const S_Limits &limits) {
+        const size_t length = std::max(std::to_string(limits.least).size(), std::to_string(limits.most).size()) + 1;
         S_ControlDesc *line = row(CONTROL_TITLED_EDIT, name, numberTemplate, text);
         AddDescMessage(line, 0, CONTROL_MSG_SET_DIGITS_ONLY, 1);
-        AddDescMessage(line, 0, CONTROL_MSG_SET_NUMBER, STYLE_BUTTON, value);
-        AddDescMessage(line, 0, CONTROL_MSG_SET_RANGE, static_cast<uint32_t>(min), max);
-        AddDescMessage(line, 0, CONTROL_MSG_SET_MAX_LENGTH, length);
+        AddDescMessage(line, 0, CONTROL_MSG_SET_NUMBER, STYLE_BUTTON, static_cast<uintptr_t>(value));
+        AddDescMessage(line, 0, CONTROL_MSG_SET_RANGE, static_cast<uint32_t>(limits.least), static_cast<uintptr_t>(limits.most));
+        AddDescMessage(line, 0, CONTROL_MSG_SET_MAX_LENGTH, static_cast<uint32_t>(length));
         AddDescMessage(line, 0, CONTROL_MSG_ADD_CALLBACK, CONTROL_NOTIFY_0B, self, Callback(&OnServerOptionChanged));
     };
     // A yes / no pair.
@@ -2565,22 +2568,26 @@ bool C_MainMenu::DescribeOptionsPanel(S_ScreenDesc *desc, I3D_frame *model)
         AddDescMessage(line, 0, CONTROL_MSG_ADD_CALLBACK, CONTROL_NOTIFY_CHANGED, self, Callback(&OnServerOptionChanged));
         return line;
     };
+    // (Port: the numbers' limits are multiplayer.toml's. The original's first values here were others than its rules', but
+    // ShowServerOptions puts the rules' in their place before one sees them.)
+    const S_MpGameRules &rules = mp_table::Get().types[MP_GAME_DEATHMATCH];
+    const mp_table::S_ScreenLimits &limits = mp_table::Get().screen;
     S_ControlDesc *difficulty = row(CONTROL_TITLED_COMBO, "coop difficulty", comboTemplate, 0x4EF2);
     AddDescMessage(difficulty, 0, CONTROL_MSG_SET_HEADER_TEXT_ID, STYLE_VALUE, 0x4EFE);
     for (uint32_t text = 0x4EFC; text <= 0x4EFF; ++text)
         AddDescMessage(difficulty, 0, CONTROL_MSG_ADD_TEXT_ID, STYLE_COMBO_ITEM, text);
     AddDescMessage(difficulty, 0, CONTROL_MSG_ADD_CALLBACK, CONTROL_NOTIFY_PICKED, self, Callback(&OnServerOptionChanged));
-    number("player num", 0x93C, 32, 2, 32, 3);
+    number("player num", 0x93C, rules.maxClients, limits.maxClients);
     yesNo("Team Respawn", 0x4EF3);
-    number("Respawn Num", 0x4EF5, 555, -1, 99, 3);
-    number("Frag Limit", 0x93D, 500, 0, 999, 4);
-    number("Round Limit", 0x93E, 10, 1, 99, 3);
-    number("Round Count", 0x93F, 5, 1, 999, 4);
-    number("WarmUp Time", 0x940, 10, 0, 99, 3);
+    number("Respawn Num", 0x4EF5, rules.coopLives, limits.coopLives);
+    number("Frag Limit", 0x93D, rules.pointLimit, limits.pointLimit);
+    number("Round Limit", 0x93E, rules.roundLimit, limits.roundLimit);
+    number("Round Count", 0x93F, rules.roundCount, limits.roundCount);
+    number("WarmUp Time", 0x940, rules.warmup, limits.warmup);
     yesNo("Allow respawn", 0x942);
-    number("Respawn Time", 0x941, 20, 5, 99, 3);
-    number("Spawn Protection", 0x948, 5, 0, 15, 3);
-    number("Self Damage", 0x949, 100, 0, 999, 4);
+    number("Respawn Time", 0x941, rules.respawnTime, limits.respawnTime);
+    number("Spawn Protection", 0x948, rules.spawnProtection, limits.spawnProtection);
+    number("Self Damage", 0x949, rules.inverseDamage, limits.inverseDamage);
     yesNo("Friendly Fire", 0x943);
     yesNo("Auto Team Balence", 0x944);
     yesNo("3person view", 0x945);
@@ -2715,9 +2722,8 @@ enum : uint32_t {
 // The screen's own controls by their places: internet, dedicated, the voice chat.
 constexpr uint32_t PLACE_INTERNET = 4, PLACE_DEDICATED = 5, PLACE_VOICE = 8;
 constexpr uint32_t CONTROL_PLACE_SHIFT = 20, CONTROL_PLACE_MASK = 0x3F, CHILD_INDEX_MASK = 0xFF000, CHILD_PART_MASK = 0xF;
-// The game types: deathmatch, team play, hidden maps, cooperative; their players' ranges.
+// The game types: deathmatch, team play, hidden maps, cooperative.
 constexpr int GAME_TYPE_DEATHMATCH = 0, GAME_TYPE_TEAMPLAY = 1, GAME_TYPE_HIDDEN = 2;
-constexpr uint32_t MIN_PLAYERS = 2, MAX_PLAYERS = 32, MAX_COOP_PLAYERS = 6;
 
 void EnableRow(uint32_t row, bool on)
 {
@@ -2785,10 +2791,13 @@ void C_MainMenu::ShowServerOptions(int type)
     // Inverse damage with friendly fire only; the respawn time with respawning only.
     EnableRow(ROW_INVERSE_DAMAGE, rules.friendlyFire != 0);
     EnableRow(ROW_RESPAWN_TIME, rules.allowRespawn != 0);
-    // The rows the game type has.
+    // The rows the game type has, and the players it can have.
+    const auto setPlayers = [](const S_Limits &limits) {
+        PostTo(ROW_PLAYERS, CONTROL_MSG_SET_RANGE, static_cast<uint32_t>(limits.least), static_cast<uintptr_t>(limits.most));
+    };
     if (type == GAME_TYPE_DEATHMATCH || type == GAME_TYPE_TEAMPLAY || type == GAME_TYPE_HIDDEN) {
         const bool teams = type != GAME_TYPE_DEATHMATCH;
-        PostTo(ROW_PLAYERS, CONTROL_MSG_SET_RANGE, MIN_PLAYERS, MAX_PLAYERS);
+        setPlayers(mp_table::Get().screen.maxClients);
         EnableRow(ROW_DIFFICULTY, false);
         EnableRow(ROW_LIVES, false);
         EnableRow(ROW_TEAM_LIVES, false);
@@ -2800,7 +2809,7 @@ void C_MainMenu::ShowServerOptions(int type)
     } else if (type == GAME_TYPE_COOPERATIVE) {
         PostTo(ROW_ALLOW_RESPAWN, CONTROL_MSG_SET_CHECKED_QUIET, 1);
         EnableRow(ROW_RESPAWN_TIME, true);
-        PostTo(ROW_PLAYERS, CONTROL_MSG_SET_RANGE, MIN_PLAYERS, MAX_COOP_PLAYERS);
+        setPlayers(mp_table::Get().screen.maxClientsCooperative);
         EnableRow(ROW_DIFFICULTY, true);
         EnableRow(ROW_LIVES, true);
         EnableRow(ROW_TEAM_LIVES, true);
@@ -3854,10 +3863,9 @@ namespace {
 constexpr uint32_t ADD_SERVER_SCREEN = static_cast<uint32_t>(MAIN_SCREEN_ADD_SERVER) << SCREEN_INDEX_SHIFT;
 constexpr uint32_t ADD_SERVER_ADDRESS = ADD_SERVER_SCREEN | 0x200000, ADD_SERVER_PORT = ADD_SERVER_SCREEN | 0x300000,
                    ADD_SERVER_YES = ADD_SERVER_SCREEN | 0x400000, ADD_SERVER_NO = ADD_SERVER_SCREEN | 0x500000;
-// "ENTER THE IP ADDRESS"; the address box's longest; the boxes' first texts.
+// "ENTER THE IP ADDRESS"; the address box's longest and its first text (the port's: mp_table.h).
 constexpr uint32_t TEXT_ENTER_ADDRESS = 0x7E6, ADDRESS_MAX_LENGTH = 0xF;
 const char *const DEFAULT_ADDRESS = "255.255.255.255";
-const char *const DEFAULT_PORT = "11001";
 // A server added by hand: its game type (none), its name and map.
 constexpr int GAME_TYPE_UNKNOWN = 4;
 const char *const UNKNOWN_SERVER = " ??? ";
@@ -3882,7 +3890,7 @@ bool C_MainMenu::DescribeAddServerScreen(S_ScreenDesc *desc, I3D_frame *model)
     AddDescMessage(address, 0, CONTROL_MSG_SET_TEXT, STYLE_BUTTON, C_str(DEFAULT_ADDRESS));
     AddDescMessage(address, 0, CONTROL_MSG_SET_MAX_LENGTH, ADDRESS_MAX_LENGTH);
     S_ControlDesc *port = desc->AddControl(CONTROL_EDIT_BOX, "binput02");
-    AddDescMessage(port, 0, CONTROL_MSG_SET_TEXT, STYLE_BUTTON, C_str(DEFAULT_PORT));
+    AddDescMessage(port, 0, CONTROL_MSG_SET_TEXT, STYLE_BUTTON, C_fstr("%d", mp_table::Get().network.port));
     AddDescMessage(port, 0, CONTROL_MSG_SET_DIGITS_ONLY, 1);
     const auto self = reinterpret_cast<uintptr_t>(this);
     AddDescMessage(AddButton(desc, "byes*", TEXT_YES), 0, CONTROL_MSG_ADD_CALLBACK, CONTROL_NOTIFY_CLICK, self,

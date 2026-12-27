@@ -8,6 +8,7 @@
 
 #include "net/net_game.h"
 
+#include <algorithm>
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
@@ -23,6 +24,7 @@
 #include "game/game_texts.h"
 #include "game/host_options.h"
 #include "game/mp_game_setup.h"
+#include "game/mp_table.h"
 #include "game/pending.h"
 #include "game/profile.h"
 #include "ls3d/igraph.h"
@@ -169,28 +171,17 @@ char *CommandText(const char *text)
 // A rule's value within what the game takes.
 int ClampRule(int keyword, int value)
 {
-    const auto atLeastOne = [](int v) { return v < 1 ? 1 : v; };
+    // (The limits: multiplayer.toml's. Difficulties are 1 .. 4.)
+    const mp_table::S_CommandLimits &limits = mp_table::Get().commands;
+    const bool cooperative = g_gameProfile.m_mpSettings->gameType == MP_GAME_COOPERATIVE;
     switch (keyword) {
-    case KEY_COOP_LIVES:
-        return value > 99 ? 99 : value;
-    case KEY_ROUND_LIMIT:
-        return value < 100 ? atLeastOne(value) : 99;
-    case KEY_RESPAWN_TIME:
-        return value < 0x1735 ? (value < 3 ? 3 : value) : 0x1734;
-    case KEY_WARMUP:
-        return value < 0x1735 ? atLeastOne(value) : 0x1734;
-    case KEY_MAX_CLIENTS:
-        if (value > 0x20)
-            value = 0x20;
-        if (g_gameProfile.m_mpSettings->gameType == MP_GAME_COOPERATIVE && value > 6)
-            value = 6;
-        return value;
-    case KEY_SPAWN_PROTECTION:
-        return value > 0xF ? 0xF : value;
-    case KEY_COOP_DIFFICULTY:
-        if (g_gameProfile.m_mpSettings->gameType != MP_GAME_COOPERATIVE)
-            return value;
-        return atLeastOne(value > 4 ? 4 : value);
+    case KEY_COOP_LIVES: return std::min(value, limits.coopLives);
+    case KEY_ROUND_LIMIT: return limits.roundLimit.Keep(value);
+    case KEY_RESPAWN_TIME: return limits.respawnTime.Keep(value);
+    case KEY_WARMUP: return limits.warmup.Keep(value);
+    case KEY_MAX_CLIENTS: return std::min(value, cooperative ? limits.maxClientsCooperative : limits.maxClients);
+    case KEY_SPAWN_PROTECTION: return std::min(value, limits.spawnProtection);
+    case KEY_COOP_DIFFICULTY: return cooperative ? S_Limits{1, 4}.Keep(value) : value;
     default:
         return value;
     }

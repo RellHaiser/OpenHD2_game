@@ -1,7 +1,8 @@
 // (Port) Values that the original has in its code, from OpenHD2's own tables (data/tables, docs/Data_Tables.md): the
 // difficulty levels, what is special about missions and campaigns, the fire support, the effects that the code starts by
-// their number and the cameras. (Vehicles, shots and planes: combat_tables.h; the soldiers: soldier_tables.h.) Each table is
-// read when it is first asked for, so not before the archives are open, and stays as it is until the program ends.
+// their number and the cameras. (Vehicles, shots and planes: combat_tables.h; the soldiers: soldier_tables.h; the rules of
+// network games: mp_table.h.) Each table is read when it is first asked for, so not before the archives are open, and stays
+// as it is until the program ends.
 //
 // What a struct has here is of an entry that no file says anything about; where it is 0 or empty, the built-in file has the
 // value. test_game_tables compares them all with the original's code.

@@ -518,12 +518,12 @@ Code refers to `effects.def` and `effects_car.def` entries by index.
 
 ## 18. Multiplayer and network
 
-- **Three sets of MP defaults that disagree**:
+- **Three sets of MP defaults that disagree** (**Done:** `multiplayer.toml` has the first two and all limits; the third was never seen, since the rules' own values take its place):
   - `src/game/mp_settings.cpp:130-152` `Reset()`, e.g. point limit 20, round count 3, warmup 30, respawn 10.
   - `src/game/mp_game_setup.cpp:39-44` `DEFAULT_RULES[4]`, one per game type.
   - `src/game/main_menu.cpp:2082-2101`, the server option rows with their own defaults and ranges, e.g. frag limit 500, round count 5, warmup 10, respawn 20.
   - → One MP rules file: default, minimum, maximum per rule and per game type.
-- **Port 11001**, written 3 times: `src/game/mp_settings.cpp:18`, `src/game/mp_game_setup.cpp:46`, `src/game/main_menu.cpp:3347` (as a string).
+- **Port 11001** (**Done:** `multiplayer.toml`), written 3 times: `src/game/mp_settings.cpp:18`, `src/game/mp_game_setup.cpp:46`, `src/game/main_menu.cpp:3347` (as a string).
 - **Game-type names in four tables that don't match**:
   - `src/game/mp_settings.cpp:262-267` (`deathmatch`, `occupation`, `objectives`, `cooperative`).
   - `src/game/mp_game_setup.cpp:27-29` (`deathmatch`, `hd2multiplayer`, `teamplay`, `cooperative`).
@@ -615,7 +615,8 @@ natural first step before any loading from files.
 | Explosion effect triple | **Done:** `effects.toml`. Was in `src/game/car_callbacks.cpp`, `src/game/heavy_fire_support.cpp`, `src/game/shots.cpp` |
 | Camera dummy names | 5 files (§13) |
 | Air-support defaults | **Done:** `fire_support.toml`. Were in `src/game/heavy_fire_support.cpp`, `src/game/heavy_fire_support.h` |
-| MP defaults, port 11001, game-type names | §18 |
+| MP defaults, port 11001 | **Done:** `multiplayer.toml` (§18) |
+| Game-type names | §18 |
 | Music credits cue 37 | `src/game/video_state.cpp`, `src/game/menu_state.cpp` |
 | `HumanStore.def` path | 6 files |
 
@@ -738,10 +739,11 @@ No table of the original holds anything like these:
   squad commander, the sentences they say (§9) and what is left of the dogs (§8).
 - **Human tuning:** body-zone damage, movement speeds, stamina, interaction times, progression, ranks and medals. **Done:** `soldiers.toml`.
 - **Vehicles' damage and rules, bullets and throws, attacking planes** (§5, §13, §14). **Done:** `vehicles.toml`, `shots.toml` and `planes.toml`.
+- **Multiplayer rules:** the defaults and the limits (§18). **Done:** `multiplayer.toml`.
 
 Still in the code:
 
-- Multiplayer rules and the master server.
+- What rounds and zones count in multiplayer: pauses, points; the names of the game types; the master server (§18).
 - Menu layouts and text styles; key-binding and option defaults; music cues and movies.
 - The skeleton and animation-ID manifest.
 

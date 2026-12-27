@@ -11,6 +11,7 @@
 #include "game/actors_module.h"
 #include "game/camera_module.h"
 #include "game/combat_tables.h"
+#include "game/mp_table.h"
 #include "game/data_tables.h"
 #include "game/soldier_tables.h"
 #include "game/table_check.h"
@@ -546,6 +547,7 @@ void Forget()
     EffectTable::Forget();
     CameraTable::Forget();
     combat_tables::Forget();
+    mp_table::Forget();
     soldier_tables::Forget();
 }
 
