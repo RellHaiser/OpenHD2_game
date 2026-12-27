@@ -14,7 +14,7 @@ text does belong here, in `data/`: values (`data/tables`) and the texts of our m
 ## Commands
 
 CMake 3.21, Ninja and Python 3. On Windows, run from Visual Studio's *x64* (or *x86*) *Native Tools* prompt, matching the preset. All
-presets, options and packaging: `tools/build/README.md`.
+presets, options, packaging and how to make a release: `tools/build/README.md`.
 
 ```bash
 cmake --preset windows-x64-clang            # or linux, macos-arm64, freebsd, windows-x86-clang, windows-x86 (MSVC)
@@ -97,8 +97,8 @@ document in `ls3df/docs`.
   and servers (`compat_112.h`, `game_version.h`). Saved games stay compatible too.
 - **Keep the original's quirks** unless a fix is intended. `Quirk kept` marks a deliberate oddity, not a bug to tidy up. The bug lists are
   `docs/HD2_Known_Bugs_and_Quirks.md` (game) and `docs/HD2DS_Known_Bugs_and_Quirks.md` (server).
-- **`windows-x86` (MSVC) is the reference build.** Floating-point results matter: 32-bit builds use x87 on purpose, others switch off
-  contraction, and the flags in `cmake/` are deliberate.
+- **`windows-x86` (MSVC) is the reference build.** CI does not build it, nor any 32-bit one: do it by hand. Floating-point results
+  matter: 32-bit builds use x87 on purpose, others switch off contraction, and the flags in `cmake/` are deliberate.
 - **Frame rates go above the original's 100.** What the original does once per frame needs `frame_steps.h`.
 - **Third-party code or libraries** go into `THIRD-PARTY-NOTICES.md` with their licence (`tools/build/README.md`, *Licences*).
 

@@ -28,9 +28,9 @@ They need a compiler and no game files: see [harness/README.md](harness/README.m
 | Check | What it compares |
 |---|---|
 | `check_shared.py` | The copies of the shared portability headers, which must be identical |
-| `engine_layout.py`, `engine_vtables.py`, `vtable_audit.py` | `src/ls3d`'s mirror of the engine's classes with the engines' own layouts, virtual tables and arguments |
+| `engine_layout.py`, `engine_vtables.py`, `vtable_audit.py` | `src/ls3d`'s mirror of the engine's classes with the engines' own layouts, virtual tables and arguments (CI runs the first) |
 | `macos_layout.py` | On a Mac: the engines' and the game's classes on arm64 with those on x86_64 |
-| `check_package.py` | A package's files with the list of them, its notices with the licences it needs, its libraries with what the engine takes from them (CI runs it) |
+| `check_package.py` | A package's files with the list of them, its data with `data/`, its notices with the licences it needs, its libraries with what the engine takes from them (CI runs it) |
 | `macos_package.py` | On a Mac: a package's libraries load, and its server and game start |
 | `metal_shaders.py` | The engine's Metal shaders with the sources they are made of, and with the bindings the renderer uses (CI runs it) |
 | `layout_offsets.py` | A class's layout with its members' original offset comments (32-bit MinGW) |
