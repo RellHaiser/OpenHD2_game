@@ -3,6 +3,8 @@
 #include <algorithm>
 
 #include "common/chunk.h"
+#include "game/data_tables.h"
+#include "game/sound_changes.h"
 #include "ls3d/i3d.h"
 #include "ls3d/igraph.h"
 
@@ -195,6 +197,7 @@ void C_SoundTable::Clear()
     DeleteAll(m_chapters);
     m_dubbingLengths.clear();
     m_loaded = false;
+    m_changed = false;
 }
 
 void C_SoundTable::ReleaseSounds()
@@ -254,6 +257,13 @@ bool C_SoundTable::Load(bool reload)
     while (m_chapters.size() < SOUND_CHAPTER_COUNT)
         m_chapters.push_back(new S_SoundChapter);
     chunk.Close();
+    // (Once: without a file the game comes here again and again, also while sounds are played.)
+    if (!m_changed) {
+        m_changed = true;
+        std::vector<std::string> problems;
+        ApplySoundChanges(*this, problems);
+        data_tables::Report(problems);
+    }
     return false;   // (Quirk kept: loaded or not; nothing asks.)
 }
 

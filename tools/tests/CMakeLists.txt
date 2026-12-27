@@ -117,6 +117,16 @@ target_sources(test_material_table PRIVATE ${data_tables_source})
 set_property(TARGET test_material_table PROPERTY COMPILE_OPTIONS)
 hd2_compile_flags(test_material_table)
 
+# The first-person animations and the sounds: the original's tables with changes over them.
+port_test(test_fpv_animations SOURCES common/chunk.cpp common/toml_file.cpp game/fpv_anim_table.cpp)
+port_test(test_sounds SOURCES common/c_str.cpp common/chunk.cpp common/toml_file.cpp game/sound_changes.cpp game/sound_table.cpp)
+foreach(name IN ITEMS test_fpv_animations test_sounds)
+  target_sources(${name} PRIVATE ${data_tables_source})
+  set_property(TARGET ${name} PROPERTY COMPILE_OPTIONS)
+  hd2_compile_flags(${name})
+  target_compile_definitions(${name} PRIVATE LS3D_API= RW_DATA_API=)
+endforeach()
+
 # The layers of those tables: several mods' files, one over the other, and what the mods say of themselves.
 port_test(test_table_layers SOURCES common/c_str.cpp common/os_files.cpp common/toml_file.cpp game/data_tables.cpp game/mods.cpp)
 target_sources(test_table_layers PRIVATE ${data_tables_source})
