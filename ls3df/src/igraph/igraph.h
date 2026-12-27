@@ -297,11 +297,11 @@ enum : uint32_t {
 // original game, has it always on. A named export the original DLL lacks, as LS3DF_SetSoundBlocking.
 extern "C" LS3D_EXPORT void LS3DF_SetTextInput(int on);
 
-// (Port) What the game does when its window is closed (IGraphWindowEvents::OnClose), before the engine closes and the
-// process ends: the game's own shutdown does not run then. Called once, on the thread that pumps the messages, at any
-// moment that it does (a level being loaded, a movie). Null: nothing, as with a program that never calls this. A named
-// export the original DLL lacks, as LS3DF_SetTextInput.
-extern "C" LS3D_EXPORT void LS3DF_SetCloseHandler(void (*handler)());
+// (Port) What the game does when its window is closed (IGraphWindowEvents::OnClose), as its own shutdown does not run then:
+// `closing` before the engine closes, `closed` after it, just before the process ends. Each is called once, on the thread
+// that pumps the messages, at any moment that it does (a level being loaded, a movie). Null: nothing, as with a program
+// that never calls this. A named export the original DLL lacks, as LS3DF_SetTextInput.
+extern "C" LS3D_EXPORT void LS3DF_SetCloseHandlers(void (*closing)(), void (*closed)());
 
 // The engine's IGraph (0x100d16f4), created by the DLL's start-up.
 extern IGraph *g_pIGraph;
