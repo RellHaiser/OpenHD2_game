@@ -29,13 +29,14 @@ OWN = r"ls3drf"
 LICENSES = [
     (r"OpenHD2(DS)?", ["tomlplusplus.txt"], []),
     (r"rw_data", ["LZ4.txt"], []),
-    (r"ls3df", ["FidelityFX-CAS.txt"], []),
+    (r"ls3df", ["FidelityFX-CAS.txt"], []),            # (and IN_LS3DF, but for the 32-bit Windows one)
     (r"SDL3", ["SDL3-LICENSE.txt", "SDL3-BUNDLED.txt"], []),
     (r"soft_oal|openal", ["OpenAL-Soft-COPYING.txt", "OpenAL-Soft-BUNDLED.txt"], ["MinGW-w64-runtime.txt"]),
     (r"avutil|avcodec|avformat|avfilter|avdevice|swscale|swresample", ["FFmpeg-COPYING.LGPLv2.1.txt", "FFmpeg-BUNDLED.txt",
                                                                              "FFMPEG-BUILD.txt"], ["MinGW-w64-runtime.txt"]),
-    (r"vorbisfile", ["OGG-COPYING.txt", "VORBIS-COPYING.txt"], ["MinGW-w64-runtime.txt"]),
 ]
+# What static_libs.py's libraries, linked into LS3DF, need. No file of the package shows that they are there.
+IN_LS3DF = ["SDL3-LICENSE.txt", "SDL3-BUNDLED.txt", "OGG-COPYING.txt", "VORBIS-COPYING.txt"]
 
 # What a source release has: its own licence, then the notices of the code built into it, in one file. A notice is a whole
 # file, an XML protocol's <copyright> (XML), or the first comment with a copyright in it (COMMENT); another text here: the
@@ -89,7 +90,7 @@ def heading(name):
 
 
 def tag(name):
-    """A version engine_headers.sh pins (SDL3_TAG, OPENAL_TAG, FFMPEG_TAG): one place for all of them."""
+    """A version engine_headers.sh pins (SDL3_TAG, OPENAL_TAG, FFMPEG_TAG ...): one place for all of them."""
     with open(os.path.join(HERE, "engine_headers.sh"), encoding="utf-8") as fh:
         m = re.search(r"^%s=(\S+)" % name, fh.read(), re.M)
     if not m:
@@ -116,8 +117,8 @@ def needed(names, windows, x86=False):
             sys.exit("third_party: whose is %s? Add it to LICENSES in tools/build/third_party.py and to "
                      "THIRD-PARTY-NOTICES.md" % name)
         result.update(known[0][1] + (known[0][2] if windows else []))
-        if windows and x86 and stem.lower() == "ls3df":
-            result.add("DirectShow-BaseClasses.txt")    # (the 32-bit Windows build's video backend alone has them)
+        if stem.lower() == "ls3df":     # (the 32-bit Windows build's video backend alone has the base classes)
+            result.update(["DirectShow-BaseClasses.txt"] if windows and x86 else IN_LS3DF)
     return sorted(result)
 
 

@@ -16,7 +16,7 @@ Windows (the releases are build/windows-x86-clang's and build/windows-x64-clang'
     7-Zip). Their PDBs are in an archive of their own for x64, OpenHD2-windows-x64-symbols, and in x86's package.
     --bundle DIR adds DIR's *.dll and its licenses folder: the DLLs LS3DF's optional backends load (SDL3, OpenAL Soft,
     FFmpeg; see windows_bundle.py). x86 uses the game's own binkw32.dll and vorbisfile.dll, which are 32-bit: x64 needs
-    its bundle, whose vorbisfile.dll LS3DF.dll links to. Every file must be for the package's architecture.
+    none of the game's. Every file must be for the package's architecture.
 
 Other systems:
 
@@ -32,7 +32,9 @@ macOS:
     that and for its architecture, and signed ad hoc, which Apple silicon asks of all code.
 
 Every package has THIRD-PARTY-NOTICES.txt: the notices, and after them the licence texts of all third-party code in the
-package, from the bundle's and the repository's licenses folders. It is not made when one is missing (third_party.py).
+package, from the bundle's and the repository's licenses folders and that of STATIC_LIBS_DIR, the build's folder of the
+libraries inside LS3DF (static_libs.py). It is not made when one is missing (third_party.py): so x64, Linux and macOS
+packages need a build with STATIC_LIBS_DIR.
 tools/checks/check_package.py has the list of every package's files, and checks them.
 """
 import argparse
@@ -61,8 +63,8 @@ Maps, Missions and *.dta files), then run ./OpenHD2 there, or ./OpenHD2DS -c Ser
 for the dedicated server. The settings go to settings.ini in that folder (if it can be written; otherwise
 $XDG_DATA_HOME/HD2SabreSquadron, else ~/.local/share/HD2SabreSquadron).
 
-Needed from the system: libvorbisfile (libvorbisfile3), OpenAL Soft (libopenal1), and a Vulkan or
-OpenGL 3.3 driver. SDL3 3.x and FFmpeg 7 are here when the package brings them ({bundled}).
+Needed from the system: OpenAL Soft (libopenal1), and a Vulkan or OpenGL 3.3 driver. FFmpeg 7 is here when the
+package brings it ({bundled}).
 Mods: every .dta archive in a Mods folder beside the executable is mounted ahead of the game's own, so its
 files replace the game's (Mods/load_order.txt sets the order; RW_DATA_MODS_DIR names another folder).
 
@@ -143,7 +145,7 @@ def main():
             bundled.append(os.path.basename(f))
     if macos:
         minimum = finish_macos(folder, machine)
-    add_licenses(folder, args.bundle)
+    add_licenses(folder, args.build, args.bundle)
     add_tables(folder)
     with open(os.path.join(folder, "README-port.txt"), "w", newline="\n") as fh:
         if args.server_only:
@@ -202,17 +204,28 @@ def finish_macos(folder, machine):
     return minimum["OpenHD2DS"]
 
 
-def add_licenses(folder, bundle, windows=False, x86=False):
+def static_libs(build):
+    """The folder of the libraries linked into the build's LS3DF (static_libs.py), from its CMake cache; None without."""
+    cache = os.path.join(build, "CMakeCache.txt")
+    if not os.path.exists(cache):
+        return None
+    with open(cache, encoding="utf-8", errors="replace") as fh:
+        found = re.search(r"^STATIC_LIBS_DIR:\w+=(.+)$", fh.read(), re.M)
+    return found and found.group(1).strip()
+
+
+def add_licenses(folder, build, bundle, windows=False, x86=False):
     """THIRD-PARTY-NOTICES.txt: the notices, then the licence of all third-party code in the package's `folder`, each text
     from the bundle or the repository."""
-    sources = [third_party.KEPT] + ([os.path.join(bundle, "licenses")] if bundle else [])
+    sources = [third_party.KEPT] + [os.path.join(d, "licenses") for d in (bundle, static_libs(build)) if d]
     names = third_party.needed(sorted(os.listdir(folder)), windows, x86)
     with open(third_party.NOTICES, encoding="utf-8") as fh:
         text = fh.read()
     for name in names:
         found = [os.path.join(d, name) for d in sources if os.path.exists(os.path.join(d, name))]
         if not found:
-            sys.exit("package: no licenses/%s in the bundle, whose libraries need it" % name)
+            sys.exit("package: no licenses/%s in %s%s" % (name, " or ".join(sources), ": build with STATIC_LIBS_DIR "
+                     "(tools/build/static_libs.py)" if name in third_party.IN_LS3DF else ""))
         with open(found[0], encoding="utf-8") as fh:
             text += third_party.heading(name) + fh.read().strip("\n") + "\n"
     with open(os.path.join(folder, "THIRD-PARTY-NOTICES.txt"), "w", encoding="utf-8") as fh:
@@ -259,8 +272,6 @@ def package_windows(build, out, bundle=None):
     arch = windows_arch(files[0])
     if arch not in ("x86", "x64"):
         sys.exit("package: %s is for %s, which is not packaged" % (files[0], arch))
-    if arch == "x64" and not (bundle and os.path.exists(os.path.join(bundle, "vorbisfile.dll"))):
-        sys.exit("package: an x64 package needs --bundle with an x64 vorbisfile.dll (windows_bundle.py --arch x64)")
     stem = "OpenHD2-windows-" + arch
     folder = os.path.join(out, stem)
     shutil.rmtree(folder, ignore_errors=True)
@@ -274,7 +285,7 @@ def package_windows(build, out, bundle=None):
             return 1
         for f in dlls:
             shutil.copy2(f, folder)
-    add_licenses(folder, bundle, windows=True, x86=arch == "x86")
+    add_licenses(folder, build, bundle, windows=True, x86=arch == "x86")
     add_tables(folder)
     for name in sorted(os.listdir(folder)):
         if name.lower().endswith((".exe", ".dll")) and windows_arch(os.path.join(folder, name)) != arch:

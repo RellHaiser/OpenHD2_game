@@ -11,6 +11,8 @@ lost one, or has one under another name or without a function that the engine ca
 - The files: exactly those in SYSTEMS below, and the data tables. A file that is added or taken away is changed there too.
 - The licences: THIRD-PARTY-NOTICES.txt has every text that third_party.py wants for these files.
 - The libraries: the engine's source looks for them by these names, and they have the functions it takes from them.
+- SDL3 and Vorbis are inside LS3DF, but for 32-bit Windows: no file links them, LS3DF does not hand them on to other
+  libraries, and its SDL3 starts (with SDL's video driver for tests: no display is needed).
 - What they link: Windows' programs and DLLs import only the package's DLLs and Windows' own, by name. On Linux and FreeBSD
   ldd finds everything, and each library loads. On Windows x64 each loads too. (macOS: macos_package.py loads them.)
 
@@ -40,16 +42,14 @@ FFMPEG_LINUX = ["libavutil.so.59", "libavcodec.so.61", "libavformat.so.61", "lib
 FFMPEG_MACOS = ["libavutil.59.dylib", "libavcodec.61.dylib", "libavformat.61.dylib", "libswscale.8.dylib",
                 "libswresample.5.dylib"]
 SYSTEMS = {
-    "windows-x64": (package.WINDOWS_FILES, {"SDL3": ["SDL3.dll"], "OpenAL": ["soft_oal.dll"], "FFmpeg": FFMPEG_WINDOWS,
-                                            "Vorbis": ["vorbisfile.dll"]}),
+    "windows-x64": (package.WINDOWS_FILES, {"OpenAL": ["soft_oal.dll"], "FFmpeg": FFMPEG_WINDOWS}),
     "windows-x64-symbols": (package.WINDOWS_PDBS, {}),
     "windows-x86": (package.WINDOWS_FILES + package.WINDOWS_PDBS,
                     {"SDL3": ["SDL3.dll"], "OpenAL": ["soft_oal.dll"], "FFmpeg": FFMPEG_WINDOWS}),
     "linux": (["OpenHD2", "OpenHD2DS", "libls3df.so", "libls3drf.so", "librw_data.so", "README-port.txt"],
-              {"SDL3": ["libSDL3.so.0"], "FFmpeg": FFMPEG_LINUX}),
+              {"FFmpeg": FFMPEG_LINUX}),
     "macos": (["OpenHD2", "OpenHD2DS", "libls3df.dylib", "libls3drf.dylib", "librw_data.dylib", "README-port.txt"],
-              {"SDL3": ["libSDL3.0.dylib"], "OpenAL": ["libopenal.1.dylib"], "FFmpeg": FFMPEG_MACOS,
-               "Vorbis": ["libvorbisfile.3.dylib"]}),
+              {"OpenAL": ["libopenal.1.dylib"], "FFmpeg": FFMPEG_MACOS}),
     "server-freebsd": (["OpenHD2DS", "libls3drf.so", "librw_data.so", "README-port.txt"], {}),
 }
 # Where the engine names each library and its functions: the file with the names, the file with the lists, the lists. (Also
@@ -75,6 +75,23 @@ sys.stdout.write("without " + ", ".join(missing) if missing else "")
 sys.stdout.flush()
 os._exit(1 if missing else 0)
 """
+
+# LS3DF_DisplayModes starts SDL, and gives the size of the screen: of the test driver's one here.
+START = """
+import ctypes, os, sys
+os.environ["SDL_VIDEO_DRIVER"] = "dummy"
+path = sys.argv[1]
+if os.name == "nt":
+    os.add_dll_directory(os.path.dirname(path))
+library = (ctypes.WinDLL if os.name == "nt" else ctypes.CDLL)(path)
+exported = [name for name in ("SDL_Init", "ov_read", "vorbis_synthesis", "ogg_sync_init") if hasattr(library, name)]
+size = (ctypes.c_int * 2)()
+screens = library.LS3DF_DisplayModes(size, 1)
+sys.stdout.write("it exports " + ", ".join(exported) if exported else "" if screens == 1 and size[0] > 0 else "SDL does not start")
+sys.stdout.flush()
+os._exit(0)
+"""
+STATIC = re.compile(r"^(lib)?(SDL3|ogg|vorbis\w*)\b", re.I)
 
 failed = 0
 
@@ -171,7 +188,8 @@ def check_windows(folder, binaries, wanted, x86):
             exported[name] = []
             check("%s: its imports" % name, ["the file is damaged"])
             continue
-        check("%s: its %d imports" % (name, len(imported)), [i for i in imported if i.lower() not in present | allowed])
+        check("%s: its %d imports" % (name, len(imported)), [i for i in imported if i.lower() not in present | allowed or
+                                                             not x86 and STATIC.match(i)])
     for library, files in wanted.items():
         if library in SOURCES:
             have = {name for f in files for name in exported[f]}
@@ -236,12 +254,19 @@ def check_package(archive, work):
         for name in binaries:
             if "." not in name:
                 r = subprocess.run(["ldd", os.path.join(folder, name)], capture_output=True, text=True)
-                check("%s finds its libraries" % name, [line.strip() for line in r.stdout.splitlines() if "not found" in line] or
+                check("%s finds its libraries" % name, [line.strip() for line in r.stdout.splitlines()
+                                                        if "not found" in line or STATIC.match(line.strip())] or
                       ([r.stderr.strip()] if r.returncode else []))
     here = {"nt": "windows"}.get(os.name) or sys.platform.rstrip("0123456789")
     bits = ctypes.sizeof(ctypes.c_void_p) * 8
     if here in system and here != "darwin" and bits == 64 and not x86:
         check_loading(folder, [name for name in binaries if re.search(r"\.(dll|so)(\.\d+)?$", name)], wanted)
+        engine = next((name for name in binaries if re.fullmatch(r"(lib)?ls3df\.\w+", name, re.I)), None)
+        if engine:
+            r = subprocess.run([sys.executable, "-c", START, os.path.join(folder, engine)], capture_output=True, text=True,
+                               timeout=120, cwd=folder, env=dict(os.environ, LD_LIBRARY_PATH=folder))
+            check("%s: SDL3 inside it starts" % engine, [(r.stdout + r.stderr).strip().splitlines()[-1]]
+                  if (r.stdout + r.stderr).strip() else ["exit %d" % r.returncode] if r.returncode else [])
     else:
         print("  (its libraries are not loaded here)")
 
