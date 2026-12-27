@@ -271,6 +271,9 @@ struct S_MultiplayerSettings {
     // The defaults (no session, no password, +0x21C "\1\2\3", no listing, not dedicated, the server entry reset,
     // no name, game type 0, port 11001, the rules' defaults, the first map current), the maps deleted (part 9i-ii).
     void Reset();                                   // 0x006ad600 (DS 0x006ee050) (__fastcall)
+    // (Port) The same with the port and the rules 0, for the constructor: theirs are in a table (mp_table.h), and no file can
+    // be read before the archives are open. InitGame resets the settings then.
+    void ResetWithoutRules();
     // The rules (+0x228 .. +0x27F) from / to S_MpGameRules (its 22 values in order; the original copies them).
     void SetRules(const S_MpGameRules &rules);
     void GetRules(S_MpGameRules &rules);

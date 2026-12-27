@@ -21,6 +21,7 @@ every value of the original table they belong to.
 | AI | [`data/tables/ai.toml`](../data/tables/ai.toml) | none | How the computer's soldiers see, hear, search, aim and fight, and when they give up; how the dogs do |
 | Squad | [`data/tables/squad.toml`](../data/tables/squad.toml) | none | How the player's squad sees, chooses weapons, heals and follows in single player |
 | Formations | [`data/tables/formations.toml`](../data/tables/formations.toml) | none | The places of soldiers who walk together |
+| Multiplayer | [`data/tables/multiplayer.toml`](../data/tables/multiplayer.toml) | none | The rules a network game starts with, and how far its host can change them |
 
 The files in this repository have only what the original tables have not. They never have the game's own data: see
 [Converting an original table](#converting-an-original-table).
@@ -540,6 +541,28 @@ and `sidearm_silenced`. A weapon whose name a list leaves out is not taken there
 direction to face, to the right and ahead. `[rules]` has how near two may come to each other. 0, 1 and 3 are the squad's orders, 5 to 10
 those of the missions' scripts (`FORMATION_SetTypeLine`, `Column`, `Quad2X3`, `Quad3X2`, `ArrowSharp`, `ArrowInvert`).
 
+## multiplayer.toml
+
+The rules of network games. They have the names and values of the [server's commands](../hd2ds_sabresquadron/docs/management-protocol.md):
+`respawntime = 5` in the file is `respawntime 5` in a server's config.
+
+| Table | What it holds |
+|---|---|
+| `[deathmatch]`, `[occupation]`, `[objectives]`, `[cooperative]` | The rules by the type of the game: what the Create Server screen shows the first time, and what a dedicated server has after its command `style` |
+| `[server]` | The rules of a dedicated server without that command. The Create Server screen takes from here what it has no row for: `fallingdmg`, `allowvehicles`, `autorestart` and `spawnonstart` |
+| `[network]` | The port |
+| `[screen]` | From where to where each number can be set on the Create Server screen |
+| `[commands]` | How far a server's commands can go. The game takes the nearest value for one beyond |
+
+- **Only the host's file counts.** The players get the server's rules when they join, so their files may be others, and nothing of it is
+  compared.
+- **Rules that a host has set go before these:** the Create Server screen keeps its rules in the player's profile (`MPSetings.sav`), and a
+  server's config usually names most of them.
+- **The original's sets differ**, and so do ours: the respawn time is 5 seconds in deathmatch, but 10 for a server without `style`; the
+  screen takes a warm-up from 0 to 99 seconds, the command one from 1 to 5940.
+- More than six players in cooperative games: `maxclients_cooperative`, in `[screen]` for the Create Server screen and in `[commands]` for a
+  dedicated server, also one that the screen starts. There are places for 32. The game's missions were made for six.
+
 ## Converting an original table
 
 Each table has a script in [`tools/tables`](../tools/tables) (Python 3.11) that translates the unpacked original:
@@ -569,6 +592,7 @@ each of these when it joins, and the server refuses a player with others and say
 | tyres | `Tables\tyres.bin` | The whole file |
 | rules | `difficulty.toml`, `Tables\airsupport.tbl`, `fire_support.toml`, `soldiers.toml`, `ai.toml`, `formations.toml`, `vehicles.toml`, `shots.toml` and `planes.toml` | What counts in network games; of the fire support not the models, sounds and the number of blasts, of vehicles and planes not what is only seen or heard |
 
+- `multiplayer.toml` is not among them: the players get the server's rules when they join.
 - It is the host's to decide: `[Game] CheckTables=0`, **MATCHING MODS ONLY** on the Create Server screen, or the server command `checktables 0`
   lets everybody in. It is on by default.
 - The server's console names the players it refused, and the tables.
@@ -588,12 +612,14 @@ each of these when it joins, and the server refuses a player with others and say
   `MissionLook(folder)`. `game_tables.cpp` lists their keys with the smallest and largest value. A table is read when it is asked for the
   first time.
 - `src/game/soldier_tables.h` has those of the soldiers in the same way: `soldier_tables::Soldiers()`, `Ai()`, `Squad()`, `Formations()`.
-  `src/game/combat_tables.h` has `combat_tables::Vehicles()`, `Shots()` and `Planes()`.
+  `src/game/combat_tables.h` has `combat_tables::Vehicles()`, `Shots()` and `Planes()`, `src/game/mp_table.h` the rules of network games.
+- **No constructor of a global object may ask for a table:** it runs before the game's folder and archives can be read, and a table is read
+  once.
 - `src/game/table_fields.h` checks and applies such a list. A new value is a member of the struct, a line of the list and one of the file.
   `ReadFile` in it reads a file whose sections are structs; it needs the table's `ForEach`, which names them.
 - `src/game/table_check.h` has what the checks of the layers have in common.
 - `src/game/table_checksums.h` has the checksums. A table that changes what machines compute belongs there.
-- `test_item_table`, `test_material_table`, `test_game_tables`, `test_soldier_tables` and `test_combat_tables` (ctest) check all of it without
+- `test_item_table`, `test_material_table`, `test_game_tables`, `test_soldier_tables`, `test_combat_tables` and `test_mp_table` (ctest) check all of it without
   game files, also that the built-in values are the original's. With files, the first two compare a table with a converted one:
 
 ```bash

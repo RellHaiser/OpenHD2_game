@@ -556,6 +556,8 @@ bool InitGame(HINSTANCE instance)                  // 0x006dc390 (DS 0x00725690)
     ApplyRenderSettings();
     MountDataArchives();
     RegisterDataDirectories();
+    // (Port: from the constructor to here, where the tables can be read.)
+    g_gameProfile.m_mpSettings->Reset();
     if (!InitModules())
         return false;
 

@@ -29,6 +29,7 @@
 #include "game/item_defs.h"
 #include "game/items_module.h"
 #include "game/mp_game_setup.h"
+#include "game/mp_table.h"
 #include "game/pending.h"
 #include "game/profile.h"
 #include "game/team.h"
@@ -133,6 +134,13 @@ char *C_Console::PopCommand()
 // The settings.
 alignas(16) static unsigned char g_mpStorage[sizeof(S_MultiplayerSettings)];
 S_MultiplayerSettings &g_mp = *reinterpret_cast<S_MultiplayerSettings *>(g_mpStorage);
+// The rules' limits (multiplayer.toml's: the original's).
+mp_table::S_Multiplayer g_mpTable = [] {
+    mp_table::S_Multiplayer table;
+    table.commands = {32, 6, {1, 99}, {1, 5940}, {3, 5940}, 15, 99};
+    return table;
+}();
+const mp_table::S_Multiplayer &mp_table::Get() { return g_mpTable; }
 void S_MultiplayerSettings::MakeSetup() { Log("make setup"); }
 void S_MultiplayerSettings::DeleteSetup() { Log("delete setup"); }
 void S_MultiplayerSettings::ApplySetupRules() { Log("apply rules %d", gameType); }
@@ -426,6 +434,22 @@ void TestRules()
     CHECK(g_mp.coopDifficulty == 4);
     Run("coopdifficulty 0");
     CHECK(g_mp.coopDifficulty == 1);
+    // A table's own limits: those of the players each for its games.
+    const mp_table::S_CommandLimits original = g_mpTable.commands;
+    g_mpTable.commands = {8, 12, {0, 200}, {0, 5}, {1, 2}, 30, 5};
+    const struct {
+        const char *line;
+        int gameType, field, stored;
+    } own[] = {{"maxclients 20", MP_GAME_COOPERATIVE, 0, 12}, {"maxclients 20", MP_GAME_DEATHMATCH, 0, 8},
+               {"roundlimit 150", 0, 2, 150}, {"roundlimit 0", 0, 2, 0},       {"warmup 9", 0, 4, 5},
+               {"respawntime 0", 0, 5, 1},    {"respawntime 3", 0, 5, 2},      {"spawnprotection 40", 0, 10, 30},
+               {"cooplives 6", 0, 18, 5},     {"cooplives -1", 0, 18, -1}};
+    for (const auto &one : own) {
+        g_mp.gameType = one.gameType;
+        Run(one.line);
+        CHECK((&g_mp.maxClients)[one.field] == one.stored);
+    }
+    g_mpTable.commands = original;
     g_mp.gameType = 0;
     // Autorestart: only in a local game (no limit; sent).
     g_mp.autoRestart = 0;

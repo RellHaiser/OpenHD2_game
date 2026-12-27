@@ -39,7 +39,8 @@ Most settings are off by default, and off is how the original does it; the table
   ([how](../rw_data/README.md#mods)). No game file is overwritten.
 - **Tables to change:** text files in `Tables\OpenHD2` have what the original had fixed in its code: how weapons are handled and how the
   computer's soldiers fight with them, surfaces, the difficulty levels, the campaigns' special missions, fire support, effects and cameras,
-  what soldiers can do, how the enemies and your squad see, aim and behave, ranks and medals ([reference](Data_Tables.md)).
+  what soldiers can do, how the enemies and your squad see, aim and behave, ranks and medals, the rules a network game starts with
+  ([reference](Data_Tables.md)).
 
 ## Display
 

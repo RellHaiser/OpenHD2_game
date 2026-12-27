@@ -30,6 +30,7 @@ enum E_FieldKind {
     FIELD_DOUBLE,       // (where the original multiplies by a double)
     FIELD_WHOLE,        // int or uint32_t
     FIELD_SPAN,         // S_Span
+    FIELD_LIMITS,       // S_Limits
     FIELD_FLAG,
     FIELD_TEXT,
     FIELD_LIST,         // any number of whole ones: std::vector<int>
@@ -57,6 +58,8 @@ template <class M> constexpr E_FieldKind KindOf()
         return FIELD_DOUBLE;
     else if constexpr (std::is_same_v<M, S_Span>)
         return FIELD_SPAN;
+    else if constexpr (std::is_same_v<M, S_Limits>)
+        return FIELD_LIMITS;
     else if constexpr (std::is_same_v<M, bool>)
         return FIELD_FLAG;
     else if constexpr (std::is_same_v<M, std::string>)
@@ -72,7 +75,8 @@ template <class T, class M> S_Field<T> Field(const char *key, M T::*member, floa
 {
     using Value = std::remove_extent_t<M>;
     static_assert(std::is_same_v<Value, float> || std::is_same_v<Value, double> || std::is_same_v<Value, int> ||
-                  std::is_same_v<Value, uint32_t> || std::is_same_v<M, S_Span> || std::is_same_v<M, std::vector<int>>);
+                  std::is_same_v<Value, uint32_t> || std::is_same_v<M, S_Span> || std::is_same_v<M, S_Limits> ||
+                  std::is_same_v<M, std::vector<int>>);
     S_Field<T> field;
     field.key = key;
     field.kind = KindOf<Value>();
@@ -160,7 +164,7 @@ template <class T> bool IsFieldValue(const S_Field<T> &field, const toml_file::S
                });
     }
     const std::string range = " from " + NumberText(field.smallest) + " to " + NumberText(field.largest);
-    const bool whole = field.kind == FIELD_WHOLE || field.kind == FIELD_LIST;
+    const bool whole = field.kind == FIELD_WHOLE || field.kind == FIELD_LIST || field.kind == FIELD_LIMITS;
     const auto isRight = [&](const toml_file::S_Value &one) {
         return (!whole || one.kind == toml_file::INTEGER) && IsNumberIn(one, field.smallest, field.largest);
     };
@@ -168,6 +172,11 @@ template <class T> bool IsFieldValue(const S_Field<T> &field, const toml_file::S
         wanted = "two numbers" + range + ", the second no smaller, as [1, 2]";
         return value.kind == toml_file::ARRAY && value.elements.size() == 2 && isRight(value.elements[0]) && isRight(value.elements[1]) &&
                value.elements[0].number <= value.elements[1].number;
+    }
+    if (field.kind == FIELD_LIMITS) {
+        wanted = "two whole numbers" + range + ", the second larger, as [1, 2]";
+        return value.kind == toml_file::ARRAY && value.elements.size() == 2 && isRight(value.elements[0]) && isRight(value.elements[1]) &&
+               value.elements[0].integer < value.elements[1].integer;
     }
     if (field.kind != FIELD_LIST && field.count == 0) {
         wanted = (whole ? "a whole number" : "a number") + range;
@@ -216,6 +225,8 @@ template <class T> void Apply(T &object, const toml_file::S_Value *table, const 
         } else if (field.kind == FIELD_SPAN) {
             const double from = value.elements[0].number;
             *static_cast<S_Span *>(place) = {static_cast<float>(from), static_cast<float>(value.elements[1].number - from)};
+        } else if (field.kind == FIELD_LIMITS) {
+            *static_cast<S_Limits *>(place) = {static_cast<int>(value.elements[0].integer), static_cast<int>(value.elements[1].integer)};
         } else if (field.kind == FIELD_LIST || field.kind == FIELD_NAMES) {
             std::vector<int> &list = *static_cast<std::vector<int> *>(place);
             list.clear();
@@ -254,6 +265,8 @@ template <class T> void AddTo(C_Fnv &sum, const T &object, const Fields<T> &fiel
                 sum.Add(static_cast<uint32_t>(one));
         } else if (field.kind == FIELD_SPAN) {
             sum.Add(place, sizeof(S_Span));
+        } else if (field.kind == FIELD_LIMITS) {
+            sum.Add(place, sizeof(S_Limits));
         } else {
             // (Floats and whole numbers have 32 bits, doubles two times as many.)
             const size_t words = std::max<size_t>(field.count, 1) * (field.kind == FIELD_DOUBLE ? 2 : 1);
