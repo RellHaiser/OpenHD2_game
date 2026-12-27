@@ -1427,6 +1427,8 @@ public:
     void AddMessage(const S_vector &color, const char *text);   // 0x0049d2e0
     // A panel takes the keys (the player's soldier gets none).
     bool IsCapturingInput() const;                      // 0x0049d300
+    // (Port) The chat or the console line is open: it reads typed characters.
+    bool TakesText() const { return m_messages.IsInputOpen(); }
     // The big message in the middle of the screen (-1: off), with the teams' scores / a
     // countdown.
     void ShowMessage(int textId);                       // 0x0049de30

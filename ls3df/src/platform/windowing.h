@@ -45,6 +45,7 @@ public:
     virtual bool SetCursorPosition(int x, int y) = 0;
     virtual void ReleaseCursorClip() = 0;
     virtual bool MouseButtonsSwapped() = 0;
+    virtual void SetTextInput(bool on) = 0;
     virtual void DisableAccessibilityKeys() = 0;
     virtual void RestoreAccessibilityKeys() = 0;
 };

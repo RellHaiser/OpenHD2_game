@@ -275,6 +275,7 @@ public:
     bool SetCursorPosition(int x, int y) override { return SetCursorPos(x, y) != FALSE; }
     void ReleaseCursorClip() override { ClipCursor(nullptr); }
     bool MouseButtonsSwapped() override { return GetSystemMetrics(SM_SWAPBUTTON) != 0; }
+    void SetTextInput(bool) override {}     // (WM_CHAR always comes, as in the original)
 
     void DisableAccessibilityKeys() override
     {
