@@ -28,6 +28,7 @@ struct Notify;
 namespace ls3d::platform {
 struct Event;
 struct Thread;
+struct Mutex;
 }  // namespace ls3d::platform
 namespace ls3d::video {
 struct Graph;
@@ -145,7 +146,8 @@ public:
     // (The game reads IShow only through its virtual table and the tiles. The members keep the
     // original's places; the video device's graph holds what +0x08 - +0x18 and +0x50 held.)
     ls3d::video::Graph *graph;                                  // +0x04 kept across files
-    void *unused08;                                             // +0x08 (IMediaControl)
+    ls3d::platform::Mutex *streamLock;                          // +0x08 (Port; the original's IMediaControl) the Ogg
+                                                                //       stream's decoder and buffer, see StreamThread
     void *unused0C;                                             // +0x0C (IMediaSeeking)
     void *unknown10;                                            // +0x10 never set
     void *unused14;                                             // +0x14 (IBasicAudio)
@@ -172,6 +174,7 @@ public:
     int writePos;                                               // +0x78 next byte to fill
     int bufferSize;                                             // +0x7C
     volatile bool filling;                                      // +0x80
+    volatile bool closing;                                      // +0x81 (Port) the thread is to end
     OggVorbis_File *vorbis;                                     // +0x84
     int file;                                                   // +0x88 rw_data handle, -1: none
 
