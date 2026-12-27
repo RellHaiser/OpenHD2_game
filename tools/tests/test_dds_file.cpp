@@ -66,7 +66,9 @@ void Taken(const char *what, const S_test &t, dds::E_pixels pixels, uint32_t lev
         const char *why = t.Read(replacement, &f);
         Check(!why, what, why ? why : "");
         if (!why)
-            Check(f.pixels == pixels && f.levels == levels && f.swapRedBlue == swap && f.noAlpha == noAlpha && f.width == t.dds[4] &&
+            // (Read as a material names it, 32 bits are taken as they are.)
+            Check(f.pixels == pixels && f.levels == levels && f.swapRedBlue == (swap && replacement) &&
+                      f.noAlpha == (noAlpha && (replacement || pixels != dds::PIXELS_BGRA)) && f.width == t.dds[4] &&
                       f.height == t.dds[3],
                   what, "other values, levels " + std::to_string(f.levels));
     }
@@ -108,6 +110,11 @@ void TestHeader()
     Refused("a volume", S_test(8, 8, 1).Four("DXT1").Set(28, 0x200000), true);
     Refused("a header of another size", S_test(8, 8, 1).Four("DXT1").Set(1, 100), true);
     Refused("32 bits, another order", S_test(8, 8, 1).Rgb(32, 0xff000000, 0xff0000, 0xff00, 0xff), true);
+    Refused("5:6:5, red and blue the other way", S_test(8, 8, 1).Rgb(16, 0x1f, 0x7e0, 0xf800, 0), true);
+    Refused("5:5:5, red and blue the other way", S_test(8, 8, 1).Rgb(16, 0x1f, 0x3e0, 0x7c00, 0), true);
+    Refused("1:5:5:5, red and blue the other way", S_test(8, 8, 1).Rgb(16, 0x1f, 0x3e0, 0x7c00, 0x8000), true);
+    Refused("4:4:4:4, red and blue the other way", S_test(8, 8, 1).Rgb(16, 0xf, 0xf0, 0xf00, 0xf000), true);
+    Refused("larger than 32 bits can count", S_test(0x8000, 0x8000, 1).Rgb(32, 0xff0000, 0xff00, 0xff, 0xff000000).Size(128 + 4096), true);
     Refused("a bump map", S_test(8, 8, 1).Set(20, 0x80000).Set(22, 16).Set(23, 0xff).Set(24, 0xff00), true);
     Refused("a bump map said to be RGB", S_test(8, 8, 1).Rgb(16, 0xff, 0xff00, 0, 0), true);
 

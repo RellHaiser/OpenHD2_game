@@ -35,14 +35,15 @@ struct S_file {
 // Reads the header (kHeaderSize bytes). Null when it is a texture that can be made, else why not.
 // `replacement`: a file that takes a picture's place, which is there if it is refused. So everything that is not a plain
 // texture as it should be is: sizes a device may not take, other pixels than those above, too few bytes (`fileSize`).
-// A file that a material names itself is taken as the original does, but for a size of 0 and level counts that cannot be.
+// A file that a material names itself is taken as the original does, but for a size of 0 and level counts that cannot be: its 32
+// bits are BGRA with an alpha whatever its masks say (swapRedBlue and noAlpha are for replacements).
 const char *ReadHeader(const uint8_t *header, int64_t fileSize, bool replacement, S_file *out);
 
 // Whether the file's pixels have an alpha of their own (BC1's single bit is not counted: any BC1 file may have it).
 bool HasAlpha(const S_file &file);
 
 // The size of a level in bytes.
-uint32_t LevelSize(const S_file &file, uint32_t level);
+uint64_t LevelSize(const S_file &file, uint32_t level);
 
 // The name of the .dds that takes the place of the picture `picture` (.bmp, .tga; a path): the same path as .dds. With an
 // opacity map (`opacity`, a path or a name; null: none) the two names joined, "wall.bmp" and "wallA.bmp": "wall_wallA.dds", as

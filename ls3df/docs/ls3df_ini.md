@@ -106,8 +106,8 @@ texture, stays as it is.
 - **Size:** both sides of a compressed file are multiples of 4, and no larger than the graphics card takes.
 - **Mip levels** are the file's. A file with none shimmers at a distance: save all of them.
 - **Transparency.** A texture with a color key (leaves, fences: the first color of an 8-bit picture's palette is not drawn) has it as alpha
-  in the file: 0 where nothing is drawn, 255 elsewhere. It is drawn as the picture's would be: with a hard edge, or blended where the
-  material asks for mip maps without `ColorKeyMipmaps`. A material that asks for the alpha of a 24-bit picture gets none, as with the picture.
+  in the file: 0 where nothing is drawn, 255 elsewhere. It is drawn as the picture's would be: with a hard edge, also where the
+  file's alpha is smooth, or blended where the material asks for mip maps without `ColorKeyMipmaps`. A material that asks for the alpha of a 24-bit picture gets none, as with the picture.
 - **A file that cannot be used** (broken, cut short, another format) is as good as none: the picture is loaded, and `log.txt` says why.
 - **Never replaced:** pictures the game makes a texture of its own from and paints on, such as the blood and camouflage on soldiers.
 - An animated texture's pictures (`fire00.bmp`, `fire01.bmp` ...) are replaced one by one: `fire00.dds`, `fire01.dds` ...

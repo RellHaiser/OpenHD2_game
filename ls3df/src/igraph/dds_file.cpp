@@ -22,6 +22,7 @@ constexpr uint32_t DDPF_ALPHAPIXELS_ = 0x1, DDPF_FOURCC_ = 0x4, DDPF_RGB_ = 0x40
 constexpr uint32_t DDSCAPS2_CUBEMAP_ = 0xfe00, DDSCAPS2_VOLUME_ = 0x200000;
 
 const char kUnknownPixels[] = "its pixel format is not supported (BC1, BC2, BC3, 32 and 16 bits are)";
+const char kDx10[] = "it is saved with a DX10 header (BC7 and others), which is not supported (BC1, BC2 and BC3 are, as DXT1, DXT3 and DXT5)";
 
 uint32_t MaxLevels(uint32_t width, uint32_t height)
 {
@@ -101,13 +102,11 @@ const char *ReadHeader(const uint8_t *header, int64_t fileSize, bool replacement
                 return kUnknownPixels;
             if (replacement && aMask && aMask != 0xff000000)
                 return kUnknownPixels;
-            f.swapRedBlue = rgba;
-            f.noAlpha = !(pfFlags & DDPF_ALPHAPIXELS_) || !aMask;
+            f.swapRedBlue = replacement && rgba;
+            f.noAlpha = replacement && (!(pfFlags & DDPF_ALPHAPIXELS_) || !aMask);
         } else if (bitCount == 16) {
             if (aMask == 0) {
                 f.pixels = gMask == 0x7e0 ? PIXELS_565 : gMask == 0xff00 ? PIXELS_BUMP : PIXELS_X1555;
-                if (replacement && f.pixels == PIXELS_X1555 && (rMask != 0x7c00 || gMask != 0x3e0 || bMask != 0x1f))
-                    return kUnknownPixels;
                 f.noAlpha = true;
             } else if (aMask == 0x8000) {
                 f.pixels = PIXELS_1555;
@@ -116,6 +115,11 @@ const char *ReadHeader(const uint8_t *header, int64_t fileSize, bool replacement
             } else {
                 return kUnknownPixels;
             }
+            // (The channels in another order: other colours.)
+            const uint32_t masks[3] = {f.pixels == PIXELS_565 ? 0xf800u : f.pixels == PIXELS_4444 ? 0xf00u : 0x7c00u,
+                                       f.pixels == PIXELS_565 ? 0x7e0u : f.pixels == PIXELS_4444 ? 0xf0u : 0x3e0u, f.pixels == PIXELS_4444 ? 0xfu : 0x1fu};
+            if (replacement && (rMask != masks[0] || gMask != masks[1] || bMask != masks[2]))
+                return kUnknownPixels;
         } else {
             return kUnknownPixels;
         }
@@ -127,7 +131,7 @@ const char *ReadHeader(const uint8_t *header, int64_t fileSize, bool replacement
         else if (fourCC == FourCC('D', 'X', 'T', '5'))
             f.pixels = PIXELS_BC3;
         else
-            return kUnknownPixels;
+            return fourCC == FourCC('D', 'X', '1', '0') ? kDx10 : kUnknownPixels;
     } else {
         return kUnknownPixels;
     }
@@ -140,7 +144,7 @@ const char *ReadHeader(const uint8_t *header, int64_t fileSize, bool replacement
             return "its width and height have to be multiples of 4 with BC1, BC2 and BC3";
         int64_t need = kHeaderSize;
         for (uint32_t level = 0; level < f.levels; ++level)
-            need += LevelSize(f, level);
+            need += static_cast<int64_t>(LevelSize(f, level));
         if (fileSize < need)
             return "it is shorter than its header says";
     }
@@ -156,9 +160,9 @@ bool HasAlpha(const S_file &file)
            file.pixels == PIXELS_BC3;
 }
 
-uint32_t LevelSize(const S_file &file, uint32_t level)
+uint64_t LevelSize(const S_file &file, uint32_t level)
 {
-    const uint32_t w = file.width >> level ? file.width >> level : 1, h = file.height >> level ? file.height >> level : 1;
+    const uint64_t w = file.width >> level ? file.width >> level : 1, h = file.height >> level ? file.height >> level : 1;
     if (IsBlockCompressed(file.pixels))
         return ((w + 3) / 4) * ((h + 3) / 4) * (file.pixels == PIXELS_BC1 ? 8 : 16);
     return w * h * (file.pixels == PIXELS_BGRA ? 4 : 2);

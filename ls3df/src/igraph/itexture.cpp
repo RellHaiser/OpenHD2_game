@@ -840,8 +840,12 @@ HRESULT ITexture::CreateReplacement(const char *picture, const char *opacity, ui
             return I3DERR_OUTOFMEM;
         }
         hr = FillFromDds(file, dds, true, &why);
-        if (hr >= 0)
+        if (hr >= 0) {
+            // (BC1 has one bit of alpha: enough for a map that is only black and white.)
+            if (opacity && !dds::HasAlpha(dds) && dds.pixels != dds::PIXELS_BC1)
+                EnhancementLog("DdsTextures: %s has no alpha, but its picture an opacity map: it is drawn solid", name);
             return hr;
+        }
         Close();
     }
     EnhancementLog("DdsTextures: %s is not used, but its picture: %s", name, why);
