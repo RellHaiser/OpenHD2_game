@@ -103,6 +103,11 @@ cmake --install deps\SDL\build-x86
 The 32-bit `SDL3-devel-*-VC.zip` from SDL's releases works too: point `SDL3_DIR` at its folder,
 and the build takes `lib\x86\SDL3.dll`.
 
+The 64-bit release packages have SDL3 inside `LS3DF` instead: with CMake's `STATIC_LIBS_DIR`, `sdl3_api.cpp` fills the same
+table of functions from the static library that `tools/build/static_libs.py` made
+([how](../../tools/build/README.md#building-the-port)). A newer SDL3 can be tried with such a build too: SDL's own variable
+`SDL3_DYNAMIC_API` names its file.
+
 `python tools/check.py` fails when code outside `src/platform/sdl3` and `src/input/sdl3`
 includes SDL's headers or calls an SDL function.
 

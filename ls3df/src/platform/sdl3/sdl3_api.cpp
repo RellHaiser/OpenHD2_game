@@ -10,9 +10,16 @@ S_api api;
 SDL_Window *g_window;
 float g_wheel;
 
+// Where SDL's functions come from: SDL3.dll, or the engine itself, which has them linked in with LS3D_STATIC_SDL3
+// (ls3df/CMakeLists.txt, STATIC_LIBS_DIR).
+#if defined(LS3D_STATIC_SDL3)
+#define LS3D_SDL_SYMBOL(library, name) (&::name)
+#else
+#define LS3D_SDL_SYMBOL(library, name) platform::LibrarySymbol(library, #name)
 namespace {
 platform::Library *g_library;
 }
+#endif
 
 bool Start()
 {
@@ -20,6 +27,7 @@ bool Start()
     if (state)
         return state > 0;
     state = -1;
+#if !defined(LS3D_STATIC_SDL3)
 #if defined(_WIN32)     // (also a LS3D_FORCE_POSIX check build's)
     platform::Library *library = platform::OpenLibrary("SDL3.dll");
 #elif defined(__APPLE__)
@@ -29,19 +37,24 @@ bool Start()
 #endif
     if (!library)
         return false;
+#endif
     bool found = true;
 #define LS3D_SDL_LOAD(name) \
-    found &= (api.name = reinterpret_cast<decltype(api.name)>(platform::LibrarySymbol(library, #name))) != nullptr;
+    found &= (api.name = reinterpret_cast<decltype(api.name)>(LS3D_SDL_SYMBOL(library, name))) != nullptr;
     LS3D_SDL_FUNCTIONS(LS3D_SDL_LOAD)
 #undef LS3D_SDL_LOAD
     if (!found || !api.SDL_Init(SDL_INIT_VIDEO)) {
+#if !defined(LS3D_STATIC_SDL3)
         platform::CloseLibrary(library);
+#endif
         return false;
     }
     state = 1;
+#if !defined(LS3D_STATIC_SDL3)
     g_library = library;
+#endif
     // (Port enhancement: the optional ones, gfx/gpu_report.h; null when this SDL3 has none.)
-#define LS3D_SDL_LOAD_OPTIONAL(name) api.name = reinterpret_cast<decltype(api.name)>(platform::LibrarySymbol(library, #name));
+#define LS3D_SDL_LOAD_OPTIONAL(name) api.name = reinterpret_cast<decltype(api.name)>(LS3D_SDL_SYMBOL(library, name));
     LS3D_SDL_OPTIONAL_FUNCTIONS(LS3D_SDL_LOAD_OPTIONAL)
 #undef LS3D_SDL_LOAD_OPTIONAL
     return true;
@@ -57,7 +70,7 @@ bool StartGpu()
         return false;
     bool found = true;
 #define LS3D_SDL_LOAD(name) \
-    found &= (api.name = reinterpret_cast<decltype(api.name)>(platform::LibrarySymbol(g_library, #name))) != nullptr;
+    found &= (api.name = reinterpret_cast<decltype(api.name)>(LS3D_SDL_SYMBOL(g_library, name))) != nullptr;
     LS3D_SDL_GPU_FUNCTIONS(LS3D_SDL_LOAD)
 #undef LS3D_SDL_LOAD
     state = found ? 1 : -1;
