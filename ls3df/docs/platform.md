@@ -30,12 +30,17 @@ accessibility keys. Whenever the original decided something, the backend asks IG
 
 | Event | IGraph's decision |
 |---|---|
-| `OnClose` (WM_CLOSE) | ignored before Init; otherwise IGraph closes and the process exits |
+| `OnClose` (WM_CLOSE) | ignored before Init; otherwise the game's close handler runs, IGraph closes and the process exits |
 | `OnDestroy` (WM_DESTROY) | ignored before Init; otherwise the message loop ends |
 | `OnActivate` (WM_ACTIVATE) | deactivation: the "..zzZZ" title, suspending the texture thread; reactivation: the title back, device states reapplied, video volumes restored, the thread resumed |
 | `WaitWhileIdle` | the message loop waits while the game is in the background (IG_WAIT_INACTIVE) |
 | `OnChar` | typed characters for ReadChar |
 | `KeyboardFromMessages`, `OnKeyMessage` | the window-message keyboard (IGKEY_WINDOW_MESSAGES) |
+
+**The close handler.** `OnClose` ends the process inside the engine, whatever the game is doing: its own shutdown never runs, so
+the other machines of a network game were not told. The game gives the engine a function with `LS3DF_SetCloseHandler`, an export
+of the port's DLL looked up at run time, so the original DLL is left alone. `OnClose` calls it once, before it closes anything.
+The game's function closes its connections (`C_NetGame::CloseConnections`) and nothing else, because a level may be half loaded.
 
 The backend's own policy stays with it. It swallows background erases, the F10 and Alt keys that
 would open the window menu, and the screen saver and monitor power-off.

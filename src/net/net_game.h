@@ -400,6 +400,9 @@ public:
     static bool DispatchNetMessage(C_BitStream *stream, bool toClient);   // 0x0072c480
     // Ends the session (`now` false: at the next frame).
     void Close(bool now);                           // 0x0072e8b0 (DS 0x007886e0)
+    // (Port) The process is about to end without Shutdown (the window closed): only the connections to the other
+    // machines closed, so that they know at once. The game's own state stays as it is, a level half loaded too.
+    void CloseConnections();
     // A server's status asked for on a thread of its own; `callback` gets it there (part 9h-xii).
     int QueryServerStatus(void(__fastcall *callback)(S_ServerStatus *status), S_ServerEntry *server);   // 0x007240d0
     // A server pinged (`callback`, the net thread's, gets it when it answers; part 9h-xix).

@@ -487,6 +487,28 @@ static std::string WriteFirstStartSettings()
 }
 #endif
 
+#ifndef HD2_DEDICATED   // (the server's console window quits the game: game/console.cpp)
+// Fix: closing the window (with SDL's window Alt+F4 too, and the system's quit events and signals off Windows) ends the
+// process inside the engine, without ShutdownGame: a server kept the player until the link timed out, and a host's players
+// waited for it as long. The engine calls this first. (The original's DLL has no LS3DF_SetCloseHandler: nothing changes
+// with it.)
+static void SetCloseHandler()
+{
+    using T_set = void (*)(void (*)());
+#if !LS3D_POSIX
+    const HMODULE engine = GetModuleHandleA("LS3DF.dll");
+    const auto set = engine ? reinterpret_cast<T_set>(reinterpret_cast<void *>(GetProcAddress(engine, "LS3DF_SetCloseHandler")))
+                            : nullptr;
+#elif !defined(_WIN32)
+    const auto set = reinterpret_cast<T_set>(dlsym(RTLD_DEFAULT, "LS3DF_SetCloseHandler"));
+#else
+    const T_set set = nullptr;      // (a LS3D_FORCE_POSIX check build on Windows)
+#endif
+    if (set)
+        set([] { g_netGame.CloseConnections(); });
+}
+#endif
+
 bool InitGame(HINSTANCE instance)                  // 0x006dc390 (DS 0x00725690)
 {
 #if !LS3D_POSIX
@@ -528,6 +550,9 @@ bool InitGame(HINSTANCE instance)                  // 0x006dc390 (DS 0x00725690)
 #endif
 
     g_netGame.Init();
+#ifndef HD2_DEDICATED
+    SetCloseHandler();
+#endif
     if (!InitGraphics())
         return false;
     // (Port: every machine of a multiplayer game needs the same.)

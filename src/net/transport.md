@@ -165,6 +165,14 @@ from the game loop (`app.cpp`), runs them on the game's thread. It drops events 
 closed or a client reconnected since), and applies the role filters DirectPlay's handlers apply. `StartHost` raises
 `OnOwnPlayerJoined` synchronously, as DirectPlay does.
 
+### Closing the window
+
+The engine ends the process when the game's window is closed (also on Alt+F4 with an SDL window, and on SIGTERM, SIGINT and
+macOS's Quit), and `C_NetGame::Shutdown` never runs. `C_NetGame::CloseConnections` runs first, through the engine's close handler
+(`LS3DF_SetCloseHandler`, `ls3df/docs/platform.md`): voice, host and client are closed as in `Close`, with either transport, and
+GameSpy's list is told. The rest of the game's state is left alone. The native transport waits for the other side's
+answer for half a second at most (`kCloseWaitMs`), then the process ends.
+
 ### Interoperability notes
 
 - **Name table.** The server is DPNID index 1 version 2, the client index 2 version 3, as `dpnet.dll` does it
