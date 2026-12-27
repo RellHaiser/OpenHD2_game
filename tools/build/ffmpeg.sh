@@ -9,12 +9,12 @@
 # source, options and functions it was made of.
 #
 # FFmpeg is under the LGPL: a player must be able to put a changed one in its place. So it stays a file of its own with
-# nothing of ours or of another library in it, and is never built with --enable-gpl, --enable-version3 or
+# nothing in it but FFmpeg and the compiler's runtime, and is never built with --enable-gpl, --enable-version3 or
 # --enable-nonfree. FFMPEG_SOURCE=<folder> builds a changed source instead. The archive with the sources
 # (third_party.py) has this script, and works without the rest of the repository.
 #
 # Needs curl, tar, make and python3; for Windows MinGW-w64 (Ubuntu: gcc-mingw-w64-i686, gcc-mingw-w64-x86-64), for Linux a C
-# compiler, for macOS Xcode's tools (either Mac builds for both); for x64 but Windows also nasm.
+# compiler, for macOS Xcode's tools (either Mac builds for both). Linux and macOS on x64 also need nasm.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)

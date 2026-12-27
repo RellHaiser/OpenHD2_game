@@ -38,6 +38,7 @@ extern "C" {
 #pragma warning(pop)
 
 #include "audio/audio.h"
+#include "core/enhance.h"
 #include "platform/platform.h"
 #include "video/backends.h"
 
@@ -129,6 +130,7 @@ bool LoadLibraries()
             return true;
         }
         platform::CloseLibrary(one);
+        EnhancementLog("%s lacks a function that LS3DF needs: looking for a standard FFmpeg 7 instead", kOneLibrary);
     }
 #endif
     platform::Library *libraries[5] = {};

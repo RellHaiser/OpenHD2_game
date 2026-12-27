@@ -203,14 +203,16 @@ def check_windows(folder, binaries, wanted, x86):
                   [name for name in functions(library) if name not in have])
 
 
+def environment(folder):
+    """The environment of a process that loads the package's libraries: they find each other, as by the executables' $ORIGIN."""
+    return dict(os.environ) if os.name == "nt" else dict(os.environ, LD_LIBRARY_PATH=folder)
+
+
 def check_loading(folder, libraries):
     """Each library loaded by a process of its own."""
-    environment = dict(os.environ)
-    if os.name != "nt":     # (as the executables' $ORIGIN)
-        environment["LD_LIBRARY_PATH"] = folder
     for name in libraries:
         r = subprocess.run([sys.executable, "-c", LOAD, os.path.join(folder, name)], capture_output=True, text=True, timeout=120,
-                           env=environment, cwd=folder)
+                           env=environment(folder), cwd=folder)
         check("%s loads" % name, [(r.stdout + r.stderr).strip().splitlines()[-1] if r.stdout + r.stderr else
                                   "exit %d" % r.returncode] if r.returncode else [])
 
@@ -223,14 +225,14 @@ def check_functions(folder, wanted):
             missing = set(functions(library))
             for name in files:
                 r = subprocess.run([sys.executable, "-c", LOAD, os.path.join(folder, name)] + sorted(missing),
-                                   capture_output=True, text=True, timeout=120, cwd=folder)
+                                   capture_output=True, text=True, timeout=120, env=environment(folder), cwd=folder)
                 if r.returncode in (0, 1) and not r.stderr:
                     missing = set(r.stdout.removeprefix("without ").split(", ")) - {""}
             check("%s: the %d functions the engine takes" % (library, len(functions(library))), sorted(missing))
     for name in wanted.get("FFmpeg", []):
         r = subprocess.run([sys.executable, "-c", LICENCE, os.path.join(folder, name)], capture_output=True, text=True,
-                           timeout=120, cwd=folder)
-        license = (r.stdout + r.stderr).strip()
+                           timeout=120, env=environment(folder), cwd=folder)
+        license = (r.stdout + r.stderr).strip()     # (its configure's words, at the version we pin)
         check("%s is under the LGPL 2.1" % name, [] if license == "LGPL version 2.1 or later" else [license[-200:] or "?"])
 
 
@@ -282,7 +284,7 @@ def check_package(archive, work):
         engine = next((name for name in binaries if re.fullmatch(r"(lib)?ls3df\.\w+", name, re.I)), None)
         if engine:
             r = subprocess.run([sys.executable, "-c", START, os.path.join(folder, engine)], capture_output=True, text=True,
-                               timeout=120, cwd=folder, env=dict(os.environ, LD_LIBRARY_PATH=folder))
+                               timeout=120, cwd=folder, env=environment(folder))
             check("%s: SDL3 inside it starts" % engine, [(r.stdout + r.stderr).strip().splitlines()[-1]]
                   if (r.stdout + r.stderr).strip() else ["exit %d" % r.returncode] if r.returncode else [])
     else:
