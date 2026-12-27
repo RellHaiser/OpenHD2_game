@@ -211,7 +211,10 @@ def static_libs(build):
         return None
     with open(cache, encoding="utf-8", errors="replace") as fh:
         found = re.search(r"^STATIC_LIBS_DIR:\w+=(.+)$", fh.read(), re.M)
-    return found and found.group(1).strip()
+    folder = found and found.group(1).strip()
+    if folder and not os.path.isdir(folder):
+        sys.exit("package: the build's STATIC_LIBS_DIR, %s, is not there any more: its licences are needed" % folder)
+    return folder
 
 
 def add_licenses(folder, build, bundle, windows=False, x86=False):

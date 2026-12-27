@@ -3,7 +3,7 @@
 The port builds with CMake and Ninja, here, in CI and for the release packages.
 
 `CMakeLists.txt` builds the game, the dedicated server, their engines (LS3DF and LS3DRF) and rw_data, all into
-`build/<preset>/bin`. It needs CMake 3.21, Ninja and Python 3.
+`build/<preset>/bin`. It needs CMake 3.21, Ninja and Python 3 (3.12 for making packages).
 
 | Preset | Compiler | Also needed |
 |---|---|---|

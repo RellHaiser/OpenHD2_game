@@ -87,7 +87,10 @@ library = (ctypes.WinDLL if os.name == "nt" else ctypes.CDLL)(path)
 exported = [name for name in ("SDL_Init", "ov_read", "vorbis_synthesis", "ogg_sync_init") if hasattr(library, name)]
 size = (ctypes.c_int * 2)()
 screens = library.LS3DF_DisplayModes(size, 1)
-sys.stdout.write("it exports " + ", ".join(exported) if exported else "" if screens == 1 and size[0] > 0 else "SDL does not start")
+if exported:
+    sys.stdout.write("it exports " + ", ".join(exported))
+elif screens != 1 or size[0] <= 0:
+    sys.stdout.write("SDL does not start")
 sys.stdout.flush()
 os._exit(0)
 """
