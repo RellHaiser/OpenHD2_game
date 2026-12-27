@@ -9,7 +9,9 @@ Usage: python tools/build/package.py BUILD [--bundle DIR] [--server-only] [--out
                 server has been tried (FreeBSD). The folder and tarball are OpenHD2-server-<os>-<arch>.
     --out DIR   where the folder and the archive go (default: BUILD/package).
 
-Windows (the releases are build/windows-x86-clang's and build/windows-x64-clang's):
+Every archive has its files at the top, without a folder around them: players extract it into the game's folder.
+
+Windows (the release is build/windows-x64-clang's; the 32-bit packages, build/windows-x86-clang's, are only made by hand):
 
     The game (OpenHD2.exe), the server (OpenHD2DS.exe), LS3DF.dll, LS3DRF.dll and rw_data.dll (the original's exports
     and ordinals, and the Mods folder: these three replace the game's), each with its PDB, in OpenHD2-windows-<arch>.7z
@@ -55,7 +57,7 @@ SERVER_EXECUTABLES, SERVER_LIBRARIES = ["OpenHD2DS"], ["ls3drf", "rw_data"]
 README = """\
 Hidden & Dangerous 2: Sabre Squadron, the port ({os}, {arch})
 
-Copy every file here into an installed game's folder (the one with HD2_SabreSquadron.exe and its
+Extract this package into an installed game's folder (the one with HD2_SabreSquadron.exe and its
 Maps, Missions and *.dta files), then run ./OpenHD2 there, or ./OpenHD2DS -c ServerConfigs/<file>.cfg
 for the dedicated server. The settings go to settings.ini in that folder (if it can be written; otherwise
 $XDG_DATA_HOME/HD2SabreSquadron, else ~/.local/share/HD2SabreSquadron).
@@ -72,7 +74,7 @@ Hidden & Dangerous 2: Sabre Squadron, the port (macOS, {arch})
 
 For {macs}, macOS {minimum} or later.
 
-Copy every file here into a copy of an installed game's folder (the one with HD2_SabreSquadron.exe and its Maps, Missions
+Extract this package into a copy of an installed game's folder (the one with HD2_SabreSquadron.exe and its Maps, Missions
 and *.dta files). The build is not signed by an Apple developer, so macOS blocks it when a browser downloaded it. In
 Terminal, in that folder, allow it once:
 
@@ -92,7 +94,7 @@ Third-party code and its licences: THIRD-PARTY-NOTICES.txt and the licenses fold
 README_SERVER = """\
 Hidden & Dangerous 2: Sabre Squadron, the port's dedicated server ({os}, {arch})
 
-Copy every file here into a folder with an installed game's data (its Maps, Missions, ServerConfigs and *.dta
+Extract this package into a folder with an installed game's data (its Maps, Missions, ServerConfigs and *.dta
 files: real copies, not links), then run ./OpenHD2DS -c ServerConfigs/<file>.cfg there.
 
 Only the dedicated server is packaged for this system: the game itself has not been tried on it yet.
@@ -151,9 +153,7 @@ def main():
                                          macs="Macs with Apple silicon" if arch == "arm64" else "Intel Macs"))
         else:
             fh.write(README.format(os=osname, arch=arch, bundled=", ".join(bundled) if bundled else "none bundled"))
-    tarball = os.path.join(out, stem + ".tar.gz")
-    with tarfile.open(tarball, "w:gz") as tar:
-        tar.add(folder, arcname=stem)
+    tarball = write_tarball(out, stem, folder)
     for name in sorted(os.listdir(folder)):
         print("  %s" % name)
     print("package:", tarball)
@@ -221,6 +221,34 @@ def windows_arch(binary):
     return {0x14C: "x86", 0x8664: "x64"}.get(machine, "machine 0x%X" % machine)
 
 
+def write_tarball(out, stem, folder):
+    """The files of `folder` in OUT/STEM.tar.gz, without the folder itself, as in write_archive. Its path."""
+    tarball = os.path.join(out, stem + ".tar.gz")
+    with tarfile.open(tarball, "w:gz") as tar:
+        # (Each by its name, not the folder as ".": tar would give its date and rights to the folder it extracts into.)
+        for name in sorted(os.listdir(folder)):
+            tar.add(os.path.join(folder, name), arcname=name)
+    return tarball
+
+
+def write_archive(out, stem, folder):
+    """The files of `folder` in OUT/STEM.7z (a .zip without 7-Zip), without the folder itself: they are extracted into the
+    game's folder. Its path."""
+    sevenzip = shutil.which("7z") or shutil.which("7z.exe")
+    if not sevenzip:
+        return shutil.make_archive(os.path.join(out, stem), "zip", folder)
+    archive = os.path.abspath(os.path.join(out, stem + ".7z"))
+    if os.path.exists(archive):
+        os.remove(archive)
+    # (In the folder: 7-Zip keeps the folders of a path like build\x\*.)
+    subprocess.run([sevenzip, "a", "-t7z", "-mx=9", "-bd", archive, "*"], cwd=folder, check=True, stdout=subprocess.DEVNULL)
+    listed = re.findall(r"^Path = (.+)$", output(sevenzip, "l", "-ba", "-slt", archive), re.M)
+    wanted = [os.path.relpath(os.path.join(d, name), folder) for d, folders, names in os.walk(folder) for name in folders + names]
+    if sorted(listed) != sorted(wanted):
+        sys.exit("package: %s has other files than %s: %s" % (archive, folder, sorted(set(listed) ^ set(wanted))[:5]))
+    return archive
+
+
 def package_windows(build, out, bundle=None):
     """The Windows release's files (see the docstring) in a folder and a .7z (a .zip without 7-Zip)."""
     files = built(build, WINDOWS_FILES)
@@ -246,15 +274,7 @@ def package_windows(build, out, bundle=None):
     for name in sorted(os.listdir(folder)):
         if name.lower().endswith((".exe", ".dll")) and windows_arch(os.path.join(folder, name)) != arch:
             sys.exit("package: %s is for %s, not %s" % (name, windows_arch(os.path.join(folder, name)), arch))
-    sevenzip = shutil.which("7z") or shutil.which("7z.exe")
-    if sevenzip:
-        archive = os.path.join(out, stem + ".7z")
-        if os.path.exists(archive):
-            os.remove(archive)
-        subprocess.run([sevenzip, "a", "-t7z", "-mx=9", "-bd", archive, os.path.join(folder, "*")],
-                       check=True, stdout=subprocess.DEVNULL)
-    else:
-        archive = shutil.make_archive(os.path.join(out, stem), "zip", folder)
+    archive = write_archive(out, stem, folder)
     for name in sorted(os.listdir(folder)):
         print("  %s" % name)
     print("package:", archive)
