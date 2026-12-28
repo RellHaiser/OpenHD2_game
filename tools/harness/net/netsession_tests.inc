@@ -810,7 +810,7 @@ void TestEnumHosts()
     // Failed: cancelled, closed, released; the text.
     g_enumHostsResult = -9;
     g_log.clear();
-    CHECK(net.EnumHosts(nullptr, 0) == -9 && Logged("client cancel 0 32768") && Logged("client close 0") &&
+    CHECK(net.EnumHosts(nullptr, 0) == -9 && Logged("client cancel 0 32768") && Logged("client close 1") &&
           Logged("client release") && net.m_client == nullptr && std::strcmp(net.m_lastErrorText, "Client::EnumHosts failed") == 0);
     g_enumHostsResult = 1;
     CHECK(net.EnumHosts(nullptr, 0) == 1);
