@@ -1,6 +1,5 @@
 // Items lying in the world (C_ItemActor; original 0x005b6710..0x005b7fd9).
 #include "common/crt.h"
-#include "game/host_options.h"
 #include "game/item_actor.h"
 
 #include <cmath>
@@ -258,9 +257,8 @@ void C_ItemActor::Tick(int timeDelta)                   // 0x005b7320 (DS 0x005c
     if (!m_item)
         return;
     m_age += timeDelta;
-    // Quirk kept: a dedicated server steps the body here and in Update. (1.12-improved, B1 of the server's list: only in
-    // Update, as on clients, with the simulation fixes on.)
-    if (!IsClient() && !host_options::SimulationFixes())
+    // A dedicated server steps the body only here: its C_game::Update stops before the modules' Update, where clients do.
+    if (!IsClient())
         m_body.Tick(static_cast<uint32_t>(timeDelta));
     if (m_respawnTimer != -1) {
         m_respawnTimer -= timeDelta;
