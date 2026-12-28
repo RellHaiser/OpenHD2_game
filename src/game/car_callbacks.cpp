@@ -304,7 +304,8 @@ void __fastcall CarOnVehicleImpact(void *context, const S_vector *impulse, const
         volume->actor->GetType() == ACTOR_HUMAN)
         return;
     if (!(g_gameRole & GAME_ROLE_SERVER)) {
-        C_CarHitMessage msg(-1, static_cast<int>(damage), *impulse, XYZ(*point));
+        // (Fix: at most what the message holds: more arrives as a negative damage.)
+        C_CarHitMessage msg(-1, damage < 32767.0f ? static_cast<int>(damage) : 32767, *impulse, XYZ(*point));
         car->SendMessageEx(msg);
         return;
     }
