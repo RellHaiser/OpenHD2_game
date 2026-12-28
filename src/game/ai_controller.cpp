@@ -263,7 +263,7 @@ void C_AIController::OnMessage(C_BitStream *stream)
     // A client: the server's messages about the human.
     C_NetMessage &msg = *static_cast<C_NetMessage *>(stream);
     for (;;) {
-        switch (static_cast<int>(msg.ReadBits(CTRL_MSG_TYPE_BITS))) {
+        switch (ReadControllerMessageType(msg)) {
         case CTRL_MSG_CONTROLS: {
             S_MsgControls message;
             message.Read(msg);
@@ -394,7 +394,7 @@ void C_AIController::OnMessage2(C_BitStream *stream)
     // moves). What the server carries out goes on to the clients.
     C_NetMessage &msg = *static_cast<C_NetMessage *>(stream);
     for (;;) {
-        switch (static_cast<int>(msg.ReadBits(CTRL_MSG_TYPE_BITS))) {
+        switch (ReadControllerMessageType(msg)) {
         case CTRL_MSG_MOVE_ITEM: {
             S_MsgMoveItem *message = new S_MsgMoveItem;
             message->Read(msg);
