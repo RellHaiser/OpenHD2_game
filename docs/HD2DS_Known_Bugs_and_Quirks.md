@@ -31,7 +31,7 @@ The most urgent problems are in network trust: six original bugs (N1-N6) let any
 | --- | --- | ---: | ---: | ---: | --- |
 | Network trust | N1-N12 | 6 | 4 | 2 | Fix first; wire format unchanged |
 | Server process and administration | S1-S9 | 1 | 6 | 2 | Fix |
-| Simulation and game logic | B1-B20 | 0 | 9 | 11 | Fix behind a server option |
+| Simulation and game logic | B2-B20 | 0 | 8 | 11 | Fix behind a server option |
 | Port gaps | G1-G11 | 0 | 6 | 5 | Finish verification |
 | Behaviour-defining quirks | Q1-Q24 | | | | Preserve; gate changes |
 | Original bugs already fixed by the port | 409 `Fix:` sites | | | | Keep the fixes |
@@ -81,7 +81,7 @@ All are marked `Quirk kept` in the source and reach the server build. Fix risk i
 
 | ID | Where | What happens | Severity | Fix risk |
 | --- | --- | --- | --- | --- |
-| B1 | `item_actor.cpp:259` | `!IsClient()` is always true on the server, so a dropped item's body is stepped in both `Tick` and `Update`: twice per frame, against once on clients. | Medium | Medium |
+| B1 | `item_actor.cpp` (`Tick`) | *(Withdrawn, 27 December 2026: not a bug.)* A dropped item's body was said to be stepped twice per frame, in `Tick` and `Update`. The server's `C_game::Update` (DS 0x006dc3b0) updates only the humans, so `Tick` is the only step. The fix, up to 1.13.1, left it out: with the simulation fixes on, dropped items did not fall on a dedicated server, and it never sent where they came to rest. | | |
 | B2 | `car_net.cpp:570` | One `static` 300 ms timer is shared by every car's `CarNetWriteState`. With several cars, only the first after each tick sends wheel slide, gear, steering and revs. | Medium | Low |
 | B3 | `car_net.cpp:509` | For a client-driven car the server passes frame milliseconds to `UpdateWheelContacts`, which expects seconds. | Medium | Medium |
 | B4 | `vehicle_solve.cpp:646` | Steering towards a point passes `timeDelta * 1000`: AI and scripted vehicles ease their steering 1000 times too fast. | Medium | Medium |
@@ -162,7 +162,7 @@ The port's server hosts and has been played on by one remote client, but about 1
 
 ## Quirks that define behaviour
 
-These are odd but part of how the game plays: maps, AI tuning and players' habits may depend on them. Keep them by default and put any change behind a server option. Of the 243 `Quirk kept` markers, 101 reach the server build; the bugs among them are under B1-B20, and the most consequential of the rest are here.
+These are odd but part of how the game plays: maps, AI tuning and players' habits may depend on them. Keep them by default and put any change behind a server option. Of the 243 `Quirk kept` markers, 101 reach the server build; the bugs among them are under B2-B20, and the most consequential of the rest are here.
 
 ### Gameplay quirks
 
@@ -228,7 +228,7 @@ Fix the network trust bugs first: they need no protocol change, because the serv
 3. **Make the server process dependable (S1-S5, G1, G6).** One shared builder for the `XDServer` path and the session's port in the autorestart message; launch the running executable's own path. Null-guard console commands, act on a failed `Host`, reset `highPings` per window, clamp `maxfreq`, `maxping` and `maxinactivity`. Replace the modal message box with a log line.
 4. **Finish verifying the port's server (G2-G5).** Review part 4b (the server weapon pose), the open crash clusters, groups B, C and E of the inventory, and the empty stand-ins.
 5. **Modernize operations (Q15-Q24, S7, S8).** A log file and stdio console, distinct exit codes, proper argument parsing, a configurable master server (OpenHD2 has a community one, Q23), no CD-key gate (done: S9), IPv6, and the current Windows firewall API or documented manual rules. Stop writing the session password in plain text, and leave Sticky Keys alone.
-6. **Fix simulation bugs behind a server option (B1-B20).** Several run on clients too (B2, B3, B11, B14), so fixing only the server can make it disagree with original clients; ship those with matching client fixes or leave them off by default.
+6. **Fix simulation bugs behind a server option (B2-B20).** Several run on clients too (B2, B3, B11, B14), so fixing only the server can make it disagree with original clients; ship those with matching client fixes or leave them off by default.
 7. **Leave the quirks (Q1-Q14) as they are** unless a mod asks for a change, and then gate it per server.
 
 Keep every existing `Fix:` and the original's wire format throughout: original clients must still be able to join.

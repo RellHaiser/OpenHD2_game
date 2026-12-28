@@ -606,7 +606,7 @@ void TestTempState()
           static_cast<C_Mine *>(co)->GetOwner() == nullptr && ci->GetType() == ACTOR_ITEM &&
           static_cast<C_ItemActor *>(ci)->GetItem()->GetUid() == 60 && static_cast<C_ItemActor *>(ci)->GetItem()->GetTypeId() == TYPE_GUN);
     CHECK(Lines("actor readstate") == std::vector<std::string>({"actor readstate 0 0", "actor readstate 1 1", "actor readstate 2 2", "actor readstate 3 3"}));
-    CHECK(Count("human remove 2 61 1") == 1 && Count("createitem 4 0 none 60") == 1 && Count("setupitem 2 60 vel 0 0 0") == 1);
+    CHECK(Count("human remove 2 61 1") == 1 && Count("createitem 4 0 none 60") == 1 && Count("setupitem 2 60 vel 0 -0.1 0") == 1);
     // (The positions and directions as the message carries them.)
     CHECK(Near(cm->GetFrame()->m_localMatrix(3), S_vector(2, 0.5f, 0), 0.05f) && Near(co->GetFrame()->m_localMatrix(3), S_vector(0, 0.5f, 0), 0.05f) && Near(ci->GetFrame()->m_worldMatrix(3), S_vector(1, 2, 3), 0.05f));
     CHECK(msg.ReadBits(1) == 0 || true);
