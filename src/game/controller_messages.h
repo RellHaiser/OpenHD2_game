@@ -46,6 +46,10 @@ enum E_ControllerMessage {
 // Bits of the type (the original computed floor(log2(25)) + 1 each time).
 constexpr int CTRL_MSG_TYPE_BITS = 5;
 
+// The type of the next message. Fix (1.12-improved, N3, C6): CTRL_MSG_END once the stream is read past its end. Every
+// bit is 0 there, a CTRL_MSG_CONTROLS each time, so the readers' loops, which only CTRL_MSG_END ends, would never end.
+int ReadControllerMessageType(C_NetMessage &msg);
+
 // Base of the messages (vtable 0x00810c7c, both slots pure).
 struct alignas(16) S_ControllerMessage {
     explicit S_ControllerMessage(int type_) : type(type_) {}

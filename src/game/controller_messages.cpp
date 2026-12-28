@@ -395,6 +395,12 @@ void S_MsgAction::Write(C_NetMessage &msg)              // 0x005b13f0
     }
 }
 
+int ReadControllerMessageType(C_NetMessage &msg)
+{
+    const auto type = static_cast<int>(msg.ReadBits(CTRL_MSG_TYPE_BITS));
+    return msg.IsValid() ? type : CTRL_MSG_END;
+}
+
 void S_MsgInventoryCheck::Read(C_NetMessage &msg)       // 0x005b2340
 {
     static const char *const MISSING[INVENTORY_END] = {
@@ -412,6 +418,9 @@ void S_MsgInventoryCheck::Read(C_NetMessage &msg)       // 0x005b2340
             return;
         const int typeId = static_cast<int>(msg.ReadBits(32));
         const int uid = static_cast<int>(msg.ReadBits(32));
+        // Fix (1.12-improved, N3, C6): past the stream's end every code is 0, so the loop would never end.
+        if (!msg.IsValid())
+            return;
         if (IsServer() || !human || human->FindItemByUid(uid))
             continue;
         // Fix: the original read the name of a type out of range through a null definition.

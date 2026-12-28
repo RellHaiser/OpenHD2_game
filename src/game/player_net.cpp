@@ -680,7 +680,7 @@ void C_PlayerController::OnMessage(C_BitStream *stream)
     // A client: the server's messages about the human.
     C_NetMessage &msg = *static_cast<C_NetMessage *>(stream);
     for (;;) {
-        const int type = static_cast<int>(msg.ReadBits(CTRL_MSG_TYPE_BITS));
+        const int type = ReadControllerMessageType(msg);
         if (type >= CTRL_MSG_DISGUISE && !IsServer())   // (Port)
             m_human->ShowDisguise(coop_disguise::FromLevel(type - CTRL_MSG_DISGUISE));
         switch (type) {
@@ -833,7 +833,7 @@ void C_PlayerController::OnMessage2(C_BitStream *stream)
     for (;;) {
         // The requests that end here note the player's activity.
         bool activity = false;
-        switch (static_cast<int>(msg.ReadBits(CTRL_MSG_TYPE_BITS))) {
+        switch (ReadControllerMessageType(msg)) {
         case CTRL_MSG_CONTROLS: {
             S_MsgControls *message = new S_MsgControls;
             message->Read(msg);
@@ -1042,7 +1042,7 @@ void C_PlayerController::HandleMessage(C_BitStream *stream)
     // A client: the server's messages about a human that is not here (yet), read and dropped.
     C_NetMessage &msg = *static_cast<C_NetMessage *>(stream);
     for (;;) {
-        switch (static_cast<int>(msg.ReadBits(CTRL_MSG_TYPE_BITS))) {
+        switch (ReadControllerMessageType(msg)) {
         case CTRL_MSG_CONTROLS: {
             S_MsgControls message;
             message.Read(msg);
@@ -1163,7 +1163,7 @@ void C_PlayerController::HandleMessage2(C_BitStream *stream)
     // dropped.
     C_NetMessage &msg = *static_cast<C_NetMessage *>(stream);
     for (;;) {
-        switch (static_cast<int>(msg.ReadBits(CTRL_MSG_TYPE_BITS))) {
+        switch (ReadControllerMessageType(msg)) {
         case CTRL_MSG_CONTROLS: {
             S_MsgControls message;
             message.Read(msg);

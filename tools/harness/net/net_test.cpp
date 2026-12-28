@@ -1048,6 +1048,7 @@ int main()
     TestObjectQueues();
     TestObjectWrite();
     TestObjectRead();
+    TestObjectReadCutShort();
     TestObjectUpdate();
     TestViewCone();
     TestReplicationBasics();

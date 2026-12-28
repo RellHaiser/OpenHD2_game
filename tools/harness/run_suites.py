@@ -113,6 +113,7 @@ SUITES = [
     T("compat_112.game", "compat_112/build_game.bat", TMP + r"\compat_112_game\compat_112_game_test.exe"),
     T("compat_112.console", "compat_112/build_console.bat", TMP + r"\compat_112_console_test.exe"),
     T("compat_112.console_ds", "compat_112/build_console_ds.bat", TMP + r"\compat_112_console_ds_test.exe"),
+    T("controller_messages", "controller_messages/build.bat", TMP + r"\controller_messages_test.exe"),
     T("climb_vehicles", "climb_vehicles/build.bat", TMP + r"\climb_vehicles_test.exe"),
     T("submarine", "actor_sync/build_submarine.bat", TMP + r"\submarine_test.exe"),
     T("melee_tracker_net", "actor_sync/build_melee_tracker_net.bat", TMP + r"\melee_tracker_net_test.exe"),
