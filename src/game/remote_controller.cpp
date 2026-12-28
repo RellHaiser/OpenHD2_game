@@ -110,9 +110,9 @@ void C_RemoteController::ProcessNetMessages()
             break;
         case NET_MSG_BINOCULARS:
             if (!static_cast<C_NetBinocularsMessage *>(message)->on) {
-                m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_WORK_ANIMATION, WORK_ANIMATION_BINOCULARS_AWAY));
+                m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_WORK_ANIMATION, ACTIVITY_BINOCULARS_AWAY));
             } else if (C_Item *binoculars = m_human->FindBeltItem(ITEM_BEHAVIOUR_BINOCULARS)) {
-                m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_WORK_ANIMATION, WORK_ANIMATION_BINOCULARS_OUT,
+                m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_WORK_ANIMATION, ACTIVITY_BINOCULARS_OUT,
                                                             FrameArg(binoculars->GetFrame(0))));
             }
             break;
@@ -430,7 +430,7 @@ void C_RemoteController::OnMessage(C_BitStream *stream)
             message.Read(msg);
             m_surrendered = message.on;
             m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_WORK_ANIMATION,
-                                                        message.on ? WORK_ANIMATION_SURRENDER : WORK_ANIMATION_END_ACTIVITY));
+                                                        message.on ? ACTIVITY_HANDS_UP : ACTIVITY_END));
             break;
         }
         case CTRL_MSG_END:

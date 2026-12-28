@@ -40,6 +40,7 @@
 #include "game/resource_cache.h"
 #include "game/shots.h"
 #include "game/sight.h"
+#include "game/anim_table.h"
 #include "game/soldier_tables.h"
 #include "game/sound_module.h"
 #include "game/team.h"
@@ -688,6 +689,19 @@ void TestLocalGame()
 }
 
 }  // namespace
+
+// (animations.toml's)
+const anim_table::S_Animations &anim_table::Get()
+{
+    static const S_Animations table = [] {
+        S_Animations animations;
+        animations.dogDeaths.standing.list = {2, 3, 4};
+        animations.dogDeaths.lying.list = {0, 1};
+        return animations;
+    }();
+    return table;
+}
+void anim_table::ChangeDogs(uint8_t *) {}
 
 // (ai.toml's)
 const soldier_tables::S_Ai &soldier_tables::Ai()

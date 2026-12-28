@@ -20,6 +20,7 @@
 #include "game/game_menu.h"
 #include "game/game_texts.h"
 #include "game/improved_options.h"
+#include "game/media_tables.h"
 #include "game/pending.h"
 #include "game/profile.h"
 #include "game/resource_cache.h"
@@ -235,11 +236,12 @@ bool C_GameApp::StartIntro()                            // 0x006c0fc0 (DS 0x0070
 #endif
     // (Port: the menu at once, as after the last movie. This is before RunGame makes the speech sets and hooks the
     // window's messages: C_MainMenu::OnStart needs neither.)
-    if (improved::SkipIntro())
+    const std::vector<std::string> &films = media_tables::Films().films.start;
+    if (improved::SkipIntro() || films.empty())
         return StartStep(nullptr, 0);
     auto *movie = new C_MovieState();
     m_state = movie;
-    movie->Play("Logo1.bik", 1);
+    movie->Play(films[0].c_str(), 1);
 #endif
     return true;
 }
@@ -513,7 +515,7 @@ bool C_GameApp::UpdateClient(int timeDelta)             // 0x006c2410 (DS 0x0070
         movie->SetReturnState(m_state);
         if (m_state->GetTypeId() == GAME_STATE_TYPE_MAIN_MENU) {
             const C_str &name = static_cast<C_MainMenu *>(m_state)->GetMovie();
-            movie->Play(name.IsEmpty() ? "credits.bik" : name.c_str(), 0);
+            movie->Play(name.IsEmpty() ? media_tables::Films().films.credits.c_str() : name.c_str(), 0);
         } else if (m_state->GetTypeId() == GAME_STATE_TYPE_GAME) {
             movie->Play(static_cast<C_game *>(m_state)->GetAviName(), 0);
         }
@@ -578,31 +580,19 @@ bool C_GameApp::OnMovieFinished()
         delete movie;
         m_state->SetState(GAME_STATE_RUNNING);
         break;
-    case 1:
-        movie->Stop();
-        movie->Play("Logo2.bik", 2);
+    default: {
+        // The next one before the menu (films.toml), or the menu. (The original also has the first one again after a fifth and
+        // the game's end after a sixth, which nothing asks for.)
+        const std::vector<std::string> &films = media_tables::Films().films.start;
+        const auto next = static_cast<size_t>(movie->GetSequence());
+        if (next < films.size()) {
+            movie->Stop();
+            movie->Play(films[next].c_str(), movie->GetSequence() + 1);
+        } else {
+            StartStep(nullptr, 0);
+        }
         break;
-    case 2:
-        movie->Stop();
-        movie->Play("Logo3.bik", 3);
-        break;
-    case 3:
-        movie->Stop();
-        movie->Play("Intro.bik", 4);
-        break;
-    case 4:
-        StartStep(nullptr, 0);
-        break;
-    case 5:
-        movie->Stop();
-        movie->Play("Logo1.bik", 1);
-        break;
-    case 6:
-        Close();
-        g_netGame.Close(true);
-        return false;
-    default:
-        break;
+    }
     }
     return true;
 }

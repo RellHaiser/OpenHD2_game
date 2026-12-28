@@ -312,6 +312,8 @@ void FqlRecordOpen(int handle, const char *fileName);                        // 
 // the lock.
 void ModsMount();
 void ModsUnmount();
+// Whether the archive is one of the Mods folder's.
+bool IsModArchive(const C_DtaRead *archive);
 
 // dta_filelog.cpp
 void FileLogRecord(const char *fileName);                                    // 0x1000e3d0

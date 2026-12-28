@@ -49,6 +49,18 @@ const Fields<S_Network> &NetworkFields()
     return fields;
 }
 
+const Fields<S_MasterServer> &MasterServerFields()
+{
+    using T = S_MasterServer;
+    static const Fields<T> fields = {
+        Text("list", &T::list, 1),
+        Field("list_port", &T::listPort, 1.0f, 65535.0f),
+        Text("heartbeats", &T::heartbeats, 1),
+        Field("heartbeats_port", &T::heartbeatsPort, 1.0f, 65535.0f),
+    };
+    return fields;
+}
+
 const Fields<S_ScreenLimits> &ScreenFields()
 {
     using T = S_ScreenLimits;
@@ -82,6 +94,45 @@ const Fields<S_CommandLimits> &CommandFields()
     return fields;
 }
 
+const Fields<S_Rounds> &RoundsFields()
+{
+    using T = S_Rounds;
+    static const Fields<T> fields = {
+        Field("over", &T::over, 0.0f, 600000.0f),
+        Field("scores", &T::scores, 0.0f, 600000.0f),
+        Field("closing", &T::closing, 0.0f, 600000.0f),
+        Field("join_time", &T::joinTime, 0.0f, 1e7f),
+        Field("zone_wait", &T::zoneWait, 0.0f, 3600.0f),
+        Field("send_scores", &T::sendScores, 1000.0f, 60000.0f),
+    };
+    return fields;
+}
+
+// (The clients get a player's points in 11 bits with a sign, a team's in 10 bits without one, a rank in 5 bits; there are texts
+// for eight ranks.)
+constexpr float POINTS = 100.0f;
+
+const Fields<S_Points> &PointsFields()
+{
+    using T = S_Points;
+    static const Fields<T> fields = {
+        Field("kill", &T::kill, -POINTS, POINTS),
+        Field("suicide", &T::suicide, -POINTS, POINTS),
+        Field("team_kill", &T::teamKill, -POINTS, POINTS),
+        Field("enemy", &T::enemy, -POINTS, POINTS),
+        Field("friend_killed", &T::friendKilled, -POINTS, POINTS),
+        Field("zone_taken", &T::zoneTaken, -POINTS, POINTS),
+        Field("zone_neutral", &T::zoneNeutral, -POINTS, POINTS),
+        Field("healing", &T::healing, 0.0f, 1.0f),
+        Field("team_objective_kill", &T::teamObjectiveKill, 0.0f, POINTS),
+        Field("team_wiped_out", &T::teamWipedOut, 0.0f, POINTS),
+        Field("team_zone", &T::teamZone, 0.0f, POINTS),
+        Field("ranks", &T::ranks, -1000.0f, 1000.0f),
+        Field("kick_after", &T::kickAfter, 0.0f, 1000.0f),
+    };
+    return fields;
+}
+
 }  // namespace
 
 // (See table_fields.h.)
@@ -94,8 +145,11 @@ template <class F> static void ForEach(S_Multiplayer &table, F section)
         section(TYPES[type], table.types[type], RulesFields());
     section("server", table.server, RulesFields());
     section("network", table.network, NetworkFields());
+    section("master_server", table.masterServer, MasterServerFields());
     section("screen", table.screen, ScreenFields());
     section("commands", table.commands, CommandFields());
+    section("rounds", table.rounds, RoundsFields());
+    section("points", table.points, PointsFields());
 }
 
 namespace {
@@ -107,6 +161,8 @@ void ReadMultiplayer(S_Multiplayer &table, Problems &problems)
     for (S_MpGameRules *rules : {&table.types[0], &table.types[1], &table.types[2], &table.types[3], &table.server})
         rules->unknown34 = rules->unknown38 = 1;
     static_assert(MP_GAME_TYPES == 4);
+    if (table.points.ranks.size() > PLAYER_RANKS - 1)
+        table.points.ranks.resize(PLAYER_RANKS - 1);
 }
 
 using MultiplayerTable = C_Table<S_Multiplayer, &ReadMultiplayer>;

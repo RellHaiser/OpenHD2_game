@@ -4,6 +4,7 @@
 // groups; a group lists alternative samples, one of which is picked at random
 // every time the group is played. The table also stores the length of every
 // dubbing (speech) sample, used by scripts to wait for a line to finish.
+// (Port) OpenHD2's sounds.toml changes it (sound_changes.h).
 #pragma once
 
 #include <cstdint>
@@ -108,11 +109,13 @@ public:
     S_SoundGroup *GetGroup(int chapter, int group) const;
     // Length of a dubbing sample in ms; unknown or implausible lengths give 2000.
     int GetDubbingSampleSize(int id);                   // 0x00439a10
+    void SetDubbingSampleSize(int id, int length) { m_dubbingLengths[id] = length; }
 
 private:
     bool m_loaded = false;                              // +0x00
     std::vector<S_SoundChapter *> m_chapters;           // +0x04
     std::map<int, int> m_dubbingLengths;                // +0x14 chunk 0x41A (id, ms)
+    bool m_changed = false;                             // (Port) sounds.toml is in it
 };
 
 extern C_SoundTable g_soundTable;                       // 0x00899948

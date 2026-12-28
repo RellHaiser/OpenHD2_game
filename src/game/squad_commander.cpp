@@ -18,6 +18,7 @@
 #include "game/items.h"
 #include "game/items_module.h"
 #include "game/pending.h"
+#include "game/soldier_tables.h"
 #include "game/squad_internal.h"
 #include "game/team.h"
 #include "game/world.h"
@@ -35,20 +36,13 @@ struct S_IdleReport {
 };
 std::vector<S_IdleReport> g_idleReports;                // 0x0089ad30
 
-// Places around a point, in the frame of a direction there (z ahead): MoveNear's (0x0089ac30,
-// 6), a set nothing reads (0x0089ac90, 5) and TakeCover's wedge of slots (0x0089ace0, 5). The
-// three tables lie one after the other; MoveNear reads on into the next ones for its 7th
-// member and on.
-const S_vector4 PLACES[16] = {
-    {0.0f, 0.0f, 0.0f, 0.0f},   {-4.0f, 0.0f, -2.0f, 0.0f}, {4.0f, 0.0f, -2.0f, 0.0f},
-    {-2.0f, 0.0f, -8.0f, 0.0f}, {2.0f, 0.0f, -8.0f, 0.0f},  {0.0f, 0.0f, 0.0f, 0.0f},
-    {-7.0f, 0.0f, 10.0f, 0.0f}, {7.0f, 0.0f, 10.0f, 0.0f},  {4.0f, 0.0f, 3.0f, 0.0f},
-    {-7.0f, 0.0f, -6.0f, 0.0f}, {7.0f, 0.0f, -6.0f, 0.0f},
-    {-10.0f, 0.0f, 15.0f, 0.0f}, {10.0f, 0.0f, 15.0f, 0.0f}, {4.0f, 0.0f, 3.0f, 0.0f},
-    {-10.0f, 0.0f, -6.0f, 0.0f}, {10.0f, 0.0f, -6.0f, 0.0f},
-};
-const S_vector4 *const COVER_SLOTS = PLACES + 11;       // 0x0089ace0
-constexpr int COVER_SLOT_COUNT = 5;
+// Places around a point, in the frame of a direction there (z ahead), are in squad.toml: MoveNear's (0x0089ac30, 6), a set
+// nothing reads (0x0089ac90, 5) and TakeCover's wedge of slots (0x0089ace0, 5). The original's three tables lie one after the
+// other, and MoveNear reads on into the next ones for its 7th member and on: so its places in squad.toml are all of them.
+S_vector Place(const float (&place)[2]) { return S_vector(place[0], 0.0f, place[1]); }
+constexpr int COVER_SLOT_COUNT = soldier_tables::COVER_PLACES;
+
+const soldier_tables::S_Squad &Rules() { return soldier_tables::Squad(); }
 
 const S_vector UP(0.0f, 1.0f, 0.0f);
 
@@ -115,21 +109,32 @@ C_SquadCommander *GetSquadCommander()                   // 0x004563e0
     return &g_squadCommander;
 }
 
+// (Without the tables: it is a global object.)
 C_SquadCommander::C_SquadCommander()                    // 0x00456780
 {
-    Reset();
+    Clear();
 }
 
 void C_SquadCommander::UpdateScale()                    // 0x004563f0
 {
-    const float scale = static_cast<float>(m_spacing) * 0.75f + 1.5f;
+    const soldier_tables::S_FormationSpread &spread = soldier_tables::Formations().squad;
+    const float scale = static_cast<float>(m_spacing) * spread.step + spread.nearest;
     m_formationScale.x = scale;
     m_formationScale.y = scale;
     m_formationScale.z = scale;
     // (w: the original stores a word of its stack.)
 }
 
+bool C_SquadCommander::IsSpacingMax() { return m_spacing >= soldier_tables::Formations().squad.most; }   // 0x004595c0
+
 void C_SquadCommander::Reset()                          // 0x00456440
+{
+    Clear();
+    m_spacing = soldier_tables::Formations().squad.start;
+    UpdateScale();
+}
+
+void C_SquadCommander::Clear()
 {
     m_flag3D = false;
     m_flag3F = false;
@@ -145,8 +150,6 @@ void C_SquadCommander::Reset()                          // 0x00456440
     m_squadTargetTime = 0;
     m_manoeuvre = MANOEUVRE_NONE;
     m_stage = 0;
-    m_spacing = 3;
-    UpdateScale();
     m_whispering = false;
     m_unknown44 = 5000;
     // Fix: the groups and the idle reports of the last mission go too (the original keeps
@@ -199,7 +202,7 @@ void C_SquadCommander::Tick(int timeDelta)              // 0x004564a0
         const C_SquadController *squad = SquadOf(member);
         const bool busy = !squad->m_orders.empty();
         const bool idle = !busy && squad->m_action.finished;
-        const bool close = square <= 1600.0f;
+        const bool close = square <= Rules().commands.range * Rules().commands.range;
         if (close || busy)
             m_groups[GROUP_NEAR].push_back(member);
         if (idle && close)
@@ -219,7 +222,7 @@ void C_SquadCommander::Tick(int timeDelta)              // 0x004564a0
         // Fix: only by a member the squad AI still controls (the original takes the
         // controller of one the player took over meanwhile for a squad controller).
         if (IsSquadControlled(member))
-            SquadOf(member)->SayReply(SENTENCE_IDLE, true, 300, false);
+            SquadOf(member)->SayReply(SENTENCE_IDLE, true, ReplyTime(), false);
         g_idleReports.erase(g_idleReports.begin() + i);
     }
 }
@@ -228,12 +231,13 @@ void C_SquadCommander::OnMemberIdle(C_Human *member)    // 0x00455af0
 {
     if (!member)
         return;
-    // After the reports waiting, 300..500 ms more for each (a member says it once).
+    // After the reports waiting, some time more for each (a member says it once).
+    const S_Span &gap = Rules().commands.idleGap;
     int delay = 0;
     for (size_t i = g_idleReports.size(); i-- > 0;) {
         if (g_idleReports[i].member == member)
             return;
-        delay = static_cast<int>(RandFloat() * 200.0f + static_cast<float>(delay) + 300.0f);
+        delay = static_cast<int>(RandFloat() * gap.more + static_cast<float>(delay) + gap.least);
     }
     g_idleReports.push_back({member, static_cast<int>(GetGame()->GetTime()) + delay});
 }
@@ -301,7 +305,7 @@ void C_SquadCommander::CollectFor(std::vector<C_Human *> &out, int command, C_Ac
     if (!actor)
         return;
     if (command != HUMAN_COMMAND_LEAVE_VEHICLE) {
-        // The idle members within 40 m of the selected soldier whose action is over.
+        // The idle members near the selected soldier whose action is over.
         for (int i = 0; i < team->GetMemberCount(); ++i) {
             C_Human *member = team->GetMember(i);
             if (selected) {
@@ -312,7 +316,7 @@ void C_SquadCommander::CollectFor(std::vector<C_Human *> &out, int command, C_Ac
                 const float dx = at.x - from.x;
                 const float dy = at.y - from.y;
                 const float dz = at.z - from.z;
-                if (!(MagnitudeBy((dz * dz + dy * dy) + dx * dx) <= 40.0f))
+                if (!(MagnitudeBy((dz * dz + dy * dy) + dx * dx) <= Rules().commands.range))
                     continue;
             }
             // Fix: only members the squad AI controls (the original also lists the team's
@@ -385,7 +389,7 @@ void C_SquadCommander::OnFriendlyFire(C_Actor *attacker)   // 0x00459500
         if (IsSquadControlled(member) && !SquadOf(member)->m_action.finished)
             SquadOf(member)->DropAction();
     }
-    m_squadTargetTime = 4000;
+    m_squadTargetTime = Rules().commands.traitorTime;
 }
 
 void C_SquadCommander::DelayFormationChecks()           // 0x00459490
@@ -400,7 +404,7 @@ void C_SquadCommander::DelayFormationChecks()           // 0x00459490
             continue;
         C_SquadController *squad = SquadOf(member);
         if (squad->m_formationTime == 0)
-            squad->m_formationTime = 2200;
+            squad->m_formationTime = Rules().commands.formationWait;
     }
 }
 
@@ -553,7 +557,7 @@ void C_SquadCommander::ExecuteActionCommand(const S_ActionCommand &command)   //
         return;
     case SQUAD_COMMAND_SPACING_LESS:
     case SQUAD_COMMAND_SPACING_MORE:
-        if (action == SQUAD_COMMAND_SPACING_LESS ? m_spacing > 0 : m_spacing < MAX_SPACING) {
+        if (action == SQUAD_COMMAND_SPACING_LESS ? m_spacing > 0 : !IsSpacingMax()) {
             m_spacing += action == SQUAD_COMMAND_SPACING_LESS ? -1 : 1;
             UpdateScale();
         }
@@ -622,20 +626,21 @@ void C_SquadCommander::TakeCover(const S_ActionCommand &command, bool quiet)   /
     if (!selected)
         return;
 
-    // The wedge of slots 2 m ahead of the selected soldier, facing the direction (flat).
+    // The wedge of slots ahead of the selected soldier, facing the direction (flat).
+    const soldier_tables::S_SquadCover &rules = Rules().cover;
     S_vector dir(command.dir.x, 0.0f, command.dir.z);
     dir.Normalize();
     const S_vector &own = selected->GetFrame()->GetWorldPos();
     S_matrix frame = IdentityMatrix();
     frame.SetDir(dir);
-    frame(3) = (dir + dir) + own;
+    frame(3) = dir * rules.ahead + own;
     const S_vector center = frame(3);
     // Fix: five slots at most (the original's tables and arrays have five; more members ran
     // past them).
     const size_t slotCount = std::min<size_t>(members.size(), COVER_SLOT_COUNT);
     S_vector slots[COVER_SLOT_COUNT];
     for (size_t k = slotCount; k-- > 0;)
-        slots[k] = XYZ(COVER_SLOTS[k]) * frame;
+        slots[k] = Place(rules.places[k]) * frame;
 
     struct S_Slot {
         S_Checkpoint *point;
@@ -647,14 +652,14 @@ void C_SquadCommander::TakeCover(const S_ActionCommand &command, bool quiet)   /
     std::vector<S_Checkpoint *> spares;
     C_Checkpoints *network = GetGame()->GetCheckpoints();
     I3D_sector *sector = GetGame()->GetScene()->GetSector(own);
-    // The ground the covers must be on (2 m up or down; Fix: none within 10 m of the wedge,
-    // which the original reads through null: no cover).
-    const S_Checkpoint *ground = network->Get(network->FindNearest(center, 10.0f, -1.0f));
+    // The ground the covers must be on (Fix: none near the wedge, which the original reads through
+    // null: no cover).
+    const S_Checkpoint *ground = network->Get(network->FindNearest(center, rules.walkRange, -1.0f));
 
-    // The cover points within 20 m: each to the slot nearest to it; a farther one, or the one
+    // The cover points around: each to the slot nearest to it; a farther one, or the one
     // it displaces, is a spare.
     std::vector<uint16_t> points;
-    network->FindCoverWithin(center, 20.0f, &points);
+    network->FindCoverWithin(center, rules.range, &points);
     for (size_t i = points.size(); i-- > 0;) {
         S_Checkpoint *point = network->Get(points[i]);
         if (!point)
@@ -687,7 +692,7 @@ void C_SquadCommander::TakeCover(const S_ActionCommand &command, bool quiet)   /
         if (!ground)
             continue;
         const float rise = ground->pos.y - cover.y;
-        if (!(rise <= 2.0f && -2.0f <= rise))
+        if (!(rise <= rules.rise && -rules.rise <= rise))
             continue;
         int slot = -1;
         float nearest = 10000.0f;
@@ -727,11 +732,11 @@ void C_SquadCommander::TakeCover(const S_ActionCommand &command, bool quiet)   /
         for (size_t k = slotCount; k-- > 0;)
             best[k].point = nullptr;
     } else {
-        // The spares within 2 m of a cover go.
+        // The spares too near to a cover go.
         for (size_t c = covers.size(); c-- > 0;) {
             for (size_t s = spares.size(); s-- > 0;) {
                 const S_vector d = spares[s]->pos - covers[c];
-                if ((d.z * d.z + d.y * d.y) + d.x * d.x < 4.0f)
+                if ((d.z * d.z + d.y * d.y) + d.x * d.x < rules.apart * rules.apart)
                     spares.erase(spares.begin() + s);
             }
         }
@@ -759,20 +764,20 @@ void C_SquadCommander::TakeCover(const S_ActionCommand &command, bool quiet)   /
                     break;
             }
         }
-        // The slots still empty: the walking point nearest to them (10 m) in the sector.
+        // The slots still empty: the walking point nearest to them in the sector.
         for (size_t k = slotCount; k-- > 0;) {
             if (best[k].point)
                 continue;
-            S_Checkpoint *point = network->Get(network->FindNearest(slots[k], 10.0f, -1.0f));
-            // Fix: none within 10 m (the original reads through null).
+            S_Checkpoint *point = network->Get(network->FindNearest(slots[k], rules.walkRange, -1.0f));
+            // Fix: none so near (the original reads through null).
             if (point && GetGame()->GetScene()->GetSector(point->pos) == sector)
                 best[k].point = point;
         }
     }
 
-    // Each slot's place to the member nearest to it (100 m), facing 30 m along the direction
+    // Each slot's place to the member nearest to it (100 m), facing a point along the direction
     // or along the cover; low places lying down unless the point covers lying that way.
-    const S_vector aim(center.x + dir.x * 30.0f, center.y + dir.y * 30.0f, center.z + dir.z * 30.0f);
+    const S_vector aim(center.x + dir.x * rules.aim, center.y + dir.y * rules.aim, center.z + dir.z * rules.aim);
     for (size_t k = 0; k < slotCount; ++k) {
         const S_Checkpoint *point = best[k].point;
         if (!point)
@@ -828,7 +833,7 @@ void C_SquadCommander::TakeCover(const S_ActionCommand &command, bool quiet)   /
         const S_vector4 pos = WorldPos4Of(members[m]->GetFrame());
         S_vector face(aim.x - pos.x, aim.y - pos.y, aim.z - pos.z);
         face.Normalize();
-        SquadOf(members[m])->MoveTo(pos, ToVector4(face, 0.0f), quiet, MsRand() % 3 ? MOVE_STANDING : MOVE_CROUCHING);
+        SquadOf(members[m])->MoveTo(pos, ToVector4(face, 0.0f), quiet, MsRand() % rules.crouchOneIn ? MOVE_STANDING : MOVE_CROUCHING);
     }
 }
 
@@ -864,8 +869,8 @@ void C_SquadCommander::MoveNear(const S_ActionCommand &command, bool quiet)   //
     for (C_Human *member : members) {
         if (member->GetVehicle() && member->GetVehicleSeat() != 0)
             continue;
-        // Fix: not past the third table (the original goes on into the idle reports).
-        const S_vector at = XYZ(PLACES[std::min<size_t>(place++, 15)]) * frame;
+        // Fix: not past the last one (the original goes on into the idle reports).
+        const S_vector at = Place(Rules().moveTo.places[std::min<size_t>(place++, soldier_tables::SQUAD_PLACES - 1)]) * frame;
         // (A debug hook, empty in the release build, marked the place.)
         SquadOf(member)->MoveNear(ToVector4(at, 0.0f), quiet);
     }
@@ -885,7 +890,7 @@ void C_SquadCommander::ExecuteCommand(int command, C_Actor *actor, C_Human *memb
     if (members.empty()) {
         // Nobody can: the first of them says so.
         if (first)
-            SquadOf(first)->SayReply(SENTENCE_CANNOT, true, 300, false);
+            SquadOf(first)->SayReply(SENTENCE_CANNOT, true, ReplyTime(), false);
         return;
     }
     if (command == MANOEUVRE_GRENADE_ROOM || command == MANOEUVRE_THROUGH_DOOR
@@ -1203,6 +1208,8 @@ void C_SquadCommander::StartManoeuvre(int kind, C_Actor *actor, bool quiet, cons
     if (m_manoeuvreMembers.empty())
         return;
     m_manoeuvre = kind;
+    const soldier_tables::S_SquadDoors &doors = Rules().doors;
+    const soldier_tables::S_SquadLadders &ladders = Rules().ladders;
     C_Checkpoints *network = GetGame()->GetCheckpoints();
     std::vector<uint16_t> points;
     if (kind != MANOEUVRE_LADDER) {
@@ -1242,11 +1249,11 @@ void C_SquadCommander::StartManoeuvre(int kind, C_Actor *actor, bool quiet, cons
                 squad->m_quiet = quiet;
                 S_vector to;
                 if (i == 0)
-                    to = nearPos + way;
+                    to = nearPos + way * doors.first;
                 else if (i == 1)
-                    to = (side + way) * 1.5f + nearPos;
-                else if (i == 2)
-                    to = (way - side) * 1.5f + nearPos;
+                    to = (side + way) * doors.second + nearPos;
+                else if (i == 2)                        // (never: two go through)
+                    to = (way - side) * doors.second + nearPos;
                 else
                     continue;
                 squad->OrderMove(ToVector4(to, 0.0f), 0, true);
@@ -1258,10 +1265,10 @@ void C_SquadCommander::StartManoeuvre(int kind, C_Actor *actor, bool quiet, cons
                 squad->m_quiet = quiet;
                 if (i == 0) {
                     // Close to the door, a little aside.
-                    squad->OrderMove(ToVector4(side * 0.6f + (way * 0.5f + nearPos), 0.0f), 0, true);
-                    squad->m_action.radius = 0.2f;
+                    squad->OrderMove(ToVector4(side * doors.throwerBeside + (way * doors.throwerBefore + nearPos), 0.0f), 0, true);
+                    squad->m_action.radius = doors.throwerNear;
                 } else if (i == 1) {
-                    squad->OrderMove(ToVector4(nearPos + way * 1.5f, 0.0f), 0, true);
+                    squad->OrderMove(ToVector4(nearPos + way * doors.second, 0.0f), 0, true);
                 }
             }
         }
@@ -1297,11 +1304,11 @@ void C_SquadCommander::StartManoeuvre(int kind, C_Actor *actor, bool quiet, cons
         squad->m_quiet = quiet;
         S_vector to;
         if (i == 0)
-            to = side * 1.6f + (way * 1.5f + nearPos);
+            to = side * ladders.firstBeside + (way * ladders.firstBefore + nearPos);
         else if (i == 1)
-            to = way * 2.5f + nearPos;
+            to = way * ladders.second + nearPos;
         else if (i == 2)
-            to = (way - side) * 2.5f + nearPos;
+            to = (way - side) * ladders.third + nearPos;
         else
             continue;
         squad->OrderMove(ToVector4(to, 0.0f), 0, true);
@@ -1310,6 +1317,8 @@ void C_SquadCommander::StartManoeuvre(int kind, C_Actor *actor, bool quiet, cons
 
 void C_SquadCommander::OnOrderMoveDone()                // 0x00456f00
 {
+    const soldier_tables::S_SquadDoors &doors = Rules().doors;
+    const soldier_tables::S_SquadLadders &ladders = Rules().ladders;
     switch (m_manoeuvre) {
     case MANOEUVRE_LADDER: {
         if (m_stage != 0 || --m_waiting != 0)
@@ -1322,13 +1331,13 @@ void C_SquadCommander::OnOrderMoveDone()                // 0x00456f00
         for (size_t i = m_manoeuvreMembers.size(); i-- > 0;) {
             C_SquadController *squad = SquadOf(m_manoeuvreMembers[i]);
             if (i == 0) {
-                squad->OrderMove(ToVector4((dir + dir) + pos, 0.0f), 0, false);
+                squad->OrderMove(ToVector4(dir * ladders.beyond + pos, 0.0f), 0, false);
             } else if (i == 1) {
                 const S_vector step = side + dir;
-                squad->OrderMove(ToVector4((step + step) + pos, 0.0f), 4000, false);
+                squad->OrderMove(ToVector4(step * ladders.beyond + pos, 0.0f), ladders.secondAfter, false);
             } else if (i == 2) {
                 const S_vector step = dir - side;
-                squad->OrderMove(ToVector4((step + step) + pos, 0.0f), 8000, false);
+                squad->OrderMove(ToVector4(step * ladders.beyond + pos, 0.0f), ladders.thirdAfter, false);
             }
         }
         break;
@@ -1355,16 +1364,16 @@ void C_SquadCommander::OnOrderMoveDone()                // 0x00456f00
                     return;
                 }
             } else if (!IsDoorOpening(door)) {
-                squad->SayReply(SENTENCE_CANNOT, true, 300, false);
+                squad->SayReply(SENTENCE_CANNOT, true, ReplyTime(), false);
                 continue;
             }
-            // A grenade 7 m on through the door.
+            // A grenade through the door.
             squad->m_action.finished = true;
             const S_vector4 &pos = member->GetPosition4();
             const S_vector &at = door->GetFrame()->GetWorldPos();
             S_vector flat(at.x - pos.x, 0.0f, at.z - pos.z);
             flat.Normalize();
-            squad->ThrowAt({pos.x + flat.x * 7.0f, pos.y + flat.y * 7.0f, pos.z + flat.z * 7.0f, 0.0f});
+            squad->ThrowAt({pos.x + flat.x * doors.throwAhead, pos.y + flat.y * doors.throwAhead, pos.z + flat.z * doors.throwAhead, 0.0f});
             if (i == 0)
                 return;
         }
@@ -1373,7 +1382,7 @@ void C_SquadCommander::OnOrderMoveDone()                // 0x00456f00
     case MANOEUVRE_THROUGH_DOOR: {
         if (m_stage != 0 || --m_waiting != 0)
             return;
-        // Both are beside the door: through it, the second 3 s later.
+        // Both are beside the door: through it, the second later.
         m_stage = 1;
         const S_vector &dir = XYZ(m_doorDir);
         const S_vector &pos = XYZ(m_doorPos);
@@ -1381,11 +1390,11 @@ void C_SquadCommander::OnOrderMoveDone()                // 0x00456f00
         for (size_t i = m_manoeuvreMembers.size(); i-- > 0;) {
             C_SquadController *squad = SquadOf(m_manoeuvreMembers[i]);
             if (i == 0)
-                squad->OrderMove(ToVector4(dir * 1.5f + pos, 0.0f), 0, false);
+                squad->OrderMove(ToVector4(dir * doors.through + pos, 0.0f), 0, false);
             else if (i == 1)
-                squad->OrderMove(ToVector4((side + dir) * 1.5f + pos, 0.0f), 3000, false);
+                squad->OrderMove(ToVector4((side + dir) * doors.through + pos, 0.0f), doors.secondAfter, false);
             else if (i == 2)
-                squad->OrderMove(ToVector4((dir - side) * 1.5f + pos, 0.0f), 4000, false);
+                squad->OrderMove(ToVector4((dir - side) * doors.through + pos, 0.0f), 4000, false);   // (never)
         }
         break;
     }

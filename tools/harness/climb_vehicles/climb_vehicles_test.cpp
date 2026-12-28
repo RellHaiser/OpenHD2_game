@@ -13,6 +13,8 @@
 #include <new>
 #include <vector>
 
+#include "game/anim_table.h"
+
 #define protected public
 #define private public
 #include "game/collision.h"
@@ -275,6 +277,13 @@ int RW_DATA_CALL dtaOpen(const char *, bool) { return -1; }
 int RW_DATA_CALL dtaRead(int, void *, int) { return 0; }
 int RW_DATA_CALL dtaSeek(int, int, int) { return 0; }
 bool RW_DATA_CALL dtaClose(int) { return true; }
+}
+
+// (animations.toml's: nobody dies here.)
+const anim_table::S_Animations &anim_table::Get()
+{
+    static const S_Animations table;
+    return table;
 }
 
 int main()

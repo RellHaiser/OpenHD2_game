@@ -244,13 +244,14 @@ bool C_SquadController::ExecuteAction(int timeDelta)
             m_action.completed = true;
         }
         if (m_action.type == SQUAD_ACTION_BOUND && m_boundHops != 0) {
-            // The next hop: a cover point 8 m on along the bound's direction (on the walking
+            // The next hop: a cover point some metres on along the bound's direction (on the walking
             // network, within its point's radius).
+            const soldier_tables::S_SquadBounds &bounds = soldier_tables::Squad().bounds;
             const S_vector4 from = WorldPos4Of(m_human->GetFrame());
             S_vector4 ahead;
-            ahead.x = from.x + m_boundDir.x * 24.0f * 0.33333334f;
-            ahead.y = m_boundDir.y * 24.0f * 0.33333334f + from.y;
-            ahead.z = from.z + m_boundDir.z * 24.0f * 0.33333334f;
+            ahead.x = from.x + m_boundDir.x * bounds.distance * bounds.part;
+            ahead.y = m_boundDir.y * bounds.distance * bounds.part + from.y;
+            ahead.z = from.z + m_boundDir.z * bounds.distance * bounds.part;
             ahead.w = 0.0f;                             // (a stale local in the original)
             S_vector4 hop = FindCoverPoint(ahead, m_boundDir, m_coverRadius, static_cast<uint32_t>(m_human->GetNetId()));
             C_Checkpoints *network = GetGame()->GetCheckpoints();
@@ -268,19 +269,19 @@ bool C_SquadController::ExecuteAction(int timeDelta)
                     hop.y = offset.y * radius;
                     hop.z = offset.z * radius + checkpoint->pos.z;
                 }
-                // Far enough (2 m, in the xz plane) to be worth the hop.
+                // Far enough (in the xz plane) to be worth the hop.
                 const float ex = from.x - hop.x;
                 const float ey = -hop.y;
                 const float ez = from.z - hop.z;
                 hop.y = checkpoint->pos.y;
-                if (!(ez * ez + ey * ey + ex * ex < 4.0f)) {
+                if (!(ez * ez + ey * ey + ex * ex < bounds.least * bounds.least)) {
                     m_action.Set(nullptr, SQUAD_ACTION_BOUND, hop, m_action.dir, true, m_action.radius);
                     // The members go one after another.
                     const int alive = g_teamManager.GetPlayerTeam()->GetAliveCount();
                     const int others = alive - 2;
-                    int delay = others == -1 ? 0 : (m_human->GetNetId() % (others + 1)) * 800;
-                    if (m_boundHops != 3)
-                        delay += others * 500;
+                    int delay = others == -1 ? 0 : (m_human->GetNetId() % (others + 1)) * bounds.apart;
+                    if (m_boundHops != bounds.hops)
+                        delay += others * bounds.wait;
                     m_action.delay = delay;
                     m_action.noCommand = true;
                     --m_boundHops;
@@ -332,18 +333,19 @@ bool C_SquadController::ExecuteAction(int timeDelta)
     if (m_flags & FLAG_LAUNCHER)
         return true;
     if (m_flags & FLAG_THROW) {
-        // A grenade at the place (not within 6 m).
+        // A grenade at the place (not too near).
+        const float least = soldier_tables::Squad().commands.throwLeast;
         const S_vector4 &own = m_human->GetPosition4();
         const float dx = m_action.pos.x - own.x;
         const float dy = m_action.pos.y - own.y;
         const float dz = m_action.pos.z - own.z;
-        if (dx * dx + dy * dy + dz * dz <= 36.0f) {
+        if (dx * dx + dy * dy + dz * dz <= least * least) {
             m_action.completed = true;
-            SayReply(SENTENCE_CANNOT, true, 300, false);
+            SayReply(SENTENCE_CANNOT, true, ReplyTime(), false);
             return true;
         }
         m_fireOrder->SetThrow(m_action.pos);
-        m_action.delay = S_HumanBody::GetCarryAnimLength(ANIM_THROW, (~m_moveFlags >> 2) & 1, 0);
+        m_action.delay = S_HumanBody::GetCarryAnimLength(CARRY_ANIM_THROW_BELT, (~m_moveFlags >> 2) & 1, 0);
         return true;
     }
 
@@ -365,7 +367,7 @@ bool C_SquadController::ExecuteAction(int timeDelta)
             }
             if (!found) {
                 m_action.keepGoing = false;
-                SayReply(SENTENCE_CANNOT, true, 300, false);
+                SayReply(SENTENCE_CANNOT, true, ReplyTime(), false);
                 return true;
             }
             seat = count;
@@ -386,7 +388,7 @@ bool C_SquadController::ExecuteAction(int timeDelta)
     }
     ShowActionIcon(m_action.type);
     if (!IsActionNeeded()) {
-        SayReply(SENTENCE_CANNOT, true, 300, false);
+        SayReply(SENTENCE_CANNOT, true, ReplyTime(), false);
         return true;
     }
 
@@ -419,7 +421,7 @@ bool C_SquadController::ExecuteAction(int timeDelta)
             m_action.delay = 1000;
             return true;
         }
-        SayReply(SENTENCE_CANNOT, true, 300, false);
+        SayReply(SENTENCE_CANNOT, true, ReplyTime(), false);
         return true;
     case SQUAD_ACTION_SWAP_UNIFORM: {
         // The uniforms change hands, then the helmets.
@@ -438,13 +440,13 @@ bool C_SquadController::ExecuteAction(int timeDelta)
                                    ? m_human->RequestTransferItem(myHead, ITEM_CONTAINER_HEAD, other, theirHead, ITEM_CONTAINER_HEAD)
                                    : m_human->RequestMoveItem(theirHead, other, ITEM_CONTAINER_HEAD, ITEM_CONTAINER_HEAD, 0);
             if (!moved) {
-                SayReply(SENTENCE_CANNOT, true, 300, false);
+                SayReply(SENTENCE_CANNOT, true, ReplyTime(), false);
                 return true;
             }
         }
         if (swapped)
             return true;
-        SayReply(SENTENCE_CANNOT, true, 300, false);
+        SayReply(SENTENCE_CANNOT, true, ReplyTime(), false);
         return true;
     }
     case SQUAD_ACTION_21: {
@@ -453,7 +455,7 @@ bool C_SquadController::ExecuteAction(int timeDelta)
         const bool c = TakeItems(m_action.target, ITEM_BEHAVIOUR_MISSION_EXPLOSIVE);
         if (a || b || c)
             return true;
-        SayReply(SENTENCE_CANNOT, true, 300, false);
+        SayReply(SENTENCE_CANNOT, true, ReplyTime(), false);
         return true;
     }
     default:
@@ -493,7 +495,7 @@ bool C_SquadController::ExecuteAction(int timeDelta)
             }
             DropAction();
             SetFollow(true, false);
-            SayReply(SENTENCE_CANNOT, true, 300, false);
+            SayReply(SENTENCE_CANNOT, true, ReplyTime(), false);
             SetStatusIcon(0x12);
             return true;
         }
@@ -1099,7 +1101,8 @@ void C_SquadController::Engage(bool on, const S_vector4 &pos)
     if (on) {
         SetCombatOrder(SQUAD_ORDER_MODE1);
         m_flags = (m_flags & ~FLAG_HOLD_FIRE) | FLAG_ENGAGED;
-        m_engageTime = static_cast<int>(RandFloat() * 2000.0f + 8000.0f);
+        const S_Span &time = soldier_tables::Squad().commands.engage;
+        m_engageTime = static_cast<int>(RandFloat() * time.more + time.least);
         m_alertTime = m_engageTime + 1000;
         m_engagePos = pos;
         m_facing->SetLookAround(false, 4000);
@@ -1181,7 +1184,7 @@ void C_SquadController::DeliverDocuments(C_Actor *place)
             return;
         }
     }
-    SayReply(SENTENCE_CANNOT, true, 300, false);
+    SayReply(SENTENCE_CANNOT, true, ReplyTime(), false);
 }
 
 void C_SquadController::Follow(C_Human *leader)
@@ -1201,7 +1204,7 @@ void C_SquadController::EnterVehicle(C_Actor *vehicle, int seat, const S_vector4
     bool checkSeat = false;
     if (vehicle->GetType() == ACTOR_CAR) {
         if (!static_cast<C_Car *>(vehicle)->CanEnter()) {
-            SayReply(SENTENCE_CANNOT, true, 300, false);
+            SayReply(SENTENCE_CANNOT, true, ReplyTime(), false);
             return;
         }
         checkSeat = true;
@@ -1209,7 +1212,7 @@ void C_SquadController::EnterVehicle(C_Actor *vehicle, int seat, const S_vector4
         checkSeat = true;
     }
     if (checkSeat && vehicle->GetSeatOccupant(seat - 8)) {
-        SayReply(SENTENCE_CANNOT, true, 300, false);
+        SayReply(SENTENCE_CANNOT, true, ReplyTime(), false);
         return;
     }
     m_action.Set(vehicle, HUMAN_COMMAND_ENTER_VEHICLE, pos, m_human->GetDirection4(), true, 2.5f);
@@ -1231,7 +1234,7 @@ void C_SquadController::PickUp(C_Actor *actor, int item)
     else if (type == ACTOR_SUPPLY_BOX)
         ok = true;
     if (!ok) {
-        SayReply(SENTENCE_CANNOT, true, 300, false);
+        SayReply(SENTENCE_CANNOT, true, ReplyTime(), false);
         return;
     }
     ActOn(HUMAN_COMMAND_PICK_UP_BODY, actor, false, 1.0f, true);
@@ -1263,7 +1266,7 @@ void C_SquadController::OpenDoor(C_Actor *actor)
             return;
         }
     }
-    SayReply(SENTENCE_CANNOT, true, 300, false);
+    SayReply(SENTENCE_CANNOT, true, ReplyTime(), false);
 }
 
 void C_SquadController::CloseDoor(C_Actor *door)
@@ -1312,7 +1315,7 @@ void C_SquadController::SearchBody(C_Actor *body)
         ActOn(SQUAD_ACTION_SEARCH_BODY, body, false, 1.5f, true);
         return;
     }
-    SayReply(SENTENCE_CANNOT, true, 300, false);
+    SayReply(SENTENCE_CANNOT, true, ReplyTime(), false);
 }
 
 void C_SquadController::PlantExplosive(C_Actor *place)
@@ -1333,21 +1336,21 @@ void C_SquadController::PlantExplosive(C_Actor *place)
         DropCarriedBody();
         return;
     }
-    SayReply(SENTENCE_CANNOT, true, 300, false);
+    SayReply(SENTENCE_CANNOT, true, ReplyTime(), false);
 }
 
 void C_SquadController::SwapUniform(C_Actor * /*human*/)
 {
     // (The original's test is inverted: a human never passes, and another actor is asked
     // IsUnconscious as if it were a human. Fix: that is not done, so the command fails.)
-    SayReply(SENTENCE_CANNOT, true, 300, false);
+    SayReply(SENTENCE_CANNOT, true, ReplyTime(), false);
 }
 
 void C_SquadController::CutWire(C_Actor *actor)
 {
     C_WireCut *wire = static_cast<C_WireCut *>(actor);
     if (wire->IsCut()) {
-        SayReply(SENTENCE_CANNOT, true, 300, false);
+        SayReply(SENTENCE_CANNOT, true, ReplyTime(), false);
         return;
     }
     ActOn(HUMAN_COMMAND_CUT_WIRE, actor, false, 0.75f, true);
@@ -1375,7 +1378,7 @@ void C_SquadController::CutWire(C_Actor *actor)
             // (As the original: without a way to the first side the second is refused too
             // when it is the longer way, i.e. always.)
             if (toFirst < toSecond || toSecond < 0.0f) {
-                SayReply(SENTENCE_CANNOT, true, 300, false);
+                SayReply(SENTENCE_CANNOT, true, ReplyTime(), false);
                 return;
             }
             side = second;
@@ -1403,7 +1406,7 @@ void C_SquadController::PickLock(C_Actor *door)
 void C_SquadController::OrderLeaveVehicle(C_Actor *vehicle)
 {
     if (!m_human->m_vehicle && !m_human->m_carried) {
-        SayReply(SENTENCE_CANNOT, true, 300, false);
+        SayReply(SENTENCE_CANNOT, true, ReplyTime(), false);
         return;
     }
     ActOn(HUMAN_COMMAND_LEAVE_VEHICLE, vehicle, false, 1.5f, true);
@@ -1414,7 +1417,7 @@ void C_SquadController::OrderLeaveVehicle(C_Actor *vehicle)
 void C_SquadController::Attack(C_Actor *target)
 {
     if (IsActorDead(target)) {
-        SayReply(SENTENCE_CANNOT, true, 300, false);
+        SayReply(SENTENCE_CANNOT, true, ReplyTime(), false);
         return;
     }
     ActOn(SQUAD_ACTION_ATTACK, target, false, 1.0f, true);
@@ -1427,14 +1430,14 @@ void C_SquadController::Attack(C_Actor *target)
 void C_SquadController::AttackSilently(C_Actor *target)
 {
     if (IsActorDead(target)) {
-        SayReply(SENTENCE_CANNOT, true, 300, false);
+        SayReply(SENTENCE_CANNOT, true, ReplyTime(), false);
         return;
     }
     // A silenced weapon into the hands.
     C_Item *hands = m_human->GetContainer(ITEM_CONTAINER_HANDS)->GetItem();
     C_Item *silenced = m_human->FindItemOfKind(IsSilencedType);
     if (!silenced) {
-        SayReply(SENTENCE_CANNOT, true, 300, false);
+        SayReply(SENTENCE_CANNOT, true, ReplyTime(), false);
         return;
     }
     if (silenced != hands) {
@@ -1471,7 +1474,7 @@ void C_SquadController::AttackVehicle(C_Actor *target)
     if (!go) {
         m_action.finished = true;
         m_action.completed = true;
-        SayReply(SENTENCE_CANNOT, true, 300, false);
+        SayReply(SENTENCE_CANNOT, true, ReplyTime(), false);
         return;
     }
     ActOn(SQUAD_ACTION_ATTACK_VEHICLE, target, false, 5.0f, true);
@@ -1487,7 +1490,7 @@ void C_SquadController::TieUp(C_Actor *actor)
         DropCarriedBody();
         return;
     }
-    SayReply(SENTENCE_CANNOT, true, 300, false);
+    SayReply(SENTENCE_CANNOT, true, ReplyTime(), false);
 }
 
 void C_SquadController::MoveNear(const S_vector4 &pos, bool quiet)
@@ -1516,7 +1519,7 @@ void C_SquadController::OrderMove(const S_vector4 &pos, int delay, bool notifyMo
 void C_SquadController::ThrowGrenadeAt(C_Actor *target)
 {
     if (!m_human->FindContainerOfBehaviour(ITEM_BEHAVIOUR_THROWN, nullptr)) {
-        SayReply(SENTENCE_CANNOT, true, 300, false);
+        SayReply(SENTENCE_CANNOT, true, ReplyTime(), false);
         return;
     }
     ThrowAt(ActorPos4(target));
@@ -1530,18 +1533,19 @@ void C_SquadController::Heal(C_Actor *actor)
         DropCarriedBody();
         return;
     }
-    SayReply(SENTENCE_CANNOT, true, 300, false);
+    SayReply(SENTENCE_CANNOT, true, ReplyTime(), false);
 }
 
 void C_SquadController::ThrowAt(const S_vector4 &pos)
 {
-    // A grenade on the belt, and the place over 6 m away.
+    // A grenade on the belt, and the place not too near.
     if (m_human->FindBeltItem(ITEM_BEHAVIOUR_THROWN)) {
         const S_vector4 &own = m_human->GetPosition4();
         const float dx = own.x - pos.x;
         const float dy = own.y - pos.y;
         const float dz = own.z - pos.z;
-        if (36.0f < dx * dx + dy * dy + dz * dz) {
+        const float least = soldier_tables::Squad().commands.throwLeast;
+        if (least * least < dx * dx + dy * dy + dz * dz) {
             m_action.Set(nullptr, SQUAD_ACTION_THROW, pos, m_human->GetDirection4(), false, 1.5f);
             m_action.arrived = true;
             m_flags = (m_flags & ~FLAG_ENGAGED) | FLAG_THROW;
@@ -1550,7 +1554,7 @@ void C_SquadController::ThrowAt(const S_vector4 &pos)
             return;
         }
     }
-    SayReply(SENTENCE_CANNOT, true, 300, false);
+    SayReply(SENTENCE_CANNOT, true, ReplyTime(), false);
 }
 
 void C_SquadController::FireLauncherAt(const S_vector4 &pos)
@@ -1590,7 +1594,7 @@ void C_SquadController::MoveTo(const S_vector4 &pos, const S_vector4 &dir, bool 
     const float dz = pos.z - own.z;
     if ((dz * dz + dx * dx) + dy * dy < 0.04) {   // (a double: 0x00537a77)
         // Already there.
-        SayReply(quiet ? SENTENCE_CANNOT + 1 : SENTENCE_CANNOT, false, 300, false);
+        SayReply(quiet ? SENTENCE_CANNOT + 1 : SENTENCE_CANNOT, false, ReplyTime(), false);
         return;
     }
     m_boundHops = 0;
@@ -1608,7 +1612,7 @@ void C_SquadController::MoveTo(const S_vector4 &pos, const S_vector4 &dir, bool 
 
 void C_SquadController::Bound(const S_vector4 &dir, bool quiet)
 {
-    m_boundHops = 3;
+    m_boundHops = soldier_tables::Squad().bounds.hops;
     m_boundDir = dir;
     m_action.finished = true;
     m_action.Set(nullptr, SQUAD_ACTION_BOUND, WorldPos4Of(m_human->GetFrame()), dir, true, 1.5f);

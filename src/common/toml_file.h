@@ -50,4 +50,10 @@ bool Parse(const std::string &text, const std::string &file, S_Value &table, std
 // was there.
 void Merge(S_Value &table, S_Value &&over);
 
+// The same value: numbers by what they are worth (1 and 1.0), a table's entries in any order.
+bool Same(const S_Value &first, const S_Value &second);
+
+// Takes the values out of `table` that `from` has the same, and the tables in it that are empty then.
+void RemoveSame(S_Value &table, const S_Value &from);
+
 }  // namespace toml_file

@@ -17,6 +17,7 @@
 #include "common/os_files.h"
 #include "game/campaign.h"
 #include "game/game_app.h"
+#include "game/menu_tables.h"
 #include "game/pending.h"
 #include "game/port_texts.h"
 #include "game/sound_module.h"
@@ -75,7 +76,6 @@ const char *const PROFILES_DIRECTORY = "PlayersProfiles";   // 0x0083eff4
 constexpr int OPTIONS_VERSION = 0x141;
 // The unicode font's profile directories Profile_0 .. Profile_199.
 constexpr int MAX_PROFILE_DIRECTORIES = 200;
-constexpr int DEFAULT_DIFFICULTY = 2;
 constexpr int MAX_DIFFICULTY = 4;
 // profile.pr's difficulties above the maximum become this.
 constexpr int OLD_PROFILE_DIFFICULTY = 3;
@@ -314,23 +314,28 @@ void LoadGameTexts(const char *language)                // 0x006b13b0
 
 void C_PlayerOptions::SetDefaults()                     // 0x006b3740
 {
-    static const bool DEFAULT_SWITCHES[4][7] = {
-        {false, false, false, false, false, false, false},
-        {false, true, false, true, false, true, false},
-        {true, true, true, true, true, true, true},
-        {false, true, false, true, false, true, true},
-    };
-    std::memcpy(switches, DEFAULT_SWITCHES, sizeof(switches));
-    level = 2;
-    gamma = 50.0f;
-    musicVolume = 50.0f;
-    soundVolume = 50.0f;
-    voiceValue = 50.0f;
-    mouseSensitivity = 66.6f;
-    invertMouse = false;
-    voiceChat = false;
-    crosshair = true;
-    subtitles = true;
+    const menu_tables::S_Options &table = menu_tables::Options();
+    for (int i = 0; i < menu_tables::DETAIL_LEVELS; ++i) {
+        const menu_tables::S_DetailSwitches &detail = table.detail[i];
+        switches[i][DETAIL_HARDWARE] = detail.shadows;
+        switches[i][DETAIL_VERTEX_ANIMATION] = detail.movingPlants;
+        switches[i][DETAIL_DECALS] = detail.marks;
+        switches[i][DETAIL_STAINS] = detail.stains;
+        switches[i][DETAIL_DECORATORS] = detail.grass;
+        switches[i][DETAIL_RAGDOLL] = detail.ragdolls;
+        switches[i][DETAIL_HIGH_MODELS] = i >= 2;           // (Saved; nothing reads it.)
+    }
+    const menu_tables::S_StartOptions &options = table.options;
+    level = options.detail;
+    gamma = options.gamma;
+    musicVolume = options.music;
+    soundVolume = options.sound;
+    voiceValue = options.voice;
+    mouseSensitivity = options.mouse;
+    invertMouse = options.invertMouse;
+    voiceChat = options.voiceChat;
+    crosshair = options.crosshair;
+    subtitles = options.subtitles;
 }
 
 bool C_PlayerOptions::IsEnabled(int option) const      // 0x006b3700
@@ -391,9 +396,8 @@ void C_PlayerOptions::Load(C_chunk &chunk)             // 0x006b3a70
 // C_PlayerProfile
 
 C_PlayerProfile::C_PlayerProfile()                      // (C_GameProfile's constructor)
-    : m_options()
+    : m_options()                                       // (Port: InitGame sets their defaults, when the tables can be read.)
 {
-    m_options.SetDefaults();
     for (int (&campaign)[4] : m_progress)
         std::fill_n(campaign, 4, -1);
 }
@@ -452,7 +456,7 @@ bool C_PlayerProfile::SelectProfile(const char *name)  // 0x006af480
 
 void C_PlayerProfile::Reset()                           // 0x006af6d0
 {
-    m_difficulty = DEFAULT_DIFFICULTY;
+    m_difficulty = menu_tables::Options().options.difficulty;
     for (int (&campaign)[4] : m_progress)
         std::fill_n(campaign, 4, -1);
     m_lastSave = "";

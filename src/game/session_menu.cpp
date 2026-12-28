@@ -5,6 +5,7 @@
 
 #include "common/c_str.h"
 #include "game/controls.h"
+#include "game/menu_tables.h"
 #include "game/pending.h"
 #include "game/profile.h"
 #include "game/screen.h"
@@ -74,16 +75,7 @@ bool KeepPassword(C_Control *input)
 
 bool C_SessionMenu::OnStart(void *)
 {
-    S_TextStyleDesc desc = {};
-    desc.font = 2;
-    desc.color = 0xFF000000;
-    desc.size = 0.035f;
-    desc.width = 0.0f;
-    desc.x = -1.0f;
-    desc.y = -1.0f;
-    desc.align = 1;
-    desc.valign = 3;
-    m_style = CreateTextStyle(desc);
+    m_style = CreateTextStyle(menu_tables::TextStyles().session);
     m_step = SESSION_STEP_START;
     return true;
 }

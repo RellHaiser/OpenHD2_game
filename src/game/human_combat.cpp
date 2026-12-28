@@ -18,6 +18,7 @@
 #include "game/interface.h"
 #include "game/items.h"
 #include "game/item_defs.h"
+#include "game/media_tables.h"
 #include "game/pending.h"
 #include "game/shots.h"
 #include "game/soldier_tables.h"
@@ -546,7 +547,7 @@ void C_Human::OnDeath()
         if (IsLocalGame()) {
             if (g_teamManager.GetPlayerTeam()->IsMember(this)) {
                 g_teamManager.GetPlayerTeam()->OnMemberDied(this);
-                GetSoundModule()->PlayMusic(MUSIC_SOLDIER_DIED);
+                GetSoundModule()->PlayMusic(media_tables::Music().tracks.soldierDied);
             }
         } else if (g_gameProfile.IsCooperativeGame()) {
             g_teamManager.GetCoopTeam()->OnMemberDied(this);

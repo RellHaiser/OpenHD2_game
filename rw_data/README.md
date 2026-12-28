@@ -4,8 +4,9 @@ Clean C++17 rewrite of `rw_data.dll`, the data-file layer of Hidden & Dangerous 
 virtual file system over the `.dta` archives (lookup, decryption, LZSS / WAV block
 decompression, and, as an addition, LZ4 blocks), plain file writing, file logs and FQL load recordings. It builds into a
 drop-in replacement DLL: same 26 exports (`_dtaOpen@8`, … decorated `__stdcall` names,
-same ordinals), plus `dtaModsMounted` (ordinal 27) for the [mod archives](#mods) and `dtaFindFiles`
-(ordinal 28), which lists the files in the mounted archives. The archive object keeps the MSVC 6
+same ordinals), plus `dtaModsMounted` (ordinal 27) for the [mod archives](#mods), `dtaFindFiles`
+(ordinal 28), which lists the files in the mounted archives, and `dtaOpenCopy` (ordinal 29), which opens each of the files
+of one name in turn. The archive object keeps the MSVC 6
 virtual-table layout, so the game, `LS3DF.dll`, `LS3DRF.dll` and the dedicated server can use it unchanged.
 
 The original is an MSVC 6 **debug** build of one source file
@@ -95,6 +96,9 @@ Notes for hosts:
 * `dtaModsMounted()` returns how many mod archives are mounted now. A host that mounts mods
   itself (for use with the original DLL) can look the export up and skip its own mounting
   when it exists.
+* `dtaOpen` gives one file, the first in the order above. `dtaOpenCopy(name, copy, &from)` gives the others too: copy 0 is
+  `dtaOpen`'s, then the next, down to the game's own, and `from` says which archive it is from. With it a host can put
+  together what several mods have in files of the same name, as OpenHD2 does with its data tables.
 * The leak report of `dtaDumpMemoryLeaks` leaves the mod archives out: they belong to the DLL.
 * A host that moves its own archive to position 0 with `SetPriority` puts it ahead of the mods.
 * The folder is the executable's (`GetModuleFileName(NULL)`; `/proc/self/exe`, `sysctl` or

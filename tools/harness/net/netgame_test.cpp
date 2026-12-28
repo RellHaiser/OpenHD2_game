@@ -46,6 +46,7 @@ typedef int socklen_t;
 #include "game/main_menu.h"
 #include "game/module.h"
 #include "game/mp_game_setup.h"
+#include "game/mp_table.h"
 #include "game/pending.h"
 #include "game/perf_timer.h"
 #include "game/profile.h"
@@ -304,6 +305,7 @@ void C_GameApp::PrintMessage(const char *text) { Log("app print %s", text); }
 std::map<std::string, std::string> g_gameFiles;
 uint32_t g_itemsSum, g_materialsSum, g_rulesSum;
 bool g_checkTables = true;
+void data_tables::Report(const std::vector<std::string> &) {}
 bool data_tables::ReadGameFile(const std::string &path, std::string &content)
 {
     const auto file = g_gameFiles.find(path);
@@ -386,6 +388,25 @@ void gcd_disconnect_user(int gameId, int localId) { Log("gcd drop %d %d", gameId
 void gcd_compute_response(const char *cdKey, const char *challenge, char *response)
 {
     std::sprintf(response, "%s+%s", cdKey, challenge);
+}
+// (Port) The master server and the points of multiplayer.toml.
+S_GameSpyMaster g_gameSpyMaster;
+const mp_table::S_Multiplayer &mp_table::Get()
+{
+    static const S_Multiplayer table = [] {
+        S_Multiplayer made;
+        made.masterServer.list = "list.example";
+        made.masterServer.listPort = 28910;
+        made.masterServer.heartbeats = "beats.example";
+        made.masterServer.heartbeatsPort = 27900;
+        made.points.kill = made.points.enemy = made.points.teamObjectiveKill = 1;
+        made.points.suicide = -1;
+        made.points.teamKill = made.points.friendKilled = -10;
+        made.points.ranks = {10, 20, 30, 40, 50, 60, 70};
+        made.points.kickAfter = 3;
+        return made;
+    }();
+    return table;
 }
 S_ServerBrowser *g_browser = reinterpret_cast<S_ServerBrowser *>(0x5B);
 S_ServerBrowser *ServerBrowserNew(const char *queryForGame, const char *queryFromGame, const char *queryFromKey,

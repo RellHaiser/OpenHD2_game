@@ -20,7 +20,4 @@ constexpr int HELMET_MATERIAL = 12;
 // hand); type 11 (not identified further).
 constexpr uint32_t FRAME_MASK_MODEL_CHILD = 0x400;
 
-// Music track (C_SoundModule::PlayMusic) played when a soldier of the player's squad dies.
-constexpr int MUSIC_SOLDIER_DIED = 7;
-
 }  // namespace

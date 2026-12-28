@@ -274,6 +274,8 @@ support = "artillery"
 
 void TestChanges()
 {
+    const ItemTable reloads = Make("[items.10]\nrecord = \"animated\"\ncomponents = [\"firearm\"]\nreload_animation = \"reload_3\"\n");
+    CHECK(reloads[10].rules.reloadAnimation == 2);
     const ItemTable first = Make(R"(
 [items.10]
 record = "animated"
@@ -528,6 +530,7 @@ void TestOriginalRules()
                                  : behaviour == 12 ? 0.5f : 1.0f;
             CHECK(rules.recoil == recoil && rules.recoilThroughReticle == (behaviour == 4 ? 1.0f : -1.0f));
             CHECK(rules.reach == 1.2f && rules.backstabReach == 0.5f && rules.takedown == (id != 0x41));
+            CHECK(rules.reloadAnimation == -1);                 // (By the magazine: anim_table.h.)
             CHECK(rules.compass == (id == 9) && rules.camera == (id == 0xE5) && rules.equipInHands == (id != 0x105));
         }
     }

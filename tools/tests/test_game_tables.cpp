@@ -114,13 +114,14 @@ void TestMissions()
         // C_Vehicle::UpdateWheelEffects: the campaign's ninth mission
         const bool wheelEffects = name != "Africa4" && name != "africa4";
         if (!CHECK(look.cold == cold && look.camouflage == camouflage && look.soldierLight == light &&
-                   look.footprintLight == (light > 0.0f ? 0.45f : 1.0f) && look.wheelEffects == wheelEffects))
+                   look.footprintLight == (light > 0.0f ? 0.45f : 1.0f) && look.wheelEffects == wheelEffects && look.endWait == 4000))
             std::printf("  %s\n", name.c_str());
     }
     CHECK(MissionLook(nullptr).footprintLight == 1.0f);
 
-    Use("missions", "[missions.\"ARCTI*\"]\ncold = false\n[missions.\"arctic*\"]\ncamouflage = 2\n[missions.arctic1]\nsoldier_light = 0.5\n");
+    Use("missions", "[missions.\"ARCTI*\"]\ncold = false\n[missions.\"arctic*\"]\ncamouflage = 2\n[missions.arctic1]\nsoldier_light = 0.5\nend_wait = 9000\n");
     CHECK(!MissionLook("Arctic1").cold && MissionLook("Arctic1").camouflage == 2 && MissionLook("Arctic1").soldierLight == 0.5f);
+    CHECK(MissionLook("Arctic1").endWait == 9000 && MissionLook("Arctic2").endWait == 4000);
     CHECK(MissionLook("Arctic1").footprintLight == 0.45f && MissionLook("Arctic1_mp").soldierLight == 0.32f && g_reported.empty());
     Use();
 }

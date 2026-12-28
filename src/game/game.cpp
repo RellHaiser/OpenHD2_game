@@ -25,6 +25,7 @@
 #include "game/human_controller.h"
 #include "game/human_stains.h"
 #include "game/interface.h"
+#include "game/media_tables.h"
 #include "game/particles.h"
 #include "game/shots.h"
 #include "game/sound_module.h"
@@ -631,7 +632,7 @@ void C_game::RestoreMusic(bool alarm)               // 0x0069ec40
     if (!IsLocalGame())
         music = -1;
     if (GetSoundModule()->GetBackgroundMusic() != music)
-        GetSoundModule()->CrossfadeMusic(music, 4000, 0);
+        GetSoundModule()->CrossfadeMusic(music, media_tables::Music().fades.mission, 0);
     m_musicTimer = 5000;
 }
 

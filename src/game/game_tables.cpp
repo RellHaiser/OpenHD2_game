@@ -9,6 +9,7 @@
 
 #include "common/chunk.h"
 #include "game/actors_module.h"
+#include "game/anim_table.h"
 #include "game/camera_module.h"
 #include "game/combat_tables.h"
 #include "game/mp_table.h"
@@ -62,6 +63,7 @@ const Fields<S_MissionLook> &MissionFields()
         Field("soldier_light", &T::soldierLight, 0.0f, 1.0f),
         Field("footprint_light", &T::footprintLight, 0.0f, 1.0f),
         Flag("wheel_effects", &T::wheelEffects),
+        Field("end_wait", &T::endWait, 0.0f, 600000.0f),
     };
     return fields;
 }
@@ -533,6 +535,7 @@ uint32_t Checksum()
     for (const S_Planes &kind : support.planes)
         AddTo(sum, kind, PlanesFields());
     AddTo(sum, support.artillery, ArtilleryFields());
+    anim_table::AddTo(sum);
     combat_tables::AddTo(sum);
     soldier_tables::AddTo(sum);
     return sum.Get();
@@ -546,6 +549,7 @@ void Forget()
     FireSupportTable::Forget();
     EffectTable::Forget();
     CameraTable::Forget();
+    anim_table::Forget();
     combat_tables::Forget();
     mp_table::Forget();
     soldier_tables::Forget();

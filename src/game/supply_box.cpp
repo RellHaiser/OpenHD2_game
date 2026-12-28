@@ -10,6 +10,7 @@
 #include "common/chunk.h"
 #include "game/actors_module.h"                         // CreateActorMessage, SendActorMessage
 #include "game/collision.h"
+#include "game/combat_tables.h"
 #include "game/game.h"
 #include "game/pending.h"                               // g_gameRole, g_texts, GetGEffects
 #include "game/vertex_anim.h"
@@ -31,27 +32,12 @@ constexpr uint8_t PROPERTY_VERSION = 1;
 constexpr int PROPERTY_LIST_SIZE = 10;                  // items of each list in the properties
 
 constexpr int AMMO_PARTS = 14;
-constexpr int HEALTH = 6000;
 constexpr int DEFAULT_TEXT = 0x1BFA;
-constexpr int DEFAULT_MAX_CARRIED = 5;
-constexpr int DEFAULT_CAPACITY = 20;
-constexpr int ENABLE_DROP_TIME = 3000;                  // ms from SetEnabled(true) to the drop
-constexpr int PLANE_LEAD_TIME = 5001;                   // ms before the drop: the plane flies over
-constexpr float PLANE_DISTANCE = 150.0f;                // m behind the drop point
-constexpr float PLANE_HEIGHT = 20.0f;                   // m over it
-constexpr float PLANE_SPEED = 0.03f;                    // m a ms
-constexpr float DROP_HEIGHT = 85.0f;                    // m
 constexpr float DROP_UNDER_TOP = 0.1f;                  // m under the scene's top
 constexpr float DUMMY_OVER_CRATE = 3.0f;                // m: the cratedummy over the crate
-// Fix: the original's bits (0x3ba3d70b), the float above 0.005f the port had.
-constexpr float FALL_SPEED = 0.00500000035f;            // m a ms
-constexpr float FALL_ANIMATION_RATE = 1.5f;             // "#cratefly" plays this much faster
 constexpr float FALL_GAP = 0.01f;                       // m kept over the ground
 constexpr double BOX_RADIUS_SCALE = 1.2;                // (a double in the original)
-constexpr int BLEND_TIME = 350;                         // ms
-constexpr int FADE_TIME = 1000;                         // ms
 constexpr int DEFAULT_STATE_TIME = 1000;                // ms when an animation is missing
-constexpr int LANDED_TIME = 2000;                       // ms before the parachute fades
 constexpr int STATE_ANIM_TICK = 10000;                  // ms: a ready box's open animation done
 constexpr uint32_t FIND_PART_MASK = 0x10001;            // (ENUMF_WILDMASK | visuals)
 constexpr uint32_t FIND_CRATE_MASK = 0x10020;           // (ENUMF_WILDMASK | dummies)
@@ -61,6 +47,8 @@ constexpr uint32_t CRUSHED_TYPES = 0x101;               // humans and vehicles u
 constexpr uint32_t DEBUG_RED = 0xFF0000;
 constexpr uint32_t DEBUG_GREEN = 0xFF00;
 
+const combat_tables::S_Supplies &Rules() { return combat_tables::Supplies(); }
+
 // The animations (+0x22C; SetAnimation's index).
 enum : int {
     ANIM_FLY = 0,                                       // the cratedummy's
@@ -69,16 +57,6 @@ enum : int {
     ANIM_DROP = 3,
     ANIM_DESTROYED = 4,                                 // (none: no file)
     ANIM_RESET = 5,
-};
-const char *const ANIM_FILES[6] = {"#cratefly", "#crateopen", "#crateclosed", "#cratedrop", nullptr, nullptr};
-
-// The sounds (chapter 1).
-enum : int {
-    SOUND_GROUP_PLANE = 8,
-    SOUND_GROUP_LANDED = 9,
-    SOUND_GROUP_OPEN = 10,
-    SOUND_GROUP_CLOSED = 11,
-    SOUND_GROUP_DESTROYED = 12,
 };
 
 // Messages: 1 bit, 1 destroyed, 0 the state.
@@ -179,7 +157,7 @@ void C_SupplyBox::UseCharge()
 
 void C_SupplyBox::Reset()                               // 0x005f98e0
 {
-    m_health = HEALTH;
+    m_health = Rules().box.health;
     m_charges = m_capacity;
     I3D_frame *walls = m_frame->FindChildFrame("Steny02", FIND_PART_MASK);
     m_walls = walls && walls->GetVisualType() == I3DVISUAL_OBJECT ? walls : nullptr;
@@ -254,10 +232,10 @@ void C_SupplyBox::InitBox()                             // 0x005f9a60 (DS 0x0061
 
 void C_SupplyBox::StartDrop()                           // 0x005f9f00
 {
-    float height = DROP_HEIGHT;
-    if (!IsLocalGame() && !(DROP_HEIGHT < g_scanMax[1]))
+    float height = Rules().drop.height;
+    if (!IsLocalGame() && !(height < g_scanMax[1]))
         height = g_scanMax[1] - DROP_UNDER_TOP;
-    m_health = HEALTH;
+    m_health = Rules().box.health;
     m_charges = m_capacity;
     m_frame->SetPos(S_vector(m_dropPos.x, height + m_dropPos.y, m_dropPos.z));
     m_frame->SetRot(m_dropRot);
@@ -287,7 +265,7 @@ void C_SupplyBox::SetEnabled(bool on)                   // 0x005fa290
     m_stateTime = -1;
     m_state = SUPPLY_CLOSING;
     SetState(SUPPLY_HIDDEN);
-    m_stateTime = ENABLE_DROP_TIME;
+    m_stateTime = Rules().drop.firstAfter;
     if (!IsLocalGame() && IsServer()) {
         C_BitStream *msg = CreateActorMessage(m_netId, true);
         msg->WriteBits(MSG_STATE, 1);
@@ -327,8 +305,8 @@ bool C_SupplyBox::SetFrame(I3D_frame *frame)            // 0x005fa6a0 (DS 0x0061
     m_axisItems.clear();
     m_alliedItems.clear();
     m_hasItemLists = 0;
-    m_maxCarried = DEFAULT_MAX_CARRIED;
-    m_capacity = DEFAULT_CAPACITY;
+    m_maxCarried = Rules().box.mostCarried;
+    m_capacity = Rules().box.charges;
     m_respawnTime = -1;
     m_started = false;
     m_volume = nullptr;
@@ -371,18 +349,21 @@ void C_SupplyBox::StartMission(bool server)             // 0x005fac80
         return;
     m_started = true;
     Reset();
+    const combat_tables::S_SupplyLook &look = Rules().look;
     I3D_frame *parent = m_frame->GetParent();
     Activate(server);
     m_frame->LinkTo(parent, 1);
     m_crateDummy = static_cast<I3D_model *>(I3DGetDriver()->CreateFrame(FRAME_MODEL));
-    g_modelCache.OpenInto(m_crateDummy, "cratedummy");
+    g_modelCache.OpenInto(m_crateDummy, look.crate.c_str());
     m_flyingCrate = m_crateDummy->FindChildFrame("letibedna", FIND_CRATE_MASK);
     m_plane = I3DGetDriver()->CreateFrame(FRAME_DUMMY);
     m_parachute = static_cast<I3D_model *>(I3DGetDriver()->CreateFrame(FRAME_MODEL));
-    g_modelCache.OpenInto(m_parachute, "parachute");
-    for (int i = 0; i < 6; ++i) {
-        if (ANIM_FILES[i])
-            g_animationCache.Get(ANIM_FILES[i], &m_anims[i]);
+    g_modelCache.OpenInto(m_parachute, look.parachute.c_str());
+    // (In the order of the animations' numbers; there is none for a destroyed box, and none for a reset one.)
+    const std::string *const files[] = {&look.flying, &look.opening, &look.closing, &look.dropped};
+    for (int i = 0; i < 4; ++i) {
+        if (!files[i]->empty())
+            g_animationCache.Get(files[i]->c_str(), &m_anims[i]);
     }
     InitBox();
     m_name = g_texts.Get(m_textId);
@@ -434,7 +415,7 @@ void C_SupplyBox::Update(int frameTime)                 // 0x005fb380
     TickState(frameTime);
     if (m_state == SUPPLY_FALLING) {
         m_fallTime.Advance(frameTime);
-        m_crateDummy->Tick(m_fallTime.Of([](float ms) { return static_cast<int>(ms * FALL_ANIMATION_RATE); }));
+        m_crateDummy->Tick(m_fallTime.Of([](float ms) { return static_cast<int>(ms * Rules().look.flyingRate); }));
     }
     TickAnimation(frameTime);
     // The plane flies on along the crate's z.
@@ -442,7 +423,8 @@ void C_SupplyBox::Update(int frameTime)                 // 0x005fb380
         const float t = static_cast<float>(static_cast<uint32_t>(frameTime));
         S_vector dir = m_frame->GetMatrix()(2);
         NormalizeBy(dir, (dir.x * dir.x + dir.y * dir.y) + dir.z * dir.z);
-        const S_vector move(dir.x * t * PLANE_SPEED, dir.y * t * PLANE_SPEED, dir.z * t * PLANE_SPEED);
+        const float speed = Rules().plane.SpeedPerMs();
+        const S_vector move(dir.x * t * speed, dir.y * t * speed, dir.z * t * speed);
         const S_vector &at = m_plane->GetWorldPos();
         m_plane->SetPos(S_vector(move.x + at.x, move.y + at.y, move.z + at.z));
         m_plane->Update();
@@ -455,7 +437,7 @@ void C_SupplyBox::Update(int frameTime)                 // 0x005fb380
     // The fall: the box swept down; on a touch, rays down from the feet, their pairs' middles and
     // a sphere from the middle; it stops short of what they meet (static ground lands it; humans
     // and vehicles under it are hit for -1 on the server).
-    const float fall = static_cast<float>(static_cast<uint32_t>(frameTime)) * FALL_SPEED;
+    const float fall = static_cast<float>(static_cast<uint32_t>(frameTime)) * Rules().drop.SpeedPerMs();
     float allowed = fall;
     const S_matrix from = m_walls->GetMatrix();
     S_matrix to = from;
@@ -552,7 +534,7 @@ void C_SupplyBox::Damage(int amount)                    // 0x005fbd40
 
 void C_SupplyBox::SetVisibility(uint32_t flags)         // 0x005fbd90
 {
-    const int fade = flags & SUPPLY_AT_ONCE ? 0 : FADE_TIME;
+    const int fade = flags & SUPPLY_AT_ONCE ? 0 : Rules().drop.fade;
     if (flags & SUPPLY_SHOWN) {
         if (m_flags & (SUPPLY_DISABLED | SUPPLY_FLAG_4))
             g_collisionWorld.AddVolume(m_volume);
@@ -696,7 +678,7 @@ void C_SupplyBox::SetAnimation(int anim)                // 0x005fc860
         m_animStage = m_animStage == 0 ? 1 : 0;
         model->SetAnimation(m_anims[anim], m_animStage, 0.0f, 1);
         m_anim = anim;
-        m_blendTime = BLEND_TIME;
+        m_blendTime = Rules().look.blend;
         return;
     }
     if (m_animStage == -1)
@@ -713,7 +695,7 @@ void C_SupplyBox::TickAnimation(int time)               // 0x005fc9a0
         const int stage = m_animStage;
         m_blendTime -= time;
         // Quirk kept: whole steps (integer division), so the weights jump.
-        float left = static_cast<float>(m_blendTime / BLEND_TIME);
+        float left = static_cast<float>(m_blendTime / Rules().look.blend);
         if (left < 0.0f)
             left = 0.0f;
         model->SetAnimWeight(stage, 1.0f - left);
@@ -752,13 +734,14 @@ void C_SupplyBox::TickState(int time)                   // 0x005fca60
         }
         return;
     }
-    if (m_stateTime < PLANE_LEAD_TIME && m_state == SUPPLY_HIDDEN && !m_planeFlying) {
-        // The plane, heard 150 m behind and 20 m over the drop point (along the crate's z).
+    const combat_tables::S_SupplyPlane &plane = Rules().plane;
+    if (m_stateTime < plane.ahead && m_state == SUPPLY_HIDDEN && !m_planeFlying) {
+        // The plane, heard behind and over the drop point (along the crate's z).
         m_planeFlying = true;
         const S_vector dir = WorldDir(m_frame);
-        m_plane->SetPos(S_vector(m_dropPos.x - dir.x * PLANE_DISTANCE,
-                                 (m_dropPos.y + PLANE_HEIGHT) - dir.y * PLANE_DISTANCE,
-                                 m_dropPos.z - dir.z * PLANE_DISTANCE));
+        m_plane->SetPos(S_vector(m_dropPos.x - dir.x * plane.distance,
+                                 (m_dropPos.y + plane.height) - dir.y * plane.distance,
+                                 m_dropPos.z - dir.z * plane.distance));
         m_plane->Update();
         S_SoundRequest request;
         request.pos = S_vector(0.0f, 0.0f, 0.0f);
@@ -766,7 +749,7 @@ void C_SupplyBox::TickState(int time)                   // 0x005fca60
         request.attachTo = m_plane;
         request.source = nullptr;
         request.chapter = 1;
-        request.group = SOUND_GROUP_PLANE;
+        request.group = Rules().sounds.plane;
         GetSoundModule()->Play(request);
     }
 }
@@ -800,7 +783,7 @@ void C_SupplyBox::SetState(int state)                   // 0x005fcd80 (DS 0x0062
         break;
     case SUPPLY_CLOSING: {
         SetAnimation(ANIM_CLOSED);
-        PlaySound(SOUND_GROUP_CLOSED);
+        PlaySound(Rules().sounds.closing);
         I3D_animation_set *anim = m_anims[ANIM_CLOSED];
         m_stateTime = anim ? anim->GetEndTime() : DEFAULT_STATE_TIME;
         break;
@@ -822,18 +805,18 @@ void C_SupplyBox::SetState(int state)                   // 0x005fcd80 (DS 0x0062
         break;
     case SUPPLY_LANDED:
         SetAnimation(ANIM_DROP);
-        m_stateTime = LANDED_TIME;
+        m_stateTime = Rules().drop.landed;
         PutAwayDrop();
         Scene()->UpdateFrameSector(m_parachute, m_parachute->GetWorldPos());
         Scene()->UpdateFrameSector(m_frame, m_frame->GetWorldPos());
         m_frame->SetRot(m_dropRot);
         m_morphPlayer->stopped = false;
         m_planeFlying = false;
-        PlaySound(SOUND_GROUP_LANDED);
+        PlaySound(Rules().sounds.landed);
         break;
     case SUPPLY_PARACHUTE_FADING:
-        m_stateTime = FADE_TIME;
-        GetGEffects()->FadeOutHierarchy(m_parachute, FADE_TIME, true);
+        m_stateTime = Rules().drop.fade;
+        GetGEffects()->FadeOutHierarchy(m_parachute, Rules().drop.fade, true);
         break;
     case SUPPLY_OPENING: {
         SetAnimation(ANIM_OPEN);
@@ -842,7 +825,7 @@ void C_SupplyBox::SetState(int state)                   // 0x005fcd80 (DS 0x0062
         m_stateTime = anim ? anim->GetEndTime() : DEFAULT_STATE_TIME;
         if (m_stateTime < DEFAULT_STATE_TIME)
             m_stateTime = DEFAULT_STATE_TIME;
-        PlaySound(SOUND_GROUP_OPEN);
+        PlaySound(Rules().sounds.opening);
         break;
     }
     case SUPPLY_DESTROYED: {
@@ -851,7 +834,7 @@ void C_SupplyBox::SetState(int state)                   // 0x005fcd80 (DS 0x0062
         SetVisibility(SUPPLY_FLAG_4 | SUPPLY_AT_ONCE);
         I3D_animation_set *anim = m_anims[ANIM_DESTROYED];
         m_stateTime = anim ? anim->GetEndTime() : DEFAULT_STATE_TIME;
-        PlaySound(SOUND_GROUP_DESTROYED);
+        PlaySound(Rules().sounds.destroyed);
         break;
     }
     default:

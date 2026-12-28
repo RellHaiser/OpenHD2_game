@@ -240,6 +240,68 @@ int OpenEntry(int slot, int table, const S_DtaFileEntry &entry, const std::strin
     return StoreOpenFile(std::move(open));
 }
 
+// A name's hash in the archives' tables: its length and the sum of its characters. (Upper case.)
+uint32_t NameHash(const std::string &upperName)
+{
+    const uint32_t length = static_cast<uint32_t>(upperName.size());
+    uint16_t sum = 0;
+    for (uint32_t i = length; i-- > 0;)
+        sum = static_cast<uint16_t>(sum + static_cast<uint8_t>(upperName[i]));
+    return length << 16 | sum;
+}
+
+// Opens the file from the archive in a search slot: a handle, ENTRY_NO_MATCH when it is not in it, or ENTRY_ERROR.
+int OpenFromSlot(uint32_t slot, const std::string &upperName, uint32_t hash, bool recorded)
+{
+    const int table = g_searchOrder[slot].table;
+    const uint32_t entryCount = static_cast<uint32_t>(g_archiveTables[table].entries.size());
+    const int first = ArchiveFindEntry(table, hash);
+    if (first == -1)
+        return ENTRY_NO_MATCH;
+    for (uint32_t index = static_cast<uint32_t>(first); index < entryCount; ++index) {
+        const S_DtaFileEntry entry = g_archiveTables[table].entries[index];
+        if (entry.hash != hash)
+            break;
+        const int handle = OpenEntry(static_cast<int>(slot), table, entry, upperName, recorded);
+        if (handle != ENTRY_NO_MATCH)
+            return handle;
+    }
+    return ENTRY_NO_MATCH;
+}
+
+// (port, dtaOpenCopy) Whether `handle`, a file just opened, is the copy wanted: `copy` more are to be passed over, and
+// this one is closed and counted if so.
+bool IsWantedCopy(int handle, int &copy)
+{
+    if (handle < 0)
+        return false;
+    if (copy == 0)
+        return true;
+    --copy;
+    S_DtaOpenFile &file = g_openFiles[static_cast<size_t>(handle)];
+    if (file.flags & DTA_FILE_DISK)
+        CloseHandle(file.file);
+    file = S_DtaOpenFile();
+    return false;
+}
+
+// (port, dtaOpenCopy) The wanted copy among the archives of one search, or -1.
+int OpenCopyFromArchives(const std::string &upperName, E_DtaSearch which, int &copy, S_DtaCopy &from)
+{
+    const uint32_t hash = NameHash(upperName);
+    for (uint32_t slot = 0; slot < static_cast<uint32_t>(g_searchOrder.size()); ++slot) {
+        if (which != DTA_SEARCH_ALL && g_searchOrder[slot].prefer != (which == DTA_SEARCH_PREFERRED))
+            continue;
+        const int handle = OpenFromSlot(slot, upperName, hash, false);
+        if (IsWantedCopy(handle, copy)) {
+            C_DtaRead *const archive = g_searchOrder[slot].archive;
+            from = {IsModArchive(archive) ? DTA_SOURCE_MOD : DTA_SOURCE_ARCHIVE, archive->GetName()};
+            return handle;
+        }
+    }
+    return -1;
+}
+
 } // namespace
 
 void UpperCase(char *text)
@@ -320,11 +382,7 @@ int OpenFromArchives(const char *fileName, E_DtaSearch which)   // 0x1000c110
     // The original copied the name into a 264-byte buffer.
     std::string upperName = fileName;
     UpperCase(upperName);
-    const uint32_t length = static_cast<uint32_t>(upperName.size());
-    uint16_t sum = 0;
-    for (uint32_t i = length; i-- > 0;)
-        sum = static_cast<uint16_t>(sum + static_cast<uint8_t>(upperName[i]));
-    const uint32_t hash = length << 16 | sum;
+    const uint32_t hash = NameHash(upperName);
 
     bool recorded = false;
     if (g_fql.Active())
@@ -334,20 +392,9 @@ int OpenFromArchives(const char *fileName, E_DtaSearch which)   // 0x1000c110
     for (uint32_t slot = 0; slot < slotCount; ++slot) {
         if (which != DTA_SEARCH_ALL && g_searchOrder[slot].prefer != (which == DTA_SEARCH_PREFERRED))
             continue;   // (port, see E_DtaSearch)
-        const int table = g_searchOrder[slot].table;
-        const uint32_t entryCount = static_cast<uint32_t>(g_archiveTables[table].entries.size());
-        const int first = ArchiveFindEntry(table, hash);
-        if (first == -1)
-            continue;
-        for (uint32_t index = static_cast<uint32_t>(first); index < entryCount; ++index) {
-            const S_DtaFileEntry entry = g_archiveTables[table].entries[index];
-            if (entry.hash != hash)
-                break;
-            const int handle = OpenEntry(static_cast<int>(slot), table, entry, upperName, recorded);
-            if (handle == ENTRY_NO_MATCH)
-                continue;
+        const int handle = OpenFromSlot(slot, upperName, hash, recorded);
+        if (handle != ENTRY_NO_MATCH)
             return handle;   // a handle or an error (-1)
-        }
     }
     return -1;
 }
@@ -403,6 +450,29 @@ RW_DATA_API int RW_DATA_CALL dtaOpen(const char *fileName, bool archivesFirst)  
         if (g_fql.Active())
             FqlRecordOpen(handle, upperName.c_str());
         FileLogRecord(upperName.c_str());
+    }
+    return handle;
+}
+
+RW_DATA_API int RW_DATA_CALL dtaOpenCopy(const char *fileName, int copy, S_DtaCopy *from)
+{
+    if (fileName == nullptr || copy < 0)
+        return -1;
+    C_DtaLock lock;
+    std::string upperName = fileName;
+    UpperCase(upperName);
+    // dtaOpen's order. (Not recorded in an FQL file, whose playback has one file of a name.)
+    S_DtaCopy found = {DTA_SOURCE_DISK, ""};
+    int handle = OpenCopyFromArchives(upperName, g_preferArchives ? DTA_SEARCH_ALL : DTA_SEARCH_PREFERRED, copy, found);
+    if (handle == -1) {
+        handle = OpenFromDisk(fileName);
+        if (!IsWantedCopy(handle, copy))
+            handle = g_preferArchives ? -1 : OpenCopyFromArchives(upperName, DTA_SEARCH_OTHERS, copy, found);
+    }
+    if (handle >= 0) {
+        FileLogRecord(upperName.c_str());
+        if (from != nullptr)
+            *from = found;
     }
     return handle;
 }

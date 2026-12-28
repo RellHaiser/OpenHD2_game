@@ -8,8 +8,9 @@ features. Paths under `_re/` in comments and documents are in HD2_SabreSquadron,
 
 **No game data or assets in this repository:** never commit the game's files (`.dta`, original DLLs, unpacked data), nor models, animations,
 textures, sounds or changed copies of its text files. Those go into the companion mod, [OpenHD2_mod](https://github.com/RellHaiser/OpenHD2_mod),
-whose `mod/` folder is laid out like the game's (`Models` ...). Preferably it holds only what we made or modified. New data of our own that is plain
-text does belong here, in `data/`: values (`data/tables`) and the texts of our menus and messages (`data/texts`, [Texts](#texts)).
+whose `mod/` folder is laid out like the game's (`Models` ...). Preferably it holds only what we made or modified. The guide to
+making weapons and the scripts for models and animations are there too. New data of our own that is plain text does belong here, in `data/`:
+values (`data/tables`) and the texts of our menus and messages (`data/texts`, [Texts](#texts)).
 
 ## Commands
 

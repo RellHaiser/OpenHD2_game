@@ -13,6 +13,7 @@
 #include "game/game.h"                                  // IsSpawnBlocked
 #include "game/human.h"
 #include "game/interface.h"
+#include "game/mp_table.h"
 #include "game/pending.h"                               // g_gameRole, g_netGame
 #include "game/vertex_anim.h"
 #include "game/profile.h"                               // g_gameProfile, g_mpSettings
@@ -37,9 +38,6 @@ constexpr int TEAM_BITS = 2;                            // WriteState / ReadStat
 
 constexpr int PROPERTIES_VERSION = 0x8001;              // older properties start with the number
 constexpr int CHECK_INTERVAL = 1000;                    // ms
-constexpr float TEAM_POINTS_PER_MS = 1.25e-05f;         // a held plain zone's team points
-constexpr int CAPTURE_POINTS = 5;
-constexpr int NEUTRALIZE_POINTS = 2;
 constexpr int MAX_SPAWN_TRIES = 32;
 constexpr int PLAYER_SLOTS = 32;                        // the first actors: the players'
 constexpr int MISSION_ORDERED_ZONES = 1;                // C_MissionDef +0x60
@@ -414,7 +412,7 @@ void C_MPZone::CheckCapture()                           // 0x005ecf20
     if (m_captureState < 0)
         return;
     if (m_captureState <= MPZONE_CAPTURE_STOPPED) {
-        if (GetGame()->GetMissionTime() < static_cast<uint32_t>((g_mpSettings->warmup + 5) * 1000))
+        if (GetGame()->GetMissionTime() < static_cast<uint32_t>((g_mpSettings->warmup + mp_table::Get().rounds.zoneWait) * 1000))
             return;
         // (The holders defend it; one held by the starting team needs its enemy there.)
         if (m_present[m_team] != 0 && m_bothWays)
@@ -469,7 +467,7 @@ void C_MPZone::Tick(int timeDelta)                      // 0x005ec060
     }
     // A held plain zone earns its team points (the flags of an occupation).
     if (m_objective == -1 && m_flags[0])
-        g_netGame.AddTeamScore(m_team, static_cast<float>(static_cast<uint32_t>(timeDelta)) * TEAM_POINTS_PER_MS);
+        g_netGame.AddTeamScore(m_team, static_cast<float>(static_cast<uint32_t>(timeDelta)) * mp_table::Get().points.TeamZonePerMs());
     if (m_captureState != MPZONE_CAPTURE_RUNNING)
         return;
     m_progress += timeDelta;
@@ -487,7 +485,7 @@ void C_MPZone::Tick(int timeDelta)                      // 0x005ec060
         ApplyTeam();
         SendState(MSG_TEAM);
         SendState(MSG_CAPTURE_START);
-        AwardPlayers(NEUTRALIZE_POINTS);
+        AwardPlayers(mp_table::Get().points.zoneNeutral);
     }
     const int scale = m_bothWays && m_objective == -1 ? 500 : 1000;
     if (m_progress <= m_captureTime * scale)
@@ -509,7 +507,7 @@ void C_MPZone::Tick(int timeDelta)                      // 0x005ec060
     m_progress = 0;
     if (m_objective == -1) {
         ApplyTeam();
-        AwardPlayers(CAPTURE_POINTS);
+        AwardPlayers(mp_table::Get().points.zoneTaken);
         SendState(MSG_TEAM);
         return;
     }

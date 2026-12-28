@@ -47,6 +47,7 @@ struct S_MissionLook {
     float soldierLight = 0.0f;                          // 0..1: how far soldiers in the dark are lit up
     float footprintLight = 1.0f;                        // the brightest a footprint gets
     bool wheelEffects = true;                           // wheels raise dust (single player alone)
+    int endWait = 4000;                                 // ms it goes on after its objectives are decided (single player alone)
 };
 S_MissionLook MissionLook(const char *folder);
 

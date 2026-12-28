@@ -16,6 +16,8 @@
 #include "game/first_person_view.h"
 #include "game/game_internal.h"
 #include "game/game_menu.h"
+#include "game/game_tables.h"
+#include "game/mp_table.h"
 #include "game/human.h"
 #include "game/human_controller.h"
 #include "game/human_movement.h"
@@ -49,11 +51,11 @@ int OtherTeam(int team)                             // 0x00725270 (DS 0x0077c9d0
     return (team + 1) % 2;
 }
 
-// The scores go to the clients every 5 s.
+// The scores go to the clients every few seconds.
 void SendScoresPeriodically(int timeDelta)          // 0x006995f0
 {
     g_scoreSendTimer += timeDelta;
-    if (g_scoreSendTimer > 4999) {
+    if (g_scoreSendTimer >= mp_table::Get().rounds.sendScores) {
         g_scoreSendTimer = 0;
         GetGameApp()->SendGameMessage(GAME_MSG_SCORES, 0, 0, 0, false);
     }
@@ -277,7 +279,7 @@ void C_game::Tick(int timeDelta)                    // 0x0069b1e0 (DS 0x006dc050
             if (m_missionTime == 100)
                 StartWarmup();
         } else {
-            if (m_roundState == ROUND_INTERMISSION && m_roundStateTime + 5000 < m_missionTime) {
+            if (m_roundState == ROUND_INTERMISSION && m_roundStateTime + mp_table::Get().rounds.scores < m_missionTime) {
                 if (++m_round < g_mpSettings->roundCount)
                     StartNextRound();
                 else
@@ -324,8 +326,8 @@ void C_game::Update(int timeDelta)                  // 0x0069b500 (DS 0x006dc3b0
     }
 
     if (IsLocalGame()) {
-        // 4 s after the objectives are decided (or the mission failed) the mission ends.
-        if (m_roundState == ROUND_OVER && m_roundStateTime + 4000 < m_missionTime &&
+        // Some time after the objectives are decided (or the mission failed) the mission ends.
+        if (m_roundState == ROUND_OVER && m_roundStateTime + game_tables::MissionLook(m_missionName).endWait < m_missionTime &&
             (AreObjectivesDecided() || m_missionFailed)) {
             m_roundState = ROUND_PLAYING;
             if (GetGameApp()->m_state != this)
@@ -362,12 +364,12 @@ void C_game::Update(int timeDelta)                  // 0x0069b500 (DS 0x006dc3b0
                 GetGame()->GetInterface()->ShowTimer(TEXT_CONNECTION_PROBLEM, 1000);
 #endif
         }
-        if (m_roundState == ROUND_CLOSING && m_roundStateTime + 4000 < m_missionTime) {
+        if (m_roundState == ROUND_CLOSING && m_roundStateTime + mp_table::Get().rounds.closing < m_missionTime) {
             m_roundState = ROUND_PLAYING;
             g_netGame.Close(false);
             GetGameApp()->m_state->SetPendingState(GAME_STATE_LOBBY);
         }
-        if (m_roundState == ROUND_OVER && m_roundStateTime + 4000 < m_missionTime) {
+        if (m_roundState == ROUND_OVER && m_roundStateTime + mp_table::Get().rounds.over < m_missionTime) {
             m_roundStateTime = m_missionTime;
             m_roundState = ROUND_INTERMISSION;
 #ifndef HD2_DEDICATED   // no interface on the server
@@ -693,7 +695,7 @@ void C_game::CheckRoundEnd(int timeDelta)           // 0x00699e20
         if (winner == attackers) {
             // Bonus for wiping the other team out.
             if (!axisAlive || !alliedAlive)
-                AwardTeamPoints(2, winner);
+                AwardTeamPoints(mp_table::Get().points.teamWipedOut, winner);
         } else {
             // The defenders get the points of the objectives they kept.
             for (int i = 0; i < m_mission->GetObjectiveCount(); ++i) {
@@ -1139,7 +1141,7 @@ void C_game::OnPlayerJoined(int slot, S_SoldierState *state, int *stats)   // 0x
             return;
         }
         // A late joiner of a running round only watches.
-        if (m_roundState != ROUND_WARMUP && m_roundTime > 30000 && g_netGame.IsTeamAlive(state->team) &&
+        if (m_roundState != ROUND_WARMUP && m_roundTime > mp_table::Get().rounds.joinTime && g_netGame.IsTeamAlive(state->team) &&
             !g_mpSettings->allowRespawn)
             state->spectating = true;
         const int attackers = GetAttackingTeam();

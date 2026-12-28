@@ -59,11 +59,6 @@ constexpr uint32_t MOVE_ALARMED = 0x80000000;
 // event's source is what it barks at, its position where).
 constexpr uint32_t AI_EVENT_MELEE_TRACKER_ALERT = 0x10000017;
 
-// Work animations (BODY_COMMAND_PLAY): standing up from a seat ("zeseduR"; the fast one
-// blends quicker) and sitting down cross-legged ("sedimturek").
-constexpr int WORK_ANIM_STAND_UP = 0x1D;
-constexpr int WORK_ANIM_STAND_UP_FAST = 0x26;
-constexpr int WORK_ANIM_SIT_CROSS_LEGGED = 0x23;
 // Body actions (BODY_COMMAND_ACTION) of carrying an object: picks it up or puts it down,
 // with both hands / one hand (inferred).
 constexpr int BODY_ACTION_CARRY_OBJECT = 9;
@@ -563,7 +558,7 @@ void C_ScriptedController::SetMoveModeStand()
 {
     if (m_seated) {
         m_seated = false;
-        m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_PLAY, WORK_ANIM_STAND_UP));
+        m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_PLAY, HUMAN_ANIM_STAND_UP));
         return;
     }
     m_scriptFlags = (m_scriptFlags & ~MOVE_STANCE_MASK) | MOVE_STANDING;
@@ -573,7 +568,7 @@ void C_ScriptedController::SetMoveModeStandFast()
 {
     if (m_seated) {
         m_seated = false;
-        m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_PLAY, WORK_ANIM_STAND_UP_FAST));
+        m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_PLAY, HUMAN_ANIM_STAND_UP_FAST));
         return;
     }
     m_scriptFlags = (m_scriptFlags & ~MOVE_STANCE_MASK) | MOVE_STANDING;
@@ -587,7 +582,7 @@ void C_ScriptedController::Sit(I3D_frame *seat)
 
 void C_ScriptedController::ActivityTurk()
 {
-    m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_PLAY, WORK_ANIM_SIT_CROSS_LEGGED));
+    m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_PLAY, HUMAN_ANIM_SITTING_CROSS_LEGGED));
     m_seated = true;
 }
 

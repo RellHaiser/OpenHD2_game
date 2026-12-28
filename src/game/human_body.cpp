@@ -32,8 +32,6 @@ enum : uint32_t {
 // Work animations.
 enum : int {
     WORK_STANCE_CRIPPLED = 3,
-    WORK_ANIMATION_DEATH = 0x71,
-    WORK_ANIMATION_6A = 0x6A,
 };
 
 // The head's looks (C_HumanWeaponPose LOOK_* flags) of S_HumanBody::SetPose(): 0 none; glancing
@@ -190,7 +188,7 @@ void S_HumanBody::Die(C_Actor *killer)
 void S_HumanBody::PlayDeath()
 {
     work->SetUnknownB0(true);
-    work->Play(WORK_ANIMATION_DEATH, true);
+    work->Play(HUMAN_ANIM_DEATH_TIED_UP, true);
     work->SetUnknownB0(false);
 }
 
@@ -309,7 +307,7 @@ void S_HumanBody::DoAction(int action, I3D_frame *frame, void *arg)
     case 30: {
         C_Human *human = movement->GetOwner();
         if (IsLocalGame() || human->IsLocalPlayer() || human->IsServerSimulated())
-            human->GetWork()->Play(WORK_ANIMATION_6A, true);
+            human->GetWork()->Play(HUMAN_ANIM_LADDER_UP, true);
         break;
     }
     case 31:
@@ -443,9 +441,9 @@ int S_HumanBody::GetWorkState() const
 int S_HumanBody::GetClimbState() const
 {
     const int state = movement->GetState();
-    if (state >= 0x6A && state <= 0x6C)
+    if (IsLadderAnim(state))
         return 1;
-    if (state == 8 || state == 0x0E)
+    if (IsLadderTopAnim(state))
         return 2;
     return 0;
 }
@@ -453,7 +451,7 @@ int S_HumanBody::GetClimbState() const
 intptr_t S_HumanBody::GetClimbTarget() const
 {
     const int state = movement->GetState();
-    if ((state >= 0x6A && state <= 0x6C) || state == 8 || state == 0x0E)
+    if (IsLadderAnim(state) || IsLadderTopAnim(state))
         return movement->GetUnknown990();
     return 0;
 }

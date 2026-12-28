@@ -35,11 +35,14 @@ Most settings are off by default, and off is how the original does it; the table
 - **Saved games and progress** of a custom campaign are its own, and stay when others are installed or removed.
 - **In one file:** a campaign also works from a `.dta` archive in `Mods`.
 - **Mods:** every `.dta` archive in the `Mods` folder is loaded ahead of the game's files, in an order you can set
-  ([how](../rw_data/README.md#mods)). No game file is overwritten.
-- **Tables to change:** text files in `Tables\OpenHD2` have what the original had fixed in its code: how weapons are handled and how the
+  ([how](Mods.md)). No game file is overwritten.
+- **Mods together:** each mod's tables need only the values that it changes, and those of several mods come together. The game says what is
+  in their way, such as two new items of one number, and what a mod's `mod.toml` finds missing. This build does not read these small
+  tables: here a mod needs the original's whole ones, such as `items.sav`.
+- **Tables to change** (not in this build)**:** text files in `Tables\OpenHD2` have what the original had fixed in its code: how weapons are handled and how the
   computer's soldiers fight with them, surfaces, the difficulty levels, the campaigns' special missions, fire support, effects and cameras,
-  what soldiers can do, how the enemies and your squad see, aim and behave, ranks and medals, the rules a network game starts with
-  ([reference](Data_Tables.md)).
+  what soldiers can do, how the enemies and your squad see, aim and behave, ranks and medals, animations, sounds, supply boxes, the maps, rules, points
+  and ranks of network games, music and films, the text styles, and a new player's keys and options ([reference](Data_Tables.md)).
 
 ## Display
 
@@ -211,3 +214,8 @@ explains their numbers. Every renderer draws all four.
 | Ripples that bend the reflection on water. The material needs a texture and an environment texture, multiplied × 2 (operation 4) and read by the reflection vector (source 0 or 1); without these the key does nothing. Water Reflections does not mirror the scene in it | `ripples <bend> <growth> <speed>` | `ripples 0.1 0.1 -0.75` |
 | Trees and bushes that sway in the wind | `sway <x> <z> <bottom> <top> <path> <seconds>` | `sway 0.04 0.03 0 6 1 1.3` |
 | A reflection that stays in its place while the player looks around | the material's [flags](../ls3df/docs/4ds_format.md): environment coordinates from source 1 (the bits `0x00007000`) | `0x00001000` |
+
+**A vehicle with several guns:** every seated gunner holds his own. In the original all of them hold the first pair of grips in the vehicle, the dummies
+`LWS` and `RWS`. OpenHD2 takes the pair below the gunner's `SEAT<nn>` first, then `LWS<nn>` and `RWS<nn>` with the seat's number, then the original's. For
+a model that is also for the original, give one gun the plain names. The others get the numbered ones, and their seats leave out the digit 1 in their properties (`SEAT8`
+for `SEAT18`): in the original those gunners keep their hands in their laps, and in OpenHD2 they hold their guns.

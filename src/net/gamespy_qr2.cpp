@@ -20,7 +20,6 @@ S_Qr2Record g_qr2DefaultRecord = [] {
 
 namespace {
 
-constexpr int MASTER_PORT = 27900;
 constexpr uint32_t HEARTBEAT_TIME = 60000;              // ms
 constexpr uint32_t KEEPALIVE_TIME = 20000;
 constexpr uint32_t CHALLENGE_RETRY_TIME = 10000;
@@ -174,12 +173,8 @@ int InitWithSocket(S_Qr2Record **out, SOCKET socket, int port, const char *gameN
     record->nextMessageKey = 0;
     if (g_localIpCount == 0)
         FindLocalIps();
-    if (isPublic) {
-        char master[0x40];
-        std::sprintf(master, "%s.master." MASTER_DOMAIN, gameName);
-        if (!GetSockAddr(master, MASTER_PORT, &record->masterAddress))
-            return QR2_DNS_ERROR;
-    }
+    if (isPublic && !GetSockAddr(g_gameSpyMaster.heartbeats, static_cast<u_short>(g_gameSpyMaster.heartbeatsPort), &record->masterAddress))
+        return QR2_DNS_ERROR;
     return QR2_OK;
 }
 

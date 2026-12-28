@@ -15,5 +15,20 @@ struct S_ArchiveFile {
 // None with the original rw_data.dll, which cannot list them.
 std::vector<S_ArchiveFile> FindArchiveFiles(const char *beginning, const char *ending);
 
+enum E_FileSource {
+    FILE_ON_DISK,
+    FILE_IN_MOD,           // in an archive of the Mods folder
+    FILE_IN_ARCHIVE,       // in one of the game's
+};
+struct S_FileCopy {
+    E_FileSource source = FILE_ON_DISK;
+    std::string archive;   // the archive's file name, without its folder; empty on the disk
+    std::string content;
+};
+// Every file of this name, on the disk and in the archives, whole. The first is the one that the game opens, the second the
+// one it would open without that one, and so on: the order of Mods\load_order.txt. One of more than `largest` bytes is left
+// out. With the original rw_data.dll there is only the first, as if it were on the disk.
+std::vector<S_FileCopy> ReadFileCopies(const char *path, int largest);
+
 // Copies a file out of an archive (or on the disk): for what opens files by itself. False when it could not.
 bool CopyFromGame(const char *path, const char *to);

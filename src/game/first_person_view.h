@@ -1,8 +1,8 @@
 // The first-person view (C_game +0x5C; the original's C_FirstPersonView, 0x00490740..0x00493610,
 // game/first_person_view.cpp): the active soldier's hands and weapon in front of the camera
 // (clients only). The weapon's first-person model is put into a copy of the hands model (the
-// uniform's "FPV_hands") and played with the animations tables\FpvAnims.sav gives each item type
-// and event; it sways with the soldier's speed, drops while the weapon is lowered or a belt
+// uniform's "FPV_hands") and played with the animations tables\FpvAnims.sav (fpv_anim_table.h) gives
+// each item type and event; it sways with the soldier's speed, drops while the weapon is lowered or a belt
 // grenade is thrown, flashes at the muzzle, and eases the camera's fields of view. The game's
 // "HUD" option (g_hudOption) is this view; the binoculars' view hides it.
 #pragma once
@@ -177,7 +177,7 @@ private:
     int m_event = 0;                                    // +0x94 the animation playing (E_FpvEvent, -1 none)
     int m_nextEvent = 0;                                // +0x98
     float m_swayPhase = 0.0f;                           // +0x9C
-    // By item type, those the file has animations for. (The original: S_FpvAnim [500][FPV_EVENT_COUNT].)
+    // By item type, those the table has animations for. (The original: S_FpvAnim [500][FPV_EVENT_COUNT].)
     std::map<int, S_FpvItemAnims> m_anims;              // +0xA0
     float m_flashTime = -1.0f;                          // +0x4C360 ms the muzzle flash stays (-1: none)
     I3D_frame *m_flash = nullptr;                       // +0x4C364 the model's "flash"

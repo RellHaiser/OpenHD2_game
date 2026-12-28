@@ -32,8 +32,13 @@ endif()
 port_test(test_frame_clock)
 # What is done once a frame, at more than 100 frames a second.
 port_test(test_frame_steps)
+# LowLatency's frame pacing, on a made-up CPU and GPU.
+port_test(test_frame_pacer SOURCES ../ls3df/src/gfx/fixed/frame_pacer.cpp)
+target_include_directories(test_frame_pacer PRIVATE "${PROJECT_SOURCE_DIR}/ls3df/src")
 # The HUD's shape on screens of every width.
 port_test(test_hud_shape)
+# Which grips a vehicle's gunner holds.
+port_test(test_seat_grips)
 
 # The version: the branch's own build, then both.
 port_test(test_version)
@@ -101,9 +106,9 @@ hd2_compile_flags(test_item_table)
 target_compile_definitions(test_item_table PRIVATE LS3D_API= RW_DATA_API=)
 
 # The tables of what the original has in its code, with their files of data/tables.
-foreach(name IN ITEMS test_combat_tables test_game_tables test_mp_table test_soldier_tables)
-  port_test(${name} SOURCES common/chunk.cpp common/toml_file.cpp game/combat_tables.cpp game/game_tables.cpp game/mp_table.cpp
-            game/soldier_tables.cpp)
+foreach(name IN ITEMS test_anim_table test_combat_tables test_game_tables test_media_tables test_menu_tables test_mp_table test_soldier_tables)
+  port_test(${name} SOURCES common/chunk.cpp common/toml_file.cpp game/anim_table.cpp game/combat_tables.cpp game/game_tables.cpp
+            game/media_tables.cpp game/menu_tables.cpp game/mp_table.cpp game/soldier_tables.cpp)
   target_sources(${name} PRIVATE ${data_tables_source})
   set_property(TARGET ${name} PROPERTY COMPILE_OPTIONS)
   hd2_compile_flags(${name})
@@ -115,6 +120,26 @@ port_test(test_material_table SOURCES common/toml_file.cpp game/material_table.c
 target_sources(test_material_table PRIVATE ${data_tables_source})
 set_property(TARGET test_material_table PROPERTY COMPILE_OPTIONS)
 hd2_compile_flags(test_material_table)
+
+# The first-person animations, the sounds and the map list: the original's tables with changes over them.
+port_test(test_fpv_animations SOURCES common/chunk.cpp common/toml_file.cpp game/fpv_anim_table.cpp)
+port_test(test_sounds SOURCES common/c_str.cpp common/chunk.cpp common/toml_file.cpp game/sound_changes.cpp game/sound_table.cpp)
+port_test(test_map_list SOURCES common/c_str.cpp common/toml_file.cpp game/mp_map_list.cpp game/xml_node.cpp)
+# (The 1.12-compatible build reads no changes of them, and has fewer items: game/compat_112.h.)
+foreach(name IN ITEMS test_fpv_animations test_sounds test_map_list)
+  target_sources(${name} PRIVATE ${data_tables_source})
+  set_property(TARGET ${name} PROPERTY COMPILE_OPTIONS)
+  hd2_compile_flags(${name})
+  target_compile_definitions(${name} PRIVATE LS3D_API= RW_DATA_API= HD2_COMPAT_112=0)
+endforeach()
+
+# The layers of those tables: several mods' files, one over the other, and what the mods say of themselves.
+port_test(test_table_layers SOURCES common/c_str.cpp common/os_files.cpp common/toml_file.cpp game/data_tables.cpp game/mods.cpp)
+target_sources(test_table_layers PRIVATE ${data_tables_source})
+set_property(TARGET test_table_layers PROPERTY COMPILE_OPTIONS)
+hd2_compile_flags(test_table_layers)
+# (The 1.12-compatible build reads the built-in layer only: game/compat_112.h.)
+target_compile_definitions(test_table_layers PRIVATE LS3D_API= RW_DATA_API= HD2_COMPAT_112=0)
 
 # The port's own texts, with the files of data/texts.
 port_test(test_port_texts SOURCES common/c_str.cpp game/game_texts.cpp game/port_texts.cpp)

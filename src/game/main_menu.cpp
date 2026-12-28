@@ -23,6 +23,7 @@
 #include "game/game_texts.h"
 #include "game/host_options.h"
 #include "game/improved_options.h"
+#include "game/menu_tables.h"
 #include "game/mp_game_setup.h"
 #include "game/mp_table.h"
 #include "game/options_handler.h"
@@ -2103,20 +2104,7 @@ enum {
     STYLE_INFO_HEAD_NAME, STYLE_INFO_HEAD_KILLS, STYLE_INFO_HEAD_POINTS, STYLE_INFO_LABEL, STYLE_INFO_VALUE,
     STYLE_INFO_SCORE_LABEL, STYLE_INFO_SCORE
 };
-const S_TextStyleDesc GAME_INFO_STYLE_DESCS[GAME_INFO_STYLES] = {
-    {4, 0xFFFFFFFF, 0.02f, 0.0f, 0.0f, -1.0f, 0.0f, 0.0f, 0, 1, 1, 1, 1, 0x98},
-    {4, 0x00000000, 0.02f, 0.0f, 0.0f, -1.0f, 0.0f, 0.0f, 0, 1, 1, 1, 1, 0x98},
-    {2, 0xFF000000, 0.04f, 0.18f, 0.06f, -1.0f, 0.0f, 0.0f, 0, 1, 1, 1, 0, 0x10},
-    {2, 0xFF000000, 0.04f, 0.05f, 0.65f, -1.0f, 0.0f, 0.0f, 0, 1, 1, 1, 0, 0x10},
-    {2, 0xFF000000, 0.04f, 0.05f, 0.98f, -1.0f, 0.0f, 0.0f, 0, 3, 1, 1, 0, 0x10},
-    {3, 0xFF000000, 0.02f, 0.18f, 0.0f, -1.0f, 0.0f, 0.0f, 0, 1, 1, 1, 0, 0x10},
-    {3, 0xFF000000, 0.02f, 0.05f, 0.65f, -1.0f, 0.0f, 0.0f, 0, 1, 1, 1, 0, 0x10},
-    {3, 0xFF000000, 0.02f, 0.05f, 0.98f, -1.0f, 0.0f, 0.0f, 0, 3, 1, 1, 0, 0x10},
-    {3, 0xFF000000, 0.019f, 0.0f, 0.0f, -1.0f, 0.0f, 0.0f, 0, 1, 1, 1, 1, 0x18},
-    {3, 0xFF000000, 0.019f, 0.0f, 0.65f, -1.0f, 0.0f, 0.0f, 0, 1, 1, 1, 1, 0x10},
-    {2, 0xFF000000, 0.04f, 0.18f, 0.02f, -1.0f, 0.0f, 0.0f, 0, 1, 2, 1, 0, 0x18},
-    {2, 0xFF000000, 0.04f, 0.05f, 0.98f, -1.0f, 0.0f, 0.0f, 0, 3, 2, 1, 0, 0x10},
-};
+static_assert(menu_tables::SERVER_STYLES == GAME_INFO_STYLES);      // ([server] in text_styles.toml)
 // The texts: the header's columns, the scores' labels; the status's labels; yes / no; a server name the font
 // cannot show; difficulty's names (from 0x5015, by 1 .. 4).
 constexpr uint32_t TEXT_INFO_PLAYER = 0xA0A, TEXT_INFO_KILLS = 0xA21, TEXT_INFO_POINTS = 0xA22,
@@ -2159,7 +2147,7 @@ void AddStatusYesNo(uint32_t label, bool value)
 bool C_MainMenu::DescribeGameInfoScreen(S_ScreenDesc *desc, I3D_frame *)
 {
     for (int i = 0; i < GAME_INFO_STYLES; ++i)
-        g_gameInfoStyles[i] = CreateTextStyle(GAME_INFO_STYLE_DESCS[i]);
+        g_gameInfoStyles[i] = CreateTextStyle(menu_tables::TextStyles().server[i]);
     const auto self = reinterpret_cast<uintptr_t>(this);
     AddScreenMessage(desc, 0, CONTROL_MSG_ADD_CALLBACK, CONTROL_NOTIFY_SHOWN, self, Callback(&OnGameInfoRefresh));
     AddScreenMessage(desc, 0, CONTROL_MSG_ADD_CALLBACK, CONTROL_NOTIFY_SCREEN_TICK, self, Callback(&OnGameInfoTick));
@@ -3070,9 +3058,8 @@ void C_MainMenu::SetUpHostedSession()
 
 namespace {
 
-// The connect screen's console text; its style's description.
+// The connect screen's console text (its style: text_styles.toml).
 constexpr uint32_t CONNECT_TEXT = static_cast<uint32_t>(MAIN_SCREEN_CONNECT) << SCREEN_INDEX_SHIFT | 0x100000;
-const S_TextStyleDesc CONNECT_STYLE_DESC = {2, 0xFF000000, 0.035f, 0.0f, -1.0f, -1.0f, 0.0f, 0.0f, 0, 1, 3, 0, 1, 0};
 // (Its OK posts Escape: OnConnectMessage cancels.) The network handler's messages when it ends.
 constexpr uint32_t MAIN_MSG_28 = 0x2000028, MAIN_MSG_SERVER_STARTED = 0x2000069;
 // The connection's states (m_connectState): start, connect, joining, host, hosted, done, failed, the dedicated
@@ -3114,7 +3101,7 @@ bool C_MainMenu::DescribeConnectScreen(S_ScreenDesc *desc, I3D_frame *model)
     AddDescMessage(desc->AddControl(CONTROL_BUTTON, "byes*"), 0, CONTROL_MSG_HIDE, 0);
     AddDescMessage(desc->AddControl(CONTROL_BUTTON, "bno*"), 0, CONTROL_MSG_HIDE, 0);
     AddDescMessage(AddButton(desc, "bok", TEXT_CONNECT_OK), 0, FROM_SCREEN | MENU_MSG_ESCAPE, 0);
-    g_connectStyle = CreateTextStyle(CONNECT_STYLE_DESC);
+    g_connectStyle = CreateTextStyle(menu_tables::TextStyles().connecting);
     return true;
 }
 

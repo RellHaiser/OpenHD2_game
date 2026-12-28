@@ -16,6 +16,7 @@
 #define private public
 #include "common/chunk.h"
 #include "game/game.h"
+#include "game/media_tables.h"
 #include "game/pending.h"
 #include "game/profile.h"
 #include "game/text_box.h"
@@ -49,6 +50,22 @@ std::string *g_open;
 int g_at;
 std::string g_written;
 }  // namespace
+// (Port) The subtitles of films.toml.
+const media_tables::S_Films &media_tables::Films()
+{
+    static const S_Films table = [] {
+        S_Films made;
+        made.subtitles.perLetter = 200;
+        made.subtitles.least = 1000;
+        made.subtitles.speech = 1.2f;
+        made.subtitles.leastSpeech = 1500;
+        made.subtitles.box[0] = 1.0 / 15.0;
+        made.subtitles.box[1] = 0.74;
+        made.subtitles.box[2] = 0.85;
+        return made;
+    }();
+    return table;
+}
 int RW_DATA_CALL dtaOpen(const char *name, bool)
 {
     auto it = g_files.find(name);

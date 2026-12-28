@@ -1,6 +1,7 @@
 // TOML files (see toml_file.h).
 #include "common/toml_file.h"
 
+#include <algorithm>
 #include <utility>
 
 // No exceptions, no text output, no SSE2 (the 32-bit builds are for processors without it), no Windows headers.
@@ -119,6 +120,50 @@ void Merge(S_Value &table, S_Value &&over)
         else
             *old = std::move(entry.value);
     }
+}
+
+bool Same(const S_Value &first, const S_Value &second)
+{
+    if (first.kind != second.kind) {
+        const auto isNumber = [](const S_Value &value) { return value.kind == INTEGER || value.kind == NUMBER; };
+        return isNumber(first) && isNumber(second) && first.number == second.number;
+    }
+    switch (first.kind) {
+    case TABLE:
+        return first.entries.size() == second.entries.size() &&
+               std::all_of(first.entries.begin(), first.entries.end(), [&second](const S_Entry &entry) {
+                   const S_Value *other = second.Find(entry.key);
+                   return other && Same(entry.value, *other);
+               });
+    case ARRAY:
+        return first.elements.size() == second.elements.size() &&
+               std::equal(first.elements.begin(), first.elements.end(), second.elements.begin(), Same);
+    case INTEGER:
+        return first.integer == second.integer;
+    case NUMBER:
+        return first.number == second.number;
+    case FLAG:
+        return first.flag == second.flag;
+    default:
+        return first.text == second.text;
+    }
+}
+
+void RemoveSame(S_Value &table, const S_Value &from)
+{
+    std::vector<S_Entry> left;
+    for (S_Entry &entry : table.entries) {
+        const S_Value *other = from.Find(entry.key);
+        if (other && Same(entry.value, *other))
+            continue;
+        if (other && entry.value.kind == TABLE && other->kind == TABLE) {
+            RemoveSame(entry.value, *other);
+            if (entry.value.entries.empty())
+                continue;
+        }
+        left.push_back(std::move(entry));
+    }
+    table.entries.swap(left);
 }
 
 }  // namespace toml_file

@@ -14,6 +14,7 @@
 #include "game/game.h"
 #include "game/interface.h"
 #include "game/lightmap_groups.h"
+#include "game/media_tables.h"
 #include "game/particles.h"
 #include "game/pending.h"
 #include "game/track.h"
@@ -1038,7 +1039,7 @@ bool C_Script::ExecuteCommand(const S_ScriptCommand &cmd)
 
     case OP_PlayCutsceneMusic: {
         const int index = numberArg(0);
-        GetSoundModule()->CrossfadeMusic(index, 4000, 0);
+        GetSoundModule()->CrossfadeMusic(index, media_tables::Music().fades.mission, 0);
         // -1 goes back to the mission's music.
         if (index == -1)
             GetGame()->RestoreMusic(GetGame()->IsAlarmMusic());

@@ -40,6 +40,9 @@ inline S_HumanCommand MakeCommand(int type, int param1, int param2)
     return command;
 }
 
+// How long until the same answer can be said again (ms; squad.toml).
+int ReplyTime();
+
 // An armoured target: a car with +0x5E0 set, or an animation actor with +0xD8 2 (only
 // launchers hurt them).
 bool IsArmoured(const C_Actor *target);

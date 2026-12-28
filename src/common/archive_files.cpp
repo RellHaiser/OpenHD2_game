@@ -2,6 +2,7 @@
 #include "common/archive_files.h"
 
 #include <algorithm>
+#include <utility>
 
 #include "common/crt.h"
 #include "common/os_files.h"
@@ -10,29 +11,47 @@
 
 namespace {
 
-void RW_DATA_CDECL AddFile(const char *fileName, const char *archiveName, void *context)
+// A file's name without its folder.
+std::string NameOnly(const std::string &path)
 {
-    const std::string archive = archiveName;
-    const size_t slash = archive.find_last_of("\\/");
-    static_cast<std::vector<S_ArchiveFile> *>(context)->push_back(
-        {fileName, slash == std::string::npos ? archive : archive.substr(slash + 1)});
+    const size_t slash = path.find_last_of("\\/");
+    return slash == std::string::npos ? path : path.substr(slash + 1);
 }
 
-// dtaFindFiles, null in the original rw_data.dll, which the game runs with too: so it is not among the imports.
-decltype(&dtaFindFiles) GetFindFiles()
+void RW_DATA_CDECL AddFile(const char *fileName, const char *archiveName, void *context)
 {
+    static_cast<std::vector<S_ArchiveFile> *>(context)->push_back({fileName, NameOnly(archiveName)});
+}
+
+// The port's own exports of rw_data.dll, null in the original's, which the game runs with too: so they are not among the
+// imports.
 #if LS3D_POSIX
-    return dtaFindFiles;
+#define FIND_EXPORT(name, bytes) (&name)
 #else
+template <class T> T FindExport(const char *name)
+{
     const HMODULE dll = GetModuleHandleA("rw_data.dll");
+    return dll ? reinterpret_cast<T>(reinterpret_cast<void *>(GetProcAddress(dll, name))) : nullptr;
+}
 #ifdef _WIN64
-    const char *const name = "dtaFindFiles";
+#define FIND_EXPORT(name, bytes) FindExport<decltype(&name)>(#name)
 #else
-    const char *const name = "_dtaFindFiles@16";
+#define FIND_EXPORT(name, bytes) FindExport<decltype(&name)>("_" #name "@" #bytes)
 #endif
-    return dll ? reinterpret_cast<decltype(&dtaFindFiles)>(reinterpret_cast<void *>(GetProcAddress(dll, name)))
-               : nullptr;
 #endif
+
+// An open file, whole, and closed; false when it cannot be read or is larger.
+bool ReadOpenFile(int file, int largest, std::string &content)
+{
+    const int size = dtaSeek(file, 0, 2);
+    dtaSeek(file, 0, 0);
+    bool read = size >= 0 && size <= largest;
+    if (read) {
+        content.resize(static_cast<size_t>(size));
+        read = size == 0 || dtaRead(file, &content[0], size) == size;
+    }
+    dtaClose(file);
+    return read;
 }
 
 } // namespace
@@ -49,13 +68,31 @@ bool FileInGame(const char *path)
 std::vector<S_ArchiveFile> FindArchiveFiles(const char *beginning, const char *ending)
 {
     std::vector<S_ArchiveFile> files;
-    if (const auto find = GetFindFiles())
+    if (const auto find = FIND_EXPORT(dtaFindFiles, 16))
         find(beginning, ending, AddFile, &files);
     // (An archive's own order is that of its names' checksums.)
     std::stable_sort(files.begin(), files.end(), [](const S_ArchiveFile &a, const S_ArchiveFile &b) {
         return _stricmp(a.name.c_str(), b.name.c_str()) < 0;
     });
     return files;
+}
+
+std::vector<S_FileCopy> ReadFileCopies(const char *path, int largest)
+{
+    std::vector<S_FileCopy> copies;
+    const auto openCopy = FIND_EXPORT(dtaOpenCopy, 12);
+    for (int i = 0; i == 0 || openCopy; ++i) {
+        S_DtaCopy from = {DTA_SOURCE_DISK, ""};
+        const int file = openCopy ? openCopy(path, i, &from) : dtaOpen(path, false);
+        if (file == -1)
+            break;
+        S_FileCopy copy;
+        copy.source = from.source == DTA_SOURCE_DISK ? FILE_ON_DISK : from.source == DTA_SOURCE_MOD ? FILE_IN_MOD : FILE_IN_ARCHIVE;
+        copy.archive = NameOnly(from.archive);
+        if (ReadOpenFile(file, largest, copy.content))
+            copies.push_back(std::move(copy));
+    }
+    return copies;
 }
 
 bool CopyFromGame(const char *path, const char *to)

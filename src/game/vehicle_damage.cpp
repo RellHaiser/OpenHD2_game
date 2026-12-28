@@ -398,17 +398,8 @@ void C_Vehicle::CrackGlass(uint32_t index, const S_vector &velocity)          //
     S_VehiclePart &part = m_parts[index];
     // Below its crack health the glass shows the cracked texture (kept in glassTexture, which then
     // keeps the intact one).
-    if (part.health < part.crackHealth && !(part.state & VEHICLE_PART_GLASS_BROKEN)) {
-        I3D_material *material = part.mesh->GetLevel(0)->GetFaceGroup(0)->material;
-        I3D_texture *shown = material->GetTexture();
-        if (shown && part.glassTexture) {
-            shown->AddRef();
-            material->SetTexture(part.glassTexture);
-            part.glassTexture->Release();
-            part.glassTexture = shown;
-            part.state |= VEHICLE_PART_GLASS_BROKEN;
-        }
-    }
+    if (part.health < part.crackHealth && !(part.state & VEHICLE_PART_GLASS_BROKEN) && part.SwapGlassTexture())
+        part.state |= VEHICLE_PART_GLASS_BROKEN;
     // At no health it shatters: the glass callback with the sound group's ninth name (null when
     // empty).
     if (part.health <= 0.0f) {

@@ -3,39 +3,22 @@
 #include "common/crt.h"
 #include "game/mp_game_setup.h"
 
-#include <cctype>
-#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
+#include <vector>
 
 #include "common/chunk.h"
 #include "game/controls.h"
+#include "game/data_tables.h"
 #include "game/game_texts.h"
+#include "game/mp_map_list.h"
 #include "game/mp_table.h"
 #include "game/profile.h"
-#include "game/xml_node.h"
 #include "net/bitstream.h"
 
 namespace {
-
-// The map list's files: the current directory's first.
-const char *const MAP_LIST_FILES[] = {"mpmaplist.txt", "GameData\\mpmaplist.txt"};
-// GAMESTYLE's types (compared with their case) and the list each fills.
-struct S_GameStyle {
-    const char *name;
-    int type;
-};
-const S_GameStyle GAME_STYLES[] = {
-    {"deathmatch", 0}, {"hd2multiplayer", 2}, {"teamplay", 1}, {"cooperative", 3},
-};
-// A MAP short of its name or directory gets this for both.
-const char *const UNKNOWN_MAP = " UNKNOWN ";
-// ALLOWEDITEMS' versions: below the first, the old list (the items' ids in the text); the second's
-// ITEM elements (the original compares the double with these floats).
-constexpr float OLD_ITEMS_VERSION = 1e-8f;
-constexpr float ITEMS_VERSION = 0.1f;
-constexpr double VERSION_TOLERANCE = 1e-8;
 
 // (The defaults after the list, each game type's rules and the port: mp_table.h.)
 constexpr int TEXT_SERVER_NAME = 0x7E9;             // "H&D 2 SERVER"
@@ -82,13 +65,6 @@ C_str ReadRemainingString(C_chunk &chunk)
     chunk.ReadString(text, sizeof text);
     chunk.Ascend();
     return C_str(text);
-}
-
-// An attribute's number (atoi), -1 without the attribute.
-int IntAttribute(const C_XmlNode *node, const char *name)
-{
-    const char *value = node->GetAttribute(name);
-    return value ? std::atoi(value) : -1;
 }
 
 } // namespace
@@ -175,127 +151,14 @@ C_MpMap *C_MpGameSetup::FindMap(int type, const C_str &name) const
     return nullptr;
 }
 
-void C_MpGameSetup::LoadItems(C_XmlNode *node, C_MpMap *map)
-{
-    for (C_XmlNode *item = node->Next(); item; item = node->Next()) {
-        if (!item->IsNamed("ITEM"))
-            continue;
-        S_MpMapItem entry;
-        entry.itemId = IntAttribute(item, "item_id");
-        entry.count = IntAttribute(item, "item_num");
-        entry.ammo = IntAttribute(item, "ammo_num");
-        map->items.push_back(entry);
-    }
-}
-
 void C_MpGameSetup::LoadMapList()
 {
     Clear();
-    C_XmlNode root;
-    if (!root.Load(MAP_LIST_FILES[0]) && !root.Load(MAP_LIST_FILES[1]))
+    if (!mp_map_list::ReadOriginal(maps))
         return;
-
-    if (root.Next()->IsNamed("MAP_LIST")) {
-        S_MpMapGroup *group = nullptr;
-        C_MpMap *map = nullptr;
-        // The old ALLOWEDITEMS' last id (the original's is not initialised before the first).
-        int itemId = 0;
-        for (C_XmlNode *node = root.Next(); node; node = root.Next()) {
-            if (node->IsNamed("GAMESTYLE")) {
-                // (A GAMESTYLE without a type: the original compares a null pointer.)
-                const char *type = node->GetAttribute("type");
-                const S_GameStyle *style = nullptr;
-                for (const S_GameStyle &known : GAME_STYLES)
-                    if (type && std::strcmp(type, known.name) == 0) {
-                        style = &known;
-                        break;
-                    }
-                if (!style)
-                    break;
-                group = &maps[style->type];
-            } else if (node->IsNamed("MAP")) {
-                if (!group)
-                    break;
-                const char *name = node->GetAttribute("name");
-                const char *directory = node->GetAttribute("dir");
-                // (The original formats the attributes, as C_fstr's format.)
-                if (name && directory) {
-                    map = new C_MpMap(C_str(name), C_str(directory));
-                    const char *mode = node->GetAttribute("mode");
-                    map->frontline = mode && _stricmp(mode, "FRONTLINE") == 0 ? 1 : 0;
-                } else {
-                    map = new C_MpMap(C_str(UNKNOWN_MAP), C_str(UNKNOWN_MAP));
-                }
-                map->description = IntAttribute(node, "desc");
-                group->maps.push_back(map);
-            } else if (node->IsNamed("OBJECTIVE")) {
-                S_MpMapObjective objective;
-                objective.alliedText = IntAttribute(node, "allied_text");
-                objective.axisText = IntAttribute(node, "axis_text");
-                objective.points = IntAttribute(node, "value");
-                objective.vipUniform = -1;
-                objective.team = -1;
-                const char *type = node->GetAttribute("type");
-                if (type && _stricmp(type, "VIP") == 0) {
-                    objective.type = 1;
-                    objective.vipUniform = IntAttribute(node, "vip_uniform_id");
-                } else {
-                    objective.type = -1;
-                }
-                const char *side = node->GetAttribute("side");
-                if (!side || _stricmp(side, "ALLIED") == 0)
-                    objective.team = 1;
-                else if (_stricmp(side, "AXIS") == 0)
-                    objective.team = 0;
-                // Fix: before any MAP, nothing (the original adds it to a null map).
-                if (map)
-                    map->AddObjective(objective);
-            } else if (node->IsNamed("AIRCRAFTATACK")) {
-                const char *allied = node->GetAttribute("allied");
-                const char *axis = node->GetAttribute("axis");
-                // Fix: before any MAP, nothing (the original writes through a null map).
-                if (allied && map)
-                    map->aircraftAllied = std::atoi(allied);
-                if (axis && map)
-                    map->aircraftAxis = std::atoi(axis);
-            } else if (node->IsNamed("BALANCED")) {
-                const char *allied = node->GetAttribute("allied");
-                const char *axis = node->GetAttribute("axis");
-                if (!allied || !axis)
-                    break;
-                if (map) {                          // (fix, as above)
-                    map->balancedAllied = std::atoi(allied);
-                    map->balancedAxis = std::atoi(axis);
-                }
-            } else if (node->IsNamed("ALLOWEDITEMS")) {
-                const char *text = node->GetAttribute("version");
-                const double version = text ? std::atof(text) : 0.0;
-                if (version >= OLD_ITEMS_VERSION) {
-                    if (std::fabs(version - ITEMS_VERSION) < VERSION_TOLERANCE && map)   // (fix: map)
-                        LoadItems(node, map);
-                    continue;
-                }
-                // The old list: the ids in the text, separated by spaces. (As the original: a sign is not
-                // skipped (a negative id repeats for ever); spaces at the end add the last id again.)
-                const char *p = node->GetText().c_str();
-                while (*p != '\0') {
-                    while (std::isspace(static_cast<unsigned char>(*p)))
-                        ++p;
-                    if (std::sscanf(p, "%d", &itemId) == 0)
-                        break;
-                    if (map)                        // (fix, as above)
-                        map->items.push_back({itemId, -1, -1});
-                    while (std::isdigit(static_cast<unsigned char>(*p)))
-                        ++p;
-                }
-            } else if (node->IsNamed("ALLOWEDPRESETS")) {
-                if (map)                            // (fix, as above)
-                    map->presets = C_str(node->GetText().c_str());
-            } else if (!node->IsNamed("ZONEGRAPH")) {
-                break;
-            }
-        }
-    }
+    std::vector<std::string> problems;
+    mp_map_list::Change(maps, problems);
+    data_tables::Report(problems);
 
     const mp_table::S_Multiplayer &table = mp_table::Get();
     for (int type = 0; type < MP_GAME_TYPES; ++type)

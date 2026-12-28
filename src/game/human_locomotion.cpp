@@ -80,48 +80,9 @@ const float TURN_SPEED_OTHERS = 0.008f;                 // 0x0084ea04
 const float GRAVITY = 9.81f;                            // 0x00816778
 const float FALL_STEP_MS = 85.0f;                       // 0x00816c8c
 
-
-// Animations (E_HumanAnim; names from Tables\anim.sav).
-constexpr int ANIM_LADDER_TOP_OFF = 0x08;               // "slezZEBda"
-constexpr int ANIM_LADDER_TOP_ON = 0x0E;                // "zZEBda"
-constexpr int ANIM_FALLING = 0x11;                      // "vPAD01"
-constexpr int ANIM_JUMP_12 = 0x12;
-constexpr int ANIM_LAND_HIGH = 0x14;                    // "doskKLa" (standing, from high up)
-constexpr int ANIM_LAND_CROUCHED = 0x15;                // "doskKLa"
-constexpr int ANIM_LAND_LOW = 0x16;                     // "doskSTb"
-constexpr int ANIM_JUMP_CROUCHED = 0x17;                // "skokDRc"
-constexpr int ANIM_JUMP = 0x18;                         // "jump"
-constexpr int ANIM_STAND_TO_CROUCH = 0x1A;              // "st-dr3"
-constexpr int ANIM_CROUCH_TO_STAND = 0x1B;              // "dr-st3"
-constexpr int ANIM_CROUCH_TO_LIE = 0x1E;                // "dr-leR"
-constexpr int ANIM_LIE_TO_CROUCH = 0x1F;                // "le-drR"
-constexpr int ANIM_STAND_TO_LIE = 0x20;                 // "st-leR"
-constexpr int ANIM_LIE_TO_STAND = 0x21;                 // "le-st3"
-constexpr int ANIM_TURN_RIGHT = 0x2B;                   // "otocP"
-constexpr int ANIM_TURN_LEFT = 0x2C;                    // "otocL"
-constexpr int ANIM_STAND = 0x2D;
-constexpr int ANIM_CROUCH = 0x37;
-constexpr int ANIM_SQUAT = 0x38;                        // "drep1"
-constexpr int ANIM_LIE = 0x3F;
-constexpr int ANIM_SWIM = 0x5A;                         // "plavani3"
-constexpr int ANIM_SWIM_STILL = 0x5B;                   // "plavST"
-constexpr int ANIM_DIVE = 0x5C;                         // "potapec" (diving gear)
-constexpr int ANIM_DIVE_STILL = 0x5D;                   // "potapecM"
-constexpr int ANIM_LADDER_UP = 0x6A;                    // "LEZUP2da"
-constexpr int ANIM_LADDER_DOWN = 0x6B;                  // "LEZDWN1da"
-constexpr int ANIM_LADDER_SLIDE = 0x6C;                 // "rychleZEBD"
-constexpr int ANIM_WALK = 0xBE;                         // the moving animations 0xBE..0xCD
-constexpr int ANIM_WALK_BACK = 0xBF;
-constexpr int ANIM_WALK_BACK_2 = 0xC7;
-constexpr int ANIM_CLIMB_OVER = 0x0A;                   // "nakrocV6a"
-constexpr int ANIM_LADDER_IDLE = 0xCE;
-
 bool InRange(int value, int low, int high) { return value >= low && value <= high; }
 // The climbing moves led by the head dummy (onto / off ladders, over obstacles).
-bool IsClimbing(int anim) { return InRange(anim, ANIM_LADDER_TOP_OFF, ANIM_LADDER_TOP_ON); }
-bool IsOnLadder(int anim) { return InRange(anim, ANIM_LADDER_UP, ANIM_LADDER_SLIDE); }
-bool IsInPlace(int anim) { return InRange(anim, 0x29, 0x41); }
-bool IsLean(int anim) { return InRange(anim, 0xA2, 0xA5); }
+bool IsClimbing(int anim) { return InRange(anim, HUMAN_ANIM_LADDER_TOP_ENTER, HUMAN_ANIM_LADDER_TOP_LEAVE); }
 
 S_vector XYZ(const S_vector4 &v) { return S_vector(v.x, v.y, v.z); }
 S_vector4 ToVector4(const S_vector &v, float w) { return {v.x, v.y, v.z, w}; }
@@ -293,11 +254,11 @@ int ProcessMoveContacts(C_HumanMovement *movement, S_MoveContacts *contacts, boo
             // Walked into a ladder: used when it can be climbed from here.
             C_HumanWork *work = owner->GetWork();
             if (movement->m_unknownA30 != MOVE_NO_TIME || work->m_request.stance == HUMAN_STANCE_PRONE ||
-                InRange(movement->m_animState.carryAnim, 0x4C, 0x4F))
+                InRange(movement->m_animState.carryAnim, CARRY_ANIM_THROW, CARRY_ANIM_THROW_BELT))
                 break;
             const bool lookingUp = work->GetViewDir().y >= -0.08;
             S_vector velocity(0.0f, 0.0f, 0.0f);
-            if (movement->m_animState.anim.anim >= ANIM_WALK || work->m_mode == WORK_MODE_SWIMMING)
+            if (movement->m_animState.anim.anim >= HUMAN_ANIM_MOVE_FORWARD || work->m_mode == WORK_MODE_SWIMMING)
                 velocity = XYZ(movement->m_mixer.m_move) * 100.0f;
             if (!CanUseLadder(actor, owner->GetPosition4(), owner->GetDirection4(), velocity, lookingUp) ||
                 !movement->m_remoteActions.empty())
@@ -462,7 +423,8 @@ void C_HumanLocomotion::Update(int time)
     // The turn of the local player (the others turn in C_HumanMovement::UpdatePhysicsRest).
     if (m_owner->IsLocalPlayer()) {
         const int anim = movement->m_animState.anim.anim;
-        if ((InRange(anim, 9, 0x0E)) || anim == ANIM_JUMP_12 || m_turnTarget.x <= MOVE_NO_VALUE) {
+        if (InRange(anim, HUMAN_ANIM_STEP_UP_LOW, HUMAN_ANIM_LAST_CLIMB) || anim == HUMAN_ANIM_JUMP ||
+            m_turnTarget.x <= MOVE_NO_VALUE) {
             m_turning = false;
         } else {
             m_unknown0E4 = false;
@@ -501,8 +463,10 @@ void C_HumanLocomotion::Update(int time)
         const uint32_t interaction = movement->m_interaction;
         // Interacting, sitting, in a vehicle (the seat animations): the body stays where the
         // frame is.
-        if ((interaction != 0 && interaction != 1) || mode == 2 || mode == 3 || anim == 0x9F || anim == 0x9E ||
-            anim == 0x9B || anim == 0x6F || anim == 0x22 || movement->m_seatMode > 0 || time <= 0) {
+        if ((interaction != 0 && interaction != 1) || mode == 2 || mode == 3 || anim == HUMAN_ANIM_PASSENGER ||
+            anim == HUMAN_ANIM_DRIVER ||
+            anim == HUMAN_ANIM_ON_MOTORBIKE || anim == HUMAN_ANIM_IN_SUBMARINE || anim == HUMAN_ANIM_SITTING ||
+            movement->m_seatMode > 0 || time <= 0) {
             if (IsSimulatedHere(m_owner) || movement->m_unknown1AC != 1) {
                 const S_matrix &m = m_owner->GetFrame()->GetMatrix();
                 m_owner->SetPosition4({m.m[3][0], m.m[3][1], m.m[3][2], m.m[3][3]});
@@ -524,7 +488,7 @@ void C_HumanLocomotion::Update(int time)
                 // (The ground volume is kept.)
                 clearGround(false);
                 MoveClimbing(time);
-            } else if (anim == ANIM_JUMP_12 || anim == ANIM_JUMP || anim == ANIM_JUMP_CROUCHED) {
+            } else if (anim == HUMAN_ANIM_JUMP || anim == HUMAN_ANIM_JUMP_STANDING || anim == HUMAN_ANIM_JUMP_CROUCHED) {
                 clearGround(true);
                 MoveJumping(time);
             } else if (movement->m_useState == MOVE_NO_TIME) {
@@ -560,7 +524,7 @@ void C_HumanLocomotion::UpdateCollisionVolumes(bool remote)
     const float minDot = movement->m_owner->GetWork()->m_mode == WORK_MODE_SWIMMING || prone ? 0.9975f : 0.9553365f;
     const S_vector4 &dir = m_owner->GetDirection4();
     const bool turned = dir.x * m_volumesDir.x + dir.y * m_volumesDir.y + dir.z * m_volumesDir.z < minDot ||
-                        IsLean(movement->m_animState.anim.anim);
+                        IsLeanAnim(movement->m_animState.anim.anim);
     if (!movement->m_unknown18C)
         return;
     // Still for 2 s and not turned: nothing to do.
@@ -610,7 +574,8 @@ void C_HumanLocomotion::UpdateCollisionVolumes(bool remote)
         const uint32_t interaction = movement->m_interaction;
         const float fallSpeed = m_owner->GetVelocity().y;
         const bool big = fallSpeed < -1.0f || fallSpeed > 1.0f || movement->m_unknown9AC != MOVE_NO_TIME ||
-                         (anim < ANIM_WALK && !IsInPlace(anim)) || turned || (interaction != 0 && interaction != 1) ||
+                         (anim < HUMAN_ANIM_MOVE_FORWARD && !IsInPlaceAnim(anim)) || turned ||
+                         (interaction != 0 && interaction != 1) ||
                          std::fabs(framePos.x - movement->m_stanceSpheres[0].x) > 0.5f ||
                          std::fabs(framePos.z - movement->m_stanceSpheres[0].z) > 0.5f;
         full = big;
@@ -888,8 +853,8 @@ bool C_HumanLocomotion::MoveOnGround(int time)
             C_Actor *touched = nullptr;
             if (IsSimulatedHere(m_owner)) {
                 const int anim = movement->m_animState.anim.anim;
-                const bool openDoors = movement->m_owner->GetWork()->m_mode == WORK_MODE_SWIMMING || IsOnLadder(anim) ||
-                                       anim == ANIM_LADDER_TOP_OFF || anim == ANIM_LADDER_TOP_ON;
+                const bool openDoors = movement->m_owner->GetWork()->m_mode == WORK_MODE_SWIMMING || IsLadderAnim(anim) ||
+                                       IsLadderTopAnim(anim);
                 ProcessMoveContacts(m_owner->GetMovement(), &contacts, openDoors, &touched);
             }
             // (Under a millimetre does not count as a move: of a step, so that a slow crawl does not stop in short frames.)
@@ -915,7 +880,7 @@ bool C_HumanLocomotion::MoveOnGround(int time)
         }
         const int anim = movement->m_animState.anim.anim;
         // (A debugging leftover: the falling animation touching something beeps.)
-        if (anim == ANIM_FALLING && hit)
+        if (anim == HUMAN_ANIM_FALLING && hit)
             MessageBeep(0xFFFFFFFF);
         if ((groundBelow || m_fallSpeed > GRAVITY) && hit && ground.standing) {
             Land(m_fallSpeed > GRAVITY);
@@ -926,7 +891,7 @@ bool C_HumanLocomotion::MoveOnGround(int time)
             if ((!groundBelow || !ground.standing) && m_waterSurface == MOVE_NO_VALUE) {
                 const S_vector4 &last = LastContactNormal(contacts);
                 if (stance != HUMAN_STANCE_PRONE && contacts.count != 0 &&
-                    (m_owner->GetRole() == HUMAN_ROLE_PLAYER || !IsLocalGame()) && anim != ANIM_SQUAT &&
+                    (m_owner->GetRole() == HUMAN_ROLE_PLAYER || !IsLocalGame()) && anim != HUMAN_ANIM_CROUCH_ARRIVED &&
                     (m_pushTime < 1 || last.x != 0.0f || last.z != 0.0f)) {
                     // At an edge: pushed away from it (or slid off it falling fast).
                     const float y = m_owner->GetPosition4().y;
@@ -955,16 +920,16 @@ bool C_HumanLocomotion::MoveOnGround(int time)
                         }
                     }
                 }
-                if (anim == ANIM_FALLING && movement->m_parachuting)
-                    work->Play(ANIM_STAND, false);
-                if (anim == ANIM_FALLING && m_pushTime != MOVE_NO_TIME && m_owner->GetVelocity().y >= -0.01f) {
+                if (anim == HUMAN_ANIM_FALLING && movement->m_parachuting)
+                    work->Play(HUMAN_ANIM_STAND, false);
+                if (anim == HUMAN_ANIM_FALLING && m_pushTime != MOVE_NO_TIME && m_owner->GetVelocity().y >= -0.01f) {
                     m_pushTime = MOVE_NO_TIME;
                     m_edgeTime = 0;
                     m_edgeHeight = MOVE_NO_VALUE;
                 }
             } else {
-                if (anim == ANIM_FALLING)
-                    work->Play(ANIM_STAND, false);
+                if (anim == HUMAN_ANIM_FALLING)
+                    work->Play(HUMAN_ANIM_STAND, false);
                 m_edgeTime = 0;
                 m_edgeHeight = MOVE_NO_VALUE;
             }
@@ -1220,7 +1185,7 @@ void C_HumanLocomotion::AdjustToGround(S_MoveContacts &contacts, const S_GroundC
     C_HumanMovement *movement = m_movement;
     S_vector4 *end = &contacts.pos;
     movement->m_slideFactor = 0.0f;
-    if (ground.hit && ground.hasNormal && movement->m_animState.anim.anim >= ANIM_WALK &&
+    if (ground.hit && ground.hasNormal && movement->m_animState.anim.anim >= HUMAN_ANIM_MOVE_FORWARD &&
         std::fabs(contacts.pos.y - contacts.spheres[0].y) < 1.0f) {
         const float up = (ground.normal.z + ground.normal.x) * 0.0f + ground.normal.y;
         const S_vector move = Flat(XYZ(contacts.move));
@@ -1243,6 +1208,7 @@ void C_HumanLocomotion::AdjustToGround(S_MoveContacts &contacts, const S_GroundC
 
 void C_HumanLocomotion::UpdateFall(S_CollisionVolume *ground, bool standing, int time, bool onWall, bool slide)
 {
+    const soldier_tables::S_Landings &landings = soldier_tables::Soldiers().landings;
     C_HumanMovement *movement = m_movement;
     const S_vector4 pos = m_owner->GetPosition4();
     // Faster (from the height the fall started at: the fall damage), or out of the fall in
@@ -1268,7 +1234,7 @@ void C_HumanLocomotion::UpdateFall(S_CollisionVolume *ground, bool standing, int
         accelerate(ground && !onWall);
         if (m_fallHeight == MOVE_NO_TIME) {
             const int anim = movement->m_animState.anim.anim;
-            if (anim != ANIM_LAND_LOW && anim != ANIM_LAND_CROUCHED && anim != ANIM_LAND_HIGH) {
+            if (anim != HUMAN_ANIM_LAND_LOW && anim != HUMAN_ANIM_LAND_CROUCHED && anim != HUMAN_ANIM_LAND_HIGH) {
                 // How high above the ground: the landing animation to play.
                 movement->RemoveCollision(false);
                 const S_vector4 &lowest = movement->m_stanceSpheres[0];
@@ -1285,19 +1251,19 @@ void C_HumanLocomotion::UpdateFall(S_CollisionVolume *ground, bool standing, int
                     m_fallHeight = MOVE_NO_TIME;
                     m_fallGround = below ? (hitPos.y - lowest.w) + 0.1f : lowest.y - depth;
                     const float height = std::fabs(pos.y - m_fallGround);
-                    if (pos.y < m_fallGround || height < 1.3f) {
+                    if (pos.y < m_fallGround || height < landings.low) {
                         m_fallHeight = std::fabs(depth - height) >= 1.0f ? MOVE_NO_TIME : 0;
-                    } else if (height < 2.5f) {
+                    } else if (height < landings.high) {
                         m_fallHeight = 1;
-                    } else if (height < 5.0f) {
+                    } else if (height < landings.longFall) {
                         m_fallHeight = 2;
                     } else {
                         // A long fall (a parachute lands high).
                         C_HumanWork *work = m_owner->GetWork();
                         if (work->m_request.stance == HUMAN_STANCE_STAND && !movement->m_parachuting) {
-                            movement->m_nextAnimState.anim.anim = ANIM_FALLING;
+                            movement->m_nextAnimState.anim.anim = HUMAN_ANIM_FALLING;
                             movement->m_nextAnimState.anim.Normalize();
-                            work->Play(ANIM_FALLING, false);
+                            work->Play(HUMAN_ANIM_FALLING, false);
                         }
                         if (movement->m_parachuting)
                             m_fallHeight = 2;
@@ -1327,10 +1293,10 @@ void C_HumanLocomotion::UpdateFall(S_CollisionVolume *ground, bool standing, int
     const int stance = m_owner->GetWork()->m_request.stance;
     S_HumanAnimRef &next = movement->m_nextAnimState.anim;
     if (m_fallHeight == 1) {
-        if (ahead + 1.6f < y)
+        if (ahead + landings.lowAhead < y)
             return;
         if (stance == HUMAN_STANCE_STAND) {
-            next.anim = ANIM_LAND_LOW;
+            next.anim = HUMAN_ANIM_LAND_LOW;
             next.Normalize();
             return;
         }
@@ -1339,15 +1305,15 @@ void C_HumanLocomotion::UpdateFall(S_CollisionVolume *ground, bool standing, int
     } else {
         if (m_fallHeight < 2 || m_fallHeight > 3)
             return;
-        if (ahead + 2.9f < y)
+        if (ahead + landings.highAhead < y)
             return;
         if (stance == HUMAN_STANCE_STAND) {
-            next.anim = ANIM_LAND_HIGH;
+            next.anim = HUMAN_ANIM_LAND_HIGH;
             next.Normalize();
             return;
         }
     }
-    next.anim = ANIM_LAND_CROUCHED;
+    next.anim = HUMAN_ANIM_LAND_CROUCHED;
     next.Normalize();
 }
 
@@ -1404,8 +1370,8 @@ void C_HumanLocomotion::ApplyFallDamage(bool landed)
 void C_HumanLocomotion::Land(bool hard)
 {
     ApplyFallDamage(true);
-    if (m_movement->m_animState.anim.anim == ANIM_FALLING || m_movement->m_parachuting)
-        m_owner->GetWork()->Play(ANIM_STAND, false);
+    if (m_movement->m_animState.anim.anim == HUMAN_ANIM_FALLING || m_movement->m_parachuting)
+        m_owner->GetWork()->Play(HUMAN_ANIM_STAND, false);
     if (hard) {
         if (m_fallSpeed > GRAVITY && m_owner->GetVelocity().y < -1.0f)
             m_movement->PlaySound(0x11);
@@ -1500,7 +1466,7 @@ void C_HumanLocomotion::MoveOnLadder(int time)
         // The walking animation goes on as the climbing one.
         C_HumanWork *bodyWork = movement->m_owner->GetWork();
         const int asked = bodyWork->m_request.anim;
-        return IsOnLadder(asked) || asked == ANIM_LADDER_TOP_OFF || asked == ANIM_LADDER_TOP_ON;
+        return IsLadderAnim(asked) || IsLadderTopAnim(asked);
     };
     // Touching something: its reaction, no move.
     const auto touch = [&](const S_vector &hitPos, const S_vector4 &normal, S_CollisionVolume *hit) {
@@ -1517,16 +1483,16 @@ void C_HumanLocomotion::MoveOnLadder(int time)
     // Off the top: over onto it (false: not possible, the ladder idle animation).
     const auto offTop = [&]() {
         S_HumanAnimRef &next = movement->m_nextAnimState.anim;
-        next.anim = ANIM_CLIMB_OVER;
+        next.anim = HUMAN_ANIM_STEP_UP;
         next.Normalize();
         if (!m_specialMoves->TryClimbOver(&movement->m_nextAnimState)) {
-            next.anim = ANIM_LADDER_IDLE;
+            next.anim = HUMAN_ANIM_NONE;
             next.Normalize();
             return false;
         }
         movement->SetSeatMode(0, false);
         movement->m_useState = MOVE_NO_TIME;
-        work->Play(ANIM_LADDER_IDLE, false);
+        work->Play(HUMAN_ANIM_NONE, false);
         m_owner->GetEquipment()->PutAwayHandsItem(false);
         RemoveLadderClimber(ladder, m_owner);
         return true;
@@ -1535,10 +1501,10 @@ void C_HumanLocomotion::MoveOnLadder(int time)
         return (XYZ(pos) - XYZ(GetLadderTop(ladder))).Magnitude();
     };
 
-    if (anim == ANIM_LADDER_UP && movement->m_mixer.m_tracks[0].hold < 1) {
+    if (anim == HUMAN_ANIM_LADDER_UP && movement->m_mixer.m_tracks[0].hold < 1) {
         // Up: the head end tested.
         if (keepClimbing())
-            movement->m_owner->GetWork()->Play(ANIM_WALK, true);
+            movement->m_owner->GetWork()->Play(HUMAN_ANIM_MOVE_FORWARD, true);
         movement->RemoveCollision(false);
         movement->UpdateStanceVolumes(work->m_request.stance);
         const S_vector4 &top = movement->m_stanceSpheres[movement->m_stanceVolumeCount - 1];
@@ -1554,10 +1520,10 @@ void C_HumanLocomotion::MoveOnLadder(int time)
         pos.z += m_move.z;
         if (distanceToTop() <= 1.7f && !offTop())
             return;
-    } else if ((anim == ANIM_LADDER_DOWN || anim == ANIM_LADDER_SLIDE) && movement->m_mixer.m_tracks[0].hold < 1) {
+    } else if ((anim == HUMAN_ANIM_LADDER_DOWN || anim == HUMAN_ANIM_LADDER_SLIDE) && movement->m_mixer.m_tracks[0].hold < 1) {
         // Down: the feet end tested.
         if (keepClimbing())
-            movement->m_owner->GetWork()->Play(ANIM_WALK_BACK, true);
+            movement->m_owner->GetWork()->Play(HUMAN_ANIM_MOVE_BACK, true);
         movement->RemoveCollision(false);
         movement->UpdateStanceVolumes(work->m_request.stance);
         const S_vector4 &lowest = movement->m_stanceSpheres[0];
@@ -1580,7 +1546,7 @@ void C_HumanLocomotion::MoveOnLadder(int time)
             pos.y = bottom;
             movement->m_useState = MOVE_NO_TIME;
             S_HumanAnimRef &next = movement->m_nextAnimState.anim;
-            next.anim = ANIM_STAND;
+            next.anim = HUMAN_ANIM_STAND;
             next.Normalize();
             movement->m_unknown98C = true;
             const S_vector4 &facing = m_owner->GetDirection4();
@@ -1591,20 +1557,20 @@ void C_HumanLocomotion::MoveOnLadder(int time)
                 step = {facing.x * -1.25f, facing.y * -1.25f - 0.25f, facing.z * -1.25f, facing.w};
             movement->m_mixer.AddMove(step, 200);
             movement->SetSeatMode(0, false);
-            work->Play(ANIM_STAND, false);
+            work->Play(HUMAN_ANIM_STAND, false);
             m_owner->GetEquipment()->PutAwayHandsItem(false);
             RemoveLadderClimber(ladder, m_owner);
         }
     } else {
-        if (!((LengthSquared(m_move) >= 1e-16f && anim < ANIM_WALK) || movement->m_mixer.m_tracks[0].hold > 0))
+        if (!((LengthSquared(m_move) >= 1e-16f && anim < HUMAN_ANIM_MOVE_FORWARD) || movement->m_mixer.m_tracks[0].hold > 0))
             return;
         // Getting on / held: towards the climbing position.
         pos.x += m_move.x;
         pos.y += m_move.y;
         pos.z += m_move.z;
-        if (distanceToTop() <= 1.7f && movement->m_animState.anim.anim == ANIM_LADDER_UP) {
+        if (distanceToTop() <= 1.7f && movement->m_animState.anim.anim == HUMAN_ANIM_LADDER_UP) {
             const int next = movement->m_nextAnimState.anim.anim;
-            if ((next == ANIM_LADDER_UP || next == ANIM_LADDER_IDLE) && !offTop())
+            if ((next == HUMAN_ANIM_LADDER_UP || next == HUMAN_ANIM_NONE) && !offTop())
                 return;
         }
         GetLadderPos(&pos);
@@ -1784,15 +1750,15 @@ void C_HumanLocomotion::StartSwimming()
     work->m_forced = true;
     const int anim = movement->m_animState.anim.anim;
     int swim;
-    if (anim == ANIM_WALK || anim == 0xC6) {
+    if (anim == HUMAN_ANIM_MOVE_FORWARD || anim == HUMAN_ANIM_MOVE_FORWARD_READY) {
         m_swimBack = false;
-        swim = m_owner->IsWearingDivingGear() ? ANIM_DIVE : ANIM_SWIM;
-    } else if (anim == ANIM_WALK_BACK || anim == ANIM_WALK_BACK_2) {
+        swim = m_owner->IsWearingDivingGear() ? HUMAN_ANIM_DIVE : HUMAN_ANIM_SWIM;
+    } else if (anim == HUMAN_ANIM_MOVE_BACK || anim == HUMAN_ANIM_MOVE_BACK_READY) {
         m_swimBack = true;
-        swim = m_owner->IsWearingDivingGear() ? ANIM_DIVE : ANIM_SWIM;
+        swim = m_owner->IsWearingDivingGear() ? HUMAN_ANIM_DIVE : HUMAN_ANIM_SWIM;
     } else {
         m_swimBack = false;
-        swim = m_owner->IsWearingDivingGear() ? ANIM_DIVE_STILL : ANIM_SWIM_STILL;
+        swim = m_owner->IsWearingDivingGear() ? HUMAN_ANIM_DIVE_STILL : HUMAN_ANIM_SWIM_STILL;
     }
     work->Play(swim, true);
     work->m_forced = false;
@@ -1816,7 +1782,7 @@ void C_HumanLocomotion::StopSwimming(bool putAway)
     work->m_forced = true;
     const int stance = work->m_request.stance;
     if (stance == HUMAN_STANCE_STAND || stance == HUMAN_STANCE_CROUCH || stance == HUMAN_STANCE_PRONE)
-        work->Play(ANIM_WALK, true);
+        work->Play(HUMAN_ANIM_MOVE_FORWARD, true);
     work->m_forced = false;
     movement->m_unknown764 = -1;
     // Down onto the ground (0.5 m at most).
@@ -2064,8 +2030,8 @@ void C_HumanLocomotion::AlignDeadBody(int time)
         return;
     const int anim = movement->m_animState.anim.anim;
     // Falling to a side (those death animations keep the roll).
-    const bool sideLeft = anim == 0x8B || anim == 0x81;
-    const bool sideRight = anim == 0x8C || anim == 0x82;
+    const bool sideLeft = anim == HUMAN_ANIM_DEATH_CROUCHING_LEFT || anim == HUMAN_ANIM_DEATH_STANDING_LEFT;
+    const bool sideRight = anim == HUMAN_ANIM_DEATH_CROUCHING_RIGHT || anim == HUMAN_ANIM_DEATH_STANDING_RIGHT;
     const bool onBack = movement->m_unknownA10 == 0x40;
     const S_vector4 facing = m_owner->GetDirection4();
     const S_vector head = movement->m_joints[HUMAN_JOINT_F1].frame->GetWorldPos();
@@ -2174,7 +2140,8 @@ void C_HumanLocomotion::AlignDeadBody(int time)
     } else if (movement->m_unknownA18 > 0) {
         --movement->m_unknownA18;
     }
-    if (static_cast<float>(movement->m_unknownA18) < 6.0f && anim != 0x80 && anim != 0x8A) {
+    if (static_cast<float>(movement->m_unknownA18) < 6.0f && anim != HUMAN_ANIM_DEATH_STANDING_IN_PLACE &&
+        anim != HUMAN_ANIM_DEATH_CROUCHING_IN_PLACE) {
         if (!sideRight && !sideLeft) {
             // Rolled along the slope across the body.
             float roll = side <= 0.0f ? -tilt : tilt;
@@ -2215,7 +2182,7 @@ void C_HumanLocomotion::UpdatePitch(int time)
 {
     C_HumanMovement *movement = m_movement;
     const S_vector4 facing = m_owner->GetDirection4();
-    if (IsOnLadder(movement->m_animState.anim.anim)) {
+    if (IsLadderAnim(movement->m_animState.anim.anim)) {
         // On a ladder: pitched along it (0.15 per update, 1.8 per s at most).
         C_Actor *ladder = movement->m_useObject;
         if (!ladder)
@@ -2269,17 +2236,17 @@ void C_HumanLocomotion::ChangeStance()
             return;
         // (The original tests the animation again for anything but climbing here, which never
         // holds: the stance kept, the timer set.)
-        next.anim = ANIM_STAND;
+        next.anim = HUMAN_ANIM_STAND;
         next.Normalize();
         next.stance = movement->m_request.stance;
         next.Normalize();
-        work->Play(ANIM_STAND, false);
+        work->Play(HUMAN_ANIM_STAND, false);
         work->m_refused |= WORK_REQUEST_STANCE;
         work->SetStanceTimer(MoveTime(200.0f), work->m_request.stance, 9);
         return;
     }
     // Moving: the change animation is left out (the mixer blends the stances).
-    const bool moving = anim >= ANIM_WALK && movement->m_animState.anim.sub != 0;
+    const bool moving = anim >= HUMAN_ANIM_MOVE_FORWARD && movement->m_animState.anim.sub != 0;
     const int current = movement->m_request.stance;
     const int asked = work->m_request.stance;
     C_HumanWeaponPose *pose = movement->m_weaponPose2;
@@ -2305,7 +2272,7 @@ void C_HumanLocomotion::ChangeStance()
             pose->SetStanceChange(asked);
             start(MoveTime(400.0f), HUMAN_STANCE_STAND);
             if (!moving)
-                play(ANIM_STAND_TO_CROUCH);
+                play(HUMAN_ANIM_STAND_TO_CROUCH);
         } else if (asked == HUMAN_STANCE_PRONE) {
             if (!m_specialMoves->HasRoomForStance(0)) {
                 refuse();
@@ -2314,7 +2281,7 @@ void C_HumanLocomotion::ChangeStance()
             pose->SetStanceChange(asked);
             m_owner->GetEquipment()->SetLongGunLift(asked == HUMAN_STANCE_PRONE);
             start(MoveTime(220.0f), HUMAN_STANCE_STAND);
-            play(ANIM_STAND_TO_LIE);
+            play(HUMAN_ANIM_STAND_TO_LIE);
         }
     } else if (current == HUMAN_STANCE_CROUCH) {
         if (asked == HUMAN_STANCE_STAND) {
@@ -2325,7 +2292,7 @@ void C_HumanLocomotion::ChangeStance()
             pose->SetStanceChange(asked);
             m_owner->GetEquipment()->SetLongGunLift(asked == HUMAN_STANCE_PRONE);
             if (!moving)
-                play(ANIM_CROUCH_TO_STAND);
+                play(HUMAN_ANIM_CROUCH_TO_STAND);
         } else if (asked == HUMAN_STANCE_PRONE) {
             if (!m_specialMoves->HasRoomForStance(1)) {
                 refuse();
@@ -2334,7 +2301,7 @@ void C_HumanLocomotion::ChangeStance()
             pose->SetStanceChange(asked);
             m_owner->GetEquipment()->SetLongGunLift(asked == HUMAN_STANCE_PRONE);
             start(MoveTime(900.0f), HUMAN_STANCE_CROUCH);
-            play(ANIM_CROUCH_TO_LIE);
+            play(HUMAN_ANIM_CROUCH_TO_LIE);
         }
     } else if (current == HUMAN_STANCE_PRONE) {
         if (asked == HUMAN_STANCE_STAND) {
@@ -2346,7 +2313,7 @@ void C_HumanLocomotion::ChangeStance()
             m_owner->GetEquipment()->SetLongGunLift(asked == HUMAN_STANCE_PRONE);
             start(moving ? 500 : 1000, HUMAN_STANCE_PRONE);
             movement->m_unknown9B4 = 0x1AE;
-            play(ANIM_LIE_TO_STAND);
+            play(HUMAN_ANIM_LIE_TO_STAND);
         } else if (asked == HUMAN_STANCE_CROUCH) {
             if (!m_specialMoves->HasRoomForStance(5)) {
                 refuse();
@@ -2356,7 +2323,7 @@ void C_HumanLocomotion::ChangeStance()
             m_owner->GetEquipment()->SetLongGunLift(asked == HUMAN_STANCE_PRONE);
             movement->m_unknown9B4 = MoveTime(1100.0f);
             start(MoveTime(1000.0f), HUMAN_STANCE_PRONE);
-            play(ANIM_LIE_TO_CROUCH);
+            play(HUMAN_ANIM_LIE_TO_CROUCH);
         }
     }
 }
@@ -2413,54 +2380,55 @@ void C_HumanLocomotion::UpdateVelocity(bool replace)
     };
     const auto speedOf = [&](int table) { return soldier_tables::MoveSpeed(table, sub, stance); };
     const auto wayOf = [](int walking) {
-        return walking == ANIM_WALK_BACK || walking == ANIM_WALK_BACK_2 ? soldier_tables::MOVE_WAY_BACK : soldier_tables::MOVE_WAY_FORWARD;
+        return walking == HUMAN_ANIM_MOVE_BACK ||
+               walking == HUMAN_ANIM_MOVE_BACK_READY ? soldier_tables::MOVE_WAY_BACK : soldier_tables::MOVE_WAY_FORWARD;
     };
     float speed = 0.0f;
     bool refreshAsked = false;
     switch (anim.anim) {
-    case ANIM_JUMP_12:
+    case HUMAN_ANIM_JUMP:
         if (m_jumpBack)
             dir = -XYZ(facing);
         speed = stance == HUMAN_STANCE_STAND ? speedOf(soldier_tables::MOVE_WAY_JUMP_UP) : 0.0f;
         break;
-    case ANIM_JUMP_CROUCHED:
+    case HUMAN_ANIM_JUMP_CROUCHED:
         if (m_jumpBack)
             dir = -XYZ(facing);
         speed = stance == HUMAN_STANCE_CROUCH ? speedOf(soldier_tables::MOVE_WAY_JUMP_CROUCHED) : 0.0f;
         break;
-    case ANIM_JUMP:
+    case HUMAN_ANIM_JUMP_STANDING:
         if (m_jumpBack)
             dir = -XYZ(facing);
         speed = speedOf(soldier_tables::MOVE_WAY_JUMP);
         break;
-    case ANIM_CROUCH_TO_LIE:
-    case ANIM_STAND_TO_LIE: {
+    case HUMAN_ANIM_CROUCH_TO_LIE:
+    case HUMAN_ANIM_STAND_TO_LIE: {
         // Lying down while walking: on at the walking speed of the stance left.
         const int pending = m_animPlayer->m_pendingAnim.anim;
-        if (m_animPlayer->m_animDelay == MOVE_NO_TIME || pending < ANIM_WALK) {
+        if (m_animPlayer->m_animDelay == MOVE_NO_TIME || pending < HUMAN_ANIM_MOVE_FORWARD) {
             stand();
             break;
         }
-        const int left = anim.anim != ANIM_STAND_TO_LIE ? HUMAN_STANCE_CROUCH : HUMAN_STANCE_STAND;
+        const int left = anim.anim != HUMAN_ANIM_STAND_TO_LIE ? HUMAN_STANCE_CROUCH : HUMAN_STANCE_STAND;
         speed = soldier_tables::MoveSpeed(wayOf(pending), sub, left);
         break;
     }
-    case ANIM_LIE_TO_CROUCH:
-    case ANIM_LIE_TO_STAND: {
+    case HUMAN_ANIM_LIE_TO_CROUCH:
+    case HUMAN_ANIM_LIE_TO_STAND: {
         movement->m_mixer.SetTrackRate(0, 1.3f);
         const int pending = m_animPlayer->m_pendingAnim.anim;
-        if (m_animPlayer->m_animDelay == MOVE_NO_TIME || pending < ANIM_WALK) {
+        if (m_animPlayer->m_animDelay == MOVE_NO_TIME || pending < HUMAN_ANIM_MOVE_FORWARD) {
             stand();
             break;
         }
         speed = soldier_tables::MoveSpeed(wayOf(pending), sub, HUMAN_STANCE_PRONE);
         break;
     }
-    case ANIM_SWIM:
-    case ANIM_DIVE: {
+    case HUMAN_ANIM_SWIM:
+    case HUMAN_ANIM_DIVE: {
         // (One speed, and a fast one.)
         const soldier_tables::S_MoveSpeeds &speeds =
-            soldier_tables::Soldiers().speeds[anim.anim != ANIM_SWIM ? soldier_tables::MOVE_WAY_DIVE : soldier_tables::MOVE_WAY_SWIM];
+            soldier_tables::Soldiers().speeds[anim.anim != HUMAN_ANIM_SWIM ? soldier_tables::MOVE_WAY_DIVE : soldier_tables::MOVE_WAY_SWIM];
         if (m_owner->IsLocalPlayer()) {
             // Along the facing, at the pitch of the swimming direction.
             const S_vector4 &swim = movement->m_unknown940;
@@ -2482,7 +2450,7 @@ void C_HumanLocomotion::UpdateVelocity(bool replace)
         }
         break;
     }
-    case ANIM_LADDER_UP: {
+    case HUMAN_ANIM_LADDER_UP: {
         if (movement->m_mixer.m_tracks[0].hold > 0) {
             // Fix: the original passes an uninitialised vector here (weight 0).
             movement->m_mixer.SetVelocity(none, 0.0f, 0.0f, &m_velocity);
@@ -2502,8 +2470,8 @@ void C_HumanLocomotion::UpdateVelocity(bool replace)
         }
         break;
     }
-    case ANIM_LADDER_DOWN:
-    case ANIM_LADDER_SLIDE: {
+    case HUMAN_ANIM_LADDER_DOWN:
+    case HUMAN_ANIM_LADDER_SLIDE: {
         if (movement->m_mixer.m_tracks[0].hold > 0) {
             movement->m_mixer.SetVelocity(none, 0.0f, 0.0f, &m_velocity);
             return;
@@ -2511,7 +2479,7 @@ void C_HumanLocomotion::UpdateVelocity(bool replace)
         C_Actor *ladder = movement->m_useObject;
         if (ladder)
             dir = XYZ(GetLadderBottom(ladder)) - XYZ(GetLadderTop(ladder));
-        if (anim.anim == ANIM_LADDER_DOWN) {
+        if (anim.anim == HUMAN_ANIM_LADDER_DOWN) {
             movement->m_mixer.SetTrackRate(0, 1.4f);
             speed = 0.504f;
         } else {
@@ -2520,25 +2488,25 @@ void C_HumanLocomotion::UpdateVelocity(bool replace)
         }
         break;
     }
-    case ANIM_WALK:
-    case 0xC6:
+    case HUMAN_ANIM_MOVE_FORWARD:
+    case HUMAN_ANIM_MOVE_FORWARD_READY:
         speed = speedOf(soldier_tables::MOVE_WAY_FORWARD);
         break;
-    case ANIM_WALK_BACK:
-    case ANIM_WALK_BACK_2:
+    case HUMAN_ANIM_MOVE_BACK:
+    case HUMAN_ANIM_MOVE_BACK_READY:
         way = 1;
         speed = speedOf(soldier_tables::MOVE_WAY_BACK);
         break;
-    case 0xC0:
-    case 0xC8:
+    case HUMAN_ANIM_MOVE_LEFT:
+    case HUMAN_ANIM_MOVE_LEFT_READY:
         way = 2;
         if (lookAngle() > 0.1f)
             sideways(HALF_PI);
         speed = speedOf(soldier_tables::MOVE_WAY_LEFT);
         refreshAsked = true;
         break;
-    case 0xC1:
-    case 0xC9: {
+    case HUMAN_ANIM_MOVE_RIGHT:
+    case HUMAN_ANIM_MOVE_RIGHT_READY: {
         way = 3;
         float a = lookAngle();
         if (a < -3.0f)
@@ -2549,28 +2517,30 @@ void C_HumanLocomotion::UpdateVelocity(bool replace)
         refreshAsked = true;
         break;
     }
-    case 0xC2:
-    case 0xC4:
-    case 0xCA:
-    case 0xCC:
+    case HUMAN_ANIM_MOVE_FORWARD_LEFT:
+    case HUMAN_ANIM_MOVE_BACK_LEFT:
+    case HUMAN_ANIM_MOVE_FORWARD_LEFT_READY:
+    case HUMAN_ANIM_MOVE_BACK_LEFT_READY:
         way = 2;
         if (lookAngle() > 0.1f)
             sideways(HALF_PI);
-        speed = anim.anim == 0xC2 || anim.anim == 0xCA ? speedOf(soldier_tables::MOVE_WAY_FORWARD_LEFT)
+        speed = anim.anim == HUMAN_ANIM_MOVE_FORWARD_LEFT ||
+                anim.anim == HUMAN_ANIM_MOVE_FORWARD_LEFT_READY ? speedOf(soldier_tables::MOVE_WAY_FORWARD_LEFT)
                                                          : speedOf(soldier_tables::MOVE_WAY_BACK_LEFT);
         refreshAsked = true;
         break;
-    case 0xC3:
-    case 0xC5:
-    case 0xCB:
-    case 0xCD: {
+    case HUMAN_ANIM_MOVE_FORWARD_RIGHT:
+    case HUMAN_ANIM_MOVE_BACK_RIGHT:
+    case HUMAN_ANIM_MOVE_FORWARD_RIGHT_READY:
+    case HUMAN_ANIM_MOVE_BACK_RIGHT_READY: {
         way = 3;
         float a = lookAngle();
         if (a < -3.0f)
             a = -a;
         if (a < -0.1f)
             sideways(-HALF_PI);
-        speed = anim.anim == 0xC3 || anim.anim == 0xCB ? speedOf(soldier_tables::MOVE_WAY_FORWARD_RIGHT)
+        speed = anim.anim == HUMAN_ANIM_MOVE_FORWARD_RIGHT ||
+                anim.anim == HUMAN_ANIM_MOVE_FORWARD_RIGHT_READY ? speedOf(soldier_tables::MOVE_WAY_FORWARD_RIGHT)
                                                          : speedOf(soldier_tables::MOVE_WAY_BACK_RIGHT);
         refreshAsked = true;
         break;
@@ -2596,8 +2566,9 @@ void C_HumanLocomotion::UpdateVelocity(bool replace)
     if (done)
         return;
     const int now = movement->m_animState.anim.anim;
-    const bool climbing = now == ANIM_SWIM || now == ANIM_DIVE || IsOnLadder(now) || now == ANIM_LADDER_TOP_OFF ||
-                          now == ANIM_LADDER_TOP_ON;
+    const bool climbing = now == HUMAN_ANIM_SWIM || now == HUMAN_ANIM_DIVE || IsLadderAnim(now) ||
+                          now == HUMAN_ANIM_LADDER_TOP_ENTER ||
+                          now == HUMAN_ANIM_LADDER_TOP_LEAVE;
     const float askedSquared = LengthSquared(asked);
     S_vector4 velocity;
     float maxSpeed = 0.0f;
@@ -2611,15 +2582,15 @@ void C_HumanLocomotion::UpdateVelocity(bool replace)
         maxSpeed = length;
     } else {
         const int coming = movement->m_nextAnimState.anim.anim;
-        if (!IsInPlace(coming) || (replace && m_owner->IsLocalPlayer()) || climbing) {
+        if (!IsInPlaceAnim(coming) || (replace && m_owner->IsLocalPlayer()) || climbing) {
             S_vector v;
             if (LengthSquared(ToVector4(dir, 0.0f)) >= 1e-16f) {
                 v = dir;
-                if (now != ANIM_SWIM && now != ANIM_DIVE && !IsOnLadder(now) && now != ANIM_LADDER_TOP_OFF && now != ANIM_LADDER_TOP_ON)
+                if (now != HUMAN_ANIM_SWIM && now != HUMAN_ANIM_DIVE && !IsLadderAnim(now) && !IsLadderTopAnim(now))
                     v.y = 0.0f;
             } else {
                 v = XYZ(facing);
-                if (!IsOnLadder(now) && now != ANIM_LADDER_TOP_OFF && now != ANIM_LADDER_TOP_ON)
+                if (!IsLadderAnim(now) && !IsLadderTopAnim(now))
                     v.y = 0.0f;
             }
             v = v.NormalizedGame();                 // ((y*y + z*z) + x*x, 0x0076cef4 and 0x0076d00a)
@@ -2681,15 +2652,15 @@ void C_HumanLocomotion::SetTurnTarget(const S_vector4 &dir, int time)
     // Ends the turn in place animation (none asked: the idle of the stance).
     const auto endTurnAnim = [&]() {
         const int asked = work->m_request.anim;
-        if (asked != ANIM_TURN_RIGHT && asked != ANIM_TURN_LEFT)
+        if (asked != HUMAN_ANIM_TURN_RIGHT && asked != HUMAN_ANIM_TURN_LEFT)
             return;
         const int stance = work->m_request.stance;
         if (stance == HUMAN_STANCE_CROUCH)
-            work->Play(ANIM_CROUCH, true);
+            work->Play(HUMAN_ANIM_CROUCH, true);
         else if (stance != HUMAN_STANCE_PRONE)
-            work->Play(ANIM_STAND, true);
+            work->Play(HUMAN_ANIM_STAND, true);
         else
-            work->Play(ANIM_LIE, true);
+            work->Play(HUMAN_ANIM_LIE, true);
     };
     if (absAngle < static_cast<float>(time) * 1e-5f) {
         // Facing it.
@@ -2705,13 +2676,13 @@ void C_HumanLocomotion::SetTurnTarget(const S_vector4 &dir, int time)
     // The time the turn in place may take (60 degrees / s and half as much again).
     const int turnTime = static_cast<int>(static_cast<float>(static_cast<int>(limit / 3.0f * 1000.0f)) * 1.5f);
     const bool small = absAngle < 0.0012f * static_cast<float>(time);
-    const bool inPlace = IsInPlace(movement->m_animState.anim.anim);
+    const bool inPlace = IsInPlaceAnim(movement->m_animState.anim.anim);
     m_turning = !inPlace && m_owner->IsLocalPlayer();
     const auto keepTarget = [&]() { m_turnTarget = {dir.x, 0.0f, dir.z, dir.w}; };
     const int carryMode = work->m_request.carryMode;
     const int carry = movement->m_animState.carryAnim;
     if (work->m_request.stance == HUMAN_STANCE_PRONE || work->m_request.unknown5C != 1 || carryMode == 0 || carryMode == 6 ||
-        InRange(carry, 0x50, 0x52) || !inPlace) {
+        IsReloadAnim(carry) || !inPlace) {
         movement->m_unknown950 = 0;
         keepTarget();
         if (!inPlace)
@@ -2731,12 +2702,12 @@ void C_HumanLocomotion::SetTurnTarget(const S_vector4 &dir, int time)
         return;
     // The turn in place animation to that side.
     const int asked = work->m_request.anim;
-    if (!IsInPlace(asked))
+    if (!IsInPlaceAnim(asked))
         return;
     const int current = movement->m_animState.anim.anim;
-    if (current == ANIM_TURN_LEFT || current == ANIM_TURN_RIGHT)
+    if (current == HUMAN_ANIM_TURN_LEFT || current == HUMAN_ANIM_TURN_RIGHT)
         return;
-    work->Play(angle <= 0.0f ? ANIM_TURN_RIGHT : ANIM_TURN_LEFT, true);
+    work->Play(angle <= 0.0f ? HUMAN_ANIM_TURN_RIGHT : HUMAN_ANIM_TURN_LEFT, true);
 }
 
 bool C_HumanLocomotion::UpdateTurn(int time, bool steady)
@@ -2759,7 +2730,7 @@ bool C_HumanLocomotion::UpdateTurn(int time, bool steady)
     float step;
     if (!steady && m_steadyTurnTime == MOVE_NO_TIME) {
         if (absAngle < limit * 1.6f && limit * 0.25f < absAngle && work->m_request.unknown5C != 0 &&
-            IsInPlace(movement->m_animState.anim.anim)) {
+            IsInPlaceAnim(movement->m_animState.anim.anim)) {
             // With the turn in place animation: faster the larger the angle.
             step = angle <= 0.0f ? 0.0075f : -0.0075f;
             if (absAngle > 2.85f)

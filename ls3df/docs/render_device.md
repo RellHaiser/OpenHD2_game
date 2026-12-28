@@ -597,6 +597,41 @@ input, a uniform block and a capture operation that every later change would car
 would still be needed for the shadows and collision. It is kept, unmerged, on the branch `claude/gpu-skinning`; worth
 another look only if the skinned models become much heavier.
 
+## Frame pacing with `LowLatency`
+
+`src/gfx/fixed/frame_pacer.h`, for SDL_GPU and OpenGL. A frame begun while the GPU is busy waits for it with its input getting older; begun
+only when the GPU is done, the GPU has nothing to draw meanwhile. So after each present the renderer waits for the frame before, then for the
+one just handed over, but only until the CPU's part of the next frame just fits in before the GPU is done. How long the GPU takes comes from
+the moment a frame is ready: the renderer sees whether, and for how long, the GPU still draws the one before. No clock of the GPU's is needed,
+and where there is time to spare (a `FrameLimit` the GPU can hold) nothing is waited for. To spare is a twentieth of the GPU's time for a
+frame, which varies with the scene, and half a millisecond for the CPU's. (Correcting the wait by what the last frame missed instead kept
+it swinging: each correction also moves the frame after.)
+
+Measured on 27 December 2026 on a GeForce RTX 5070 Ti and a Ryzen 7 7800X3D: 3840x2160 with 8x MSAA and most effects, `FrameLimit=240`, no
+vsync. Before: version 1.13.1, where Vulkan and OpenGL waited for each frame and Direct3D 12 let them overlap.
+
+| | Frames a second, the same view, before | now | Input to screen (median), before | now |
+|---|---|---|---|---|
+| OpenGL | 183 | 214 | 5.2 ms | 5.9 ms |
+| Vulkan | 207 | 218 | 5.1 ms | 6.2 ms |
+| Direct3D 12, `RenderScale=110` | 208 | 194 | 9.2 ms | 6.7 ms |
+| Direct3D 12, `RenderScale=200` | | | 28.4 ms | 18.0 ms |
+
+- The view is the one a saved game starts with, in the first half second. The delay is of 20 seconds of looking around, so of not quite the same frames.
+  OpenGL's and the last row's are of an earlier version of the pacer.
+- Where the GPU has a little time to spare, Direct3D 12 and OpenGL draw 240 frames a second, and the delay is about 5 ms.
+- At its limit Direct3D 12 has some 7 % fewer frames than with the frames overlapping. The GPU is busy all the time (99.9 %), but takes 0.3 ms
+  more for the same frame. Why is not known; frames queued deeper may overlap more at their ends.
+
+OpenGL with vsync goes by the refresh alone: the display holds up the drawing there too, on Intel's driver, which the pacer took for the GPU's time.
+
+`test_frame_pacer` runs it on a made-up CPU and GPU.
+
+Without vsync, Vulkan gets the frame and its copy into the swapchain's image in one command buffer, and only a third of a millisecond after the
+frame before is done. NVIDIA's driver could begin a frame handed over sooner ahead of the last one's picture, which then came late, and the
+next right after it: 466 of 4315 frames with two command buffers, 215 of 4723 with one, 77 of 4734 handed over right when the last was done,
+none of 4566 with the pause.
+
 ## The OpenGL 3.3 backend
 
 For GPUs and drivers without Direct3D 12, Vulkan or Metal. Chosen with `[Render] OpenGL=1`
@@ -630,7 +665,7 @@ game asks for (no vsync, its own limit of about 96 frames a second), Direct3D 12
 and felt no different from its vsync, so the default stays what the game asks for.
 
 At most two frames are handed over and not yet drawn, as with SDL_GPU: after a swap the game waits for the fence of the
-swap two before it (`LowLatency` waits for the last one). Intel's driver on Windows takes many more, and then holds one
+swap two before it (`LowLatency`: of the one before it, and with vsync of the last too when it is drawn within a refresh). Intel's driver on Windows takes many more, and then holds one
 swap until the GPU has caught up. Burgundy 1 in co-op at 1280x720 on a UHD 750, December 2026: the slowest hundredth of
 the frames took 107 ms, now 38, at the same frame rate.
 

@@ -15,6 +15,7 @@
 #include <ctime>
 
 #include "game/actor.h"
+#include "game/anim_table.h"
 #include "game/collision.h"
 #include "game/game.h"
 #include "game/host_options.h"
@@ -25,6 +26,7 @@
 #include "game/human_internal.h"
 #include "game/ladder.h"
 #include "game/pending.h"
+#include "game/soldier_tables.h"
 #include "game/world.h"
 #include "ls3d/i3d.h"
 #include "common/ms_rand.h"
@@ -39,14 +41,7 @@ constexpr uint32_t TEST_FLAGS = 0x230000;
 // What the search for an obstacle's top passes by: 1.12's, which has the vehicles too.
 constexpr uint32_t OBSTACLE_TYPES = 0xCC002 | COLLISION_TYPE_VEHICLE;
 
-// The turn in place animations ("otocP" / "otocL").
-constexpr int ANIM_TURN_RIGHT = 0x2B;
-constexpr int ANIM_TURN_LEFT = 0x2C;
-constexpr int ANIM_SITTING = 0x22;                      // "sedim1"
-constexpr int ANIM_SIT_DOWN = 0x1C;                     // "sednuti"
-constexpr int ANIM_SIT_DOWN_CROSS_LEGGED = 0x24;        
 bool InRange(int value, int low, int high) { return value >= low && value <= high; }
-bool IsLean(int anim) { return InRange(anim, 0xA2, 0xA5); }
 
 S_vector XYZ(const S_vector4 &v) { return S_vector(v.x, v.y, v.z); }
 
@@ -78,7 +73,7 @@ bool C_HumanSpecialMoves::CanTurn(float angle)
         return true;
     C_HumanMovement *movement = m_movement;
     const int stance = m_owner->GetWork()->m_request.stance;
-    if (!(movement->m_owner->GetWork()->m_mode == WORK_MODE_SWIMMING || IsLean(movement->m_animState.anim.anim) ||
+    if (!(movement->m_owner->GetWork()->m_mode == WORK_MODE_SWIMMING || IsLeanAnim(movement->m_animState.anim.anim) ||
           (stance != HUMAN_STANCE_STAND && stance != HUMAN_STANCE_CROUCH)))
         return true;
     movement->UpdateStanceVolumes(stance);
@@ -110,7 +105,7 @@ bool C_HumanSpecialMoves::CanTurn(float angle)
                 if ((normal.z + normal.x) * 0.0f + normal.y < 0.55f) {
                     // A wall: no turning in place.
                     S_HumanAnimRef &asked = movement->m_nextAnimState.anim;
-                    if (asked.anim == ANIM_TURN_LEFT || asked.anim == ANIM_TURN_RIGHT) {
+                    if (asked.anim == HUMAN_ANIM_TURN_LEFT || asked.anim == HUMAN_ANIM_TURN_RIGHT) {
                         asked.anim = HUMAN_ANIM_NONE;
                         asked.Normalize();
                     }
@@ -127,7 +122,7 @@ bool C_HumanSpecialMoves::CanTurn(float angle)
 void C_HumanSpecialMoves::AdjustLean(S_HumanAnimState *next)
 {
     const S_HumanAnimRef &asked = next->anim;
-    if (!IsLean(asked.anim))
+    if (!IsLeanAnim(asked.anim))
         return;
     C_HumanMovement *movement = m_movement;
     const S_HumanAnimRef &current = movement->m_animState.anim;
@@ -142,7 +137,7 @@ void C_HumanSpecialMoves::AdjustLean(S_HumanAnimState *next)
     // for the free part, 0x0074aa5b.)
     const S_vector level(facing.x, -0.2f, facing.z);
     S_vector reach = level.NormalizedBy((level.z * level.z + level.x * level.x) + level.y * level.y) * 1.4f;
-    RotateAboutY(reach, asked.anim == 0xA2 || asked.anim == 0xA4 ? HALF_PI : -HALF_PI);
+    RotateAboutY(reach, asked.anim == HUMAN_ANIM_LEAN_LEFT || asked.anim == HUMAN_ANIM_LEAN_LEFT_READY ? HALF_PI : -HALF_PI);
     if (asked.stance == HUMAN_STANCE_STAND)
         reach *= 0.5f;
     else if (asked.stance == HUMAN_STANCE_CROUCH)
@@ -169,7 +164,7 @@ void C_HumanSpecialMoves::AdjustLean(S_HumanAnimState *next)
 
 void C_HumanSpecialMoves::StartSitting(S_HumanAnimState *next)
 {
-    next->anim.anim = next->anim.anim == ANIM_SITTING ? ANIM_SIT_DOWN : ANIM_SIT_DOWN_CROSS_LEGGED;
+    next->anim.anim = next->anim.anim == HUMAN_ANIM_SITTING ? HUMAN_ANIM_SIT_DOWN : HUMAN_ANIM_SIT_DOWN_CROSS_LEGGED;
     next->anim.Normalize();
 }
 
@@ -321,9 +316,9 @@ int C_HumanSpecialMoves::UseLadder(C_Actor *ladder)
         movement->SetSeatMode(0, true);
         movement->m_useState = 2;
         if (atBottom) {
-            movement->m_nextAnimState.anim.anim = 0x6A;
+            movement->m_nextAnimState.anim.anim = HUMAN_ANIM_LADDER_UP;
             movement->m_nextAnimState.anim.Normalize();
-            work->Play(0x6A, true);
+            work->Play(HUMAN_ANIM_LADDER_UP, true);
             equipment->PutAwayHandsItem(true);
         }
         m_locomotion->m_fallSpeed = 0.0f;
@@ -332,7 +327,7 @@ int C_HumanSpecialMoves::UseLadder(C_Actor *ladder)
     }
     if (movement->m_useState != MOVE_NO_TIME)
         return 1;
-    if (movement->m_unknownA30 != MOVE_NO_TIME || InRange(movement->m_animState.carryAnim, 0x50, 0x52))
+    if (movement->m_unknownA30 != MOVE_NO_TIME || IsReloadAnim(movement->m_animState.carryAnim))
         return -1;
     movement->m_useState = MOVE_NO_TIME;
     const S_vector4 still = {0.0f, 0.0f, 0.0f, 0.0f};
@@ -340,10 +335,10 @@ int C_HumanSpecialMoves::UseLadder(C_Actor *ladder)
         if (m_locomotion->m_fallSpeed > 10.791f || !CanEnterLadderFromBottom(ladderDir))
             return 0;
         movement->m_useState = 2;
-        movement->m_nextAnimState.anim.anim = 0x6A;
+        movement->m_nextAnimState.anim.anim = HUMAN_ANIM_LADDER_UP;
         movement->m_nextAnimState.anim.Normalize();
         work->m_forced = true;
-        work->Play(0x6A, true);
+        work->Play(HUMAN_ANIM_LADDER_UP, true);
         work->m_forced = false;
         equipment->PutAwayHandsItem(true);
         movement->m_mixer.SetVelocity(still, 0.0f, 0.0f, &m_locomotion->m_velocity);
@@ -353,7 +348,7 @@ int C_HumanSpecialMoves::UseLadder(C_Actor *ladder)
             return 0;
         // From the top: onto the ladder going down (animation 8), standing.
         movement->m_useState = 2;
-        movement->m_nextAnimState.anim.anim = 8;
+        movement->m_nextAnimState.anim.anim = HUMAN_ANIM_LADDER_TOP_ENTER;
         movement->m_nextAnimState.anim.Normalize();
         work->m_forced = true;
         work->Play(movement->m_nextAnimState.anim.anim, true);
@@ -476,7 +471,7 @@ bool C_HumanSpecialMoves::TryClimbOver(S_HumanAnimState *next)
     C_HumanMovement *movement = m_movement;
     if (movement->m_unknownA2C != MOVE_NO_TIME || movement->m_unknownA30 != MOVE_NO_TIME)
         return false;
-    if (InRange(movement->m_animState.anim.anim, 8, 0x0E))
+    if (IsClimbAnim(movement->m_animState.anim.anim))
         return false;
     C_HumanWork *work = m_owner->GetWork();
     // The lowest stance sphere as it was before this update.
@@ -487,7 +482,7 @@ bool C_HumanSpecialMoves::TryClimbOver(S_HumanAnimState *next)
     int probes = 3;
     float top = MOVE_NO_VALUE;
     const bool notStanding = work->m_request.stance != HUMAN_STANCE_STAND || movement->m_unknown9AC != MOVE_NO_TIME;
-    if (movement->m_animState.anim.anim > 0xBD && work->m_request.gait == 5)
+    if (movement->m_animState.anim.anim >= HUMAN_ANIM_FIRST_6X && work->m_request.gait == 5)
         probes = 2;
     movement->m_unknown96C = false;
     movement->UpdateStanceVolumes(m_owner->GetWork()->m_request.stance);
@@ -505,6 +500,7 @@ bool C_HumanSpecialMoves::TryClimbOver(S_HumanAnimState *next)
 
     // The top of the obstacle: spheres dropped from 2.3 m up, from 0.4 m ahead on in 0.15 m
     // steps.
+    const soldier_tables::S_Climbs &climbs = soldier_tables::Soldiers().climbs;
     bool found = false;
     float ground = MOVE_NO_VALUE;
     S_vector probe(facing.x * 0.4f + lowest.x, foot + radius + 2.3f, lowest.z + facing.z * 0.4f);
@@ -522,7 +518,7 @@ bool C_HumanSpecialMoves::TryClimbOver(S_HumanAnimState *next)
             }
             if (AngleToUnrounded(normal, S_vector(0.0f, 1.0f, 0.0f)) < 0.5235988f)   // (unrounded: 0x0074ad9b)
                 ground = hitPos.y;
-            if (foot + 2.5f < ground)
+            if (foot + climbs.highest < ground)
                 break;
             if (foot + 0.25f < ground) {
                 // Higher than a step: an obstacle. Ground just behind it?
@@ -540,7 +536,7 @@ bool C_HumanSpecialMoves::TryClimbOver(S_HumanAnimState *next)
         probe.x = facing.x * 0.15f + probe.x;
         probe.z = facing.z * 0.15f + probe.z;
     } while (!found);
-    if (top == MOVE_NO_VALUE || ((top - radius) - foot <= 0.45f && m_locomotion->m_unknown0F0 == 0)) {
+    if (top == MOVE_NO_VALUE || ((top - radius) - foot <= climbs.lowest && m_locomotion->m_unknown0F0 == 0)) {
         movement->RestoreCollision(false);
         return false;
     }
@@ -626,17 +622,20 @@ bool C_HumanSpecialMoves::TryClimbOver(S_HumanAnimState *next)
         movement->m_unknown958 = height;
         if (movement->m_useState == MOVE_NO_TIME) {
             const float h = movement->m_unknown958;
-            if (h < 0.45f) {
+            if (h < climbs.lowest) {
                 movement->RestoreCollision(false);
                 return false;
             }
-            next->anim.anim = h < 0.6f ? 0x0A : h < 1.078f ? 0x0B : h < 1.55f ? 0x0C : 0x0D;
+            next->anim.anim = h < climbs.step     ? HUMAN_ANIM_STEP_UP
+                              : h < climbs.low    ? HUMAN_ANIM_CLIMB_LOW
+                              : h < climbs.medium ? HUMAN_ANIM_CLIMB_MEDIUM
+                                                  : HUMAN_ANIM_CLIMB_HIGH;
         } else {
-            next->anim.anim = 0x0E;
+            next->anim.anim = HUMAN_ANIM_LADDER_TOP_LEAVE;
         }
         next->anim.Normalize();
     }
-    if ((next->anim.anim == 0x0A || next->anim.anim == 9) && lowGap == 1) {
+    if ((next->anim.anim == HUMAN_ANIM_STEP_UP || next->anim.anim == HUMAN_ANIM_STEP_UP_LOW) && lowGap == 1) {
         movement->RestoreCollision(false);
         return false;
     }
@@ -662,12 +661,12 @@ bool C_HumanSpecialMoves::TryClimbOver(S_HumanAnimState *next)
     }
     next->anim.stance = HUMAN_STANCE_STAND;
     next->anim.Normalize();
-    if (!IsLocalGame() && InRange(next->anim.anim, 0x0A, 0x0E)) {
+    if (!IsLocalGame() && InRange(next->anim.anim, HUMAN_ANIM_STEP_UP, HUMAN_ANIM_LAST_CLIMB)) {
         // The climbing animations 0x0A..0x0D and 0x0E (off a ladder) as the other side's
         // requests.
         static const int requests[] = {REMOTE_REQUEST_CLIMB_A, REMOTE_REQUEST_CLIMB_B, REMOTE_REQUEST_CLIMB_C,
                                        REMOTE_REQUEST_CLIMB_D, REMOTE_REQUEST_CLIMB_END};
-        movement->m_owner->SendRemoteRequest(requests[next->anim.anim - 0x0A]);
+        movement->m_owner->SendRemoteRequest(requests[next->anim.anim - HUMAN_ANIM_STEP_UP]);
     }
     movement->m_unknown954 = lowGap;
     const S_vector4 still = {0.0f, 0.0f, 0.0f, 0.0f};
@@ -691,7 +690,7 @@ bool C_HumanSpecialMoves::HasRoomToFall(const S_vector4 &dir, int side)
     movement->m_unknown18C = true;
     const S_vector way = XYZ(dir).Normalized();
     const int anim = movement->m_animState.anim.anim;
-    if (InRange(anim, 8, 0x0E) || InRange(anim, 0x6A, 0x6C)) {
+    if (IsClimbAnim(anim) || IsLadderAnim(anim)) {
         // Climbing: falls off backwards (a slide along the old direction, a little up).
         movement->m_unknown1AC = 3;
         movement->m_unknown18C = true;
@@ -831,7 +830,7 @@ bool C_HumanSpecialMoves::Die(S_HumanAnimState *next)
         fallback = 0x80;
     }
     const int current = movement->m_animState.anim.anim;
-    if (InRange(current, 8, 0x0E) || InRange(current, 0x6A, 0x6C))
+    if (IsClimbAnim(current) || IsLadderAnim(current))
         movement->m_unknownA10 = 0x40;
     // The stance to die in (swimming: lying).
     if (movement->m_unknown9E0 == 3)
@@ -845,14 +844,17 @@ bool C_HumanSpecialMoves::Die(S_HumanAnimState *next)
     movement->m_unknown9BC = MOVE_NO_TIME;
     movement->m_unknown9C0 = MOVE_NO_TIME;
     movement->m_unknown9C4 = MOVE_NO_TIME;
-    const auto byStance = [&](int stand, int crouch, int prone) {
+    const anim_table::S_Deaths &deaths = anim_table::Get().deaths;
+    const auto choose = [](const anim_table::S_DeathChoice &choice) { return choice.Get(g_deathSeed); };
+    const auto byStance = [&](const anim_table::S_DeathChoice &stand, const anim_table::S_DeathChoice &crouch,
+                              const anim_table::S_DeathChoice &prone) {
         const int stance = movement->m_unknown9E0;
         if (stance == HUMAN_STANCE_STAND)
-            next->anim.anim = stand;
+            next->anim.anim = choose(stand);
         else if (stance == HUMAN_STANCE_CROUCH)
-            next->anim.anim = crouch;
+            next->anim.anim = choose(crouch);
         else if (stance == HUMAN_STANCE_PRONE)
-            next->anim.anim = prone;
+            next->anim.anim = choose(prone);
         else
             return;
         next->anim.Normalize();
@@ -864,19 +866,19 @@ bool C_HumanSpecialMoves::Die(S_HumanAnimState *next)
     };
     if ((hitFlags & 0x400) && movement->m_owner->GetWork()->m_mode == WORK_MODE_SWIMMING) {
         // Drowned.
-        next->anim.anim = 0x9A;
+        next->anim.anim = choose(deaths.drowned);
         next->anim.Normalize();
         movement->m_unknown1AC = 8;
         movement->m_unknown18C = true;
         noSlide();
     } else if (hitFlags & 0x800) {
-        byStance(0x74, 0x75, 0x76);
+        byStance(deaths.standing.blast, deaths.crouching.blast, deaths.lyingBlast);
         movement->m_unknown1AC = 2;
         movement->m_unknown18C = true;
         noSlide();
     } else if (hitFlags & 0x2000) {
         // A backstab: held in front of the killer, facing away from it.
-        byStance(0x98, 0x99, 0x8D);
+        byStance(deaths.standing.backstab, deaths.crouching.backstab, deaths.lyingBackstab);
         reaction = 3;
         movement->m_unknown1AC = 6;
         movement->m_unknown18C = true;
@@ -892,20 +894,20 @@ bool C_HumanSpecialMoves::Die(S_HumanAnimState *next)
                                  4.0f, 2000);
         work->SetLookAt({0.0f, 0.0f, 0.0f, 0.0f}, true);
     } else if (hitFlags & 0x1000) {
-        byStance(0x80, 0x8A, 0x8D);
+        byStance(deaths.standing.inPlace, deaths.crouching.inPlace, deaths.lyingInPlace);
         reaction = 4;
         movement->m_unknown1AC = 2;
         movement->m_unknown18C = true;
         noSlide();
     } else {
-        byStance(0x80, 0x8A, 0x8D);
+        byStance(deaths.standing.inPlace, deaths.crouching.inPlace, deaths.lyingInPlace);
         if (movement->m_seatMode == 4) {
             movement->m_unknown18C = true;
             reaction = 2;
             movement->m_unknown1AC = 2;
-        } else if (movement->m_animState.anim.anim == 0x62) {
+        } else if (movement->m_animState.anim.anim == HUMAN_ANIM_TIED_UP) {
             // Tied up.
-            next->anim.anim = 0x71;
+            next->anim.anim = choose(deaths.tiedUp);
             next->anim.Normalize();
             reaction = 3;
             movement->m_unknown1AC = 2;
@@ -918,19 +920,21 @@ bool C_HumanSpecialMoves::Die(S_HumanAnimState *next)
                 if (stance == HUMAN_STANCE_STAND) {
                     const C_HumanWork *ownerWork = movement->m_owner->GetWork();
                     const int anim = movement->m_animState.anim.anim;
-                    if (ownerWork->m_mode == 2 || ownerWork->m_mode == 3 || anim == 0x9F || anim == 0x9E || anim == 0x9B ||
-                        anim == 0x6F || anim == 0x22) {
+                    if (ownerWork->m_mode == 2 || ownerWork->m_mode == 3 || anim == HUMAN_ANIM_PASSENGER ||
+                        anim == HUMAN_ANIM_DRIVER || anim == HUMAN_ANIM_ON_MOTORBIKE ||
+                        anim == HUMAN_ANIM_IN_SUBMARINE || anim == HUMAN_ANIM_SITTING) {
                         // Sitting.
                         movement->m_unknown1AC = 7;
                         movement->m_unknown18C = true;
                         if (m_owner->GetWork()->m_mode == 2)
-                            next->anim.anim = (g_deathSeed & 1) + 0x92;
+                            next->anim.anim = choose(deaths.chair);
                         else if (movement->m_seatMode < 1)
-                            next->anim.anim = 0x94;
-                        else if (movement->m_animState.anim.anim == 0x9B || movement->m_animState.anim.anim == 0x6F)
-                            next->anim.anim = (g_deathSeed & 1) + 0x72;
+                            next->anim.anim = choose(deaths.floor);
+                        else if (movement->m_animState.anim.anim == HUMAN_ANIM_ON_MOTORBIKE ||
+                                 movement->m_animState.anim.anim == HUMAN_ANIM_IN_SUBMARINE)
+                            next->anim.anim = choose(deaths.astride);
                         else
-                            next->anim.anim = g_deathSeed % 3 + 0x95;
+                            next->anim.anim = choose(deaths.car);
                         next->anim.Normalize();
                         chosen = true;
                     } else {
@@ -940,7 +944,7 @@ bool C_HumanSpecialMoves::Die(S_HumanAnimState *next)
                             RotateAboutY(side, -HALF_PI);
                             dir = {side.x, side.y, side.z, dir.w};
                             if (HasRoomToFall(dir, 2)) {
-                                next->anim.anim = 0x82;
+                                next->anim.anim = choose(deaths.standing.right);
                                 next->anim.Normalize();
                                 chosen = true;
                             } else {
@@ -950,7 +954,7 @@ bool C_HumanSpecialMoves::Die(S_HumanAnimState *next)
                         }
                         case 0x40:
                             if (HasRoomToFall({-dir.x, -dir.y, -dir.z, dir.w}, 0)) {
-                                next->anim.anim = (g_deathSeed & 3) + 0x7C;
+                                next->anim.anim = choose(deaths.standing.backward);
                                 next->anim.Normalize();
                                 chosen = true;
                             } else {
@@ -959,7 +963,7 @@ bool C_HumanSpecialMoves::Die(S_HumanAnimState *next)
                             break;
                         case 0x80:
                             if (HasRoomToFall(dir, 0)) {
-                                next->anim.anim = g_deathSeed % 5 + 0x77;
+                                next->anim.anim = choose(deaths.standing.forward);
                                 next->anim.Normalize();
                                 chosen = true;
                             } else {
@@ -971,7 +975,7 @@ bool C_HumanSpecialMoves::Die(S_HumanAnimState *next)
                             RotateAboutY(side, HALF_PI);
                             dir = {side.x, side.y, side.z, dir.w};
                             if (HasRoomToFall(dir, 1)) {
-                                next->anim.anim = 0x81;
+                                next->anim.anim = choose(deaths.standing.left);
                                 next->anim.Normalize();
                                 chosen = true;
                             } else {
@@ -984,8 +988,8 @@ bool C_HumanSpecialMoves::Die(S_HumanAnimState *next)
                         }
                     }
                 } else if (stance == HUMAN_STANCE_CROUCH) {
-                    if (movement->m_animState.anim.anim == 0x62) {
-                        next->anim.anim = 0x71;
+                    if (movement->m_animState.anim.anim == HUMAN_ANIM_TIED_UP) {
+                        next->anim.anim = choose(deaths.tiedUp);
                         next->anim.Normalize();
                         chosen = true;
                     } else {
@@ -995,7 +999,7 @@ bool C_HumanSpecialMoves::Die(S_HumanAnimState *next)
                             RotateAboutY(side, -HALF_PI);
                             dir = {side.x, side.y, side.z, dir.w};
                             if (HasRoomToFall(dir, 2)) {
-                                next->anim.anim = 0x8C;
+                                next->anim.anim = choose(deaths.crouching.right);
                                 next->anim.Normalize();
                                 chosen = true;
                             } else {
@@ -1005,7 +1009,7 @@ bool C_HumanSpecialMoves::Die(S_HumanAnimState *next)
                         }
                         case 0x40:
                             if (HasRoomToFall({-dir.x, -dir.y, -dir.z, dir.w}, 0)) {
-                                next->anim.anim = g_deathSeed % 3 + 0x87;
+                                next->anim.anim = choose(deaths.crouching.backward);
                                 next->anim.Normalize();
                                 chosen = true;
                             } else {
@@ -1014,7 +1018,7 @@ bool C_HumanSpecialMoves::Die(S_HumanAnimState *next)
                             break;
                         case 0x80:
                             if (HasRoomToFall(dir, 0)) {
-                                next->anim.anim = (g_deathSeed & 3) + 0x83;
+                                next->anim.anim = choose(deaths.crouching.forward);
                                 next->anim.Normalize();
                                 chosen = true;
                             } else {
@@ -1026,7 +1030,7 @@ bool C_HumanSpecialMoves::Die(S_HumanAnimState *next)
                             RotateAboutY(side, HALF_PI);
                             dir = {side.x, side.y, side.z, dir.w};
                             if (HasRoomToFall(dir, 1)) {
-                                next->anim.anim = 0x8B;
+                                next->anim.anim = choose(deaths.crouching.left);
                                 next->anim.Normalize();
                                 chosen = true;
                             } else {
@@ -1039,7 +1043,7 @@ bool C_HumanSpecialMoves::Die(S_HumanAnimState *next)
                         }
                     }
                 } else if (stance == HUMAN_STANCE_PRONE) {
-                    next->anim.anim = g_deathSeed % 5 + 0x8D;
+                    next->anim.anim = choose(deaths.lying);
                     next->anim.Normalize();
                     chosen = true;
                     movement->m_unknown1AC = 2;
@@ -1056,9 +1060,9 @@ bool C_HumanSpecialMoves::Die(S_HumanAnimState *next)
     movement->m_trailTime = 0;
 
     const int seatMode = movement->m_seatMode;
-    if (seatMode < 6 || seatMode > 8 || movement->m_animState.anim.anim == 0x9F) {
+    if (seatMode < 6 || seatMode > 8 || movement->m_animState.anim.anim == HUMAN_ANIM_PASSENGER) {
         const int anim = movement->m_animState.anim.anim;
-        if (seatMode == 4 && InRange(anim, 0x37, 0x3E) && movement->m_vehicle &&
+        if (seatMode == 4 && InRange(anim, HUMAN_ANIM_CROUCH, HUMAN_ANIM_CROUCH_READY) && movement->m_vehicle &&
             (movement->m_vehicle->GetSeatFlags(movement->m_seat) & SEAT_FLAG_200)) {
             // Crouching in such a seat: turned round, falling forward.
             I3D_frame *model = m_owner->GetFrame();
@@ -1066,20 +1070,20 @@ bool C_HumanSpecialMoves::Die(S_HumanAnimState *next)
             const S_vector facing = S_vector(m.m[2][0], m.m[2][1], m.m[2][2]).Normalized();
             model->SetDir(S_vector(-facing.x, facing.y, -facing.z), 0.0f);
             if (MsRand() % 3 != 0) {
-                next->anim.anim = g_deathSeed % 3 + 0x83;
+                next->anim.anim = choose(deaths.crouchingSeat);
                 next->anim.Normalize();
             }
             if (next->anim.anim == g_lastSeatDeathAnim && MsRand() % 3 != 0) {
-                next->anim.anim = g_deathSeed % 3 + 0x83;
+                next->anim.anim = choose(deaths.crouchingSeat);
                 next->anim.Normalize();
             }
             if (movement->m_seat == 3) {
-                if (next->anim.anim == 0x84) {
-                    next->anim.anim = 0x8A;
+                if (next->anim.anim == HUMAN_ANIM_DEATH_CROUCHING_FORWARD_2) {
+                    next->anim.anim = choose(deaths.crouching.inPlace);
                     next->anim.Normalize();
                 }
-            } else if (movement->m_seat == 2 && next->anim.anim == 0x83) {
-                next->anim.anim = 0x8A;
+            } else if (movement->m_seat == 2 && next->anim.anim == HUMAN_ANIM_DEATH_CROUCHING_FORWARD_1) {
+                next->anim.anim = choose(deaths.crouching.inPlace);
                 next->anim.Normalize();
             }
             g_lastSeatDeathAnim = next->anim.anim;
@@ -1116,7 +1120,7 @@ bool C_HumanSpecialMoves::Die(S_HumanAnimState *next)
         movement->m_mixer.AddMove2(none, 0);
         movement->m_mixer.Slide(none, 0);
     }
-    movement->m_animState.carryAnim = 0x5C;
+    movement->m_animState.carryAnim = CARRY_ANIM_AWAY;
     equipment->OnAnimationEvent(2);
     equipment->SetFlashlight(false);
     movement->m_morph.SetExhausted(false, true);
@@ -1177,7 +1181,7 @@ bool C_HumanSpecialMoves::Die(S_HumanAnimState *next)
         reaction = 2;
     } else {
         if (movement->m_seatMode == 0 ||
-            (movement->m_seatMode >= 6 && movement->m_seatMode <= 8 && movement->m_animState.anim.anim != 0x9F))
+            (movement->m_seatMode >= 6 && movement->m_seatMode <= 8 && movement->m_animState.anim.anim != HUMAN_ANIM_PASSENGER))
             m_owner->GetFrame()->LinkTo(nullptr, 1);
         I3D_frame *model = m_owner->GetFrame();
         I3D_scene *scene = GetGame()->GetScene();
@@ -1244,10 +1248,10 @@ bool C_HumanSpecialMoves::HasRoomForStance(int mode)
         // Lying down (from standing / crouching): room for the head and the feet, the body
         // shifted forward or back in steps when needed (moving: along the way it goes).
         const int carry = movement->m_animState.carryAnim;
-        if (InRange(carry, 0x50, 0x52))
+        if (IsReloadAnim(carry))
             return refuse(REMOTE_ACTION_PRONE);
         int steps = 4;
-        const bool moving = movement->m_animState.anim.anim > 0xBD;
+        const bool moving = movement->m_animState.anim.anim >= HUMAN_ANIM_FIRST_6X;
         movement->UpdateStanceVolumes(mode != 0);
         const S_vector4 &facing = m_owner->GetDirection4();
         S_vector dir = S_vector(facing.x, 0.0f, facing.z).Normalized();
@@ -1368,7 +1372,7 @@ bool C_HumanSpecialMoves::HasRoomForStance(int mode)
         // Getting up from lying (to standing / crouching): room for the body's ends where it
         // lies (shifted back in steps when needed) and above the body.
         const int carry = movement->m_animState.carryAnim;
-        if (InRange(carry, 0x50, 0x52) || carry == 0x23 || carry == 0x24)
+        if (IsReloadAnim(carry) || carry == CARRY_ANIM_DRAW || carry == CARRY_ANIM_DRAW_FAST)
             return refuse(mode == 5 ? REMOTE_ACTION_CROUCH : REMOTE_ACTION_STAND);
         movement->UpdateStanceVolumes(HUMAN_STANCE_PRONE);
         const S_vector4 &facing = m_owner->GetDirection4();

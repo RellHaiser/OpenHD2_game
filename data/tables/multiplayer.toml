@@ -4,7 +4,7 @@
 # counts, value by value: that file may be this one with changes, or have the changed values alone. What is wrong in a file is
 # in Tables\OpenHD2\errors.log.
 #
-# Only the host's file counts: the players get the server's rules when they join.
+# Only the host's file counts: the players get the server's rules when they join. But [master_server] counts on each machine.
 #
 # The rules have the names and the values of the server's commands: "respawntime = 5" here is "respawntime 5" there.
 
@@ -127,6 +127,40 @@ teamlives = 1
 
 [network]
 port = 11001              # a server's, until its host sets another. The three after it are used too
+
+# The master server, which knows the Internet servers. Names or addresses. With another one, a player sees the servers that
+# report there, and a server is seen by the players who look there.
+[master_server]
+list = "hd2.ms14.openhd2.org"           # the players' games ask here for the list of servers (TCP)
+list_port = 28910
+heartbeats = "hd2.master.openhd2.org"   # and the servers report here every minute (UDP)
+heartbeats_port = 27900
+
+# --- Rounds and points -----------------------------------------------------------------------------
+
+# In ms, but for "zone_wait".
+[rounds]
+over = 4000               # the world goes on so long after a round,
+scores = 5000             # then the scores are shown, and the next round starts
+closing = 4000            # a server that ends: until the players are back in the lobby
+join_time = 30000         # objectives without respawns: who comes later than this in a round only watches it
+zone_wait = 5             # seconds after the warm-up in which nobody can take a zone
+send_scores = 5000        # between two messages with the scores
+
+[points]
+kill = 1
+suicide = -1
+team_kill = -10           # for the player and for his team
+enemy = 1                 # cooperative games: an enemy soldier,
+friend_killed = -10       # and one on the players' side or a neutral one
+zone_taken = 5            # for each player of the side in the zone
+zone_neutral = 2          # one that was the other side's
+healing = 0.004           # for each point of health given to another player. (Whole points count: one for 250)
+team_objective_kill = 1   # objectives: for the team, a kill,
+team_wiped_out = 2        # and for the attackers and each of them when nobody is left of the others
+team_zone = 0.0125        # occupation: for the team, each second that it holds a zone
+ranks = [10, 20, 30, 40, 50, 60, 70]    # the points for each rank above the lowest: seven at most
+kick_after = 3            # so many team kills, and the player has to leave. 0: never
 
 # --- How far a host can go -------------------------------------------------------------------------
 
