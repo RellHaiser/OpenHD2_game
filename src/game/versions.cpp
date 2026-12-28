@@ -849,7 +849,8 @@ void C_VersionsModule::ReadState(C_BitStream *msg)
         return;
     for (;;) {
         const int index = static_cast<int16_t>(msg->ReadBits(16));
-        if (index < -0x10 - static_cast<int>(m_masters.size()))
+        // Fix (1.12-improved, C6): past the stream's end every index is 0, so the loop would never end.
+        if (index < -0x10 - static_cast<int>(m_masters.size()) || !msg->IsValid())
             break;
         if (index < 0) {
             // A removed model: all its parts are in their last stage.

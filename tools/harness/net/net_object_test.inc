@@ -468,6 +468,56 @@ void TestObjectRead()
     T_Message::alive = alive0;
 }
 
+// A factory as the game's: type 0 is a message, and past the end of a stream every bit is 0.
+C_NetObjectMessage *__fastcall ZeroTypeFactory(void *, C_BitStream *stream, bool)
+{
+    if (++g_factoryCalls > 1000) {
+        CHECK(!"the messages of an object cut short end");
+        return nullptr;
+    }
+    const uint32_t t = stream->ReadBits(4);
+    return t == 0xF ? nullptr : new T_Message(static_cast<int>(t));
+}
+
+void TestObjectReadCutShort()
+{
+    MakeQuantizations();
+    const int alive0 = T_Message::alive;
+    // No properties, two messages, their end.
+    uint32_t words[4] = {};
+    C_BitStream writer(words, sizeof words * 8);
+    writer.WriteBits(0, 1);
+    writer.WriteBits(1, 1);
+    for (uint32_t payload : {0x77u, 0x88u}) {
+        writer.WriteBits(0, 4);
+        writer.WriteBits(payload, 8);
+    }
+    writer.WriteBits(0xF, 4);
+    const uint32_t whole = writer.BitPosition();
+    for (bool server : {false, true}) {
+        g_netServerSide = server;
+        for (uint32_t bits = 0; bits <= whole; ++bits) {
+            C_NetObject object;
+            SetupObject(object);
+            object.SetMessageFactory(ZeroTypeFactory, nullptr);
+            object.SetSendMask(NET_SEND_STATE);
+            C_NetMessage msg;
+            msg.Attach(words, bits);
+            g_factoryCalls = 0;
+            object.Read(&msg, 0x10, true);
+            // The messages that are whole are taken (and passed on by a server), one cut short is not.
+            const size_t messages = bits >= 26 ? 2 : bits >= 14 ? 1 : 0;
+            CHECK(object.m_received.size() == messages && object.m_outgoing.size() == (server ? messages : 0));
+            CHECK(T_Message::alive == alive0 + static_cast<int>(messages));
+            CHECK(msg.IsValid() == (bits == whole));
+            object.ClearMessages(true, false, true);
+            object.ClearMessages(true, true, true);
+        }
+    }
+    g_netServerSide = false;
+    T_Message::alive = alive0;
+}
+
 int64_t PerfNow()
 {
     LARGE_INTEGER now;

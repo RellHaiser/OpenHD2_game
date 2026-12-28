@@ -287,7 +287,7 @@ void C_RemoteController::OnMessage(C_BitStream *stream)
     // The server's messages about the human.
     C_NetMessage &msg = *static_cast<C_NetMessage *>(stream);
     for (;;) {
-        switch (static_cast<int>(msg.ReadBits(CTRL_MSG_TYPE_BITS))) {
+        switch (ReadControllerMessageType(msg)) {
         case CTRL_MSG_CONTROLS: {
             S_MsgControls message;
             message.Read(msg);
