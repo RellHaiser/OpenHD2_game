@@ -280,6 +280,12 @@ void C_NetObject::Read(C_NetMessage *stream, int sender, bool fromClient)
         for (C_NetObjectMessage *msg = m_factory(m_factoryContext, stream, false); msg;
              msg = m_factory(m_factoryContext, stream, false)) {
             msg->Read(stream);
+            // Fix (1.12-improved, N3, C6): past the stream's end every type is 0, a message in both factories, so the
+            // loop would never end. A message cut short is dropped.
+            if (!stream->IsValid()) {
+                delete msg;
+                break;
+            }
             msg->fromClient = fromClient;
             QueueMessage(msg, 0, false);
             // The server passes it on (as sent to the players it came through).
