@@ -141,8 +141,24 @@ struct S_Impulse {
 std::vector<S_Impulse> g_impulses;
 }  // namespace
 
+// The engine's: a point through a matrix (only unturned ones here).
+S_vector __stdcall S_vector::operator*(const S_matrix &m) const { return S_vector(x + m.m[3][0], y + m.m[3][1], z + m.m[3][2]); }
+
+// The host's simulation fixes; the query back along a projectile's way (no level geometry), with its own answers.
+bool g_simulationFixes = true;
+std::vector<S_CollisionHit> g_backHits;
+std::vector<S_CollisionQuery> g_backQueries;
+namespace host_options {
+bool SimulationFixes() { return g_simulationFixes; }
+}
+
 int C_CollisionWorld::QuerySegment(S_CollisionQuery &query) const
 {
+    if (query.excludeFlags == ~0u) {
+        g_backQueries.push_back(query);
+        query.hits = g_backHits;
+        return static_cast<int>(query.hits.size());
+    }
     g_queries.push_back(query);
     query.hits = g_queryHits;
     return static_cast<int>(query.hits.size());
@@ -2503,6 +2519,49 @@ void TestProjectileActors()
     part->m_data = nullptr;
 }
 
+// B19: a vehicle whose box the projectile is in already, which the query does not find.
+void TestProjectileInBox()
+{
+    I3D_frame *carFrame = MakeFrame(FRAME_MODEL, "boxcar"), *part = MakeFrame(FRAME_VISUAL, "boxpart");
+    C_Actor *car = MakeActor(ACTOR_CAR, carFrame);
+    S_matrix identity = {};
+    identity.m[0][0] = identity.m[1][1] = identity.m[2][2] = identity.m[3][3] = 1.0f;
+    S_CollisionVolume *box = DynamicVolume(car);
+    box->flags |= COLLISION_SHAPE_BOX;
+    box->bbox.min = S_vector(-1, 9, -1);
+    box->bbox.max = S_vector(3, 11, 1);
+    box->matrix = box->invMatrix = &identity;
+    // 0 as fixed, 1 the original, 2 outside the box, 3 the model beyond this step, 4 beside the model, 5 the shooter's own.
+    for (int variant = 0; variant < 6; ++variant) {
+        Reset();
+        g_backQueries.clear();
+        g_simulationFixes = variant != 1;
+        g_carMaterial = 2;
+        g_backHits = {Hit(S_vector(3, 10, 0), S_vector(1, 0, 0), box, 0.9f)};
+        g_intersects = {{variant == 4 ? nullptr : part, variant == 3 ? 12.0f : 2.0f, S_vector(-1, 0, 0)}};
+        reinterpret_cast<C_Human *>(g_shooter)->m_vehicle = variant == 5 ? car : nullptr;
+        C_ProjectileShot *p = Launch(S_vector(variant == 2 ? -2.0f : 0.0f, 10, 0), S_vector(1, 0, 0));
+        p->Tick(100);
+        CHECK(g_hits.size() == (variant == 0 ? 1u : 0u) && p->m_exploded == (variant == 0));
+        CHECK(g_backQueries.size() == (variant == 1 ? 0u : 1u));
+        if (variant == 0) {
+            CHECK(g_hits[0].type == HIT_PROJECTILE && Same(g_hits[0].pos, S_vector(2.0f - 0.1f, 10, 0)));
+            CHECK(Same(p->m_pos, S_vector(2, 10, 0)) && g_explosions.size() == 1);
+            CHECK(Same(g_backQueries[0].from, S_vector(25, 10, 0)) && Same(g_backQueries[0].dir.x, -25.0f));
+        }
+    }
+    // Not any more once it has flown 10 m.
+    Reset();
+    g_backQueries.clear();
+    C_ProjectileShot *p = Launch(S_vector(0, 10, 0), S_vector(1, 0, 0));
+    p->m_distance = 10.0f;
+    p->Tick(100);
+    CHECK(g_backQueries.empty());
+    g_backHits.clear();
+    g_simulationFixes = true;
+    reinterpret_cast<C_Human *>(g_shooter)->m_vehicle = nullptr;
+}
+
 void TestProjectileCamera()
 {
     // Update: the model shown along the step; the camera rides along with the local player's projectile once it
@@ -4435,6 +4494,7 @@ int main()
     TestProjectileFlight();
     TestProjectileWalls();
     TestProjectileActors();
+    TestProjectileInBox();
     TestProjectileCamera();
     TestManagerTick();
     TestManagerSaveLoad();
