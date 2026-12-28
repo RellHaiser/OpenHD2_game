@@ -19,6 +19,7 @@
 #include "common/object_pool.h"
 #include "game/actor_net.h"                             // SyncsActors
 #include "game/actors_module.h"                         // g_actorsModule (resolve saved actor ids)
+#include "game/anim_table.h"
 #include "game/app.h"                                   // MicrosecondsNow
 #include "game/game.h"                                  // GetGame()->Print
 #include "game/game_internal.h"                         // IsClient
@@ -189,7 +190,7 @@ enum E_MeleeTrackerMessage {
     MSG_OPTIMIZED = 3,
 };
 constexpr int MSG_BITS = 2;
-constexpr int ANIM_COUNT = 0x17;                        // of g_meleeTrackerAnims
+constexpr int ANIM_COUNT = DOG_ANIM_NONE;               // of g_meleeTrackerAnims
 constexpr int ANIMATION_BITS = 5;                       // 0..0x17 (none)
 constexpr int HEALTH_BITS = 16;
 constexpr int TIME_BITS = 16;                           // ms; all set: over
@@ -1286,8 +1287,8 @@ void C_MeleeTracker::ResetAI()                          // 0x0041d790
 
 namespace {
 // Tables\dog_anim.sav: one 0x18-byte record per animation id (the file name is the game's own).
-constexpr int ANIM_RECORD_SIZE = 0x18;
-constexpr int ANIM_NAME_SIZE = 0x14;                    // +0x00 the animation file, then +0x14 the blend ms
+constexpr int ANIM_RECORD_SIZE = anim_table::DOG_RECORD_SIZE;
+constexpr int ANIM_NAME_SIZE = anim_table::DOG_NAME_SIZE;   // +0x00 the animation file, then +0x14 the blend ms
 // The track whose first position key gives an animation's root-motion speed.
 const char ANIM_SPEED_TRACK[] = "anim";                 // 0x0083e1f0
 }  // namespace
@@ -1308,6 +1309,7 @@ bool C_MeleeTracker::LoadAnimTable()                    // 0x005d6700
         return false;
     }
     dtaClose(file);
+    anim_table::ChangeDogs(records);
 
     for (int i = 0; i < ANIM_COUNT; ++i) {
         const uint8_t *record = records + i * ANIM_RECORD_SIZE;

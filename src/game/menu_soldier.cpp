@@ -7,6 +7,7 @@
 #include <cstring>
 #include <string>
 
+#include "game/anim_table.h"
 #include "game/equipment_frames.h"
 #include "game/frame_steps.h"
 #include "game/game.h"
@@ -22,12 +23,15 @@ using namespace equipment;
 
 namespace {
 
-// The animations of the soldier (0x008637d4): idles 0..2, the poses of the items in the hands
-// (3 + their carry mode; 5 also for carry mode 6) and the rest.
-const char *const g_animNames[] = {
-    "!static02NEW", "!walkFN6c4", "!vpredP", "!drzgran1", "!klidMG", "(kliddrz21", "(pzbp",
-    "!klidMG", "!bazKLIDst",
-};
+// The animations of the soldier (0x008637d4; [menu_soldier] of animations.toml): idles 0..2 and the poses of the items in the
+// hands (3 + their carry mode; 5 also for carry mode 6).
+const std::string &AnimName(int index)
+{
+    const anim_table::S_MenuSoldier &files = anim_table::Get().menuSoldier;
+    const std::string *const names[] = {&files.idle1,   &files.idle2, &files.idle3, &files.hands,   &files.smg,
+                                        &files.sidearm, &files.rifle, &files.lmg,   &files.launcher};
+    return *names[index];
+}
 
 // The model without a uniform.
 const char *const NAKED_MODEL = "mp_Na01";
@@ -144,8 +148,8 @@ void C_MenuSoldier::Setup(float left, float top, float right, float bottom)
 
     // (The original prints the cache's errors for an animation that does not load.)
     for (int i = 0; i < ANIM_COUNT; ++i) {
-        if (g_animNames[i][0] != '\0' && !m_anims[i])
-            g_animationCache.Get(g_animNames[i], &m_anims[i]);
+        if (!AnimName(i).empty() && !m_anims[i])
+            g_animationCache.Get(AnimName(i).c_str(), &m_anims[i]);
     }
 
     auto *model = static_cast<I3D_model *>(driver->CreateFrame(FRAME_MODEL));

@@ -24,8 +24,9 @@ const float WHEEL_HOLD_ANGLE = 1.0471976f;
 
 const char *const GRIP_LEFT_CAR = "LWC";
 const char *const GRIP_RIGHT_CAR = "RWC";
-const char *const GRIP_LEFT_SEAT = "LWS";
-const char *const GRIP_RIGHT_SEAT = "RWS";
+
+// The seats in which a gunner does not sit as a passenger does.
+const uint32_t SEAT_FLAGS_OTHER_POSTURE = SEAT_FLAG_STAND | SEAT_FLAG_CROUCH | SEAT_FLAG_LIE | SEAT_FLAG_ASTRIDE;
 
 // The velocity of the vehicle (C_Car +0x4A0: its C_Vehicle's). The original reads +0x4A0 of any seat
 // actor. Fix: none for the other kinds (the submarine and the static weapon are smaller: the original
@@ -62,6 +63,12 @@ S_vector Capped(S_vector v, float max)
 
 }  // namespace
 
+S_SeatGrips<I3D_frame> PoseSeatGrips(C_Actor *vehicle, int seat)
+{
+    I3D_frame *seatFrame = vehicle->GetType() == ACTOR_CAR ? static_cast<C_Car *>(vehicle)->GetSeatFrame(seat) : nullptr;
+    return FindSeatGrips(vehicle->GetFrame(), seatFrame, seat, FRAME_MASK_ANY);
+}
+
 // 0x007ae190
 void C_HumanWeaponPose::SetSeat(uint32_t seatFlags, C_Actor *vehicle, int seat)
 {
@@ -83,6 +90,12 @@ void C_HumanWeaponPose::SetSeat(uint32_t seatFlags, C_Actor *vehicle, int seat)
     if (vehicle->GetType() == ACTOR_CAR) {
         if (!(seatFlags & SEAT_FLAG_HIDDEN)) {
             I3D_frame *frame = vehicle->GetFrame();
+            S_SeatGrips<I3D_frame> grips;
+            if ((seatFlags & SEAT_FLAG_WEAPON) && vehicle->HasSeatWeapon(seat))
+                grips = PoseSeatGrips(vehicle, seat);
+            // (Port) A gunner with numbered grips sits without SEAT_FLAG_SIT too: a model leaves the flag out there, or he
+            // would hold the other gun in the original.
+            const bool sits = (seatFlags & SEAT_FLAG_SIT) || (grips.numbered && !(seatFlags & SEAT_FLAGS_OTHER_POSTURE));
             if (seatFlags & SEAT_FLAG_CONTROLS) {
                 m_seatLeftGrip = frame->FindChildFrame(GRIP_LEFT_CAR, FRAME_MASK_ANY);
                 m_seatRightGrip = frame->FindChildFrame(GRIP_RIGHT_CAR, FRAME_MASK_ANY);
@@ -119,19 +132,15 @@ void C_HumanWeaponPose::SetSeat(uint32_t seatFlags, C_Actor *vehicle, int seat)
                 m_chain.count = 3;
                 ClearChains();
                 BuildChains();
-            } else if (seatFlags & SEAT_FLAG_SIT) {
+            } else if (sits) {
                 m_stance = POSE_STANCE_SEATED;
                 m_vehicleVelocity = VehicleVelocity(vehicle);
                 PoseSetXYZ(m_accel, S_vector(0.0f, 0.0f, 0.0f));
                 PoseSetXYZ(m_lastAccel, S_vector(0.0f, 0.0f, 0.0f));
                 PoseSetXYZ(m_sampledAccel, S_vector(0.0f, 0.0f, 0.0f));
                 m_accelTime = 0;
-                m_seatRightGrip = nullptr;
-                m_seatLeftGrip = nullptr;
-                if ((seatFlags & SEAT_FLAG_WEAPON) && vehicle->HasSeatWeapon(seat)) {
-                    m_seatLeftGrip = frame->FindChildFrame(GRIP_LEFT_SEAT, FRAME_MASK_ANY);
-                    m_seatRightGrip = frame->FindChildFrame(GRIP_RIGHT_SEAT, FRAME_MASK_ANY);
-                }
+                m_seatRightGrip = grips.right;
+                m_seatLeftGrip = grips.left;
                 if (!m_seatLeftGrip || !m_seatRightGrip) {
                     // Only the neck: it sways with the vehicle.
                     m_chain.pins[0].bone = &m_bones[POSE_BONE_NECK];
@@ -162,9 +171,9 @@ void C_HumanWeaponPose::SetSeat(uint32_t seatFlags, C_Actor *vehicle, int seat)
         return;
     }
     if (vehicle->GetType() == ACTOR_STATIC_WEAPON) {
-        I3D_frame *frame = vehicle->GetFrame();
-        m_seatLeftGrip = frame->FindChildFrame(GRIP_LEFT_SEAT, FRAME_MASK_ANY);
-        m_seatRightGrip = frame->FindChildFrame(GRIP_RIGHT_SEAT, FRAME_MASK_ANY);
+        const S_SeatGrips<I3D_frame> grips = PoseSeatGrips(vehicle, seat);
+        m_seatLeftGrip = grips.left;
+        m_seatRightGrip = grips.right;
         if (m_seatRightGrip && m_seatLeftGrip) {
             m_chain.root = &m_bones[POSE_BONE_SPINE];
             m_seat = seat;

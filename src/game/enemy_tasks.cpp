@@ -1060,7 +1060,7 @@ void C_EnemyController::UpdateBroken(int timeDelta)
             break;
         if (m_moveFlags & MOVE_STANDING) {
             // Hands up (network games: the clients are told), for 30 s at least.
-            m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_WORK_ANIMATION, WORK_ANIMATION_SURRENDER));
+            m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_WORK_ANIMATION, ACTIVITY_HANDS_UP));
             if ((g_gameRole & GAME_ROLE_LOCAL) != GAME_ROLE_LOCAL)
                 SendMessage23(true);
             m_task->unknown08 = BROKEN_SURRENDERED;
@@ -1134,7 +1134,7 @@ void C_EnemyController::UpdateBroken(int timeDelta)
             DrawWeapon();
         SetEnemyStance(MOVE_STANDING);
         m_alert->Set(2);
-        m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_WORK_ANIMATION, WORK_ANIMATION_END_ACTIVITY));
+        m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_WORK_ANIMATION, ACTIVITY_END));
         if ((g_gameRole & GAME_ROLE_LOCAL) != GAME_ROLE_LOCAL)
             SendMessage23(false);
         m_task->unknown08 = BROKEN_FIGHT_PICK;

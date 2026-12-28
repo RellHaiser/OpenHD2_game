@@ -353,12 +353,12 @@ void C_PlayerController::ProcessNetMessages()
             break;
         case NET_MSG_BINOCULARS:
             if (!static_cast<C_NetBinocularsMessage *>(message)->on) {
-                m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_WORK_ANIMATION, WORK_ANIMATION_BINOCULARS_AWAY));
+                m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_WORK_ANIMATION, ACTIVITY_BINOCULARS_AWAY));
             } else {
                 C_Item *binoculars = m_human->FindBeltItem(ITEM_BEHAVIOUR_BINOCULARS);
                 if (!binoculars)
                     break;
-                m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_WORK_ANIMATION, WORK_ANIMATION_BINOCULARS_OUT,
+                m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_WORK_ANIMATION, ACTIVITY_BINOCULARS_OUT,
                                                             FrameArg(binoculars->GetFrame(0))));
             }
             // (Unlike the others, still marked as a client's.)

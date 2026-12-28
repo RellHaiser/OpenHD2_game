@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "game/frame_steps.h"
+#include "game/human_anim_ids.h"
 #include "game/human_weapon_pose.h"
 #include "ls3d/math.h"
 #include "ls3d/layout.h"
@@ -107,8 +108,8 @@ struct S_MoveRequest {                                  // 0xA0 bytes
     S_vector4 facingDir;                                // +0x20 SetFacingDir (x / z, normalized; remote humans move along it)
     uint8_t unknown30[0x10] = {};
     uint32_t changed = 0;                               // +0x40 WORK_REQUEST_* set since the last update
-    int anim = 0x2D;                                    // +0x44 E_HumanAnim (Play)
-    int activity = 0x4B;                                // +0x48 C_ActivityAnimTable id (0x4B: none; PlayWorkAnimation)
+    int anim = HUMAN_ANIM_STAND;                        // +0x44 E_HumanAnim (Play)
+    int activity = ACTIVITY_NONE;                       // +0x48 C_ActivityAnimTable id (0x4B: none; PlayWorkAnimation)
     int stance = HUMAN_STANCE_STAND;                    // +0x4C (SetStance)
     int gait = 1;                                       // +0x50 sub-variant of the moving animations (SetGait; 3 limping)
     int carryMode = 0;                                  // +0x54 C_ItemDef::GetCarryMode of the hands item
@@ -378,12 +379,12 @@ enum : uint32_t {
 };
 // A carry animation / an activity asked of the mixer (as in S_HumanAnimState).
 struct S_MixerCarry {                                   // 0x0C bytes
-    int anim = 0x5B;                                    // +0x00 C_CarryAnimTable id (0x5B: none)
+    int anim = CARRY_ANIM_NONE;                         // +0x00 C_CarryAnimTable id (0x5B: none)
     int variant = 0;                                    // +0x04
     int unknown08 = 0;                                  // +0x08
 };
 struct S_MixerActivity {                                // 0x08 bytes
-    int activity = 0x4B;                                // +0x00 C_ActivityAnimTable id (0x4B: none)
+    int activity = ACTIVITY_NONE;                       // +0x00 C_ActivityAnimTable id (0x4B: none)
     int variant = 0;                                    // +0x04
 };
 // The requests of a track queued while its blend is under way (2 entries, a ring).

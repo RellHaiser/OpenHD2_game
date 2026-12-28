@@ -57,8 +57,9 @@ constexpr int DRIVER_STATE_2B = 0x2B;
 // pelvis then, 0.8 m higher otherwise).
 bool IsLoweredState(int workMode, int anim, int seatKind)
 {
-    return workMode == 2 || workMode == 3 || anim == 0x9F || anim == 0x9E || anim == 0x9B || anim == 0x6F ||
-           anim == 0x22 || seatKind > 0;
+    return workMode == 2 || workMode == 3 || anim == HUMAN_ANIM_PASSENGER || anim == HUMAN_ANIM_DRIVER ||
+           anim == HUMAN_ANIM_ON_MOTORBIKE || anim == HUMAN_ANIM_IN_SUBMARINE ||
+           anim == HUMAN_ANIM_SITTING || seatKind > 0;
 }
 
 // Microseconds of the performance counter (the update profiling).
@@ -99,18 +100,18 @@ float g_missionClimate = 0.0f;                          // 0x0084f410
 void S_HumanAnimRef::Normalize()
 {
     // Ids that name their stance.
-    if (anim > 0x19 && anim < 0x22) {
+    if (anim >= HUMAN_ANIM_STAND_TO_CROUCH && anim <= HUMAN_ANIM_LIE_TO_STAND) {
         switch (anim) {
-        case 0x1A:
-        case 0x20:
+        case HUMAN_ANIM_STAND_TO_CROUCH:
+        case HUMAN_ANIM_STAND_TO_LIE:
             stance = HUMAN_STANCE_STAND;
             break;
-        case 0x1B:
-        case 0x1E:
+        case HUMAN_ANIM_CROUCH_TO_STAND:
+        case HUMAN_ANIM_CROUCH_TO_LIE:
             stance = HUMAN_STANCE_CROUCH;
             break;
-        case 0x1F:
-        case 0x21:
+        case HUMAN_ANIM_LIE_TO_CROUCH:
+        case HUMAN_ANIM_LIE_TO_STAND:
             stance = HUMAN_STANCE_PRONE;
             break;
         default:
@@ -119,24 +120,26 @@ void S_HumanAnimRef::Normalize()
     }
     // The stand (0x2D..0x36) / crouch (0x37..0x3E) / prone (0x3F..0x41) groups: the base id of
     // the stance (the second of each group is the "aiming" one, inferred).
-    if (anim > 0x2C && anim < 0x42) {
+    if (anim >= HUMAN_ANIM_STAND && anim <= HUMAN_ANIM_LIE_READY) {
         if (stance == HUMAN_STANCE_STAND) {
-            if (anim > 0x36) {
-                if (anim != 0x38 && anim != 0x40) {
-                    anim = 0x2D;
+            if (anim > HUMAN_ANIM_STAND_READY) {
+                if (anim != HUMAN_ANIM_CROUCH_ARRIVED && anim != HUMAN_ANIM_LIE_ARRIVED) {
+                    anim = HUMAN_ANIM_STAND;
                     valid = true;
                     return;
                 }
-                anim = 0x2E;
+                anim = HUMAN_ANIM_STAND_ARRIVED;
             }
         } else if (stance == HUMAN_STANCE_CROUCH) {
-            if (anim < 0x37 || anim > 0x3E) {
-                anim = (anim != 0x2E && anim != 0x40) ? 0x37 : 0x38;
+            if (anim < HUMAN_ANIM_CROUCH || anim > HUMAN_ANIM_CROUCH_READY) {
+                anim = (anim != HUMAN_ANIM_STAND_ARRIVED &&
+                        anim != HUMAN_ANIM_LIE_ARRIVED) ? HUMAN_ANIM_CROUCH : HUMAN_ANIM_CROUCH_ARRIVED;
                 valid = true;
                 return;
             }
-        } else if (stance == HUMAN_STANCE_PRONE && anim < 0x3F) {
-            anim = (anim != 0x2E && anim != 0x38) ? 0x3F : 0x40;
+        } else if (stance == HUMAN_STANCE_PRONE && anim < HUMAN_ANIM_LIE) {
+            anim = (anim != HUMAN_ANIM_STAND_ARRIVED &&
+                    anim != HUMAN_ANIM_CROUCH_ARRIVED) ? HUMAN_ANIM_LIE : HUMAN_ANIM_LIE_ARRIVED;
             valid = true;
             return;
         }
@@ -439,9 +442,9 @@ void C_HumanMovement::Unknown7865c0(int arg)            // 0x007865c0 (DS 0x007f
 // Kind of a climbing state: 1 a ladder (0x6A..0x6C), 2 a window or wall (8, 0x0E), 0 none.
 static int ClimbKind(int anim)                          // 0x00786a40
 {
-    if (anim > 0x69 && anim < 0x6D)
+    if (IsLadderAnim(anim))
         return 1;
-    if (anim == 8 || anim == 0x0E)
+    if (IsLadderTopAnim(anim))
         return 2;
     return 0;
 }
@@ -451,7 +454,7 @@ int C_HumanMovement::UseObject(C_Actor *object)
     if (ClimbKind(m_animState.anim.anim) != 0)
         return 1;
     const int next = m_nextAnimState.anim.anim;
-    if ((next >= 0x6A && next <= 0x6C) || next == 8 || next == 0x0E)
+    if (IsLadderAnim(next) || IsLadderTopAnim(next))
         return 1;
     C_HumanWork *work = m_owner->GetWork();
     if (!object || work->GetStance() == HUMAN_STANCE_PRONE)
@@ -522,7 +525,7 @@ void C_HumanMovement::OnRemoteAction(int request)
     };
     switch (request) {
     case REMOTE_REQUEST_CLIMB_END:
-        work->Play(0x0E, true);
+        work->Play(HUMAN_ANIM_LADDER_TOP_LEAVE, true);
         SetSeatMode(0, false);
         m_useState = MOVE_NO_TIME;
         m_owner->GetEquipment()->PutAwayHandsItem(false);
@@ -537,12 +540,12 @@ void C_HumanMovement::OnRemoteAction(int request)
         queue(REMOTE_ACTION_CLIMB_D);
         break;
     case REMOTE_REQUEST_CLIMB_START:
-        work->Play(8, true);
+        work->Play(HUMAN_ANIM_LADDER_TOP_ENTER, true);
         SetSeatMode(0, true);
         m_owner->GetEquipment()->PutAwayHandsItem(true);
         break;
     case REMOTE_REQUEST_CLIMB_ABORT:
-        work->Play(0x2D, true);
+        work->Play(HUMAN_ANIM_STAND, true);
         m_useState = MOVE_NO_TIME;
         m_unknown98C = true;
         SetSeatMode(0, false);
@@ -722,15 +725,17 @@ void C_HumanMovement::UpdateAnimation(int time)
     work->ClearFlagsC8CCD8();
     if (work->GetUnknown5C() == 1)
         work->OrFlagsCC(0x40);
-    if (m_animState.activity == 0x4A)
+    if (m_animState.activity == ACTIVITY_FIRE_FROM_COVER)
         work->OrFlagsCC(0x10000);
-    if (m_unknownA24 > 1 && m_animState.activity == 0x4B && (m_unknownA24 -= time) < 1)
+    if (m_unknownA24 > 1 && m_animState.activity == ACTIVITY_NONE && (m_unknownA24 -= time) < 1)
         m_unknownA24 = 1;
     work->UpdateStanceTimer(time);
     ProcessRemoteActions(time);
     work->Update(time);
     const int anim = m_animState.anim.anim;
-    if (((anim < 0x29 || anim > 0x41) && (anim < 0x1E || anim > 0x21) && (anim < 0xA2 || anim > 0xA5)) || m_parachuting) {
+    if ((!IsInPlaceAnim(anim) &&
+         (anim < HUMAN_ANIM_CROUCH_TO_LIE || anim > HUMAN_ANIM_LIE_TO_STAND) &&
+         !IsLeanAnim(anim)) || m_parachuting) {
         m_stillTime = 0;
         m_locomotion.m_unknown0E8 = 3;
     }
@@ -789,11 +794,11 @@ void C_HumanMovement::UpdateAnimation(int time)
     // 0x20000 climbing over, 0x80000 sliding, MOVE_SWIMMING the head under water).
     uint32_t surfaceFlags = 0;
     const int state = m_animState.anim.anim;
-    if ((state >= 0x6A && state <= 0x6C) || state == 8 || state == 0x0E)
+    if (IsLadderAnim(state) || IsLadderTopAnim(state))
         surfaceFlags = 0x100000;
-    else if (state >= 8 && state <= 0x0E)
+    else if (IsClimbAnim(state))
         surfaceFlags = 0x20000;
-    else if (state == 0x12 || state == 0x18 || state == 0x17)
+    else if (state == HUMAN_ANIM_JUMP || state == HUMAN_ANIM_JUMP_STANDING || state == HUMAN_ANIM_JUMP_CROUCHED)
         surfaceFlags = 0x80000;
     // Breath: the head under water.
     if (m_locomotion.m_waterSurface != MOVE_NO_VALUE &&
@@ -924,7 +929,8 @@ void C_HumanMovement::UpdatePhysicsRest(int time)
     if (!m_owner->IsLocalPlayer()) {
         m_locomotion.SetTurnTarget(m_owner->GetWork()->GetFacingDir(), time);
         const int state = m_animState.anim.anim;
-        if ((state < 8 || state > 0x0E || state == 8) && state != 0x12 &&
+        if ((state < HUMAN_ANIM_FIRST_CLIMB || state > HUMAN_ANIM_LAST_CLIMB || state == HUMAN_ANIM_LADDER_TOP_ENTER) &&
+            state != HUMAN_ANIM_JUMP &&
             (m_useState == MOVE_NO_TIME || m_unknown998 != MOVE_NO_TIME)) {
             if (m_locomotion.m_turnTarget.x > MOVE_NO_VALUE) {
                 m_locomotion.m_turning = true;
@@ -1096,7 +1102,7 @@ I3D_sound *C_MovementSounds::GetSound(int group, int variant)
         cache.sounds[cache.count - 1] = nullptr;
         --cache.count;
         if (sound) {
-            sound->Play(0);
+            sound->Play(HUMAN_ANIM_DOOR_OPEN_1);
             sound->SetOn(true);
             sound->SetVolume(file.volume);
             return sound;
@@ -1113,7 +1119,7 @@ I3D_sound *C_MovementSounds::GetSound(int group, int variant)
     sound->SetVolume(file.volume);
     sound->SetRange(file.nearRange, file.farRange, 0.5f, 0.5f);
     sound->SetLoop(false);
-    sound->Play(0);
+    sound->Play(HUMAN_ANIM_DOOR_OPEN_1);
     sound->SetOn(true);
     // The group and the file, for Return().
     sound->SetData(reinterpret_cast<S_FrameData *>(static_cast<uintptr_t>(group << 8 | variant)));

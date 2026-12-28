@@ -23,6 +23,7 @@
 #include "core/enhance.h"
 #include "diag/events.h"
 #include "gfx/fixed/fixed_device.h"
+#include "gfx/fixed/frame_pacer.h"
 #include "gfx/gpu_report.h"
 #include "platform/sdl3/sdl3_api.h"
 #include "sdlgpu_shaders.h"
@@ -322,6 +323,7 @@ public:
             return;
         GpuCrumb("device released");
         SubmitEarly();
+        ReleaseDrawnBefore();
         api.SDL_WaitForGPUIdle(gpu);
         for (auto &p : pipelines)
             api.SDL_ReleaseGPUGraphicsPipeline(gpu, p.second);
@@ -488,11 +490,18 @@ public:
                                mode == SDL_GPU_PRESENTMODE_VSYNC ? "vsync" : mailbox ? "immediate" : "mailbox");
         }
         api.SDL_SetGPUSwapchainParameters(gpu, window, SDL_GPU_SWAPCHAINCOMPOSITION_SDR, mode);
+        // (Port enhancement, LS3DF.ini LowLatency) Direct3D 12 never waited for its pictures: left as it was.
+        waitForPicture = Enhancements().lowLatency && mode == SDL_GPU_PRESENTMODE_VSYNC &&
+                         std::strcmp(api.SDL_GetGPUDeviceDriver(gpu), "direct3d12") != 0;
+        // NVIDIA's Vulkan on Windows can begin a frame handed over in the last two milliseconds of the one before ahead of
+        // that one's picture: every tenth to twentieth frame came late, and the next right after it. So Vulkan gets the
+        // frame and its picture in one command buffer, and only when the frame before is done (WaitForFrameBefore). (With
+        // vsync the picture waits for the display, and the drawing would with it: WaitForDrawing could not tell the GPU's
+        // time from the display's. Direct3D 12 draws them in order.) Handed over right then, one frame in sixty was still
+        // late; a third of a millisecond after it, none.
+        onePiece = Enhancements().lowLatency && mode != SDL_GPU_PRESENTMODE_VSYNC &&
+                   std::strcmp(api.SDL_GetGPUDeviceDriver(gpu), "vulkan") == 0;
         Trace("present mode: %s", mode == SDL_GPU_PRESENTMODE_VSYNC ? "vsync" : mode == SDL_GPU_PRESENTMODE_MAILBOX ? "mailbox" : "immediate");
-        // (Port enhancement, LS3DF.ini LowLatency) One frame in flight instead of SDL's two: a frame is not started
-        // while the one before is still queued. (SDL flushes the queue here: a device reset, not every frame.)
-        if (Enhancements().lowLatency && !api.SDL_SetGPUAllowedFramesInFlight(gpu, 1))
-            Trace("LowLatency: one frame in flight refused (%s)", api.SDL_GetError());
         if (backBuffer)
             GpuCrumb("targets made: %ux%u, %d samples, depth %s, %s", present.BackBufferWidth, present.BackBufferHeight,
                      samples > 1 ? samples : 1, depth ? "yes" : "no",
@@ -504,6 +513,7 @@ public:
     void ReleaseTargets() override
     {
         SubmitEarly();          // (before the swapchain changes)
+        ReleaseDrawnBefore();
         if (backBuffer)
             GpuCrumb("targets released");
         if (backBuffer)
@@ -563,7 +573,10 @@ public:
     bool Run(const S_frame &frame) override
     {
         FlushStaged();              // (the textures, uploaded before the frame's commands)
-        cmd = api.SDL_AcquireGPUCommandBuffer(gpu);
+        withPicture = onePiece && early && !frame.readBack;
+        cmd = withPicture ? early : api.SDL_AcquireGPUCommandBuffer(gpu);
+        if (withPicture)
+            early = nullptr;
         if (!cmd)
             return false;
         // The frame's vertices and indices.
@@ -885,9 +898,13 @@ public:
         Uint32 w = 0, h = 0;
         bool acquired;
         SDL_GPUCommandBuffer *target = cmd;     // the one the picture goes to the swapchain in
-        if (early) {
-            // (Port enhancement, LS3DF.ini LowLatency: acquired after the last present, AcquireEarly; submitted after the frame's.)
-            target = early;
+        const bool wasEarly = withPicture || early;
+        if (wasEarly) {
+            // (Port enhancement, LS3DF.ini LowLatency: acquired after the last present, AcquireEarly. It is the frame's own, on
+            // which Run drew, withPicture; or else one for the picture alone, submitted after the frame's.)
+            if (!withPicture)
+                target = early;
+            withPicture = false;
             early = nullptr;
             swapchain = earlySwapchain;
             w = earlyW;
@@ -937,11 +954,24 @@ public:
             blit.filter = SDL_GPU_FILTER_LINEAR;
             api.SDL_BlitGPUTexture(target, &blit);
         }
+        const auto ready = std::chrono::steady_clock::now();
+        const auto done = onePiece && wasEarly ? WaitForFrameBefore(ready) : ready;
+        while (done != ready && std::chrono::steady_clock::now() - done < std::chrono::microseconds(300)) {
+        }
+        stats->acquire += std::chrono::steady_clock::now() - ready;
         diag::Mark(diag::EV_SUBMIT_BEGIN);
-        bool submitted = api.SDL_SubmitGPUCommandBuffer(cmd);
+        SDL_GPUFence *drawn = nullptr, *shown = nullptr;    // (WaitForDrawing's)
+        const bool paced = Enhancements().lowLatency && window && wasEarly;
+        const auto submit = [&](SDL_GPUCommandBuffer *buffer, SDL_GPUFence **fence) {
+            if (!paced || (fence == &shown && !waitForPicture))
+                return api.SDL_SubmitGPUCommandBuffer(buffer);
+            *fence = api.SDL_SubmitGPUCommandBufferAndAcquireFence(buffer);
+            return *fence != nullptr;
+        };
+        bool submitted = submit(cmd, &drawn);
         if (!submitted)
             GpuFailure("SDL_SubmitGPUCommandBuffer (the frame)", api.SDL_GetError());
-        if (target != cmd && !api.SDL_SubmitGPUCommandBuffer(target)) {
+        if (target != cmd && !submit(target, &shown)) {
             GpuFailure("SDL_SubmitGPUCommandBuffer (the picture)", api.SDL_GetError());
             submitted = false;
         }
@@ -949,14 +979,76 @@ public:
         cmd = nullptr;
         if (submitted)
             GpuPresented();
-        if (Enhancements().lowLatency && window)
+        if (Enhancements().lowLatency && window) {
+            if (drawn)
+                WaitForDrawing(drawn, shown, ready, done);
             AcquireEarly();
+            pacer.Begin(std::chrono::steady_clock::now());
+        }
+        ReleaseDrawnBefore();
+        drawnBefore = drawn;
+        if (shown)
+            api.SDL_ReleaseGPUFence(gpu, shown);
+    }
+    void ReleaseDrawnBefore()
+    {
+        if (drawnBefore)
+            api.SDL_ReleaseGPUFence(gpu, drawnBefore);
+        drawnBefore = nullptr;
+    }
+
+    // Waits for the last frame's drawing. Returns when it was done, `now` when it was already.
+    std::chrono::steady_clock::time_point WaitForFrameBefore(std::chrono::steady_clock::time_point now)
+    {
+        if (!drawnBefore || api.SDL_QueryGPUFence(gpu, drawnBefore))
+            return now;
+        // (Asked again and again for the moment it should take: a waiting thread wakes up later than the GPU could go on.)
+        while (std::chrono::steady_clock::now() - now < std::chrono::milliseconds(2))
+            if (api.SDL_QueryGPUFence(gpu, drawnBefore))
+                return std::chrono::steady_clock::now();
+        api.SDL_WaitForGPUFences(gpu, true, &drawnBefore, 1);
+        return std::chrono::steady_clock::now();
+    }
+
+    // (Port enhancement, LS3DF.ini LowLatency) After a frame was handed over, waits until the next may begin: for the
+    // frame before to be drawn, then for this one, as long as the pacer says (frame_pacer.h). With vsync also up to a
+    // refresh after the frame's start, and, drawn by then, for its picture (OneRefreshAfter). `drawn`: the frame's own
+    // drawing, `shown`: its copy into the swapchain's image, which can wait for the display (null: not waited for).
+    // (SDL waits for a fence without a limit only: `drawn` is asked for again and again.)
+    // The frame was ready at `ready`; `before`: when the frame before was done, if that was waited for already.
+    void WaitForDrawing(SDL_GPUFence *drawn, SDL_GPUFence *shown, FramePacer::Clock::time_point ready, FramePacer::Clock::time_point before)
+    {
+        diag::Mark(diag::EV_PRESENT_WAIT_BEGIN);
+        const auto start = std::chrono::steady_clock::now();
+        if (before == ready)
+            before = WaitForFrameBefore(ready);
+        auto until = pacer.Until(ready, before - ready);
+        if (shown)
+            until = std::max(until, OneRefreshAfter(window, pacer.Started()));
+        bool done, waited = false;
+        while (!(done = api.SDL_QueryGPUFence(gpu, drawn))) {
+            waited = true;
+            const auto left = std::chrono::duration_cast<std::chrono::nanoseconds>(until - std::chrono::steady_clock::now()).count();
+            if (left <= 0)
+                break;
+            api.SDL_DelayPrecise(static_cast<Uint64>(std::min<long long>(left, 100000)));   // (0.1 ms at most)
+        }
+        if (done && waited)
+            pacer.Drawn(std::chrono::steady_clock::now());
+        if (done && shown)
+            api.SDL_WaitForGPUFences(gpu, true, &shown, 1);
+        stats->acquire += std::chrono::steady_clock::now() - start;
+        diag::Mark(diag::EV_PRESENT_WAIT_END);
     }
 
     // (Port enhancement, LS3DF.ini LowLatency) The next frame's swapchain texture, acquired now, before the game reads
     // the next frame's input, on a command buffer of its own that the next Present draws the picture into: all of the
     // wait for the display (the GPU finishing this frame, the swapchain giving a texture back) is then here, and none
-    // of it between the input and its picture. (With one frame in flight: MakeTargets.)
+    // of it between the input and its picture.
+    // SDL's two frames in flight are kept: this waits for the frame before the one just submitted, so the CPU makes a
+    // frame while the GPU draws the last. With one (SDL_SetGPUAllowedFramesInFlight) Vulkan waits for the frame just
+    // submitted, CPU and GPU take turns, and a third of the frames a second is lost where neither has time to spare;
+    // Direct3D 12 never does that, its swapchain has two images at least and SDL counts by them.
     void AcquireEarly()
     {
         const auto start = std::chrono::steady_clock::now();
@@ -1672,6 +1764,11 @@ private:
     SDL_GPUCommandBuffer *cmd = nullptr;    // Run's, until Present or ReadBack submits it
     // (Port enhancement, LS3DF.ini LowLatency) The next present's command buffer and swapchain texture, acquired after the last present.
     SDL_GPUCommandBuffer *early = nullptr;
+    bool waitForPicture = false;            // WaitForDrawing's `shown`
+    bool onePiece = false;                  // the frame drawn on `early`
+    bool withPicture = false;               // `cmd` was `early`
+    SDL_GPUFence *drawnBefore = nullptr;    // the last frame's drawing
+    FramePacer pacer;
     SDL_GPUTexture *earlySwapchain = nullptr;
     Uint32 earlyW = 0, earlyH = 0;
     bool earlyAcquired = false;

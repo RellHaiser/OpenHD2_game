@@ -85,6 +85,17 @@ int SBServerGetIntValue(S_SbServer *server, const char *key, int fallback);     
 uint32_t SBServerGetPing(S_SbServer *server);                                        // 0x0073aa10
 uint32_t SBServerGetPublicInetAddress(S_SbServer *server);                           // 0x0073a6a0
 
+// The master server: where a browser gets the list of servers (TCP) and where a server's heartbeats go (UDP); names or addresses.
+// (Port) The game sets them from multiplayer.toml. (The original has the names in its code, "<game>.ms<hash>.gamespy.com" and
+// "<game>.master.gamespy.com", and one to take in place of the first that it never sets, 0x00982de4.)
+struct S_GameSpyMaster {
+    const char *list = "";
+    int listPort = 0;
+    const char *heartbeats = "";
+    int heartbeatsPort = 0;
+};
+extern S_GameSpyMaster g_gameSpyMaster;
+
 // The game's GameSpy ids: the game name, the secret key, the CD-key game id.
 constexpr const char *kGameSpyName = "hd2";         // 0x00844bb0
 constexpr const char *kGameSpyKey = "sK8pQ9";       // 0x00844ba8

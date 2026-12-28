@@ -11,7 +11,9 @@ dedicated server configs in `ServerConfigs\` and starts one of three servers on 
 
 The window works like the original's: a list of configs (New, Delete, Duplicate), the server to run, and the
 Maps, General, Advanced and Coop tabs. Its texts come from the game's `ServerLauncher.dat`, so they follow the
-game's language. Its map lists come from `mpmaplist.txt`.
+game's language. Its map lists come from `mpmaplist.txt`. For HD2 Port, the changes in the game folder's
+`Tables/OpenHD2/maps.toml` ([docs/Data_Tables.md](../../docs/Data_Tables.md)) count too, with Python 3.11 or later. The
+launcher does not look into the archives in the `Mods` folder, so it does not show maps that only a mod there adds.
 
 ## Running it
 

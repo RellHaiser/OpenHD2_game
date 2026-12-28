@@ -38,7 +38,6 @@ public:
         MANOEUVRE_THROUGH_DOOR = 0x15,                  // two members through a door
     };
     // The formation's spacing (SetSpacing: the scale 0.75 * spacing + 1.5).
-    static constexpr int MAX_SPACING = 7;
 
     C_SquadCommander();                                 // 0x00456780
     // (Not in the original's vtable: 0x00455a50 frees the vectors at exit.)
@@ -80,7 +79,7 @@ public:
     // `member` has nothing to do: it says so after a while (staggered, 300..500 ms apart).
     virtual void OnMemberIdle(C_Human *member);         // 0x38 0x00455af0
     // The spacing at its ends (the HUD's spacing buttons).
-    virtual bool IsSpacingMax() { return m_spacing == MAX_SPACING; }   // 0x3C 0x004595c0
+    virtual bool IsSpacingMax();                                       // 0x3C 0x004595c0
     virtual bool IsSpacingMin() { return m_spacing == 0; }             // 0x40 0x004595d0
     // The interface's other slots (no-ops and constants).
     virtual void Unknown44(C_Human * /*human*/) {}      // 0x44 0x0045b750
@@ -110,10 +109,12 @@ public:
 private:
     // The formation's scale from the spacing.
     void UpdateScale();                                 // 0x004563f0
+    // What Reset does without the tables.
+    void Clear();
     // Applies the HUD's command to `member` (one without orders; with them for 0x1B..0x20).
     static void ApplyOrder(C_Human *member, const S_ActionCommand &command);   // 0x00455d40
     // SQUAD_COMMAND_TAKE_COVER: the members take cover against the direction given (the cover
-    // points nearest to 5 slots of a wedge 2 m ahead of the selected soldier).
+    // points nearest to 5 slots of a wedge ahead of the selected soldier; squad.toml).
     void TakeCover(const S_ActionCommand &command, bool quiet);   // 0x00459740
     // SQUAD_COMMAND_MOVE_NEAR: the members go to their places around the point (out of the
     // static guns, the drivers drive).
@@ -161,6 +162,6 @@ private:
     std::vector<C_Human *> m_manoeuvreMembers;          // +0xF4
     // (+0x104..+0x10F not used.)
     S_vector4 m_formationScale = {};                    // +0x110 the selected soldier's formation's scale
-    int m_spacing = 3;                                  // +0x120 0..MAX_SPACING
+    int m_spacing = 3;                                  // +0x120 the steps of formations.toml
 };
 C_SquadCommander *GetSquadCommander();                  // 0x004563e0 (&g_squadCommander 0x0089ad40)

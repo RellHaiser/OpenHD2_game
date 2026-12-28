@@ -7,6 +7,7 @@
 
 #include "game/actor.h"
 #include "game/human.h"
+#include "game/human_anim_ids.h"
 #include "game/human_controller.h"
 #include "game/item_defs.h"
 #include "game/items.h"
@@ -14,23 +15,7 @@
 
 // Work animations the controls play (BODY_COMMAND_PLAY; directions as in the move flags).
 enum : int {
-    ANIM_DIVE = 0x12,
-    ANIM_STOP = 0x2D,
-    ANIM_DOOR_KEY = 0x67,                               // locking / unlocking a door
-    ANIM_LEAN_LEFT = 0xA2,
-    ANIM_LEAN_RIGHT = 0xA3,
-    ANIM_WALK_FORWARD = 0xBE,
-    ANIM_WALK_BACK = 0xBF,
-    ANIM_WALK_LEFT = 0xC0,
-    ANIM_WALK_RIGHT = 0xC1,
-    ANIM_WALK_FORWARD_LEFT = 0xC2,
-    ANIM_WALK_FORWARD_RIGHT = 0xC3,
-    ANIM_WALK_BACK_LEFT = 0xC4,
-    ANIM_WALK_BACK_RIGHT = 0xC5,
 };
-
-// BODY_COMMAND_WORK_ANIMATION of the photo camera.
-constexpr int WORK_ANIMATION_PHOTO = 0x49;
 
 // Body actions (BODY_COMMAND_ACTION, S_HumanBody::DoAction; names inferred from the callers).
 enum : int {
@@ -81,7 +66,7 @@ constexpr uint32_t MOVE_UNKNOWN_8000000 = 0x08000000;
 constexpr uint32_t MOVE_AI_AGGRESSIVE = 0x00000100;
 // Move flags that keep with the controller that takes over (Attach).
 constexpr uint32_t MOVE_KEPT_ON_ATTACH = 0x3FFFFFFF;
-// The moving flags whose end stops the walk (ANIM_STOP; MOVE_MOVING_MASK and the leaning).
+// The moving flags whose end stops the walk (HUMAN_ANIM_STAND; MOVE_MOVING_MASK and the leaning).
 constexpr uint32_t MOVE_WALKING_MASK = MOVE_MOVING_MASK | MOVE_LEAN_MASK;
 // The dive: the directions go, flag 0x80 comes.
 constexpr uint32_t MOVE_DIVE = 0x00000080;
@@ -97,8 +82,6 @@ constexpr uint32_t MOVE_FIRING = 0x00200000;
 constexpr uint32_t MOVE_LOOKING_AROUND = 0x00400000;
 constexpr uint32_t MOVE_AI_DEFENSIVE = 0x00000200;
 constexpr uint32_t MOVE_AI_ZOMBIE = 0x00000400;
-// The throwing animation (S_HumanBody::GetCarryAnimLength).
-constexpr int ANIM_THROW = 0x4F;
 
 // The fire order's results (UpdateFireOrder; names inferred).
 enum : uint32_t {
@@ -231,10 +214,6 @@ inline float FireDirSquare(const S_vector4 &dir)
 // shared by the squad, the enemy and the sniper AI; every Tick clears them).
 extern float g_aiAxes[CONTROL_COUNT];
 extern float g_aiButtons[CONTROL_COUNT];
-
-// Work animations (BODY_COMMAND_WORK_ANIMATION) of the AI.
-constexpr int WORK_ANIMATION_SURRENDER = 0x34;          // hands up ("zajatec", prisoner)
-constexpr int WORK_ANIMATION_END_ACTIVITY = 0x4C;       // the activity fades out (standing up again)
 
 inline bool InVehicleSeat(const C_Actor *vehicle)
 {

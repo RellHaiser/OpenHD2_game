@@ -5,6 +5,7 @@
 
 #include "game/campaign.h"
 #include "game/controls.h"
+#include "game/media_tables.h"
 #include "game/pending.h"
 #include "game/profile.h"
 #include "game/screen.h"
@@ -265,8 +266,6 @@ constexpr uint32_t OBJECTIVES_TEXT = 0x4500000, MISSION_STATUS_TEXT = 0x4200000;
 // "Tasks: ", "Recommendation:", "ACCOMPLISHED", "FAILED"; the lines' styles (the marks', the texts').
 constexpr uint32_t TEXT_TASKS = 0xACF, TEXT_RECOMMENDATION = 0xAD0, TEXT_ACCOMPLISHED = 0x7DA, TEXT_FAILED = 0x7DC;
 constexpr uint32_t MARK_STYLE = 0x55, OBJECTIVE_STYLE = 0x29, GAP_STYLE = 0xB;
-// The music after the mission: won, lost.
-constexpr int MUSIC_WON = 1, MUSIC_LOST = 2;
 
 void PostText(uint32_t target, uint32_t style, const char *text)
 {
@@ -332,8 +331,9 @@ void C_DebriefingMenu::ShowMissionResult(S_ScreenDesc *, I3D_frame *)
     // (The original's copy protection is left out: "FAILED" for a cracked copy from the sixteenth mission.)
     const bool won = m_mode == KIND_OPERATION_END_SCREEN || ListObjectives();
     Post(MISSION_STATUS_TEXT, CONTROL_MSG_SET_TEXT_ID, MISSION_STATUS_STYLE, won ? TEXT_ACCOMPLISHED : TEXT_FAILED);
-    GetSoundModule()->SetBackgroundMusic(won ? MUSIC_WON : MUSIC_LOST, 0);
-    GetSoundModule()->FadeBackgroundMusic(1.0f, 2000);
+    const media_tables::S_Music &music = media_tables::Music();
+    GetSoundModule()->SetBackgroundMusic(won ? music.tracks.won : music.tracks.lost, 0);
+    GetSoundModule()->FadeBackgroundMusic(1.0f, music.fades.debriefing);
 }
 
 // ---------------------------------------------------------------------------

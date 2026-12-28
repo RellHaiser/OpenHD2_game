@@ -112,6 +112,7 @@ struct S_ItemRules {
     float reach = 1.2f;                                 // melee: m
     float backstabReach = 0.5f;
     bool takedown = true;                               // melee: a knife, which the takedown is done with
+    int reloadAnimation = -1;                           // CARRY_ANIM_RELOAD_1 + this; -1: by its magazine (anim_table.h)
     bool compass = false;
     bool camera = false;
     bool equipInHands = true;                           // the equipment screen puts it into the hands

@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstring>
 #include <thread>
+#include <utility>
 #if !LS3D_POSIX
 #include <direct.h>
 #else
@@ -128,7 +129,17 @@ public:
 };
 IGraphWindowEvents g_windowEvents;
 
+// The game's (LS3DF_SetCloseHandlers).
+void (*g_onClosing)() = nullptr;
+void (*g_onClosed)() = nullptr;
+
 }  // namespace
+
+extern "C" LS3D_EXPORT void LS3DF_SetCloseHandlers(void (*closing)(), void (*closed)())
+{
+    g_onClosing = closing;
+    g_onClosed = closed;
+}
 
 namespace ls3d::ig {
 D3DMATERIAL8 g_defaultMaterial;
@@ -801,7 +812,12 @@ bool IGraphWindowEvents::OnClose(int code)
 {
     if (!g_initialized)
         return false;
+    // (Port) The game's part first, with the engine still whole. Once: it may pump messages itself.
+    if (void (*const closing)() = std::exchange(g_onClosing, nullptr))
+        closing();
     g_pIGraph->Close();
+    if (void (*const closed)() = std::exchange(g_onClosed, nullptr))
+        closed();
 #if LS3D_POSIX
     // Close has released the textures the game still holds (its soldiers' faces among them): the game's
     // static destructors, which std::exit runs, would release them again. Windows' heap let the original

@@ -538,9 +538,8 @@ void TestBrowserErrors()
     master.CloseClient();
     Sleep(10);
     Think(browser);
-    // Not reachable: a refused connection; an unknown host. (The real name's form: "<game>.ms<hash>.openhd2.org".)
+    // Not reachable: a refused connection.
     master.Close();
-    g_sbMasterOverride = "127.0.0.1";
     ServerBrowserUpdate(browser, 1, 0, FIELDS, 2, nullptr);
     CHECK(browser->list.socket == INVALID_SOCKET && browser->list.state == 1);
     ServerBrowserClear(browser);
@@ -679,7 +678,8 @@ void TestBrowserBlocking()
 
 void TestBrowser()
 {
-    g_sbMasterOverride = "127.0.0.1";
+    g_gameSpyMaster.list = "127.0.0.1";
+    g_gameSpyMaster.listPort = SB_TEST_PORT;
     SocketStartUp();                                    // (the fake master listens first)
     TestBrowserMainList();
     TestBrowserMessages();

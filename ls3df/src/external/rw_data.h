@@ -89,6 +89,17 @@ typedef void(RW_DATA_CDECL *dtaErrorCallback)(C_DtaArchive *archive, const char 
 // Called by dtaFindFiles for every file: its full name as its archive has it, and the archive's file name.
 typedef void(RW_DATA_CDECL *dtaFindCallback)(const char *fileName, const char *archiveName, void *context);
 
+// (Port only) Where dtaOpenCopy found a file.
+enum E_DtaSource {
+    DTA_SOURCE_DISK,         // on the disk
+    DTA_SOURCE_MOD,          // in an archive of the Mods folder
+    DTA_SOURCE_ARCHIVE,      // in one that the host mounted
+};
+struct S_DtaCopy {
+    int source;              // E_DtaSource
+    const char *archive;     // the archive's file name, valid while it is mounted; "" on the disk
+};
+
 // dtaOpenWrite flags.
 enum {
     DTA_WRITE_HIDDEN = 0x1,           // create the file with FILE_ATTRIBUTE_HIDDEN
@@ -130,6 +141,11 @@ RW_DATA_API int RW_DATA_CALL dtaFindFiles(const char *beginning, const char *end
 // Opens a file for reading; -1 on failure. The disk is searched before the archives
 // unless `archivesFirst` (or C_DtaArchive::SetPreferArchives) is set.
 RW_DATA_API int RW_DATA_CALL dtaOpen(const char *fileName, bool archivesFirst);
+// (Port only, ordinal 29) Opens one of the files of this name, for a host that wants what several mods have to say:
+// `copy` 0 is the one dtaOpen(fileName, false) opens, 1 the one it would open without that one, and so on; -1 when there
+// are no more. `from` (not null) receives where it is. A copy that cannot be read is passed over. (A host that runs with
+// the original DLL too looks the export up: GetProcAddress "_dtaOpenCopy@12" on 32-bit Windows.)
+RW_DATA_API int RW_DATA_CALL dtaOpenCopy(const char *fileName, int copy, S_DtaCopy *from);
 // Opens a file on disk for writing (DTA_WRITE_* flags); -1 on failure.
 RW_DATA_API int RW_DATA_CALL dtaOpenWrite(const char *fileName, int flags);
 RW_DATA_API int RW_DATA_CALL dtaRead(int handle, void *buffer, int size);

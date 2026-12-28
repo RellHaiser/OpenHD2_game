@@ -47,6 +47,7 @@ namespace ls3d::sdl3 {
     X(SDL_GetKeyName)                                                                                    \
     X(SDL_GetTicks)                                                                                      \
     X(SDL_Delay)                                                                                         \
+    X(SDL_DelayPrecise)                                                                                  \
     LS3D_SDL_SYSTEM_FUNCTIONS(X)
 
 // What only one kind of build calls: SDL's Windows message hook (declared on Windows only), and off
@@ -81,6 +82,7 @@ namespace ls3d::sdl3 {
     X(SDL_GetDisplayName)                                                                                \
     X(SDL_GetDisplayBounds)                                                                              \
     X(SDL_GetDesktopDisplayMode)                                                                         \
+    X(SDL_GetDisplayForWindow)                                                                           \
     X(SDL_GetFullscreenDisplayModes)                                                                     \
     X(SDL_CreateGPUDevice)                                                                               \
     X(SDL_DestroyGPUDevice)                                                                              \
@@ -90,7 +92,6 @@ namespace ls3d::sdl3 {
     X(SDL_ReleaseWindowFromGPUDevice)                                                                    \
     X(SDL_WindowSupportsGPUPresentMode)                                                                  \
     X(SDL_SetGPUSwapchainParameters)                                                                     \
-    X(SDL_SetGPUAllowedFramesInFlight)                                                                   \
     X(SDL_GPUTextureSupportsFormat)                                                                      \
     X(SDL_GPUTextureSupportsSampleCount)                                                                 \
     X(SDL_GetGPUSwapchainTextureFormat)                                                                  \
@@ -112,6 +113,7 @@ namespace ls3d::sdl3 {
     X(SDL_SubmitGPUCommandBuffer)                                                                        \
     X(SDL_SubmitGPUCommandBufferAndAcquireFence)                                                         \
     X(SDL_WaitForGPUFences)                                                                              \
+    X(SDL_QueryGPUFence)                                                                                 \
     X(SDL_ReleaseGPUFence)                                                                               \
     X(SDL_WaitForGPUIdle)                                                                                \
     X(SDL_BeginGPUCopyPass)                                                                              \

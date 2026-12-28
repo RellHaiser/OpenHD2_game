@@ -35,6 +35,7 @@
 #include "game/player_internal.h"
 #include "game/profile.h"
 #include "game/soldier_tables.h"
+#include "game/mp_table.h"
 #include "game/sound_module.h"
 #include "game/sound_table.h"
 #include "game/squad_commander.h"
@@ -142,7 +143,7 @@ constexpr float RADIO_RANGE = 500.0f;
 // command (0x0083c358, commands 0..0x2A), followed by the sentences of SQUAD_COMMAND_ON_ACTOR
 // by the actor's command (0x0083c4b0, E_HumanCommandType 0..0x26; SENTENCE_NONE none). One
 // array as in memory: the original indexes the pairs past their end for higher commands.
-constexpr int GESTURE_NONE = WORK_ANIMATION_END_ACTIVITY;
+constexpr int GESTURE_NONE = ACTIVITY_END;
 constexpr int SENTENCE_NONE = 0x8A;
 constexpr int COMMAND_PAIRS = 0x2B;
 constexpr int SAY_SENTENCES = 0x27;
@@ -199,9 +200,6 @@ constexpr int HIT_ZONE_HEAD_ITEM = 0xB;
 constexpr int HIT_ZONE_WEAPON = 3;
 
 // The view kicks of a hit: single player on difficulty 1 (fixed), else by the endurance.
-
-// The score of a medic per health given (network games).
-constexpr float MEDIC_SCORE_PER_HEALTH = 0.004f;
 
 // The z axis of `frame`, normalized with the sum the original uses, the matrix's fourth value
 // as w.
@@ -929,7 +927,8 @@ void C_PlayerController::OnEnemySeen(C_Human *human)
     if (!team->IsEnemyKnown(human)) {
         const S_vector offset = human->GetPosition() - m_human->GetPosition();
         const float square = (offset.x * offset.x + offset.y * offset.y) + offset.z * offset.z;
-        SayNear(square >= NEAR_SQUARE ? SENTENCE_ENEMY_FAR : SENTENCE_ENEMY_NEAR, 5000);
+        const soldier_tables::S_SquadSpeech &speech = soldier_tables::Squad().speech;
+        SayNear(square >= speech.farEnemy * speech.farEnemy ? SENTENCE_ENEMY_FAR : SENTENCE_ENEMY_NEAR, speech.leader);
     }
     g_teamManager.GetPlayerTeam()->GetEnemyRecords().Add(human);
 }
@@ -940,13 +939,13 @@ void C_PlayerController::OnEnemyLost(C_Human *human)
         return;
     g_teamManager.GetPlayerTeam()->GetEnemyRecords().Remove(human);
     if (!g_teamManager.GetPlayerTeam()->IsEnemyKnown(human))
-        SayNear(SENTENCE_ENEMY_LOST, 5000);
+        SayNear(SENTENCE_ENEMY_LOST, soldier_tables::Squad().speech.leader);
 }
 
 void C_PlayerController::OnKilledEnemy(C_Human * /*victim*/)
 {
     if (IsLocalGame())
-        SayNear(SENTENCE_KILLED_ENEMY, 300);
+        SayNear(SENTENCE_KILLED_ENEMY, soldier_tables::Squad().speech.other);
 }
 
 // ------------------------------------------------------------------------- senses
@@ -1189,7 +1188,7 @@ void C_PlayerController::SetViewMode(int mode)
         if (old == VIEW_BINOCULARS) {
             // The binoculars put away (the others see it too).
             game->ShowBinocularsView(false);
-            m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_WORK_ANIMATION, WORK_ANIMATION_BINOCULARS_AWAY));
+            m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_WORK_ANIMATION, ACTIVITY_BINOCULARS_AWAY));
             if (!IsLocalGame()) {
                 C_NetBinocularsMessage *message = new C_NetBinocularsMessage;
                 message->on = false;
@@ -1216,7 +1215,7 @@ void C_PlayerController::SetViewMode(int mode)
             return;
         }
         game->ShowBinocularsView(true);
-        m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_WORK_ANIMATION, WORK_ANIMATION_BINOCULARS_OUT,
+        m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_WORK_ANIMATION, ACTIVITY_BINOCULARS_OUT,
                                                     FrameArg(binoculars->GetFrame(0))));
         if (!IsLocalGame()) {
             C_NetBinocularsMessage *message = new C_NetBinocularsMessage;
@@ -1286,7 +1285,7 @@ bool C_PlayerController::UseMedkit(int humanId, int itemUid)
         m_human->RemoveItem(itemUid, true);
     // A medic scores for healing another player.
     if (!IsLocalGame() && humanId != m_human->GetNetId())
-        g_netGame.AddScore(m_human->GetNetId(), static_cast<int>(static_cast<float>(health) * MEDIC_SCORE_PER_HEALTH));
+        g_netGame.AddScore(m_human->GetNetId(), static_cast<int>(static_cast<float>(health) * mp_table::Get().points.healing));
     return true;
 }
 

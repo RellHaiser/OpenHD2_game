@@ -1,0 +1,224 @@
+# OpenHD2: how the texts of the menus, the display and the credits look.
+#
+# The game reads what is built into the program, which is this file, and then Tables\OpenHD2\text_styles.toml. The later one
+# counts, value by value: that file may be this one with changes, or have the changed values alone. What is wrong in a file is
+# in Tables\OpenHD2\errors.log.
+#
+#   font      1 to 6: 2 the large one, 3 the small one, 4 signs, 5 and 6 the large and the small one with central European letters
+#             (1: the subtitles' of the versions 1.0 and 1.1 alone)
+#   color     0xAARRGGBB: how solid it is (FF: whole), red, green, blue
+#   size      in parts of the screen's height
+#   width     a column's, in parts of the screen's height; 0: as wide as the text
+#   x, y      the place in its box, from 0 to 1; -1: after the text before
+#   below, above   free space under and over the line, in parts of the screen's height
+#   align     "left", "middle", "right", "both" (as wide as the box);  valign: "top", "middle", "bottom"
+#   joins     goes on in the line of the text before;  wraps: broken into lines
+#   password  shown as stars;  new_line: begins a line;  new_page: begins a page;  at_x: put at x, whatever the line's place is
+#   raised    in the middle of a line with larger letters
+# Without a value here: 0, -1 for x and y, "left", "top" and false.
+
+# The game's own, by number: the program uses them so, several of them in more than one place.
+[menu]
+0 = {font = 2, color = 0xFF000000, size = 0.04, valign = "middle", password = true}
+1 = {font = 3, color = 0xFF000000, size = 0.02, align = "both", joins = true, wraps = true}    # running text, as wide as the box
+2 = {font = 3, color = 0xFF000000, size = 0.02, wraps = true}    # headings of the menus
+3 = {font = 3, color = 0xFF000000, size = 0.02, align = "both", wraps = true}    # running text: the medals, a mode
+4 = {font = 2, color = 0xFF000000, size = 0.045, above = 0.015, new_page = true}    # the debriefing's headings, on a new page
+5 = {font = 3, color = 0xFF000000, size = 0.02, align = "both", wraps = true}    # the debriefing's lines
+6 = {font = 3, color = 0xFF000000, size = 0.019, above = 0.015, align = "right", valign = "bottom"}    # the inventory's numbers
+7 = {font = 2, color = 0xFF000000, size = 0.03, valign = "middle"}    # a saved game, headings
+8 = {font = 3, color = 0xFFFFFFFF, size = 0.035, align = "middle", joins = true, wraps = true}    # subtitles
+9 = {font = 3, color = 0xFF000000, size = 0.025, x = 0.15, at_x = true}    # a server's players
+10 = {font = 2, color = 0xFF000000, size = 0.05, below = 0.01, align = "right", valign = "bottom"}    # the screens' titles
+11 = {font = 3, color = 0xFF000000, size = 0.02, valign = "middle"}    # labels, small texts
+12 = {font = 2, color = 0xFF000000, size = 0.04, valign = "middle"}    # names, lists, values
+13 = {font = 2, color = 0xFF000000, size = 0.04, valign = "middle"}    # buttons
+14 = {font = 2, color = 0xFF000000, size = 0.04, align = "middle", valign = "middle", password = true}    # a password while it is typed
+15 = {font = 3, color = 0xFF000000, size = 0.02, joins = true, wraps = true}    # the equipment's essentials
+16 = {font = 3, color = 0xFF000000, size = 0.019, wraps = true}    # an item's name
+17 = {font = 3, color = 0xFF000000, size = 0.019}    # an item's lines
+18 = {font = 3, color = 0xFF000000, size = 0.019, align = "right", valign = "bottom"}    # counts
+19 = {font = 2, color = 0xFF000000, size = 0.04}    # lines of lists
+20 = {font = 2, color = 0xA0000000, size = 0.04, align = "middle", valign = "middle"}    # numbers with two arrows
+21 = {font = 3, color = 0xFF0000FF, size = 0.02}
+22 = {font = 3, color = 0xA0000000, size = 0.019, align = "middle", valign = "middle"}    # skills
+23 = {font = 3, color = 0xFF000000, size = 0.02, align = "right", valign = "middle"}    # values on the right
+24 = {font = 2, color = 0xFF000000, size = 0.04, valign = "middle", wraps = true}    # message boxes
+25 = {font = 2, color = 0xFF000000, size = 0.03, valign = "middle", wraps = true}    # message boxes with much text
+26 = {font = 2, color = 0xFFFFFFFF, size = 0.04, align = "middle", joins = true, wraps = true}    # subtitles in the unicode font
+27 = {font = 3, color = 0xA0000000, size = 0.019, x = 0.01, y = 0.5, valign = "middle"}    # the inventory's names
+28 = {font = 3, color = 0xA0000000, size = 0.019, x = 0.5, y = 0.5, align = "middle", valign = "middle"}
+29 = {font = 3, color = 0xA0000000, size = 0.019, x = 0.99, y = 0.5, align = "right", valign = "middle"}    # the inventory's weights
+30 = {font = 2, color = 0xFF000000, size = 0.04, width = 0.22, x = 0.095, y = 0.5, valign = "middle", joins = true, new_line = true}    # the servers: the name
+31 = {font = 2, color = 0xFF000000, size = 0.04, width = 0.13, x = 0.4, y = 0.5, valign = "middle", joins = true}    # the map
+32 = {font = 2, color = 0xFF000000, size = 0.04, width = 0.14, x = 0.75, y = 0.5, align = "right", valign = "middle", joins = true}    # the kind of game
+33 = {font = 2, color = 0xFF000000, size = 0.04, width = 0.07, x = 0.84, y = 0.5, align = "right", valign = "middle", joins = true}    # the ping
+34 = {font = 2, color = 0xFF000000, size = 0.04, width = 0.1, x = 0.99, y = 0.5, align = "right", valign = "middle", joins = true}    # the players
+35 = {font = 2, color = 0xFF000000, size = 0.04, width = 0.25, x = 0.0, joins = true, new_line = true, at_x = true}    # the players' list: the name
+36 = {font = 2, color = 0xFF000000, size = 0.04, width = 0.08, x = 0.6, joins = true, at_x = true}    # the first number
+37 = {font = 2, color = 0xFF000000, size = 0.04, width = 0.08, x = 0.98, align = "right", joins = true, at_x = true}    # the last number
+38 = {font = 3, color = 0xFF000000, size = 0.02, valign = "bottom"}    # chat
+39 = {font = 3, color = 0xFF0000FF, size = 0.02, valign = "bottom"}
+40 = {font = 3, color = 0xFF000000, size = 0.02, valign = "bottom"}
+41 = {font = 3, color = 0xFF000000, size = 0.02, joins = true, wraps = true}    # the debriefing's objectives
+42 = {font = 3, color = 0xFF000000, size = 0.02, joins = true, wraps = true}
+43 = {font = 3, color = 0xFF000000, size = 0.02, valign = "middle", joins = true}    # skills that can be raised, promotions
+44 = {font = 3, color = 0xFFA00000, size = 0.02, valign = "middle", joins = true}    # what was added to one
+45 = {font = 3, color = 0xFF000000, size = 0.02, x = 0.05, valign = "middle", joins = true, wraps = true}    # the time, objectives on the map
+46 = {font = 3, color = 0xFF000000, size = 0.022, valign = "middle"}
+47 = {font = 3, color = 0xFF000000, size = 0.022, below = 0.005, above = 0.005, joins = true}    # the squad's and the actions' menu: the title
+48 = {font = 3, color = 0xFF000000, size = 0.022, below = 0.005, above = 0.005, joins = true}    # a page's title
+49 = {font = 3, color = 0x60000000, size = 0.02, below = 0.005, above = 0.008, joins = true, new_line = true}    # who or what
+50 = {font = 3, color = 0xFF000000, size = 0.021, joins = true, new_line = true}    # an entry's number
+51 = {font = 3, color = 0xFF000000, size = 0.021, joins = true}    # an entry
+52 = {font = 3, color = 0x60000000, size = 0.021, joins = true}    # one that is off
+53 = {font = 3, color = 0xFFFF0000, size = 0.021, joins = true}    # the selected one
+54 = {font = 3, color = 0xFF000000, size = 0.015, x = 0.05, y = 0.59}    # the weapon's name
+55 = {font = 3, color = 0xFF000000, size = 0.025, x = 0.2, y = 0.45, above = 0.005}    # rounds in it
+56 = {font = 3, color = 0xFF000000, size = 0.018, x = 0.95, y = 0.44, above = 0.005, align = "right"}    # rounds for it
+57 = {font = 3, color = 0xFF000000, size = 0.018, x = 0.95, y = 0.165, above = 0.005, align = "right"}    # grenades
+58 = {font = 3, color = 0xFF000000, size = 0.018, x = 0.05, y = 0.8, above = 0.005}    # a soldier's name
+59 = {font = 3, color = 0xFF0F0F0F, size = 0.017, x = 0.05, y = 0.99, above = 0.005}    # his weapon
+60 = {font = 3, color = 0xFF000000, size = 0.016, align = "right"}    # how well he can be seen
+61 = {font = 3, color = 0xA0F0F0F0, size = 0.02, align = "middle", valign = "bottom"}    # who is in the crosshair
+62 = {font = 3, color = 0xFF000000, size = 0.015, x = 0.95, y = 0.59, align = "right"}    # the time until a new stance
+63 = {font = 3, color = 0xFFFFFFFF, size = 0.045, x = 0.5, y = 0.5, align = "middle", valign = "middle"}    # a large message
+64 = {font = 3, color = 0xFFFFFFFF, size = 0.045, x = 0.5, y = 0.3, align = "middle", valign = "middle"}    # its title
+65 = {font = 3, color = 0xFFFFFFFF, size = 0.04, x = 0.5, y = 0.8, align = "middle", valign = "middle"}    # its line
+66 = {font = 3, color = 0xA0F0F0F0, size = 0.02, align = "middle", valign = "middle"}    # progress
+67 = {font = 3, color = 0xFF000000, size = 0.03, x = 0.3, y = 0.5}    # the teams' scores
+68 = {font = 3, color = 0xFF000000, size = 0.03, x = 0.7, y = 0.5, align = "right"}    # the same
+69 = {font = 3, color = 0xFF000000, size = 0.025, x = 0.2, y = 0.65, valign = "bottom"}    # the same
+70 = {font = 3, color = 0xFF000000, size = 0.025, x = 0.9, y = 0.65, align = "right", valign = "bottom"}    # the same
+71 = {font = 3, color = 0xFFFFFFFF, size = 0.02, x = 0.0, y = 0.0, valign = "bottom"}    # the command map's hints
+72 = {font = 3, color = 0xFF000000, size = 0.024, x = 0.98, y = 0.99, align = "right"}    # the time of an explosive
+73 = {font = 3, color = 0xFF000000, size = 0.032, x = 0.98, y = 0.9, align = "right"}    # Carnage's points
+74 = {font = 3, color = 0xA0FFFF00, size = 0.032, x = 0.5, y = 0.87, align = "middle"}    # the state of the game
+75 = {font = 3, color = 0xFF000000, size = 0.018, x = 0.95, y = 0.95, align = "right"}    # the number of a weapon
+76 = {font = 3, color = 0xFF0000FF, size = 0.018, x = 0.01, y = 0.5, valign = "middle"}    # the Allies' chat
+77 = {font = 3, color = 0xFFFF0000, size = 0.018, x = 0.01, y = 0.5, valign = "middle"}    # the Axis' chat
+78 = {font = 3, color = 0xFFFF0000, size = 0.03, x = 0.5, y = 0.01, align = "middle", valign = "bottom"}
+79 = {font = 2, color = 0xFF000000, size = 0.05, below = 0.015, align = "right", valign = "bottom"}
+80 = {font = 2, color = 0xFF000000, size = 0.045, align = "middle", valign = "middle"}
+81 = {font = 3, color = 0xFF000000, size = 0.022, align = "middle"}
+82 = {font = 3, color = 0xFF000000, size = 0.022, joins = true, wraps = true}
+83 = {font = 3, color = 0xFF000000, size = 0.022}
+84 = {font = 3, color = 0xFF000000, size = 0.022, align = "both", joins = true, wraps = true}
+85 = {font = 4, color = 0xFFFFFFFF, size = 0.012, joins = true, wraps = true, new_line = true, raised = true}    # marks of objectives
+86 = {font = 3, color = 0xFF000000, size = 0.02, below = 0.005, above = 0.01}    # a co-op game's title
+87 = {font = 3, color = 0xFF000000, size = 0.019, width = 0.16, x = 0.0, joins = true, new_line = true, at_x = true}    # its names
+88 = {font = 3, color = 0xFF000000, size = 0.019, x = 0.4, joins = true, at_x = true}    # their states
+89 = {font = 2, color = 0xFF000000, size = 0.05, below = 0.01, valign = "bottom"}    # an operation's end
+
+# The mission's information and the scores, while their key is held.
+[scores]
+0 = {font = 2, color = 0xFF000000, size = 0.04, align = "middle", joins = true, wraps = true, new_line = true}    # titles
+1 = {font = 3, color = 0xFF000000, size = 0.02, width = 0.6, x = 0.05, joins = true, wraps = true, new_line = true, at_x = true}    # headings
+2 = {font = 3, color = 0xFF000000, size = 0.02, x = 0.75, joins = true, at_x = true}    # an objective's state
+3 = {font = 3, color = 0xFF000000, size = 0.025, width = 0.18, x = 0.1, joins = true, new_line = true, at_x = true}    # without teams, the headings: the name
+4 = {font = 3, color = 0xFF000000, size = 0.025, width = 0.06, x = 0.54, align = "middle", joins = true, at_x = true}    # the score
+5 = {font = 3, color = 0xFF000000, size = 0.025, width = 0.06, x = 0.66, align = "middle", joins = true, at_x = true}    # kills
+6 = {font = 3, color = 0xFF000000, size = 0.025, width = 0.06, x = 0.78, align = "middle", joins = true, at_x = true}    # deaths
+7 = {font = 3, color = 0xFF000000, size = 0.025, width = 0.06, x = 0.9, align = "middle", joins = true, at_x = true}    # the last column
+8 = {font = 3, color = 0xFF000000, size = 0.02, width = 0.18, x = 0.1, joins = true, new_line = true, at_x = true}    # the rows: the name
+9 = {font = 3, color = 0xFF000000, size = 0.02, width = 0.04, x = 0.54, align = "middle", joins = true, at_x = true}    # the score
+10 = {font = 3, color = 0xFF000000, size = 0.02, width = 0.04, x = 0.66, align = "middle", joins = true, at_x = true}    # kills
+11 = {font = 3, color = 0xFF000000, size = 0.02, width = 0.05, x = 0.78, align = "middle", joins = true, at_x = true}    # deaths
+12 = {font = 3, color = 0xFF000000, size = 0.02, width = 0.04, x = 0.9, align = "middle", joins = true, at_x = true}    # the last column
+13 = {font = 3, color = 0xFF000000, size = 0.022, width = 0.16, x = 0.05, joins = true, new_line = true, at_x = true}    # the Allies' headings: the name
+14 = {font = 3, color = 0xFF000000, size = 0.022, width = 0.06, x = 0.27, align = "middle", joins = true, at_x = true}    # the score
+15 = {font = 3, color = 0xFF000000, size = 0.022, width = 0.06, x = 0.34, align = "middle", joins = true, at_x = true}    # kills
+16 = {font = 3, color = 0xFF000000, size = 0.022, width = 0.06, x = 0.41, align = "middle", joins = true, at_x = true}    # deaths
+17 = {font = 3, color = 0xFF000000, size = 0.022, width = 0.06, x = 0.47, align = "middle", joins = true, at_x = true}    # the last column
+18 = {font = 3, color = 0xFF000000, size = 0.022, width = 0.16, x = 0.55, joins = true, at_x = true}    # the Axis' headings: the name
+19 = {font = 3, color = 0xFF000000, size = 0.022, width = 0.06, x = 0.77, align = "middle", joins = true, at_x = true}    # the score
+20 = {font = 3, color = 0xFF000000, size = 0.022, width = 0.06, x = 0.84, align = "middle", joins = true, at_x = true}    # kills
+21 = {font = 3, color = 0xFF000000, size = 0.022, width = 0.06, x = 0.91, align = "middle", joins = true, at_x = true}    # deaths
+22 = {font = 3, color = 0xFF000000, size = 0.022, width = 0.06, x = 0.97, align = "middle", joins = true, at_x = true}    # the last column
+23 = {font = 3, color = 0xFF000000, size = 0.03, width = 0.3, x = 0.05, joins = true, new_line = true, at_x = true}    # the Allies
+24 = {font = 3, color = 0xFF000000, size = 0.02, width = 0.15, x = 0.07, joins = true, at_x = true}    # their rows: the name
+25 = {font = 3, color = 0xFF000000, size = 0.02, width = 0.04, x = 0.27, align = "middle", joins = true, at_x = true}    # the score
+26 = {font = 3, color = 0xFF000000, size = 0.02, width = 0.04, x = 0.34, align = "middle", joins = true, at_x = true}    # kills
+27 = {font = 3, color = 0xFF000000, size = 0.02, width = 0.04, x = 0.41, align = "middle", joins = true, at_x = true}    # deaths
+28 = {font = 3, color = 0xFF000000, size = 0.02, width = 0.04, x = 0.47, align = "middle", joins = true, at_x = true}    # the last column
+29 = {font = 3, color = 0xFF000000, size = 0.03, width = 0.3, x = 0.55, joins = true, at_x = true}    # the Axis
+30 = {font = 3, color = 0xFF000000, size = 0.02, width = 0.15, x = 0.57, joins = true, at_x = true}    # their rows: the name
+31 = {font = 3, color = 0xFF000000, size = 0.02, width = 0.04, x = 0.77, align = "middle", joins = true, at_x = true}    # the score
+32 = {font = 3, color = 0xFF000000, size = 0.02, width = 0.04, x = 0.84, align = "middle", joins = true, at_x = true}    # kills
+33 = {font = 3, color = 0xFF000000, size = 0.02, width = 0.04, x = 0.91, align = "middle", joins = true, at_x = true}    # deaths
+34 = {font = 3, color = 0xFF000000, size = 0.02, width = 0.04, x = 0.97, align = "middle", joins = true, at_x = true}    # the last column
+35 = {font = 3, color = 0x88000000, size = 0.02, width = 0.15, x = 0.07, joins = true, at_x = true}    # the dead, Allies: the name
+36 = {font = 3, color = 0x88000000, size = 0.02, width = 0.04, x = 0.27, align = "middle", joins = true, at_x = true}    # the score
+37 = {font = 3, color = 0x88000000, size = 0.02, width = 0.04, x = 0.34, align = "middle", joins = true, at_x = true}    # kills
+38 = {font = 3, color = 0x88000000, size = 0.02, width = 0.04, x = 0.41, align = "middle", joins = true, at_x = true}    # deaths
+39 = {font = 3, color = 0x88000000, size = 0.02, width = 0.04, x = 0.47, align = "middle", joins = true, at_x = true}    # the last column
+40 = {font = 3, color = 0x88000000, size = 0.02, width = 0.15, x = 0.57, joins = true, at_x = true}    # the dead, Axis: the name
+41 = {font = 3, color = 0x88000000, size = 0.02, width = 0.04, x = 0.77, align = "middle", joins = true, at_x = true}    # the score
+42 = {font = 3, color = 0x88000000, size = 0.02, width = 0.04, x = 0.84, align = "middle", joins = true, at_x = true}    # kills
+43 = {font = 3, color = 0x88000000, size = 0.02, width = 0.04, x = 0.91, align = "middle", joins = true, at_x = true}    # deaths
+44 = {font = 3, color = 0x88000000, size = 0.02, width = 0.04, x = 0.97, align = "middle", joins = true, at_x = true}    # the last column
+45 = {font = 3, color = 0xFF000000, size = 0.03, width = 0.3, x = 0.485, align = "right", joins = true, at_x = true}    # the Allies' score
+46 = {font = 3, color = 0xFF000000, size = 0.03, width = 0.3, x = 0.985, align = "right", joins = true, at_x = true}    # the Axis' score
+47 = {font = 3, color = 0xFF000000, size = 0.02, width = 0.38, x = 0.05, joins = true, new_line = true, at_x = true}    # the line under the Allies
+48 = {font = 3, color = 0xFF000000, size = 0.02, width = 0.38, x = 0.55, joins = true, at_x = true}    # the line under the Axis
+49 = {font = 3, color = 0x88000000, size = 0.02, width = 0.18, x = 0.1, joins = true, new_line = true, at_x = true}    # the dead without teams: the name
+50 = {font = 3, color = 0x88000000, size = 0.02, width = 0.04, x = 0.54, align = "middle", joins = true, at_x = true}    # the score
+51 = {font = 3, color = 0x88000000, size = 0.02, width = 0.04, x = 0.66, align = "middle", joins = true, at_x = true}    # kills
+52 = {font = 3, color = 0x88000000, size = 0.02, width = 0.05, x = 0.78, align = "middle", joins = true, at_x = true}    # deaths
+53 = {font = 3, color = 0x88000000, size = 0.02, width = 0.04, x = 0.9, align = "middle", joins = true, at_x = true}    # the last column
+54 = {font = 3, color = 0xFF000000, size = 0.02, width = 0.8, x = 0.05, wraps = true, new_line = true, at_x = true}    # hints
+55 = {font = 3, color = 0xFF000000, size = 0.022, width = 0.31, x = 0.07, y = 0.98}    # the server's name
+56 = {font = 3, color = 0xFF000088, size = 0.02, width = 0.15, x = 0.07, joins = true, at_x = true}    # this player's name, Allied
+57 = {font = 3, color = 0xFF880000, size = 0.02, width = 0.15, x = 0.57, joins = true, at_x = true}    # the same, Axis
+58 = {font = 3, color = 0x88000088, size = 0.02, width = 0.15, x = 0.07, joins = true, at_x = true}    # the same, dead, Allied
+59 = {font = 3, color = 0x88880000, size = 0.02, width = 0.15, x = 0.57, joins = true, at_x = true}    # the same, dead, Axis
+60 = {font = 3, color = 0xFF000088, size = 0.02, width = 0.18, x = 0.1, joins = true, new_line = true, at_x = true}    # the same without teams
+61 = {font = 3, color = 0x88000088, size = 0.02, width = 0.18, x = 0.1, joins = true, new_line = true, at_x = true}    # the same, dead
+62 = {font = 4, color = 0xFFFFFFFF, size = 0.02, width = 0.04, x = 0.05, below = 0.001, above = 0.001, joins = true, new_line = true, at_x = true, raised = true}    # the Allies' badges of rank
+63 = {font = 4, color = 0xFFFFFFFF, size = 0.02, width = 0.04, x = 0.55, below = 0.001, above = 0.001, joins = true, at_x = true, raised = true}    # the Axis' badges of rank
+64 = {font = 3, color = 0xFF000000, size = 0.02, width = 0.16, x = 0.05, joins = true, new_line = true, at_x = true}    # empty lines
+65 = {font = 3, color = 0xFF000000, size = 0.022, width = 0.8, x = 0.93, y = 0.98, align = "right", wraps = true}    # the round's time
+66 = {font = 2, color = 0xFF000000, size = 0.04, align = "middle", joins = true, wraps = true, new_line = true}    # the map
+67 = {font = 3, color = 0xFF000000, size = 0.02, width = 0.3, x = 0.1, joins = true, new_line = true, at_x = true}    # co-op: a name
+68 = {font = 3, color = 0x88000000, size = 0.02, width = 0.3, x = 0.1, joins = true, new_line = true, at_x = true}    # the same, dead
+69 = {font = 3, color = 0xFF000088, size = 0.02, width = 0.3, x = 0.1, joins = true, new_line = true, at_x = true}    # this player's
+70 = {font = 3, color = 0x88000088, size = 0.02, width = 0.3, x = 0.1, joins = true, new_line = true, at_x = true}    # the same, dead
+71 = {font = 3, color = 0xFF000000, size = 0.022, width = 0.8, x = 0.93, y = 0.98, align = "right", wraps = true}    # the limit of points
+72 = {font = 3, color = 0xFF000000, size = 0.022, width = 0.8, x = 0.93, y = 0.95, align = "right", wraps = true}    # the same, over a limit of time
+
+# The rolling credits, by the marks of their text file.
+[credits]
+title = {font = 2, color = 0xFFFFFFFF, size = 0.06, align = "middle"}
+name = {font = 3, color = 0xFFFFFFFF, size = 0.04, align = "middle"}
+small = {font = 3, color = 0xFFFFFFFF, size = 0.022, align = "middle"}
+el = {font = 3, color = 0xFFFFFFFF, size = 0.04, align = "middle"}
+es = {font = 3, color = 0xFFFFFFFF, size = 0.025, align = "middle"}
+title_cz = {font = 5, color = 0xFFFFFFFF, size = 0.06, align = "middle"}
+name_cz = {font = 6, color = 0xFFFFFFFF, size = 0.04, align = "middle"}
+small_cz = {font = 6, color = 0xFFFFFFFF, size = 0.022, align = "middle"}
+columns_cz_1 = {font = 6, color = 0xFFFFFFFF, size = 0.022, x = 0.25, align = "middle", joins = true, new_line = true, at_x = true}
+columns_cz_2 = {font = 6, color = 0xFFFFFFFF, size = 0.022, x = 0.5, align = "middle", joins = true, at_x = true}
+columns_cz_3 = {font = 6, color = 0xFFFFFFFF, size = 0.022, x = 0.75, align = "middle", joins = true, at_x = true}
+columns_1 = {font = 3, color = 0xFFFFFFFF, size = 0.022, x = 0.25, align = "middle", joins = true, new_line = true, at_x = true}
+columns_2 = {font = 3, color = 0xFFFFFFFF, size = 0.022, x = 0.5, align = "middle", joins = true, at_x = true}
+columns_3 = {font = 3, color = 0xFFFFFFFF, size = 0.022, x = 0.75, align = "middle", joins = true, at_x = true}
+
+# The page about a server.
+[server]
+mark = {font = 4, color = 0xFFFFFFFF, size = 0.02, x = 0.0, joins = true, wraps = true, new_line = true, at_x = true, raised = true}
+mark_other = {font = 4, color = 0x00000000, size = 0.02, x = 0.0, joins = true, wraps = true, new_line = true, at_x = true, raised = true}
+name = {font = 2, color = 0xFF000000, size = 0.04, width = 0.18, x = 0.06, joins = true, at_x = true}
+kills = {font = 2, color = 0xFF000000, size = 0.04, width = 0.05, x = 0.65, joins = true, at_x = true}
+points = {font = 2, color = 0xFF000000, size = 0.04, width = 0.05, x = 0.98, align = "right", joins = true, at_x = true}
+head_name = {font = 3, color = 0xFF000000, size = 0.02, width = 0.18, x = 0.0, joins = true, at_x = true}
+head_kills = {font = 3, color = 0xFF000000, size = 0.02, width = 0.05, x = 0.65, joins = true, at_x = true}
+head_points = {font = 3, color = 0xFF000000, size = 0.02, width = 0.05, x = 0.98, align = "right", joins = true, at_x = true}
+label = {font = 3, color = 0xFF000000, size = 0.019, x = 0.0, joins = true, wraps = true, new_line = true, at_x = true}
+value = {font = 3, color = 0xFF000000, size = 0.019, x = 0.65, joins = true, wraps = true, at_x = true}
+score_label = {font = 2, color = 0xFF000000, size = 0.04, width = 0.18, x = 0.02, valign = "middle", joins = true, new_line = true, at_x = true}
+score = {font = 2, color = 0xFF000000, size = 0.04, width = 0.05, x = 0.98, align = "right", valign = "middle", joins = true, at_x = true}
+
+# The lines while a game is joined or started: from the list of servers, and without the menu.
+[session]
+connecting = {font = 2, color = 0xFF000000, size = 0.035, valign = "bottom", wraps = true}
+session = {font = 2, color = 0xFF000000, size = 0.035, valign = "bottom"}

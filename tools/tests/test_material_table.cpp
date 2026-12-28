@@ -44,7 +44,7 @@ bool data_tables::ReadGameFile(const std::string &path, std::string &content)
     return !g_file.empty();
 }
 
-toml_file::S_Value data_tables::Read(const char *name, CheckFunction check, Problems &problems)
+toml_file::S_Value data_tables::Read(const char *name, CheckFunction check, Problems &problems, const S_NewEntries &)
 {
     toml_file::S_Value values, over;
     std::string error;

@@ -213,7 +213,7 @@ void C_AIController::ThrowGrenade()
     const S_vector dir = LobDirection(eye, target, speed);
     m_facing->SetView(ToVector4(dir, 0.0f));
     m_buttons[BUTTON_THROW] = 1.0f;
-    const int length = m_human->m_body.GetCarryAnimLength(ANIM_THROW, (~m_moveFlags >> 2) & 1, 0);
+    const int length = m_human->m_body.GetCarryAnimLength(CARRY_ANIM_THROW_BELT, (~m_moveFlags >> 2) & 1, 0);
     m_fire.pauseTime = length;
     m_fire.unknown0C = length + 100;
 }
@@ -650,7 +650,7 @@ void C_AIController::SetStance(int stance)
     const C_HumanMovement *movement = m_human->GetMovement();
     if (movement->GetUnknownA30() > 0)
         return;
-    if (movement->GetState() == 0x5F)
+    if (movement->GetState() == HUMAN_ANIM_PUT_DOWN_BODY)
         return;
     if (m_type == HUMAN_CONTROLLER_SQUAD) {
         const char *name = stance == MOVE_LYING ? "E_BF_LIE"

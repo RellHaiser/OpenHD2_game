@@ -58,12 +58,17 @@ bool DirectPlay8Transport::ClientOpen() const
 }
 
 // (C_NetGame::Shutdown 0x0072e830's.)
+// Fix: the original's Close(0), here and in CloseClient, waits until each other side has answered. One that is gone without a
+// word (its game crashed, its network lost) never does, and the wait lasted until DirectPlay gave its link up, 30 seconds: a
+// server's console window was closed by Windows after 5 of them, before the end of WinMain, and a player's game hung.
+// DPNCLOSE_IMMEDIATE tells the others up to three times (HARD_DISCONNECT) and is done, answered or not: they get the same
+// TERMINATE_SESSION or DESTROY_PLAYER at once.
 void DirectPlay8Transport::CloseHost()
 {
     IDirectPlay8Server *&server = m_net.m_server;
     if (server) {
         server->CancelAsyncOperation(0, DPNCANCEL_ALL_OPERATIONS);
-        server->Close(0);
+        server->Close(DPNCLOSE_IMMEDIATE);
         if (server) {
             server->Release();
             server = nullptr;
@@ -77,7 +82,7 @@ void DirectPlay8Transport::CloseClient()
     IDirectPlay8Client *&client = m_net.m_client;
     if (client) {
         client->CancelAsyncOperation(0, DPNCANCEL_ALL_OPERATIONS);
-        client->Close(0);
+        client->Close(DPNCLOSE_IMMEDIATE);
         if (client) {
             client->Release();
             client = nullptr;

@@ -253,14 +253,14 @@ public:
     };
 
     C_MovieList() { Reset(); }                          // 0x006b6130
-    // The seventeen movies, only Intro.bik seen.
+    // The movies of films.toml, only those seen that it says (the original's seventeen, and Intro.bik).
     void Reset();                                       // 0x006a6de0
     // Marks the movie with this file name (searching from the end); false if there is none.
     bool SetSeen(const char *file, bool seen);          // 0x006a70e0
     int GetCount() const { return static_cast<int>(m_movies.size()); }
     bool Get(int index, int *textId, C_str *file) const;   // 0x006a7600
     bool IsSeen(int index) const;                       // 0x006a7660
-    // Chunk 0x1EC8: the first ten flags, last first; 0x1EC9: the others, last first.
+    // Chunk 0x1EC8: the first ten flags, last first; 0x1EC9: the others, last first. (The built-in list has more than ten.)
     void Save(C_chunk &chunk) const;                    // 0x006a7150
     void Load(C_chunk &chunk);                          // 0x006a7370
 
@@ -299,7 +299,7 @@ private:
 
 // The options (C_PlayerProfile +0x38; 0x3C bytes; Options.bin chunk 0x1201).
 struct C_PlayerOptions {
-    // The defaults (only +0x14 is left as it is).
+    // The defaults, options.toml's (only +0x14 is left as it is).
     void SetDefaults();                                 // 0x006b3740
     // The detail switch of the current level (DETAIL_*).
     bool IsEnabled(int option) const;                   // 0x006b3700
@@ -328,6 +328,7 @@ enum : int {
     DETAIL_STAINS = 3,                                  // blood stains on the bodies (C_HumanStains)
     DETAIL_DECORATORS = 4,                              // grass and the like (C_Decorators)
     DETAIL_RAGDOLL = 5,                                 // dead bodies fall as ragdolls
+    DETAIL_HIGH_MODELS = 6,                             // (nothing)
 };
 // The game's save slots of a player (the quick saves the menus offer per play mode).
 enum E_SaveSlot {

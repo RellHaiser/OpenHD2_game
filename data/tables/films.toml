@@ -1,0 +1,103 @@
+# OpenHD2: the films, their subtitles and the rolling credits. (A mission's briefing and the films between missions are in the
+# game's campaigns, and the scripts play some.)
+#
+# The game reads what is built into the program, which is this file, and then Tables\OpenHD2\films.toml. The later one
+# counts, value by value: that file may be this one with changes, or have the changed values alone. What is wrong in a file is
+# in Tables\OpenHD2\errors.log.
+
+# The files are in the folder GameMovie.
+[films]
+start = ["Logo1.bik", "Logo2.bik", "Logo3.bik", "Intro.bik"]    # before the menu, one after the other
+credits = "credits.bik"                                         # from the menu
+seen = ["Intro.bik"]                                            # of the extras: can be played before they were seen
+
+# Films of a special kind, by how their names begin (with the same capital letters). The text is in the file with the film's name
+# in the folder Text\<language>\subtitles.
+[kinds]
+text = ["credits"]        # there is no film: its text rolls over a black screen, to the credits' music (music.toml)
+text_over = ["D_Outro"]   # its text rolls over the film
+music = ["Outro2"]        # the credits' music is played with it
+
+[subtitles]
+per_letter = 200          # ms for each character of one without a voice,
+least = 1000              # but so long at least
+speech = 1.2              # with a voice: as long as that, times this,
+least_speech = 1500       # but so long at least
+# Where they are: the space to the left and to the right, the top and the bottom, in parts of the screen.
+box = [0.06666666666666667, 0.74, 0.85]    # in a mission
+film_box = [0.125, 0.82, 0.98]
+
+[rolling_text]
+speed = 50                # pixels in a second, on a screen that is 1024 wide. (The text's file can have another one)
+end = 3000                # ms after the last line has gone
+film_end = 1200           # ms after the film, for a text that rolls over it
+
+# The films in the extras menu, in this order: the title, by its number in the text files, and the file. The first seventeen are
+# the game's; others can follow, up to 60.
+[extras.1]
+title = 160
+file = "Intro.bik"
+
+[extras.2]
+title = 161
+file = "IntroArctic.bik"
+
+[extras.3]
+title = 162
+file = "IntroAfrica.bik"
+
+[extras.4]
+title = 163
+file = "IntroNorway.bik"
+
+[extras.5]
+title = 164
+file = "IntroBurma.bik"
+
+[extras.6]
+title = 165
+file = "IntroAlps.bik"
+
+[extras.7]
+title = 166
+file = "IntroNormandy.bik"
+
+[extras.8]
+title = 167
+file = "IntroCzech.avi"
+
+[extras.9]
+title = 168
+file = "Outro1.bik"
+
+[extras.10]
+title = 169
+file = "Outro2.bik"
+
+[extras.11]
+title = 16104
+file = "D_InFrance1.bik"
+
+[extras.12]
+title = 16100
+file = "D_InAfrica1.bik"
+
+[extras.13]
+title = 16101
+file = "D_InAfrica3.bik"
+
+[extras.14]
+title = 16105
+file = "D_InSicily1.bik"
+
+[extras.15]
+title = 16102
+file = "D_InBurgundy1.bik"
+
+[extras.16]
+title = 16103
+file = "D_InBurgundy2.bik"
+
+[extras.17]
+title = 16106
+file = "D_Outro.bik"

@@ -18,6 +18,8 @@
 # stance                  how it is fired: "any"; "still", not moving and not lying; "prone", lying and not moving
 # reach, backstab_reach   of the knife, and of its stab in the back, in metres
 # takedown                a knife: the takedown from behind is done with it (when not given: true)
+# reload_animation        how the arms reload it: "reload_1", "reload_2" or "reload_3" of the way it is carried (when not given:
+#                         by the magazine that its model has, [reloads] in animations.toml)
 
 [behaviours.melee]
 holster_slot = 1

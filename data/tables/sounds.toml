@@ -1,0 +1,27 @@
+# OpenHD2: changes of the game's sounds, Tables\IngameSounds.def.
+#
+# The game reads that table, and then every Tables\OpenHD2\sounds.toml, of the mods and of the game's folder. A later one counts,
+# value by value. What is wrong in a file is in Tables\OpenHD2\errors.log.
+#
+# This one changes nothing. A sound has a chapter and a number there, by which items.toml, materials.toml and the missions call it:
+#
+#   [weapon_shooting.600]                      # shot_sound = 600 in items.toml
+#   name = "My gun"                            # a new one has to have it. (With another name than the one of that number has, it
+#                                              # takes its place, and nothing of the old one stays.)
+#   files = ["mygun_a.wav", "mygun_b.wav"]     # one of them by chance, in the folder Sounds
+#   near = 5                                   # as loud as it is up to here, in metres
+#   far = 100                                  # not heard from here on, by the computer's soldiers either
+#   volume = 1.0
+#   always_audible = false                     # true: everywhere, and from no direction
+#
+# near, far and volume can be a list too, with one number for each file.
+#
+# The chapters: puppet_movement (steps), object_manipulation (doors, switches), weapon_shooting (shot_sound, last_shot_sound),
+# weapon_manipulation (reload_sound, bolt_sound, armed_sound), bullet_hit, falling_hit (shell_sound), explosion
+# (explosion_sound), version (objects that break),
+# vehicle_not_car, speech, interface, action (animals and others), music, weapon_shooting_dist (nothing is in it).
+#
+# How long the spoken lines of the missions take, in ms, by their numbers; the scripts wait for that long:
+#
+#   [speech_lengths]
+#   90100001 = 2350

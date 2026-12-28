@@ -7,10 +7,10 @@
 #include <cstring>
 #include <string>
 
-#include "common/chunk.h"
 #include "game/actor.h"
-#include "game/campaign.h"
 #include "game/controller_internal.h"
+#include "game/data_tables.h"
+#include "game/fpv_anim_table.h"
 #include "game/game.h"
 #include "game/game_internal.h"
 #include "game/human.h"
@@ -61,17 +61,7 @@ constexpr float FLASH_TIME = 50.0f;
 // (1.12-improved, [Graphics] SightsTilt) The weapon tilts in and out within this time (ms), as the fields of view ease.
 constexpr float SIGHTS_TILT_TIME = 140.0f;
 
-const char *const ANIM_TABLE_FILE = "tables\\FpvAnims.sav";
 const char *const DEFAULT_HANDS = "FPV_hands";
-
-// tables\FpvAnims.sav: 0x3039 { 100 + item type { 2000 + event (13 of them) { a variant (4 at
-// most) { 1000 { the animation's file }, int ratio } } } }.
-enum : uint16_t {
-    CHUNK_FPV_ANIMS = 0x3039,
-    CHUNK_FPV_ITEM_BASE = 100,
-    CHUNK_FPV_EVENT_BASE = 2000,
-    CHUNK_FPV_ANIM_FILE = 1000,
-};
 
 // The scene's frames the model is linked to.
 I3D_frame *FirstPersonRoot()
@@ -244,55 +234,21 @@ void C_FirstPersonView::LoadAnimTable()
 {
     if (!IsClient())
         return;
-    C_chunk chunk;
-    if (!chunk.Open(ANIM_TABLE_FILE, false)) {
-        // (The original formats "C_FirstPersonView: LoadAnimTable : Could not open file ..." and
-        // drops it.)
-        chunk.Close();
-        return;
-    }
-    uint16_t id = 0xFFFF;
-    chunk.Descend(id);
-    if (id != CHUNK_FPV_ANIMS) {
-        chunk.Close();
-        return;
-    }
-    // Quirks kept: one chunk id for every level (a Descend that fails leaves the last one read); a
-    // variant whose first chunk is not 1000 leaves the reader a level too deep, and below the items
-    // the reader goes on while the size left is not 0 (then negative too: HasMore).
-    // (What a chunk is goes by its level, not its id: item 900's is 1000, as an animation's file, and
-    // the items 1900 to 1912 have the events' ids.)
-    while (chunk.RemainingSize() > 0) {
-        chunk.Descend(id);
-        const int item = id - CHUNK_FPV_ITEM_BASE;
-        // Fix: an item without all 13 event chunks ends where its chunk does. (The original reads 13 in
-        // any case, the items after it as this one's events, and those are lost.)
-        for (int e = 0; e < FPV_EVENT_COUNT && chunk.RemainingSize() > 0; ++e) {
-            chunk.Descend(id);
-            if (chunk.HasMore()) {
-                const int event = id - CHUNK_FPV_EVENT_BASE;
-                for (int variant = 0; variant < 4 && chunk.HasMore(); ++variant) {
-                    chunk.Descend(id);
-                    if (chunk.HasMore()) {
-                        chunk.Descend(id);
-                        if (id == CHUNK_FPV_ANIM_FILE && chunk.HasMore()) {
-                            // Fix: the original writes wherever the chunk ids point.
-                            if (item >= 0 && item < MAX_ITEM_TYPES && event >= 0 && event < FPV_EVENT_COUNT) {
-                                S_FpvAnim &anim = m_anims[item].events[event];
-                                ReadChunkString(chunk, anim.names[variant]);
-                                chunk.Read(&anim.ratios[variant], sizeof(int));
-                            }
-                        }
-                    }
-                    chunk.Ascend();
-                }
+    fpv_anim_table::Items items;
+    fpv_anim_table::ReadOriginal(items);
+    std::vector<std::string> problems;
+    fpv_anim_table::Change(items, problems);
+    data_tables::Report(problems);
+    for (const auto &item : items) {
+        S_FpvItemAnims &anims = m_anims[item.first];
+        for (int event = 0; event < FPV_EVENT_COUNT; ++event) {
+            const fpv_anim_table::S_Event &from = item.second.events[event];
+            for (int variant = 0; variant < fpv_anim_table::VARIANTS; ++variant) {
+                anims.events[event].names[variant] = from.files[variant].c_str();
+                anims.events[event].ratios[variant] = from.ratios[variant];
             }
-            chunk.Ascend();
         }
-        chunk.Ascend();
     }
-    chunk.Ascend();
-    chunk.Close();
 }
 
 // ---------------------------------------------------------------------------------------------

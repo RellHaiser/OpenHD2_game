@@ -47,8 +47,6 @@ const char *const FRAME_HAND_2 = "hw2";
 const char *const FRAME_DUMMY_Z = "z";
 const char *const GRIP_LEFT_CAR = "LWC";
 const char *const GRIP_RIGHT_CAR = "RWC";
-const char *const GRIP_LEFT_SEAT = "LWS";
-const char *const GRIP_RIGHT_SEAT = "RWS";
 
 // The prone body fits six spheres to the ground; a static weapon has six gunner poses.
 const int PRONE_SPHERE_COUNT = 6;
@@ -835,8 +833,9 @@ bool C_HumanWeaponPose::LoadGame(C_chunk &chunk)
             m_seatLeftGrip = m_vehicle->GetFrame()->FindChildFrame(GRIP_LEFT_CAR, FRAME_MASK_ANY);
             m_seatRightGrip = m_vehicle->GetFrame()->FindChildFrame(GRIP_RIGHT_CAR, FRAME_MASK_ANY);
         } else if (m_flags & (POSE_FLAG_STATIC_WEAPON | POSE_FLAG_SEAT_WEAPON)) {
-            m_seatLeftGrip = m_vehicle->GetFrame()->FindChildFrame(GRIP_LEFT_SEAT, FRAME_MASK_ANY);
-            m_seatRightGrip = m_vehicle->GetFrame()->FindChildFrame(GRIP_RIGHT_SEAT, FRAME_MASK_ANY);
+            const S_SeatGrips<I3D_frame> grips = PoseSeatGrips(m_vehicle, m_seat);
+            m_seatLeftGrip = grips.left;
+            m_seatRightGrip = grips.right;
         }
     }
     for (S_matrix &m : m_wheel)

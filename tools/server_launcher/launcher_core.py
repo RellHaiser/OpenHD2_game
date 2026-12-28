@@ -5,7 +5,8 @@ original's addresses are given as (SL 0x...). The window is server_launcher.py.
 
 - A configuration is a file of console commands, <game>/ServerConfigs/*.cfg, written in a fixed order and ended by
   `server`, which the dedicated server runs with `-cmd -exec <file>`.
-- The maps of each game style come from <game>/mpmaplist.txt, or from the launcher's own lists when it cannot be read.
+- The maps of each game style come from <game>/mpmaplist.txt, or from the launcher's own lists when it cannot be read. For the
+  port's server, <game>/Tables/OpenHD2/maps.toml changes them (not one in a mod's archive).
 - The servers: HD2DS.exe (HD2 original), HD2DS_SabreSquadron.exe (the Sabre Squadron datadisk) and the port's
   dedicated server (OpenHD2DS.exe; OpenHD2DS or hd2ds_sabresquadron off Windows; its older name, HD2DS_Port, too).
   Off Windows the two original servers run under Wine.
@@ -21,6 +22,11 @@ import socket
 import subprocess
 from typing import Callable
 
+try:
+    import tomllib
+except ImportError:                 # (before Python 3.11)
+    tomllib = None
+
 IS_WINDOWS = os.name == "nt"
 
 # ---------------------------------------------------------------------------------------------------------- tables
@@ -30,6 +36,8 @@ STYLES = ("objectives", "occupation", "deathmatch", "cooperative")
 OBJECTIVES, OCCUPATION, DEATHMATCH, COOPERATIVE = range(4)
 # mpmaplist.txt's GAMESTYLE type of each style (SL 0x004042d0).
 MAPLIST_TYPES = ("hd2multiplayer", "teamplay", "deathmatch", "cooperative")
+# The port's table of changes of the list (docs/Data_Tables.md), whose sections are the styles' names.
+MAP_TABLE = ("Tables", "OpenHD2", "maps.toml")
 # `domain` (0x004292a8), by the config's domain index.
 DOMAINS = ("internet", "local")
 INTERNET, LAN = range(2)
@@ -490,6 +498,42 @@ def load_maplist(game_dir: str) -> tuple[dict[int, list[str]], str | None]:
     except (OSError, MapListError) as e:
         reason = e.strerror if isinstance(e, OSError) and e.strerror else str(e)
         return {s: list(v) for s, v in DEFAULT_MAPS.items()}, DEFAULT_TEXTS[1086] % (path, reason)
+
+
+def change_maps(maps: dict[int, list[str]], text: str) -> dict[int, list[str]]:
+    """The maps of each style with those that a maps.toml adds or takes out (src/game/mp_map_list.cpp)."""
+    table = tomllib.loads(text)
+    changed = {}
+    for style, names in maps.items():
+        section = table.get(STYLES[style])
+        entries = {name: entry for name, entry in section.items() if isinstance(entry, dict)} if isinstance(section, dict) else {}
+        added = [name for name, entry in entries.items() if "directory" in entry and not contains_map(names, name)]
+        gone = [name for name, entry in entries.items() if entry.get("present") is False]
+        changed[style] = [name for name in names + added if not contains_map(gone, name)]
+    return changed
+
+
+def load_port_maplist(game_dir: str, maps: dict[int, list[str]]) -> dict[int, list[str]]:
+    """The maps of the port's server: `maps`, with the changes of the game folder's maps.toml. A file that cannot be read
+    changes nothing, as in the server, which writes what is wrong to errors.log."""
+    folder = game_dir
+    for part in MAP_TABLE[:-1]:
+        folder = next((os.path.join(folder, entry) for entry in _entries(folder) if entry.lower() == part.lower()), "")
+    path = find_file(folder, MAP_TABLE[-1]) if folder else None
+    if not path or not tomllib:
+        return maps
+    try:
+        with open(path, encoding="utf-8-sig") as f:
+            return change_maps(maps, f.read())
+    except (OSError, ValueError):
+        return maps
+
+
+def _entries(folder: str) -> list[str]:
+    try:
+        return os.listdir(folder)
+    except OSError:
+        return []
 
 
 def contains_map(maps: list[str], name: str) -> bool:

@@ -563,7 +563,7 @@ S_AITask *C_EnemyController::UpdateTask(int timeDelta)
     case 5:
         // Broken: brave enough again with a weapon at hand, the human stands up and fights.
         if (m_human->GetStat(STAT_MORALE) > soldier_tables::Ai().morale.recovered && DrawWeapon()) {
-            m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_WORK_ANIMATION, WORK_ANIMATION_END_ACTIVITY));
+            m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_WORK_ANIMATION, ACTIVITY_END));
             if ((g_gameRole & GAME_ROLE_LOCAL) != GAME_ROLE_LOCAL)
                 SendMessage23(false);
             if (!SeesEnemies())

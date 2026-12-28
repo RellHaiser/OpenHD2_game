@@ -321,6 +321,19 @@ void C_NetGame::Close(bool now)
     g_localPlayerSlot = 0;
 }
 
+void C_NetGame::CloseConnections()
+{
+    // (In Close's order: the voice runs over the session.)
+    StopVoiceClient();
+    StopVoiceServer();
+    SessionTransport().CloseHost();
+    SessionTransport().CloseClient();
+    if (m_reporting) {
+        m_reporting = false;
+        StopGameSpyQueries(nullptr);
+    }
+}
+
 // ---- the message streams -------------------------------------------------------------------------------------------
 
 C_BitStream *C_NetGame::CreateMessage(int type, int channel)

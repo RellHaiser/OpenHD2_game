@@ -32,3 +32,5 @@ EXPORTS
     _dtaModsMounted@0 @27
     ; Port only: lists the files in the mounted archives (dta_find.cpp).
     _dtaFindFiles@16 @28
+    ; Port only: opens each of the files of one name in turn (dta_open.cpp).
+    _dtaOpenCopy@12 @29

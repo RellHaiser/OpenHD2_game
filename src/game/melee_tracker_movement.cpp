@@ -18,6 +18,7 @@
 
 #include "common/chunk.h"
 #include "game/actor.h"
+#include "game/anim_table.h"
 #include "game/collision.h"
 #include "game/game.h"
 #include "game/game_internal.h"
@@ -232,9 +233,9 @@ void C_MeleeTrackerMovement::Init()
         m_queue[i].readIndex = -1;
         m_queue[i].endIndex = -1;
     }
-    m_364 = 0x17;
-    m_currentSeq.animA = 0x17;
-    m_368 = 0x17;
+    m_364 = DOG_ANIM_NONE;
+    m_currentSeq.animA = DOG_ANIM_NONE;
+    m_368 = DOG_ANIM_NONE;
     m_35c = -1;
     m_360 = -1;
     m_38c = -1;
@@ -660,7 +661,7 @@ void C_MeleeTrackerMovement::EaseAnimSpeed(int timeDelta)
 void C_MeleeTrackerMovement::TakeFinishedStage()
 {
     const bool stageFinished = m_mixer.TakeStageFinished();
-    if (stageFinished && m_364 != 5 && m_364 != 6) {
+    if (stageFinished && m_364 != DOG_ANIM_ATTACK && m_364 != DOG_ANIM_ATTACK_NEAR) {
         if (m_animFrame)
             ResetAnimFrame(m_animFrame);
         m_168 = nullptr;
@@ -773,7 +774,7 @@ void C_MeleeTrackerMovement::HandleAnimEvents()
                 // The body starts/stops lying: slide the body down or forward.
                 S_vector4 dir = m_meleeTracker->GetDirection4();
                 m_bitePending = true;
-                if (m_364 == 5) {
+                if (m_364 == DOG_ANIM_ATTACK) {
                     if (dir.y != 0.0f) {
                         dir.y = 0.0f;
                         NormalizeDir(reinterpret_cast<S_vector &>(dir));
@@ -868,7 +869,7 @@ float C_MeleeTrackerMovement::GetLungeRange() const
 void C_MeleeTrackerMovement::Bite()
 {
     C_Actor *target = AiTarget(m_meleeTracker);
-    if (!target || (m_364 != 5 && m_364 != 6))
+    if (!target || (m_364 != DOG_ANIM_ATTACK && m_364 != DOG_ANIM_ATTACK_NEAR))
         return;
     // Within 2.1 m (ai.toml) of the target (exactly 2.1 bites; a NaN does not) and on the ground.
     if (!(AiTargetDistance(m_meleeTracker) <= soldier_tables::Ai().dog.biteReach) || m_airSteps != 0)
@@ -1600,7 +1601,7 @@ void C_MeleeTrackerMovement::Move(int timeDelta)
         contacts.excludeFlags = MELEE_TRACKER_MOVE_EXCLUDE_FLAGS;
         if (m_volumeA[0])
             g_collisionWorld.SetIgnoredVolumes(m_volumeA, 2, 0);
-        if (m_364 == 5) {
+        if (m_364 == DOG_ANIM_ATTACK) {
             g_moveIterations = 4.0f;
             if (contacts.move.y < -0.1f) {
                 contacts.move.y = -0.1f;
@@ -1741,7 +1742,7 @@ applyPosition:
 // The animation decision layer (driven by the actor / AI): picks and sequences the meleeTracker's
 // animations. g_meleeTrackerAnims is loaded from Tables\dog_anim.sav by the meleeTracker setup (part 3).
 
-S_MeleeTrackerAnim g_meleeTrackerAnims[0x17];                             // 0x008AC5C0
+S_MeleeTrackerAnim g_meleeTrackerAnims[DOG_ANIM_NONE];  // 0x008AC5C0
 namespace {
 int g_meleeTrackerBarkTurnCooldown = 0;                          // DAT_008AC5B8
 
@@ -1749,7 +1750,7 @@ int g_meleeTrackerBarkTurnCooldown = 0;                          // DAT_008AC5B8
 // looping. (0x005c8880, as used by StepAnimation.)
 int MeleeTrackerAnimOneShot(int id)
 {
-    if ((id < 0xD || id == 0x12) && id != 5 && id != 6)
+    if ((id < DOG_ANIM_DEATH_LYING_1 || id == DOG_ANIM_BARK) && id != DOG_ANIM_ATTACK && id != DOG_ANIM_ATTACK_NEAR)
         return 0;
     return 1;
 }
@@ -1771,8 +1772,8 @@ void C_MeleeTrackerMovement::StepAnimation(int /*unused*/)
     }
 
     int id = seq.anims[seq.readIndex];
-    bool advance = (id == 0x17);
-    if (!advance && (id == 5 || id == 6)) {
+    bool advance = (id == DOG_ANIM_NONE);
+    if (!advance && (id == DOG_ANIM_ATTACK || id == DOG_ANIM_ATTACK_NEAR)) {
         if (AiTarget(m_meleeTracker) == nullptr)
             advance = true;
     }
@@ -1791,14 +1792,14 @@ void C_MeleeTrackerMovement::StepAnimation(int /*unused*/)
     // The near attack (6) turns into the far one beyond 1.8 m (a NaN distance too), the next id the advance read
     // included, as the original's. (That id is not checked for 0x17 again: two in a row read one entry past the
     // table, in both.)
-    if (id == 6 && !(AiTargetDistance(m_meleeTracker) < 1.8f))
-        id = 5;
+    if (id == DOG_ANIM_ATTACK_NEAR && !(AiTargetDistance(m_meleeTracker) < 1.8f))
+        id = DOG_ANIM_ATTACK;
 
     const S_MeleeTrackerAnim &entry = g_meleeTrackerAnims[id];
     int blendTime = entry.blendTime;
     int trackTime = m_mixer.GetActiveTrackTime(0);
     const int trackLen = m_mixer.GetTrackLength(0);
-    if (m_364 == 5) {
+    if (m_364 == DOG_ANIM_ATTACK) {
         trackTime += 0x4B0;
         blendTime = 400;
     }
@@ -1827,7 +1828,7 @@ void C_MeleeTrackerMovement::StartAnimation(int id)
     anims[0].anim = entry.anim;
     anims[0].speed = entry.speed;
     anims[0].weight = 1.0f;
-    anims[0].blendTime = static_cast<float>(m_364 == 5 ? 400 : entry.blendTime);
+    anims[0].blendTime = static_cast<float>(m_364 == DOG_ANIM_ATTACK ? 400 : entry.blendTime);
     anims[0].crossfade = 1;
     anims[0].anim->SetPlayMode(MeleeTrackerAnimOneShot(id) ? 1 : 2);
     m_mixer.PlayStages(anims);
@@ -1905,18 +1906,18 @@ void C_MeleeTrackerMovement::BuildSequence()
     if (GetSeqAnimC() != m_subModeB && (slot = QueuePushSlot()) != nullptr) {
         if (GetSeqAnimC() == 0) {
             if (MeleeTrackerAnimClass(GetSeqAnimA()) != 3)
-                SeqPush(slot, 9);
-            SeqPush(slot, 0x15);
-            SeqPush(slot, 7);
+                SeqPush(slot, DOG_ANIM_STAND);
+            SeqPush(slot, DOG_ANIM_LIE_DOWN);
+            SeqPush(slot, DOG_ANIM_LIE);
             subB = m_subModeB;
-            chosen = 7;
+            chosen = DOG_ANIM_LIE;
         } else {
             if (MeleeTrackerAnimClass(GetSeqAnimA()) != 3)
-                SeqPush(slot, 7);
-            SeqPush(slot, 0x16);
-            SeqPush(slot, 9);
+                SeqPush(slot, DOG_ANIM_LIE);
+            SeqPush(slot, DOG_ANIM_GET_UP);
+            SeqPush(slot, DOG_ANIM_STAND);
             subB = m_subModeB;
-            chosen = 9;
+            chosen = DOG_ANIM_STAND;
         }
     }
 
@@ -1926,21 +1927,21 @@ void C_MeleeTrackerMovement::BuildSequence()
         bool done = false;
         if (m_subModeA == 1) {
             if (MeleeTrackerAnimClass(GetSeqAnimA()) == 1 && ensureSlot()) {
-                SeqPush(slot, 4);
+                SeqPush(slot, DOG_ANIM_RUN);
                 subA = m_subModeA;
-                chosen = 4;
+                chosen = DOG_ANIM_RUN;
             }
         } else if (m_subModeA == 0) {
             if (MeleeTrackerAnimClass(GetSeqAnimA()) != 1) {
                 if (ensureSlot()) {
-                    SeqPush(slot, 2);
+                    SeqPush(slot, DOG_ANIM_BACK);
                     subA = m_subModeA;
-                    chosen = 2;
+                    chosen = DOG_ANIM_BACK;
                 }
                 done = true;
             } else if (ensureSlot()) {
-                SeqPush(slot, 3);
-                chosen = 3;
+                SeqPush(slot, DOG_ANIM_WALK);
+                chosen = DOG_ANIM_WALK;
                 subA = m_subModeA;
             } else {
                 done = true;
@@ -1948,14 +1949,14 @@ void C_MeleeTrackerMovement::BuildSequence()
         } else {
             if (MeleeTrackerAnimClass(GetSeqAnimA()) == 1) {
                 if (ensureSlot()) {
-                    SeqPush(slot, 1);
+                    SeqPush(slot, DOG_ANIM_LIMP);
                     subA = m_subModeA;
-                    chosen = 1;
+                    chosen = DOG_ANIM_LIMP;
                 }
                 done = true;
             } else if (ensureSlot()) {
-                SeqPush(slot, 0);
-                chosen = 0;
+                SeqPush(slot, DOG_ANIM_LIMP_BACK);
+                chosen = DOG_ANIM_LIMP_BACK;
                 subA = m_subModeA;
             } else {
                 done = true;
@@ -1965,67 +1966,67 @@ void C_MeleeTrackerMovement::BuildSequence()
     }
 
     // --- mode transitions ---
-    const bool idleReset = m_364 == 0x17 && m_368 == 0x17 && m_mode != 0x17;
+    const bool idleReset = m_364 == DOG_ANIM_NONE && m_368 == DOG_ANIM_NONE && m_mode != 0x17;
     if ((MeleeTrackerAnimClass(GetSeqAnimA()) != m_mode || idleReset) && ensureSlot()) {
         int local88 = local_88;
         if (m_subModeB == 1 && m_mode != 3 && m_mode != 6 && m_mode != 5) {
             if (MeleeTrackerAnimClass(GetSeqAnimA()) != 3)
-                SeqPush(slot, 7);
-            SeqPush(slot, 0x16);
-            SeqPush(slot, 9);
-            chosen = 9;
-            local88 = 9;
+                SeqPush(slot, DOG_ANIM_LIE);
+            SeqPush(slot, DOG_ANIM_GET_UP);
+            SeqPush(slot, DOG_ANIM_STAND);
+            chosen = DOG_ANIM_STAND;
+            local88 = DOG_ANIM_STAND;
             SetSubModeB(0, 0);
             subB = 0;
         }
         switch (m_mode) {
         case 0:
-            chosen = 2;
+            chosen = DOG_ANIM_BACK;
             if (m_subModeA == 2) {
-                SeqPush(slot, 0);
+                SeqPush(slot, DOG_ANIM_LIMP_BACK);
                 subA = m_subModeA;
-                chosen = 0;
+                chosen = DOG_ANIM_LIMP_BACK;
             } else {
-                SeqPush(slot, 2);
+                SeqPush(slot, DOG_ANIM_BACK);
                 subA = m_subModeA;
             }
             break;
         case 1:
             if (m_subModeA == 2) {
-                SeqPush(slot, 1);
+                SeqPush(slot, DOG_ANIM_LIMP);
                 subA = m_subModeA;
-                chosen = 1;
+                chosen = DOG_ANIM_LIMP;
             } else if (m_subModeA == 1) {
-                SeqPush(slot, 4);
+                SeqPush(slot, DOG_ANIM_RUN);
                 subA = m_subModeA;
-                chosen = 4;
+                chosen = DOG_ANIM_RUN;
             } else {
-                SeqPush(slot, 3);
+                SeqPush(slot, DOG_ANIM_WALK);
                 subA = m_subModeA;
-                chosen = 3;
+                chosen = DOG_ANIM_WALK;
             }
             break;
         case 2:
-            if (local88 < 5) {
-                SeqPush(slot, 5);
-                chosen = 5;
+            if (local88 < DOG_ANIM_ATTACK) {
+                SeqPush(slot, DOG_ANIM_ATTACK);
+                chosen = DOG_ANIM_ATTACK;
             } else {
-                SeqPush(slot, 6);
-                chosen = 6;
+                SeqPush(slot, DOG_ANIM_ATTACK_NEAR);
+                chosen = DOG_ANIM_ATTACK_NEAR;
             }
             SeqPush(slot, local88);
             break;
         case 3:
             if (m_subModeB == 1) {
-                SeqPush(slot, 7);
-                chosen = 7;
+                SeqPush(slot, DOG_ANIM_LIE);
+                chosen = DOG_ANIM_LIE;
             } else {
-                SeqPush(slot, 9);
-                chosen = 9;
+                SeqPush(slot, DOG_ANIM_STAND);
+                chosen = DOG_ANIM_STAND;
             }
             break;
         case 4:
-            if (m_364 < 7 || m_364 > 0xC) {
+            if (m_364 < DOG_ANIM_LIE || m_364 > 0xC) {
                 QueuePopBack();
                 if (m_370 > 0)
                     return;
@@ -2033,30 +2034,27 @@ void C_MeleeTrackerMovement::BuildSequence()
                 m_meleeTracker->SendVoice(false);
                 return;
             }
-            SeqPush(slot, 0x12);
-            chosen = 0x12;
+            SeqPush(slot, DOG_ANIM_BARK);
+            chosen = DOG_ANIM_BARK;
             break;
         case 5: {
             if (GetSeqAnimC() == 7) {
-                int r = MsRand() & static_cast<int>(0x80000001);
-                if (r < 0)
-                    r = ((r - 1) | static_cast<int>(0xFFFFFFFE)) + 1;
-                SeqPush(slot, r + 0xD);
+                SeqPush(slot, anim_table::Get().dogDeaths.lying.Get(MsRand()));
             } else {
-                SeqPush(slot, MsRand() % 3 + 0xF);
+                SeqPush(slot, anim_table::Get().dogDeaths.standing.Get(MsRand()));
             }
             Yelp();
             m_meleeTracker->SendVoice(true);
-            chosen = 0xD;
+            chosen = DOG_ANIM_DEATH_LYING_1;
             break;
         }
         case 6:
             if (GetSeqAnimC() == 1) {
-                SeqPush(slot, 0x13);
-                chosen = 0x13;
+                SeqPush(slot, DOG_ANIM_HIT_LYING);
+                chosen = DOG_ANIM_HIT_LYING;
             } else {
-                SeqPush(slot, 0x14);
-                chosen = 0x14;
+                SeqPush(slot, DOG_ANIM_HIT);
+                chosen = DOG_ANIM_HIT;
             }
             SeqPush(slot, local88);
             break;
@@ -2080,7 +2078,7 @@ void C_MeleeTrackerMovement::BuildSequence()
 
 void C_MeleeTrackerMovement::CheckAttackSequence()
 {
-    if (m_364 == 5 || m_364 == 6)
+    if (m_364 == DOG_ANIM_ATTACK || m_364 == DOG_ANIM_ATTACK_NEAR)
         m_36c = 1;
     S_MeleeTrackerAnimSequence &seq = m_currentSeq;
     if (!((seq.readIndex != -1 && seq.readIndex >= seq.endIndex) || m_35c != -1))

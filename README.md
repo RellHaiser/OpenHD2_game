@@ -127,7 +127,8 @@ xattr -dr com.apple.quarantine .
 ## Mods
 
 Put a mod's `.dta` archive in a `Mods` folder beside the executable. Its files go before the game's, and taking it out again
-undoes it. `Mods/load_order.txt` sets the order of several mods, and `Mods/mods.log` says what was loaded.
+undoes it. `Mods/load_order.txt` sets the order of several mods, and `Mods/mods.log` says what was loaded. Several mods can change the
+same [data table](docs/Data_Tables.md), each its own values: [how mods work together](docs/Mods.md).
 
 To make one, pack a folder that is laid out like the game's:
 
@@ -135,9 +136,10 @@ To make one, pack a folder that is laid out like the game's:
 python rw_data/tools/dta_pack.py MyMod Mods/MyMod.dta --key blank
 ```
 
-More in [rw_data's documentation](rw_data/README.md#mods), and in the
-[mission scripting reference](docs/HD2_Mission_Scripting_Language.md) for missions of your own. Values of items, holsters and materials can be
-changed in text files, but not in the 1.12-compatible build: [data tables](docs/Data_Tables.md).
+More in the [guide to mods](docs/Mods.md), in [rw_data's documentation](rw_data/README.md#mods), and in the
+[mission scripting reference](docs/HD2_Mission_Scripting_Language.md) for missions of your own. Items, surfaces, soldiers,
+animations, sounds, multiplayer maps, the rules, music, films and more can be changed in text files,
+but not in the 1.12-compatible build: [data tables](docs/Data_Tables.md).
 
 ### Custom campaigns
 
@@ -191,7 +193,7 @@ The other presets, what each needs, the options, the packages and CI are in [too
 | [`ls3drf`](ls3drf/README.md) | The dedicated server's engine, `LS3DRF`: without graphics or sound |
 | [`rw_data`](rw_data/README.md) | The game's archives and the `Mods` folder |
 | [`hd2ds_sabresquadron`](hd2ds_sabresquadron/README.md) | What only the dedicated server has; the rest of it is `src` |
-| [`tools`](tools/README.md) | Building, tests, debugging, the server launcher, model tools |
+| [`tools`](tools/README.md) | Building, tests, debugging, the server launcher |
 | [`data`](data) | OpenHD2's own [data tables](docs/Data_Tables.md) and the texts of its menus, built into the programs |
 | [`docs`](docs) | Documentation |
 | [`licenses`](licenses) | Licences of the [third-party code](#licences) in this repository |
@@ -205,16 +207,17 @@ Paths under `_re/` in comments and documents are in [HD2_SabreSquadron](https://
 - [What is different in this build](docs/1.12_Compatible_Build.md)
 - [All features and settings](docs/Features.md)
 - In detail: [graphics and engine options](ls3df/docs/ls3df_ini.md), [fixes and game options](docs/HD2_1.12_Improved_Fixes.md)
+- [Mods and how they work together](docs/Mods.md)
 - [Custom campaigns and missions](docs/Custom_Campaigns.md)
 - [Mission scripting language](docs/HD2_Mission_Scripting_Language.md)
-- [Making weapons](docs/Weapon_Pipeline.md)
+- [Making weapons](https://github.com/RellHaiser/OpenHD2_mod/blob/main/docs/Weapon_Pipeline.md), with its scripts in OpenHD2_mod
 - [`.4ds` models](ls3df/docs/4ds_format.md) and [`.5ds` animations](ls3df/docs/5ds_format.md)
 - [Flowing rivers, rippling water, swaying trees](docs/Features.md#for-makers-of-maps-and-models) for maps of your own
 
 **Working on the code**
 
 - [Known bugs and quirks of the game](docs/HD2_Known_Bugs_and_Quirks.md) and [of the server](docs/HD2DS_Known_Bugs_and_Quirks.md)
-- [Data tables: items, holsters and materials](docs/Data_Tables.md)
+- [Data tables](docs/Data_Tables.md): what can be changed in text files
 - [Game data that is fixed in the code](docs/HD2_Hardcoded_Game_Data.md)
 - [64-bit and other systems](docs/Cross_Platform_64bit_Plan.md)
 - [Renderers](ls3df/docs/render_device.md), [sound](ls3df/docs/sound_device.md), [video](ls3df/docs/video_device.md) and

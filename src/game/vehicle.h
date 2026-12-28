@@ -250,6 +250,13 @@ struct S_VehiclePart {                                  // 0x3C bytes
     uint8_t unknown39;
     uint8_t type;                                       // +0x3A VEHICLE_PART_*
     uint8_t group;                                      // +0x3B a "+DEFORM" group's number
+
+    // A glass part: the texture its material shows and glassTexture change places (the caller keeps
+    // VEHICLE_PART_GLASS_BROKEN). False without both. (Inline in the original's CrackGlass and RepairParts.)
+    bool SwapGlassTexture();
+    // (Port) A glass part gets its own copy of its visual's mesh, with its own material, so that a crack shows
+    // on it alone. False when that fails: the mesh stays as it was. (Inline in the original's AddVehiclePart.)
+    bool OwnGlassMesh();
 };
 
 // The lamp kinds (S_VehicleLamp::kind): the "LIGHT<xx>*" visual's name, left / right by its side of

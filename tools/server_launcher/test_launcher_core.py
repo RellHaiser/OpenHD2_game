@@ -172,6 +172,34 @@ class MapList(unittest.TestCase):
             self.assertIsNotNone(problem)
             self.assertEqual(maps[core.COOPERATIVE], core.DEFAULT_MAPS[core.COOPERATIVE])
 
+    @unittest.skipUnless(core.tomllib, "Python 3.11 or later")
+    def test_map_table(self):
+        maps = core.parse_maplist(self.SAMPLE)
+        text = """
+            [deathmatch."My Map"]
+            directory = "MyMap_mp"
+            [deathmatch.africa1]
+            directory = "Other"
+            [occupation.Africa2]
+            present = false
+            [cooperative.Unknown.items]
+            600 = 1
+            [every_map.items]
+            600 = 1"""
+        wanted = {core.DEATHMATCH: ["Africa1", "My Map"], core.OCCUPATION: [], core.OBJECTIVES: ["Czech1"], core.COOPERATIVE: ["Brest"]}
+        self.assertEqual(core.change_maps(maps, text), wanted)
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(core.load_port_maplist(d, maps), maps)
+            folder = os.path.join(d, "tables", "OpenHD2")
+            os.makedirs(folder)
+            path = os.path.join(folder, "Maps.toml")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+            self.assertEqual(core.load_port_maplist(d, maps), wanted)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("[broken")
+            self.assertEqual(core.load_port_maplist(d, maps), maps)
+
 
 class Checks(unittest.TestCase):
     def setUp(self):

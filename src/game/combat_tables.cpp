@@ -1,4 +1,4 @@
-// OpenHD2's tables of vehicles, shots and attacking planes (see combat_tables.h).
+// OpenHD2's tables of vehicles, shots, attacking planes and supply boxes (see combat_tables.h).
 #include "game/combat_tables.h"
 
 #include "game/table_fields.h"
@@ -250,6 +250,71 @@ const Fields<S_PlaneLook> &PlaneLookFields()
     return fields;
 }
 
+const Fields<S_SupplyBoxes> &SupplyBoxesFields()
+{
+    using T = S_SupplyBoxes;
+    static const Fields<T> fields = {
+        Field("health", &T::health, 1.0f, DAMAGE, USE_RULE),
+        Field("charges", &T::charges, 1.0f, 10000.0f, USE_RULE),
+        Field("most_carried", &T::mostCarried, 0.0f, 10000.0f, USE_RULE),
+    };
+    return fields;
+}
+
+const Fields<S_SupplyDrop> &SupplyDropFields()
+{
+    using T = S_SupplyDrop;
+    static const Fields<T> fields = {
+        Field("first_after", &T::firstAfter, 1.0f, HOUR, USE_RULE),     // (0: never)
+        Field("height", &T::height, 1.0f, 1000.0f, USE_RULE),
+        Field("speed", &T::speed, 0.1f, 1000.0f, USE_RULE),
+        Field("landed", &T::landed, 1.0f, MANY, USE_RULE),
+        Field("fade", &T::fade, 1.0f, MANY, USE_RULE),
+    };
+    return fields;
+}
+
+const Fields<S_SupplyPlane> &SupplyPlaneFields()
+{
+    using T = S_SupplyPlane;
+    static const Fields<T> fields = {
+        Field("ahead", &T::ahead, 0.0f, HOUR, USE_RULE),
+        Field("distance", &T::distance, 0.0f, 10000.0f, USE_RULE),
+        Field("height", &T::height, 0.0f, 10000.0f, USE_RULE),
+        Field("speed", &T::speed, 0.0f, 1000.0f, USE_RULE),
+    };
+    return fields;
+}
+
+const Fields<S_SupplyLook> &SupplyLookFields()
+{
+    using T = S_SupplyLook;
+    static const Fields<T> fields = {
+        Text("crate", &T::crate, 1),
+        Text("parachute", &T::parachute, 1),
+        Text("flying", &T::flying),
+        Field("flying_rate", &T::flyingRate, 0.0f, 100.0f),
+        Text("dropped", &T::dropped),
+        Text("opening", &T::opening),
+        Text("closing", &T::closing),
+        Field("blend", &T::blend, 1.0f, MANY),
+    };
+    return fields;
+}
+
+const Fields<S_SupplySounds> &SupplySoundsFields()
+{
+    using T = S_SupplySounds;
+    static const Fields<T> fields = {
+        Field("plane", &T::plane, 0.0f, 10000.0f),
+        Field("landed", &T::landed, 0.0f, 10000.0f),
+        Field("opening", &T::opening, 0.0f, 10000.0f),
+        Field("closing", &T::closing, 0.0f, 10000.0f),
+        Field("destroyed", &T::destroyed, 0.0f, 10000.0f),
+    };
+    return fields;
+}
+
 }  // namespace
 
 // --- the files' tables (see table_fields.h) -------------------------------------------------------
@@ -282,6 +347,14 @@ template <class F> static void ForEach(S_AttackPlanes &table, F section)
     section("guns", table.guns, PlaneGunsFields());
     section("look", table.look, PlaneLookFields());
 }
+template <class F> static void ForEach(S_Supplies &table, F section)
+{
+    section("box", table.box, SupplyBoxesFields());
+    section("drop", table.drop, SupplyDropFields());
+    section("plane", table.plane, SupplyPlaneFields());
+    section("look", table.look, SupplyLookFields());
+    section("sounds", table.sounds, SupplySoundsFields());
+}
 
 namespace {
 
@@ -297,22 +370,26 @@ void ReadShots(S_Shots &shots, Problems &problems)
 }
 
 void ReadPlanes(S_AttackPlanes &planes, Problems &problems) { ReadFile("planes", planes, problems); }
+void ReadSupplies(S_Supplies &supplies, Problems &problems) { ReadFile("supplies", supplies, problems); }
 
 using VehicleTable = C_Table<S_Vehicles, &ReadVehicles>;
 using ShotTable = C_Table<S_Shots, &ReadShots>;
 using PlaneTable = C_Table<S_AttackPlanes, &ReadPlanes>;
+using SupplyTable = C_Table<S_Supplies, &ReadSupplies>;
 
 }  // namespace
 
 const S_Vehicles &Vehicles() { return VehicleTable::Get(); }
 const S_Shots &Shots() { return ShotTable::Get(); }
 const S_AttackPlanes &Planes() { return PlaneTable::Get(); }
+const S_Supplies &Supplies() { return SupplyTable::Get(); }
 
 void AddTo(C_Fnv &sum)
 {
     AddRules(sum, Vehicles());
     AddRules(sum, Shots());
     AddRules(sum, Planes());
+    AddRules(sum, Supplies());
 }
 
 void Forget()
@@ -320,6 +397,7 @@ void Forget()
     VehicleTable::Forget();
     ShotTable::Forget();
     PlaneTable::Forget();
+    SupplyTable::Forget();
 }
 
 }  // namespace combat_tables

@@ -119,8 +119,8 @@ enum E_event : uint16_t {
     EV_GL_RESOLVE_END = 99,
     EV_GL_STREAM_WAIT_BEGIN = 100,  // OpenGLStreaming: waiting for the GPU to finish with the ring region this
     EV_GL_STREAM_WAIT_END = 101,    // job writes (its fence not yet signalled: the GPU three jobs behind)
-    EV_PRESENT_WAIT_BEGIN = 102,    // [Render] LowLatency: after the present, waiting until the next frame can be shown without
-    EV_PRESENT_WAIT_END = 103,      // queueing (SDL_GPU: the next swapchain image acquired; OpenGL: glFinish), before the next input;
+    EV_PRESENT_WAIT_BEGIN = 102,    // [Render] LowLatency: after the present, waiting until the next frame can be shown, before the
+    EV_PRESENT_WAIT_END = 103,      // next input (SDL_GPU: the next swapchain image acquired; OpenGL: the frame before drawn, WaitForDrawing);
                                     // OpenGL without LowLatency: waiting for the frame before the last one to be drawn
 };
 
