@@ -230,6 +230,10 @@ void C_MeleeTracker::SetController(int mode)            // 0x005d5890
 
 void C_MeleeTracker::Update(int frameTime)              // 0x005d5810
 {
+    // Fix: a dog whose body was never bound does nothing: a client's in a network game, where the original's first tick
+    // (0x005d5620) reads through the missing controller, and one without the animation table.
+    if (!m_movement.GetMeleeTracker())
+        return;
     if (m_optimized || m_movement.m_374 == 4)
         return;
     TrackVelocity(frameTime);
@@ -243,6 +247,8 @@ void C_MeleeTracker::Update(int frameTime)              // 0x005d5810
 
 void C_MeleeTracker::Tick(int timeDelta)                // 0x005d5620 (DS 0x005efed0)
 {
+    if (!m_movement.GetMeleeTracker())                  // Fix: as in Update
+        return;
     if (m_optimized || m_movement.m_374 == 4)
         return;
     if (!IsClient())
@@ -881,6 +887,9 @@ void C_MeleeTracker::StopMission(bool server)           // 0x005d5390
     Deactivate(server);
     if (!server)
         return;
+    // Fix: a dog never set up has nothing to put back, and no start to be put back to.
+    if (!m_movement.GetMeleeTracker())
+        return;
     ReleaseHeadOverrides();
     // Fix: the original detaches the controller without checking there is one.
     if (m_ai) {
@@ -889,6 +898,7 @@ void C_MeleeTracker::StopMission(bool server)           // 0x005d5390
     }
     m_ai = nullptr;
     m_movement.FreeVolumesAndSounds();
+    m_movement.m_meleeTracker = nullptr;                // (Port: until it is bound again it does nothing)
     m_seenEnd = m_seenBegin;
     ReleaseSightings();
     if (m_sightObserverId >= 0) {
@@ -915,6 +925,8 @@ void C_MeleeTracker::StopMission(bool server)           // 0x005d5390
 
 void C_MeleeTracker::RestartMission(bool /*server*/)    // 0x005d45f0
 {
+    if (!m_movement.GetMeleeTracker())                  // Fix: as in Update
+        return;
     m_stats = m_startStats;
     ReleaseHeadOverrides();
     m_seenEnd = m_seenBegin;
