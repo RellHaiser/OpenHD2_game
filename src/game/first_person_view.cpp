@@ -300,13 +300,14 @@ void C_FirstPersonView::LoadAnimTable()
         return;
     }
     // Quirks kept: one chunk id for every level (a Descend that fails leaves the last one read);
-    // the 13 event chunks are read whether the item's chunk has them or not; a variant whose
-    // first chunk is not 1000 leaves the reader a level too deep, and below the items the reader
-    // goes on while the size left is not 0 (then negative too: HasMore).
+    // a variant whose first chunk is not 1000 leaves the reader a level too deep, and below the
+    // items the reader goes on while the size left is not 0 (then negative too: HasMore).
     while (chunk.RemainingSize() > 0) {
         chunk.Descend(id);
         const int item = id - CHUNK_FPV_ITEM_BASE;
-        for (int e = 0; e < FPV_EVENT_COUNT; ++e) {
+        // Fix: an item without all 13 event chunks ends where its chunk does. (The original reads 13 in
+        // any case, the items after it as this one's events, and those are lost.)
+        for (int e = 0; e < FPV_EVENT_COUNT && chunk.RemainingSize() > 0; ++e) {
             chunk.Descend(id);
             if (chunk.HasMore()) {
                 const int event = id - CHUNK_FPV_EVENT_BASE;
