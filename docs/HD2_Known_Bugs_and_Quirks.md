@@ -33,6 +33,7 @@ The most urgent problems are in multiplayer: a server the game joins can crash i
 | --- | --- | ---: | ---: | ---: | --- |
 | Network, as a client | C1-C14 | 6 | 8 | 0 | Fix first; wire format unchanged |
 | Network, as a host | N1-N12 (server document) | 6 | 4 | 2 | Fix with the server |
+| Voice chat | V1-V5 | 1 | 1 | 2 | Open: it may be replaced |
 | Simulation, AI and vehicles | B1-B18 | 1 | 11 | 6 | Fix behind an option |
 | Interface | U1-U9 | 0 | 5 | 4 | Fix |
 | Saved games, profiles and data | F1-F7 | 0 | 4 | 3 | Fix; keep saves readable both ways |
@@ -84,6 +85,27 @@ The game's listen server runs the same `HandleServerCommand` (0x00727bd0) as the
 Two differences from the dedicated server: the host's network tick runs at the render frame rate, so a slow frame stalls every client, and hosting a dedicated server from the menu launches `hd2ds_sabresquadron.exe` from the working folder. Hosting a co-op game with two players joined was tested on the port on 2026-12-24.
 
 **Large messages are lost.** The transport (`net_socket.cpp`) sends a message of 500 bytes or more in parts, through one queue for all the players, up to 20 ms apart. Every second all the objects of the mission's start are sent whole in one message, over 1000 bytes on a large map. Its last part then reaches the last players after the next message, and the transport drops it as late. What is sent as differences in between, as the cars' places are, goes on from a wrong place for them. Measured on Sicily2 with two clients: the second got none of 18 such messages. Submersibles, dogs and planes are sent so that it does not matter to them (`actor_net.cpp`).
+
+### Voice chat
+
+The voice chat is DirectPlay Voice on the session's own DirectPlay objects (`net/net_voice.cpp`, the voice block of `net/net_session.cpp`). A server offers it with a codec (`voicechat`, none in the original's `Default.cfg`), and a player takes part with *enable voice-chat* in the options, off by default. It is wired up from the menu to the network, but parts of it were never finished.
+
+Windows has had no DirectPlay Voice since Vista: `CoCreateInstance` gives `REGDB_E_CLASSNOTREG` for its client, server and audio test (checked on Windows 11). V1-V4 were checked in the original's machine code; none was reproduced in a running game.
+
+| ID | Where | What happens | Severity |
+| --- | --- | --- | --- |
+| V1 | `net/net_session.cpp:570`, `:646` (`StartVoiceClient` 0x00724740, `UpdateVoiceTeam` 0x00724940) | **Crash** of any client with the voice chat on, on a server with a codec, when its voice client could not be made: always since Vista, and before it when the audio check fails. `Init`'s result is ignored and the wrapper kept without a client; at the next spawn `UpdateVoiceTeam` tests only the wrapper and calls `SetTransmitTargets` through null (0x00724a6b). A player hosting from the game crashes too, which ends the session for all. Still in OpenHD2 with DirectPlay's transport (the default on Windows); the native one starts no voice. | High |
+| V2 | `net/net_session.cpp:633` (`UpdateVoiceTeam`) | (Already fixed by the port.) The team's players went into an array of 16 on the stack, unchecked: a 17th overwrote the return address. | Fixed |
+| V3 | `game/player_profile.cpp:1039`; `net/net_game.cpp:858` (`SetVoiceValue` 0x0072edf0) | The volume slider does nothing: its 0 to 100 is multiplied by 0.01 and truncated, so it gives 0, or 1 at the very end. The volume is on DirectSound's scale, hundredths of a decibel from -10000 to 0, where 0 is full volume. | Medium |
+| V4 | `net/net_game.cpp:278` (`Close` 0x0072e8b0) | The voice client and server are stopped only if this machine's own voice option is on. A server with a codec but the option off keeps its voice server after the session has closed. Latent. | Low |
+| V5 | `net/net_session.cpp:408-416`, `:607` (`MakeVoiceBuffer` 0x00724840) | Unfinished: both message handlers are empty, so nothing shows who is talking; the 3D buffer for a player's voice (5 m to 20 m) is never made, as nothing calls it. | Low |
+
+How it was meant to work, for a replacement:
+
+- The server forwards each player's speech (`DVSESSIONTYPE_FORWARDING`) and does not mix it. The codecs are `vr12`, `sc03`, `sc06`, `truespeech`, `gsm`, `adpcm` and `pcm`.
+- There is no key to talk: the microphone opens by itself on speech, with automatic recording level (`DVCLIENTCONFIG_AUTOVOICEACTIVATED`, `DVCLIENTCONFIG_AUTORECORDVOLUME`).
+- Everyone hears a player who has just connected; from the first spawn, only the player's team. The list of who hears is made by the speaker's client, again at spawns only, and the server does not check it.
+- The dedicated server has no voice client (DS 0x0077bcc0 is empty), so V1 does not reach it. It goes on without voice when its voice server cannot start.
 
 ## Original bugs still present in the port
 

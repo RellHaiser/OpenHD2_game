@@ -562,7 +562,8 @@ the existing Windows test tools before any other OS is involved.
       the original 32-bit server hosted with it and a POSIX-mode client joined, spawned and moved; a POSIX-mode
       server hosted with it and the original 32-bit client joined, spawned and moved. Windows 11's DirectPlay has
       no DirectPlay Voice (`dpnet.dll` only, no `dpvoice.dll`): the original's voice server and client fail to
-      start there and the game goes on without them, so an original peer that really opens a voice session needs
+      start there (and a client with its voice option on then crashes at its spawn, V1 in
+      `HD2_Known_Bugs_and_Quirks.md`), so an original peer that really opens a voice session needs
       an older Windows.
 - **Text and characters.** DirectPlay's strings are UTF-16: use `char16_t` there, not `wchar_t`
   (which is 4 bytes on POSIX). SDL's UTF-8 text input is converted to the game's code page, which
