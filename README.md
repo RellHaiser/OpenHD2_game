@@ -169,7 +169,7 @@ python rw_data/tools/dta_pack.py MyMod Mods/MyMod.dta --key blank
 
 More in the [guide to mods](docs/Mods.md), in [rw_data's documentation](rw_data/README.md#mods), and in the
 [mission scripting reference](docs/HD2_Mission_Scripting_Language.md) for missions of your own. Items, surfaces, soldiers,
-animations, sounds, the rules, music, films and more can be changed in text files: [data tables](docs/Data_Tables.md).
+animations, sounds, multiplayer maps, the rules, music, films and more can be changed in text files: [data tables](docs/Data_Tables.md).
 
 ### Custom campaigns
 

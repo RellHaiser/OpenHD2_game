@@ -160,6 +160,7 @@ class Launcher:
         self.game_dir = game_dir
         self.texts = core.Texts()
         self.maplist: dict[int, list[str]] = {}
+        self.port_maplist: dict[int, list[str]] = {}   # with maps.toml, which the original servers do not know
         self.config = core.default_config()
         self.current: str | None = None        # the config shown, its file's name
         self.loaded: core.ServerConfig | None = None   # that config as it was read
@@ -210,7 +211,7 @@ class Launcher:
         self.server_var = tk.StringVar()
         self.server_combo = ttk.Combobox(left, textvariable=self.server_var, state="readonly")
         self.server_combo.grid(row=3, column=0, columnspan=2, sticky="we", pady=(8, 2))
-        self.server_combo.bind("<<ComboboxSelected>>", lambda e: self.update_enabled())
+        self.server_combo.bind("<<ComboboxSelected>>", lambda e: self.server_changed())
         self.start_button = ttk.Button(left, command=self.start_server)
         self.start_button.grid(row=4, column=0, columnspan=2, sticky="we", pady=2)
 
@@ -448,6 +449,7 @@ class Launcher:
         self.maplist, problem = core.load_maplist(game_dir)
         if problem:
             messagebox.showwarning(TITLE, self.texts(1060) + "\n" + self.texts(1061, problem), parent=self.root)
+        self.port_maplist = core.load_port_maplist(game_dir, self.maplist)
         kind = self.settings.get("server")
         kind = core.KIND_BY_KEY.get(kind) or core.default_kind(game_dir)
         self.server_combo.current(core.SERVER_KINDS.index(kind))
@@ -589,7 +591,7 @@ class Launcher:
         for name in played:
             self.played_list.insert("end", name)
         self.available_list.delete(0, "end")
-        for name in sorted(self.maplist.get(self.config.style, []), key=str.lower):
+        for name in sorted(self.server_maps().get(self.config.style, []), key=str.lower):
             if not core.contains_map(played, name):
                 self.available_list.insert("end", name)
 
@@ -729,6 +731,14 @@ class Launcher:
     def selected_kind(self) -> core.ServerKind:
         return core.SERVER_KINDS[max(self.server_combo.current(), 0)]
 
+    def server_maps(self) -> dict[int, list[str]]:
+        return self.port_maplist if self.selected_kind().key == "port" else self.maplist
+
+    def server_changed(self):
+        self.update_enabled()
+        if self.config:
+            self.fill_maps()
+
     def start_server(self):
         """Start Server (SL 0x0040c010): the config saved and checked, the server started on it."""
         name = self.selected_config()
@@ -738,7 +748,7 @@ class Launcher:
         if not self.save_current():
             return
         config = self.config
-        problem = core.check_config(config, self.maplist, self.texts) or core.check_running(config, self.texts)
+        problem = core.check_config(config, self.server_maps(), self.texts) or core.check_running(config, self.texts)
         if problem:
             messagebox.showerror(TITLE, problem.text, parent=self.root)
             return

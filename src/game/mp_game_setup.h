@@ -13,7 +13,6 @@
 class C_BitStream;
 class C_chunk;
 class C_MpGameSetup;
-class C_XmlNode;
 
 // A map's OBJECTIVE (0x18 bytes).
 struct S_MpMapObjective {
@@ -142,7 +141,8 @@ public:
     // Cleared, then the map list read (mpmaplist.txt, else GameData\mpmaplist.txt; neither: nothing else):
     // the maps of each GAMESTYLE (deathmatch, teamplay, hd2multiplayer, cooperative), their objectives,
     // aircraft, balance, allowed items and presets, up to an element not known (or a MAP before any
-    // GAMESTYLE, a GAMESTYLE of no known type, a BALANCED short of a side). Then the defaults: each game
+    // GAMESTYLE, a GAMESTYLE of no known type, a BALANCED short of a side). (Port: maps.toml's changes,
+    // mp_map_list.h, which has the reader too.) Then the defaults: each game
     // type's rules, the server's name (text 0x7E9), no password, port 11001; `loaded` set.
     void LoadMapList();                             // 0x006189f0 (__fastcall)
     // The list's map of game type `type` (0 .. 3; another: 3) named `name` (case ignored, the last
@@ -187,9 +187,6 @@ public:
     S_MpGameRules rules[MP_GAME_TYPES] = {};        // +0x200
     int unknown360 = 0;                             // +0x360
 
-private:
-    // The ITEMs among the element's (ALLOWEDITEMS version 0.1) appended to the map's items.
-    static void LoadItems(C_XmlNode *node, C_MpMap *map);   // 0x006186e0 (ECX unused)
 };
 
 struct S_ServerEntry;

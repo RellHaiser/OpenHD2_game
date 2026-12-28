@@ -1,6 +1,7 @@
 """What the converters of the game's tables (convert_*.py) have in common: values and files as TOML."""
 import argparse
 import json
+import re
 import struct
 import tomllib
 from pathlib import Path
@@ -34,9 +35,9 @@ def chunks(data, where, problems):
     return found
 
 
-def arguments(original, name, has_names=True):
+def arguments(original, name, has_names=True, folder="Tables\\"):
     """The command line: `original` is the table's file, `name` the TOML file's and what it has ("items")."""
-    parser = argparse.ArgumentParser(description=f"Translate Tables\\{original} into {name}.toml.")
+    parser = argparse.ArgumentParser(description=f"Translate {folder}{original} into {name}.toml.")
     parser.add_argument("table", type=Path, help=f"the {original}")
     parser.add_argument("output", type=Path, help=f"the {name}.toml to write")
     parser.add_argument("--base", type=Path, help=f"write only what is different from this {original}")
@@ -49,30 +50,34 @@ def arguments(original, name, has_names=True):
     return args
 
 
+def key_text(name):
+    """A table's name, between quotes when it has other characters than TOML's plain ones."""
+    return name if re.fullmatch("[A-Za-z0-9_-]+", name) else json.dumps(name)
+
+
 def toml_text(sections, title):
     """`sections` is {(name, name ...): {key: the value as TOML}}."""
     lines = [f"# {title}", ""]
     for path, values in sections.items():
-        lines += [f"[{'.'.join(path)}]"] + [f"{key} = {text}" for key, text in values.items()] + [""]
+        lines += [f"[{'.'.join(map(key_text, path))}]"] + [f"{key} = {text}" for key, text in values.items()] + [""]
     return "\n".join(lines)
 
 
 def check(text, sections):
     """Reads the TOML again and compares every value: how many there are, and what is different."""
-    values = {(*path, key): value for path, entries in sections.items() for key, value in entries.items()}
-    wrong = []
-    read = {}
-
-    def walk(table, path):
+    def walk(table, path, found):
         for key, value in table.items():
             if isinstance(value, dict):
-                walk(value, (*path, key))
+                walk(value, (*path, key), found)
             else:
-                read[(*path, key)] = value
-    walk(tomllib.loads(text), ())
-    for path in sorted(read.keys() | values.keys()):
-        if path not in read or path not in values or read[path] != tomllib.loads("v = " + values[path])["v"]:
-            wrong.append(".".join(path))
+                found[(*path, key)] = value
+
+    values, read = {}, {}
+    for path, entries in sections.items():
+        walk({key: tomllib.loads("v = " + value)["v"] for key, value in entries.items()}, path, values)
+    walk(tomllib.loads(text), (), read)
+    wrong = [".".join(path) for path in sorted(read.keys() | values.keys())
+             if path not in read or path not in values or read[path] != values[path]]
     return len(values), wrong
 
 

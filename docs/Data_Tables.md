@@ -26,6 +26,7 @@ every value of the original table they belong to.
 | Squad | [`data/tables/squad.toml`](../data/tables/squad.toml) | none | How the player's squad sees, chooses weapons, heals, follows, speaks and carries out orders in single player |
 | Formations | [`data/tables/formations.toml`](../data/tables/formations.toml) | none | The places of soldiers who walk together, and how far apart the squad's are |
 | Multiplayer | [`data/tables/multiplayer.toml`](../data/tables/multiplayer.toml) | none | The rules a network game starts with, and how far its host can change them; rounds, points and ranks; the master server |
+| Maps | [`data/tables/maps.toml`](../data/tables/maps.toml) | `mpmaplist.txt` | Nothing of its own: it can add maps for network games, and change what each map allows |
 | Music | [`data/tables/music.toml`](../data/tables/music.toml) | none | The tracks of the menus, the debriefing and the credits, how loud music is, and how fast it changes |
 | Films | [`data/tables/films.toml`](../data/tables/films.toml) | none | The films before the menu and among the extras, subtitles, the rolling credits |
 | Keys | [`data/tables/keys.toml`](../data/tables/keys.toml) | none | The two sets of keys that the options offer |
@@ -47,7 +48,8 @@ The game reads these sources. A later one goes before an earlier one, value by v
 - **A file needs only what it changes.** Everything else keeps the value from before. A missing file changes nothing.
 - **What is the same as in the built-in file is no change.** So the copy in the game's folder does not undo what a mod changes, and a copy with one
   line changed changes that one value.
-- **A new item, material or sound of two mods with the same number** is the higher mod's alone; values of both would make neither.
+- **A new item, material or sound of two mods with the same number**, or a new map with the same name, is the higher mod's alone; values of both would
+  make neither.
 - **Archives that go before the loose files** (`+` or `prefer_archives` in `Mods\load_order.txt`) do so here too.
 - **The 1.12-compatible build** reads only the first two. It plays with original clients and servers, which have nothing else.
 
@@ -742,6 +744,48 @@ volume = [1.0, 0.8]
 - **`[speech_lengths]`** has how long the spoken lines of the missions take, in ms, by their numbers: the scripts wait for that long. A line that is not in
   it takes 2 seconds.
 
+## maps.toml
+
+The original's table is `mpmaplist.txt` in the game's folder: which maps the Create Server screen and a server have for each type of game, and what one can
+carry on them. The built-in file changes nothing in it. With this one a mod has only its own maps:
+
+```toml
+[deathmatch."My Map"]                      # the type of game as in multiplayer.toml, and the map's name
+directory = "MyMap_mp"                     # a new map has to have it
+like = "Africa1"
+
+[deathmatch."My Map".items]
+600 = [1, 20]                              # one, with 20 of its ammunition
+
+[occupation.Africa2.items]                 # a map that is there already: only what is different
+600 = [1, 20]
+61 = false                                 # not allowed any more
+
+[every_map.items]                          # in all maps, those of other mods too
+601 = [1, 8]
+```
+
+| Key | Value | What it does |
+|---|---|---|
+| `directory` | a text | The map's folder in `Missions`. A new map has to have it |
+| `like` | a map's name | The map has the allowed items and presets, the aircraft and the balance of that one, as they are after all changes. `"occupation.Africa2"` is one of another type |
+| `items` | by the items' numbers | How many a player can have, as `1`, or that and how much ammunition, as `[1, 20]`; `false` is not allowed. **Give every weapon its ammunition:** without it, the host has the original's number for none, 10, and the players who join 255 |
+| `presets` | a list | The sets of equipment that the map offers, such as `["Allied gunner", "Axis gunner"]` |
+| `objectives` | a list of tables | For `objectives`, in the order the mission counts them: `allied_text` and `axis_text` (numbers of texts), `points`, `side` (who has to do it: `"allied"`, `"axis"` or `"none"`), and `vip_uniform`, the VIP's uniform. The list is changed as a whole |
+| `aircraft` | `{allied = 0, axis = 1}` | The kind of the planes that attack each side ([fire_support.toml](#fire_supporttoml)) |
+| `balance` | `{allied = 60, axis = 40}` | How the players are divided, in percent |
+| `frontline` | `true` or `false` | For `occupation`: the zones are taken in their order |
+| `description` | a text's number | For `cooperative`: what the mission is about |
+| `present` | `false` | Takes the map out of the list |
+
+- **What a map says itself goes before `[every_map]`.** With `600 = false` in it a map stays without the item.
+- **New maps come after the others**, new items among the others by their numbers. Of two weapons with the same ammunition, the first one's amount counts.
+- **The names** of maps have up to 63 plain characters. Large and small letters are the same.
+- **A map can allow 255 items**, which is as many as the players can be told of. The rest is left out, and it is said.
+- **Only the host needs the file.** The players are told all this about the map when they join. They need the map's own files, though, and the same
+  items.
+- **`mpmaplist.txt` is always in the game's folder**, and goes before one in a mod's archive. So with a whole list a mod in `Mods` could not add a map at all.
+
 ## music.toml
 
 The numbers of `[tracks]` are the groups of the sound table's chapter `Music`; -1 is no music. The music of the missions is in the missions.
@@ -820,12 +864,15 @@ python tools/tables/convert_air_support.py airsupport.tbl fire_support.toml  # e
 python tools/tables/convert_animations.py anim.sav animations.toml           # every slot that has an animation; dog_anim.sav and --base too
 python tools/tables/convert_fpv_animations.py FpvAnims.sav fpv_animations.toml  # every item that has animations; --base too
 python tools/tables/convert_sounds.py IngameSounds.def sounds.toml           # every sound and spoken line; --base too
+python tools/tables/convert_maps.py mpmaplist.txt maps.toml                  # every map; --base too
 ```
 
 - Without `--base` the file has the whole table. With it, it has what a mod changes, compared with the table it was made from.
 - The script reads its own result back and compares it with the table before it writes the file.
 - A value that cannot be read, such as a file name with other than plain characters, is left out and said. With `--base` it keeps the other table's.
 - The names are read as Windows-1250. `--encoding` sets another code page.
+- `convert_maps.py --base` writes `like` for a new map that allows nearly the same as another, and what changes alike in every map as `[every_map]`.
+  A map that the list has not gets `present = false`: leave those out if the mod does not mean to take maps away.
 - **What it makes of the game's or a mod's table is their data.** It does not belong into this repository.
 
 ## Network games
@@ -844,6 +891,7 @@ each of these when it joins, and the server refuses a player with others and say
 - `supplies.toml` is not among them either: the server says what is in a box and where it is. With other times a client only sees it fall otherwise.
 - Nor are `fpv_animations.toml` and `sounds.toml`, as the original's tables: what a player sees and hears is his own. The server's `far` says how
   far the computer's soldiers hear.
+- Nor is `maps.toml`: the players get the map from the server.
 - It is the host's to decide: `[Game] CheckTables=0`, **MATCHING MODS ONLY** on the Create Server screen, or the server command `checktables 0`
   lets everybody in. It is on by default.
 - The server's console names the players it refused, and the tables.
@@ -854,7 +902,7 @@ each of these when it joins, and the server refuses a player with others and say
 
 - `src/common/toml_file.h` reads a file into a tree of values, and lays one file over another. Nothing else includes toml++.
 - `src/game/data_tables.h` finds and joins a table's layers. A new table is a file in `data/tables`, which the build puts into both programs,
-  and a function that checks a layer. If it can have new entries by number, `S_NewEntries` says which they are.
+  and a function that checks a layer. If it can have new entries by number or name, `S_NewEntries` says which they are.
 - `ReadFileCopies` (`src/common/archive_files.h`) reads a file of every mod that has it, with rw_data's `dtaOpenCopy`.
 - `src/game/mods.h` reads the mods' `mod.toml` and says what is wrong between mods, once, after the archives are mounted.
 - `src/game/item_table.h` applies the items' files to `items.sav`'s entries, before the item definitions are made of them. The code asks an
@@ -871,6 +919,8 @@ each of these when it joins, and the server refuses a player with others and say
   have the animations' numbers and names from one list, `src/game/human_anim_ids.inc`.
 - `src/game/fpv_anim_table.h` reads `FpvAnims.sav` and takes `fpv_animations.toml` over, at the start of each mission. `src/game/sound_changes.h` does
   it with `sounds.toml`, after `C_SoundTable` has read its file.
+- `src/game/mp_map_list.h` reads `mpmaplist.txt` and takes `maps.toml` over. The server launcher (`tools/server_launcher`) reads the names of the maps in
+  both itself.
 - **No constructor of a global object may ask for a table:** it runs before the game's folder and archives can be read, and a table is read
   once.
 - `src/game/table_fields.h` checks and applies such a list. A new value is a member of the struct, a line of the list and one of the file.
@@ -878,9 +928,9 @@ each of these when it joins, and the server refuses a player with others and say
 - `src/game/table_check.h` has what the checks of the layers have in common.
 - `src/game/table_checksums.h` has the checksums. A table that changes what machines compute belongs there.
 - `test_item_table`, `test_material_table`, `test_game_tables`, `test_soldier_tables`, `test_combat_tables`, `test_mp_table`, `test_anim_table`,
-  `test_fpv_animations`, `test_sounds`, `test_media_tables` and `test_menu_tables` (ctest) check all of it without game files, also that the built-in values are the original's.
+  `test_fpv_animations`, `test_sounds`, `test_map_list`, `test_media_tables` and `test_menu_tables` (ctest) check all of it without game files, also that the built-in values are the original's.
   `test_table_layers` has several mods' files over each other, and their descriptions.
-  With files, five compare a table with a converted one:
+  With files, six compare a table with a converted one:
 
 ```bash
 test_item_table items.sav items.toml [stock.sav]
@@ -888,4 +938,5 @@ test_material_table hdmaterials.def materials.toml [stock.def]
 test_anim_table anim.sav animations.toml
 test_fpv_animations FpvAnims.sav fpv_animations.toml [stock.sav]
 test_sounds IngameSounds.def sounds.toml [stock.def]
+test_map_list mpmaplist.txt maps.toml [stock.txt]
 ```

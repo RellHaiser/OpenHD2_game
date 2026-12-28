@@ -90,7 +90,7 @@ Knowing what is already loaded shows where new fields fit most naturally.
 | `tables\HumanStore.def` | `src/game/profile_roster.cpp:52` (the path is written out in 6 files) | Soldier roster |
 | `GameData\Gamedata%02d.gdt` | `src/game/campaign.cpp:78` | Campaigns and missions |
 | `GameData\presets.def`, `miss_itm.def`, `user_presets.def` | `src/game/loadout_presets.cpp:14-16` | Loadout presets |
-| `mpmaplist.txt`, `mpdesc.txt` | `src/game/mp_game_setup.cpp:21`, `src/game/mp_settings.cpp:261` | MP map list, rule descriptions |
+| `mpmaplist.txt`, `mpdesc.txt` | `src/game/mp_map_list.cpp`, `src/game/mp_settings.cpp:261` | MP map list (`maps.toml` changes it), rule descriptions |
 | Mission `actors.bin`, `scene2.bin`, … | `src/game/mission_loader.cpp` | Per-actor properties: human stats, sight and hearing range, speech set, car parameter block, barrel, aircraft and Ju88 health |
 | Text `text\<lang>\*.txt`, `FontConfig.hxml` | `src/game/game_texts.cpp`, `src/game/font.cpp:403-445` | Strings (referenced by raw hex IDs, §17), fonts |
 

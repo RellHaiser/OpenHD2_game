@@ -38,9 +38,17 @@ toml_file::S_Value ReadLayer(const std::string &text, const std::string &file, C
     return layer;
 }
 
-// "296 to 330, 340" of the numbers' texts.
-std::string NumbersText(const std::vector<std::string> &keys)
+bool IsNumber(const std::string &key) { return key.find_first_not_of("0123456789") == std::string::npos; }
+
+// "296 to 330, 340" of the numbers' texts; "\"Harbour\", \"Old Town\"" of names.
+std::string KeysText(const std::vector<std::string> &keys)
 {
+    if (!std::all_of(keys.begin(), keys.end(), IsNumber)) {
+        std::string names;
+        for (const std::string &key : keys)
+            names += (names.empty() ? "\"" : ", \"") + key + "\"";
+        return names;
+    }
     std::vector<long> numbers;
     for (const std::string &key : keys)
         numbers.push_back(std::strtol(key.c_str(), nullptr, 10));
@@ -87,8 +95,9 @@ void ReplaceNewEntries(toml_file::S_Value &below, const toml_file::S_Value &laye
     }
     lower->entries.swap(left);
     for (const auto &entries : replaced) {
-        problems.push_back(file + ": " + section + " " + NumbersText(entries.second) + ": " + entries.first +
-                           " has others of the same number, which are not used");
+        const bool numbers = std::all_of(entries.second.begin(), entries.second.end(), IsNumber);
+        problems.push_back(file + ": " + section + " " + KeysText(entries.second) + ": " + entries.first +
+                           " has others of the same " + (numbers ? "number" : "name") + ", which are not used");
     }
 }
 
