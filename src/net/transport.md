@@ -157,7 +157,9 @@ The engine ends the process when the game's window is closed (also on Alt+F4 wit
 macOS's Quit), and `C_NetGame::Shutdown` never runs. `C_NetGame::CloseConnections` runs first, through the engine's close handlers
 (`LS3DF_SetCloseHandlers`, `ls3df/docs/platform.md`): voice, host and client are closed as in `Close`, with either transport, and
 GameSpy's list is told. The rest of the game's state is left alone. The native transport waits for the other side's
-answer for half a second at most (`kCloseWaitMs`), then the process ends.
+answer for half a second at most (`kCloseWaitMs`), then the process ends. DirectPlay does not wait for it
+(`DPNCLOSE_IMMEDIATE`): with the original's `Close(0)` a player who was gone without a word held a closing server up for 30
+seconds, and a server that was gone a player's game.
 
 ### Interoperability notes
 
