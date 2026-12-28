@@ -100,6 +100,8 @@ constexpr float AIM_RAY_LENGTH = 500.0f;
 constexpr uint32_t AIM_RAY_EXCLUDE_TYPES = 0x208001;
 constexpr uint32_t AIM_RAY_EXCLUDE_FLAGS = 0xB00000;
 constexpr float AIM_MIN_SQUARE = 9.0f;
+// (Port) The vehicles that ray may pass beside their models.
+constexpr uint32_t AIM_VEHICLES_MAX = 8;
 // A launcher's recoil on a car, x the shot's momentum: Fire's along the shot, FireShot's (the server
 // firing a client's shot) back, PlayShot's (a client showing another's) along it again.
 constexpr float FIRE_RECOIL = 1.0f;
@@ -242,6 +244,44 @@ float BitsFloat(uint32_t bits)
     float value;
     std::memcpy(&value, &bits, sizeof value);
     return value;
+}
+
+// What a local player aims at in third person: the first thing on the ray from `from` along `ray`.
+// Fix (1.12-improved, B19): of a vehicle that is where the ray meets its model, and past the model the ray goes on. The
+// original takes the point on its box, which is as wide and as long as the vehicle everywhere up to the turret's roof:
+// from the muzzle, lower than the camera, a shot through that point passes above the vehicle when it is a few metres away.
+bool FindAimPoint(C_Actor *own, const S_vector &from, const S_vector &ray, S_vector &point)
+{
+    if (!host_options::SimulationFixes())
+        return g_collisionWorld.RayTest(from, ray, &point, nullptr, AIM_RAY_EXCLUDE_TYPES, AIM_RAY_EXCLUDE_FLAGS) != nullptr;
+    S_CollisionVolume *passed[AIM_VEHICLES_MAX];
+    uint32_t count = 0;
+    bool found = false;
+    for (;;) {
+        S_CollisionVolume *volume =
+            g_collisionWorld.RayTest(from, ray, &point, nullptr, AIM_RAY_EXCLUDE_TYPES, AIM_RAY_EXCLUDE_FLAGS);
+        if (!volume)
+            break;
+        found = true;
+        if (!(volume->flags & COLLISION_FLAG_DYNAMIC) || !volume->actor || volume->actor->GetType() != ACTOR_CAR)
+            break;
+        if (volume->actor != own) {
+            I3D_collision_info info;
+            if (GetGame()->GetScene()->IntersectFrame(from, ray, volume->actor->GetFrame(), &info, I3DCOL_VISUAL_GEOMETRY, 0, 0,
+                                                      0)) {
+                point = ray * (info.distance / AIM_RAY_LENGTH) + from;
+                break;
+            }
+        }
+        if (count == AIM_VEHICLES_MAX)
+            break;
+        found = false;
+        passed[count++] = volume;
+        g_collisionWorld.SetIgnoredVolumes(passed, count, 0);
+    }
+    if (count)
+        g_collisionWorld.SetIgnoredVolume(nullptr, 0);
+    return found;
 }
 
 }  // namespace
@@ -868,7 +908,7 @@ void C_SeatWeapon::Fire()                               // 0x004c4780 (__fastcal
         const S_vector from(cameraDir.x * AIM_RAY_START + cameraPos.x, cameraPos.y + cameraDir.y * AIM_RAY_START,
                             cameraPos.z + cameraDir.z * AIM_RAY_START);
         S_vector hit;
-        if (!g_collisionWorld.RayTest(from, ray, &hit, nullptr, AIM_RAY_EXCLUDE_TYPES, AIM_RAY_EXCLUDE_FLAGS)) {
+        if (!FindAimPoint(m_owner, from, ray, hit)) {
             dir = XYZ(cameraDir);
             dirW = cameraDir.w;
             alongMuzzle = false;
