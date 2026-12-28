@@ -324,7 +324,9 @@ void C_GameMenu::OnUpdate(int timeDelta)
         UpdateNetStatus();
     }
 #ifndef HD2_DEDICATED   // the server has only the server's side
-    if ((g_gameRole & GAME_ROLE_CLIENT_TEST) && m_game)
+    // Fix: once a frame in a network game, which goes on behind the menu. The original updates it with each of
+    // C_MenuState::Update's two calls, so everything this machine moves runs twice as fast while the menu is open.
+    if ((g_gameRole & GAME_ROLE_CLIENT_TEST) && m_game && !(m_updatedOnce && !IsLocalGame()))
         m_game->Update(timeDelta);
 #endif
 }
