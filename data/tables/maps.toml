@@ -1,0 +1,33 @@
+# OpenHD2: changes of the maps of network games, mpmaplist.txt.
+#
+# The game reads that list, and then every Tables\OpenHD2\maps.toml, of the mods and of the game's folder. A later one counts,
+# value by value. What is wrong in a file is in Tables\OpenHD2\errors.log. Only the host reads all this: the others get the map
+# that is played from him. They need the map's own files, though.
+#
+# This one changes nothing. A map is under its game type (deathmatch, occupation, objectives, cooperative) and its name:
+#
+#   [deathmatch."My Map"]
+#   directory = "MyMap_mp"                     # its folder in Missions. A new map has to have it
+#   like = "Africa1"                           # the allowed items and presets, aircraft and balance of that map
+#                                              # ("occupation.Africa2": one of another game type)
+#
+#   [deathmatch."My Map".items]                # and besides, by the numbers of items.toml:
+#   600 = [1, 20]                              # one, with 20 of its ammunition
+#   601 = 5                                    # five of something that has none
+#   61 = false                                 # not allowed
+#
+#   [occupation.Africa2.items]                 # the same for a map that is there already
+#   600 = [1, 20]
+#
+#   [every_map.items]                          # for all maps, those of other mods too. What a map says itself counts before it
+#   600 = [1, 20]
+#
+# What else a map can have:
+#
+#   description = 24990                        # the text of a cooperative map, by its number
+#   frontline = true                           # occupation: the zones are taken in their order
+#   aircraft = {allied = 0, axis = 1}          # the kind of plane that attacks each side
+#   balance = {allied = 60, axis = 40}         # how the players are divided, in percent
+#   presets = ["Allied gunner", "Axis gunner"] # the allowed sets of equipment
+#   objectives = [{allied_text = 24991, axis_text = 24992, points = 5, side = "allied"}]    # vip_uniform: the VIP's
+#   present = false                            # the map is not in the list

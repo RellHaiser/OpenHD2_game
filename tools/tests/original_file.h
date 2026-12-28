@@ -17,7 +17,7 @@ std::string g_original;                                 // empty: there is none
 size_t g_originalAt;
 
 // A chunk (common/chunk.h) with this in it, and the bytes of a number.
-std::string Chunk(uint16_t id, const std::string &content)
+inline std::string Chunk(uint16_t id, const std::string &content)
 {
     const uint32_t size = static_cast<uint32_t>(content.size() + 6);
     std::string chunk(6, '\0');
@@ -32,7 +32,7 @@ template <class T> std::string Bytes(T value)
     return bytes;
 }
 
-std::string WholeFile(const char *name)
+inline std::string WholeFile(const char *name)
 {
     std::ifstream file(name, std::ios::binary);
     return std::string(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());

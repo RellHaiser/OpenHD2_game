@@ -157,6 +157,12 @@ void TestNewEntries()
     CHECK(At(table, "items.5.w") == 2 && At(table, "items.5.x") == 1);
     CHECK(problems.size() == 1 && problems[0] == "Tables\\OpenHD2\\squad.toml in Up.dta: items 600 to 602: "
                                                  "Tables\\OpenHD2\\squad.toml in Low.dta has others of the same number, which are not used");
+    // Entries with names.
+    Problems named;
+    Read("squad", {Mod("Up.dta", "[maps.'My Map']\nrecord = 'b'\n[maps.Fort]\nrecord = 'b'"),
+                   Mod("Low.dta", "[maps.'My Map']\nrecord = 'a'\n[maps.Fort]\nrecord = 'a'")}, named, {{"maps"}, "record"});
+    CHECK(named.size() == 1 && named[0] == "Tables\\OpenHD2\\squad.toml in Up.dta: maps \"Fort\", \"My Map\": "
+                                           "Tables\\OpenHD2\\squad.toml in Low.dta has others of the same name, which are not used");
     // Three mods: each pair is said once.
     table = Read("squad", {Mod("Up.dta", item(600, "record = 'b'\nw = 3") + item(603, "record = 'b'\nw = 3")),
                            Mod("Mid.dta", item(600, "record = 'b'\nw = 2")), Mod("Low.dta", lower + item(603, "record = 'b'\nw = 1"))},

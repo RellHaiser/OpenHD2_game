@@ -30,7 +30,7 @@ std::string FileText(const std::string &path, const S_FileCopy &copy);
 // A file of the game's folder or an archive, whole; false when there is none.
 bool ReadGameFile(const std::string &path, std::string &content);
 
-// The tables `sections` of a file have entries that can be new, the number of the mod's choice, and `key` is what a new one
+// The tables `sections` of a file have entries that can be new, the number or name of the mod's choice, and `key` is what a new one
 // has to have ({"items"}, "record"). Two mods can have chosen the same: the higher one's is used whole, since values of both
 // together would be neither, and it is said.
 struct S_NewEntries {

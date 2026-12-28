@@ -41,7 +41,7 @@ Most settings are off by default, and off is how the original does it; the table
   in their way, such as two new items of one number, and what a mod's `mod.toml` finds missing.
 - **Tables to change:** text files in `Tables\OpenHD2` have what the original had fixed in its code: how weapons are handled and how the
   computer's soldiers fight with them, surfaces, the difficulty levels, the campaigns' special missions, fire support, effects and cameras,
-  what soldiers can do, how the enemies and your squad see, aim and behave, ranks and medals, animations, sounds, supply boxes, the rules, points
+  what soldiers can do, how the enemies and your squad see, aim and behave, ranks and medals, animations, sounds, supply boxes, the maps, rules, points
   and ranks of network games, music and films, the text styles, and a new player's keys and options ([reference](Data_Tables.md)).
 
 ## Display
