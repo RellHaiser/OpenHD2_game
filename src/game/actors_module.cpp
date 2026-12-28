@@ -96,6 +96,10 @@ constexpr uint16_t CHUNK_ACTORS_ACTOR = 0x29A;
 // A dropped pick-up (ITEM_BEHAVIOUR_RESPAWNING) goes back to its place this long after the drop.
 constexpr int ITEM_RESPAWN_TIME = 15000;
 
+// The speed (m/s) an item of the full state starts with on the client: just too fast for its body to start at rest, so
+// that it falls to the ground. The state has the place and the direction the item was dropped with, not where it lies.
+constexpr float STATE_ITEM_FALL_SPEED = -0.1f;          // 0x00478678 (DS 0x00495628)
+
 int GetItemBehaviour(C_Item *item) { return item->GetDef()->GetBehaviour(); }
 
 // Model frame of item type `itemId`, or null if its model does not load.
@@ -878,7 +882,7 @@ void C_TemporaryActorsList::ReadState(C_BitStream *stream)
             if (type == ACTOR_MINE)
                 actor = ClientCreateMine(id, a, b, pos, dir);
             else
-                actor = ClientCreateItem(id, -1, a, b, pos, S_vector(0.0f, 0.0f, 0.0f), &dir);
+                actor = ClientCreateItem(id, -1, a, b, pos, S_vector(0.0f, STATE_ITEM_FALL_SPEED, 0.0f), &dir);
         } else if (type == ACTOR_WIRE_CUT) {
             actor = FindActor(id);
         } else {
