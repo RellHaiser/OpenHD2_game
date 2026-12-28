@@ -267,9 +267,10 @@ The tag's own copy of `release.yml`, `package.py` and `downloads.yml` makes the 
 before a release there: without that it has the old ones.
 
 1. **Set the version** in `game_version.h`, higher than the last release's of that build. A fix raises the third number. The second
-   one locks out all players of older versions, so raise it only when they could not play together. Commit it, and see
-   that Build, macOS and Tests pass on that commit. They run by themselves on `main`; on `1.12-compatible` start them by hand (Actions,
-   Run workflow).
+   one locks out all players of older versions, so raise it only when they could not play together.
+   **Set it in [`test_version.cpp`](../tests/test_version.cpp) too** (`expected`): the test has the version of each build written out, and
+   without that the builds fail in their tests, and no draft is made. Commit both files together, and see that Build, macOS and Tests pass on
+   that commit. They run by themselves on `main`; on `1.12-compatible` start them by hand (Actions, Run workflow).
 2. **Tag that commit and push the tag.** The tag is `v` and the version; a third number of 0 may be left out.
 
    ```bash
