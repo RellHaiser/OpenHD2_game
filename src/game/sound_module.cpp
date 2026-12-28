@@ -1116,8 +1116,9 @@ bool C_SoundModule::NotifyListenersForRequest(const S_SoundRequest &request)    
         return false;
     float nearRange, farRange;
     if (!request.fileName) {
-        const S_SoundGroup *group = g_soundTable.GetChapter(request.chapter)->groups[request.group];
-        if (group->samples.empty())
+        // Fix: the original takes it for granted that the table has the sound, which an item can name by any number.
+        const S_SoundGroup *group = g_soundTable.GetGroup(request.chapter, request.group);
+        if (!group || group->samples.empty())
             return false;
         farRange = group->samples[0]->farRange * request.farScale;
         nearRange = group->samples[0]->nearRange * request.nearScale;
