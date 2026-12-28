@@ -282,6 +282,13 @@ void DecodeDdsPixels(D3DFORMAT format, const uint8_t *src, uint8_t *dst, uint32_
             out[i] = ((((p & 0xfffff000) << 4 | (p & 0xf00)) << 4 | (p & 0xf0)) << 4 | (p & 0xf)) << 4;
         }
         break;
+    case D3DFMT_R5G6B5:                         // (Fix: not decoded by the original, whose copy stays as allocated: bullets went
+                                                // through such a texture or not by what the memory held)
+        for (uint32_t i = 0; i < width * height; ++i) {
+            const uint32_t p = p16[i];
+            out[i] = 0xff000000u | (p & 0xf800) << 8 | (p & 0x7e0) << 5 | (p & 0x1f) << 3;
+        }
+        break;
     default:
         break;                                  // (the copy stays as allocated)
     }
