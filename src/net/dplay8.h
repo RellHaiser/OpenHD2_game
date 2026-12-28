@@ -300,3 +300,9 @@ bool NetFirewallAvailable();
 enum : DWORD {
     DPNCANCEL_ALL_OPERATIONS = 0x00008000,
 };
+
+// The flag Close takes to end the connections without waiting for the other sides' answers (DirectX 9's; not in the
+// original).
+enum : DWORD {
+    DPNCLOSE_IMMEDIATE = 0x00000001,
+};

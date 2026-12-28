@@ -560,8 +560,8 @@ void TestClose()
     g_netReplication = &replication;
     net.Close(true);
     CHECK(!net.m_closePending && Logged("firewall 0 0") && Logged("graph flags 4660") && Logged("stop voice client") &&
-          Logged("stop voice server") && Logged("server cancel 0 32768") && Logged("server close 0") &&
-          Logged("server release") && Logged("client cancel 0 32768") && Logged("client close 0") &&
+          Logged("stop voice server") && Logged("server cancel 0 32768") && Logged("server close 1") &&
+          Logged("server release") && Logged("client cancel 0 32768") && Logged("client close 1") &&
           Logged("client release") && Logged("stop gamespy"));
     CHECK(net.m_server == nullptr && net.m_client == nullptr && net.m_joinStatus == 0 && g_gameRole == GAME_ROLE_LOCAL &&
           net.m_players.empty() && net.m_received.empty() && net.m_outgoing.empty() && net.m_unknown448 == 0 &&
@@ -572,7 +572,7 @@ void TestClose()
     g_testMp.unknown174 = 0;
     g_log.clear();
     net.Close(true);
-    CHECK(!Logged("stop voice client") && !Logged("stop gamespy") && !Logged("server close 0"));
+    CHECK(!Logged("stop voice client") && !Logged("stop gamespy") && !Logged("server close 1"));
 }
 
 // The window closed (the engine's close handlers, game/app.cpp): the other machines told, the game's state left alone.
@@ -595,7 +595,7 @@ void TestCloseConnections()
     g_netReplication = &replication;
     net.CloseConnections();
     CHECK(net.m_client == nullptr);
-    CHECK(g_log == std::vector<std::string>({"stop voice client", "stop voice server", "client cancel 0 32768", "client close 0",
+    CHECK(g_log == std::vector<std::string>({"stop voice client", "stop voice server", "client cancel 0 32768", "client close 1",
                                              "client release"}));
     CHECK(net.m_joinStatus == 3 && g_gameRole == GAME_ROLE_CLIENT && net.m_players.size() == 1 && net.m_received.size() == 1 &&
           !replication.m_objects.empty());
@@ -606,11 +606,11 @@ void TestCloseConnections()
     g_gameRole = GAME_ROLE_SERVER;
     net.CloseConnections();
     CHECK(net.m_server == nullptr && !net.m_reporting);
-    CHECK(g_log == std::vector<std::string>({"stop voice client", "stop voice server", "server cancel 0 32768", "server close 0",
+    CHECK(g_log == std::vector<std::string>({"stop voice client", "stop voice server", "server cancel 0 32768", "server close 1",
                                              "server release", "stop gamespy"}));
     g_log.clear();
     net.CloseConnections();
-    CHECK(!Logged("server close 0") && !Logged("client close 0") && !Logged("stop gamespy"));
+    CHECK(!Logged("server close 1") && !Logged("client close 1") && !Logged("stop gamespy"));
     g_netReplication = nullptr;
     g_gameRole = GAME_ROLE_LOCAL;
 }
