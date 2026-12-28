@@ -33,7 +33,7 @@ The most urgent problems are in multiplayer: a server the game joins can crash i
 | --- | --- | ---: | ---: | ---: | --- |
 | Network, as a client | C1-C14 | 6 | 8 | 0 | Fix first; wire format unchanged |
 | Network, as a host | N1-N12 (server document) | 6 | 4 | 2 | Fix with the server |
-| Simulation, AI and vehicles | B1-B17 | 1 | 11 | 5 | Fix behind an option |
+| Simulation, AI and vehicles | B1-B18 | 1 | 11 | 6 | Fix behind an option |
 | Interface | U1-U9 | 0 | 5 | 4 | Fix |
 | Saved games, profiles and data | F1-F7 | 0 | 4 | 3 | Fix; keep saves readable both ways |
 | Process and platform | X1-X4 | 0 | 1 | 3 | Fix |
@@ -110,6 +110,7 @@ Outside the network code, the original's remaining bugs are mostly wrong results
 | B15 | `car_mission.cpp:262` | After a restart a client's car is solid even when the server disallows vehicles. | Low | Low |
 | B16 | `seat_weapon.cpp:1026` | A vehicle weapon's reload starts whatever the item's `Reload` returns. | Low | Medium |
 | B17 | `air_attack.cpp` (`Fly`) | An attacking plane climbs by 2 / the upward part of the normal of what is below or ahead of it. For a wall that is upright but for rounding that is millions, so the plane turns straight up or down, down also through the ground. Seen twice on Sicily2, with a player hosting. | Medium | Low |
+| B18 | `car_mission.cpp` (`ShowWreck`, `RestoreModel`), `vehicle_damage.cpp` (`CrackGlass`) | A crack changes the texture of the pane's first material. The pane's own copy of the material is lost when the car takes the wreck's meshes, or its own again at a restart: those belong to the model in the cache, which all cars of the kind share. So when a wreck's pane shares its material with other parts, they all turn into cracked glass, on every wreck of the kind (in the game's data the Citroën's). After a restart a pane that was broken cannot show cracks, or shows the wreck's texture. | Low | Low |
 
 Smaller ones of the same kind: `vehicle.cpp:445` multiplies speeds by 3.6 twice, `car_tables.cpp:66` keeps material 255 from the previous map, `submarine.h:63` returns null from `LeaveSeat`, `car_mission.cpp:54` leaks the charge visual, and `geffects.cpp:1494` leaves glass vertex buffers locked.
 
@@ -295,7 +296,7 @@ Start with multiplayer input: those fixes need no protocol change, because the g
 4. **Fix saved-game state loss (F1-F4)** without changing the save format, so saves stay readable by the original game; add length checks to each subsystem's loader.
 5. **Fix the interface bugs (U1-U5)** and the latent hangs and null reads in the menus.
 6. **Modernize the platform (Q18-Q25, X1-X3, P5-P7).** Real argument parsing, per-user settings, a configurable master server (done in OpenHD2, Q22), no system firewall changes without asking, a high-resolution frame timer (done in OpenHD2, Q21). Pin x87 behaviour with tests before any SSE2 or 64-bit move, then turn on DEP and ASLR.
-7. **Fix simulation bugs behind an option (B1-B17).** Several run on every machine in a multiplayer game (B2, B3, B7, B15), so ship them to clients and servers together or leave them off by default.
+7. **Fix simulation bugs behind an option (B1-B18).** Several run on every machine in a multiplayer game (B2, B3, B7, B15), so ship them to clients and servers together or leave them off by default.
 8. **Leave the quirks (Q1-Q17) as they are** unless a mod asks for a change, then gate it.
 
 Keep every existing `Fix:`, the original's wire format and the save format throughout: original servers, clients and saves must keep working.

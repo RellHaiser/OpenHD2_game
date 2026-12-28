@@ -815,15 +815,8 @@ void C_Vehicle::RepairParts(bool healthOnly)                                    
             // A broken glass part shows its intact texture again (the cracked one kept).
             if (part.type == VEHICLE_PART_GLASS && (part.state & VEHICLE_PART_GLASS_BROKEN)) {
 #ifndef HD2_DEDICATED   // the server's glass has no texture to swap back: the state only
-                I3D_material *material = part.mesh->GetLevel(0)->GetFaceGroup(0)->material;
-                I3D_texture *shown = material->GetTexture();
-                if (shown && part.glassTexture) {
-                    shown->AddRef();
-                    material->SetTexture(part.glassTexture);
-                    part.glassTexture->Release();
-                    part.glassTexture = shown;
+                if (part.SwapGlassTexture())
                     part.frame->Update();
-                }
 #endif
                 part.state &= ~VEHICLE_PART_GLASS_BROKEN;
             }

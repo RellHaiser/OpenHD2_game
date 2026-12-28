@@ -618,8 +618,12 @@ private:
     // occupants unlinked meanwhile). (Fix: nothing without the wreck's model; the original reads
     // through it.)
     void ShowWreck();                                   // 0x004dcd10
-    // Each damage part's mesh is its visual's again (fastcall in the original).
+    // Each damage part's mesh is its visual's again (fastcall in the original). Fix (1.12-improved, B18): a pane
+    // that has got another mesh gets its own copy of it.
     void RefreshPartMeshes();                           // 0x004dd040
+    // (Port) Before the meshes of `model` are taken: a cracked pane that gets another one shows its own texture
+    // again and keeps the cracked one for the next (B18).
+    void UncrackReplacedGlass(I3D_model *model);
     // The checkpoints around the car (within 15 m of the nearest within 5 m) marked
     // CHECKPOINT_FLAG_CAR_0200, then MarkAhead.
     void MarkCheckpoints();                             // 0x004db060
