@@ -30,7 +30,6 @@ S_BodyCommand MakeBodyCommand(int kind, int arg0)
 void C_Human::WriteState(C_BitStream *stream)
 {
     C_NetMessage *msg = static_cast<C_NetMessage *>(stream);
-    bool seatWritten = true;
     if (!m_vehicle) {
         msg->WriteBits(0, 1);
     } else {
@@ -41,18 +40,16 @@ void C_Human::WriteState(C_BitStream *stream)
         case ACTOR_JUNKERS88:
             msg->WriteBits(1, 1);
             msg->WriteBits(static_cast<uint32_t>(m_vehicle->GetNetId()), 10);
-            // (Only cars and static weapons send the seat; ReadState always reads one.)
-            if (m_vehicle->GetType() == ACTOR_CAR || m_vehicle->GetType() == ACTOR_STATIC_WEAPON)
-                msg->WriteBits(static_cast<uint32_t>(m_vehicle->FindSeat(this)), 5);
-            else
-                seatWritten = false;
+            // Fix: every vehicle sends the seat, as ReadState always reads one (an older version's too). The original's only
+            // do for cars and static weapons: with someone in a submersible, the rest of a late joiner's state was read out
+            // of step.
+            msg->WriteBits(static_cast<uint32_t>(m_vehicle->FindSeat(this)), 5);
             break;
         default:
             msg->WriteBits(0, 1);
             break;
         }
     }
-    (void)seatWritten;
     if (m_role == HUMAN_ROLE_PLAYER)
         return;
 
