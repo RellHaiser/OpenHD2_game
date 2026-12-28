@@ -42,6 +42,10 @@ constexpr int DRIVER_STATE_19 = 0x19;
 
 constexpr uint32_t FRAME_MASK_VISUAL_OR_DUMMY = FRAME_MASK_VISUAL | FRAME_MASK_DUMMY;
 
+// The knit cap's model as items.sav names it, and the game's file.
+constexpr char KNIT_CAP_MODEL[] = "b_en_kulich";
+constexpr char KNIT_CAP_FILE[] = "b_en_kulich1";
+
 template <class T> T ReadAt(const void *data, int offset)
 {
     T value;
@@ -574,10 +578,21 @@ I3D_frame *C_ItemDef::GetModel()
 {
     if (m_modelFrame || !m_modelName)
         return m_modelFrame;
-    I3D_frame *model = OpenModelFile(m_modelName);
+    // Fix: two hats of the original have no model, because names in its files are wrong, and a hit on the head that knocked
+    // one off crashed (C_TemporaryActorsList::DropItem). The knit cap's file (230) has another name than its item gives. The
+    // mesh in the civilian hat's file (224) is not named as the file is: headgear gets the file's first mesh then. (A uniform
+    // does not: its file is a whole soldier, and it has no model.)
+    const char *name = m_modelName;
+    I3D_frame *model = OpenModelFile(name);
+    if (!model && _stricmp(name, KNIT_CAP_MODEL) == 0) {
+        name = KNIT_CAP_FILE;
+        model = OpenModelFile(name);
+    }
     if (!model)
         return m_modelFrame;
-    I3D_frame *source = model->FindChildFrame(m_modelName, FRAME_MASK_VISUAL);
+    I3D_frame *source = model->FindChildFrame(name, FRAME_MASK_VISUAL);
+    if (!source && GetBehaviour() == ITEM_BEHAVIOUR_HEADGEAR)
+        source = model->FindChildFrame(nullptr, FRAME_MASK_VISUAL);
     if (!source || !CloneFrameTree(m_modelFrame, source, nullptr))
         m_modelFrame = nullptr;
     model->Release();
