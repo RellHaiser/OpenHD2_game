@@ -352,7 +352,7 @@ installed is refused. Missions added at a campaign's end keep its saved games va
   - `STANCE_DUMMY_NAMES[9]`, `HUMAN_JOINT_NAMES[25]` (`src/game/human_movement_base.cpp:37-46`).
   - A second joint list in a different order: `g_poseBoneNames[23]` (`src/game/human_weapon_pose.cpp:30-31`).
   - Rig parents, limits and stiffness (`src/game/human_weapon_pose.cpp:365-449`).
-  - Grip dummies `LWC`/`RWC`/`LWS`/`RWS` duplicated (`src/game/human_pose_seats.cpp:21-24`, `src/game/human_weapon_pose.cpp:47-50`).
+  - Grip dummies: `LWC`/`RWC` duplicated (`src/game/human_pose_seats.cpp`, `src/game/human_weapon_pose.cpp`), `LWS`/`RWS` in `src/game/seat_grips.h`.
   - `RANDOM_BONES[17]` and aim-point bones (`src/game/human_combat.cpp:122, 1031-1076`).
   - Explosion line-of-sight joints (`src/game/explosion_wave.cpp:24-26`).
   - Dog bones (`src/game/melee_tracker.cpp:829`).

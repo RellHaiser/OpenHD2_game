@@ -6,6 +6,7 @@
 #include <cstring>
 
 #include "game/human_weapon_pose.h"
+#include "game/seat_grips.h"
 #include "ls3d/i3d.h"
 
 // Matrix helpers of the pose (human_pose_ik.cpp).
@@ -32,6 +33,9 @@ inline void PoseSetXYZ(S_vector4 &v, const S_vector &p)
     v.z = p.z;
 }
 inline S_vector4 PoseVector4(const S_vector &p, float w) { return {p.x, p.y, p.z, w}; }
+
+// The grips of the weapon at `seat` of `vehicle`, a car or a static weapon (human_pose_seats.cpp).
+S_SeatGrips<I3D_frame> PoseSeatGrips(C_Actor *vehicle, int seat);
 
 // The world position row of a frame with its w (the original copies whole matrix rows).
 inline S_vector4 PoseWorldPos4(I3D_frame *frame)

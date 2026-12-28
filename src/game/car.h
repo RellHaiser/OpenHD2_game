@@ -524,6 +524,8 @@ public:
     int GetEntryCount() const { return static_cast<int>(m_vehicle.m_seats.size()); }
     // Seat `seat` has its own camera dummy keeper (the camera module's passenger view).
     bool HasSeatCamera(int seat) const { return m_vehicle.m_seats[seat].camera != nullptr; }   // 0x004def80
+    // (Port) The "SEAT<nn>" dummy of seat `seat`, null without that seat.
+    I3D_frame *GetSeatFrame(int seat) const { return HasSeat(seat) ? m_vehicle.m_seats[seat].frame : nullptr; }
     void GetCameraOffset(S_vector *offset) const { m_vehicle.GetCameraOffset(offset); }
 
     // --- the members -----------------------------------------------------------------------------
