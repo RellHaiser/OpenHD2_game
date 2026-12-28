@@ -355,6 +355,8 @@ void C_AirAttack::StartMission(bool server)             // 0x005e4090 (DS 0x0060
     m_roll = 0.0f;
     m_fireTime = 0;
     m_smoke = -1;
+    if (m_state == AIR_ATTACK_SHOT_DOWN)                // (Port: B12's fix would keep last round's plane shot down)
+        m_state = AIR_ATTACK_LEAVING;
     SetTarget(true, nullptr);
     // The blades and the wheels hidden; the flashes off.
     for (const char *name : {"listy", "carriage_l00", "carriage_r00"}) {
