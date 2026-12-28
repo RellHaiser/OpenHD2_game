@@ -324,6 +324,7 @@ void C_Car::RestoreModel()                              // 0x004dce40
             if (C_Actor *occupant = m_vehicle.m_seats[seat].occupant)
                 occupant->GetFrame()->LinkTo(nullptr, I3DLINK_KEEP_WORLD);
         }
+        UncrackReplacedGlass(model);
         m_frame->EnumFrames(&CopyNamesakeMesh, model, FRAME_MASK_VISUAL, nullptr);
         m_frame->Update();
         for (int seat = GetSeatCount(); seat-- > 0;) {
@@ -348,6 +349,7 @@ void C_Car::ShowWreck()                                 // 0x004dcd10
         if (C_Actor *occupant = m_vehicle.m_seats[seat].occupant)
             occupant->GetFrame()->LinkTo(nullptr, I3DLINK_KEEP_WORLD);
     }
+    UncrackReplacedGlass(m_wreckModel);
     m_frame->EnumFrames(&CopyNamesakeMesh, m_wreckModel, FRAME_MASK_VISUAL, nullptr);
     m_frame->Update();
     for (int seat = GetSeatCount(); seat-- > 0;) {
@@ -364,6 +366,31 @@ void C_Car::RefreshPartMeshes()                         // 0x004dd040
 {
     for (size_t i = m_vehicle.m_parts.size(); i-- > 0;) {
         S_VehiclePart &part = m_vehicle.m_parts[i];
-        part.mesh = static_cast<I3D_visual *>(part.frame)->GetVisualMesh();
+        I3D_mesh *mesh = static_cast<I3D_visual *>(part.frame)->GetVisualMesh();
+        const bool replaced = mesh != part.mesh;
+        part.mesh = mesh;
+#ifndef HD2_DEDICATED   // the server's glass has no texture
+        // Fix (1.12-improved, B18): the mesh and its materials are those of the model in the cache, which all cars of
+        // the kind share. A crack then showed on everything with the pane's material: a whole wreck of glass.
+        if (replaced && part.type == VEHICLE_PART_GLASS)
+            part.OwnGlassMesh();
+#else
+        (void)replaced;
+#endif
     }
+}
+
+void C_Car::UncrackReplacedGlass(I3D_model *model)
+{
+#ifndef HD2_DEDICATED   // the server's glass has no texture
+    for (S_VehiclePart &part : m_vehicle.m_parts) {
+        if (part.type != VEHICLE_PART_GLASS || !(part.state & VEHICLE_PART_GLASS_BROKEN) ||
+            !model->FindChildFrame(part.frame->GetShortName(), FRAME_MASK_ANY))   // (as CopyNamesakeMesh finds it)
+            continue;
+        part.SwapGlassTexture();
+        part.state &= ~VEHICLE_PART_GLASS_BROKEN;
+    }
+#else
+    (void)model;
+#endif
 }

@@ -28,6 +28,27 @@ S_matrix InverseOf(const S_matrix &m)
     return inverse;
 }
 
+// The first face group of a pane's mesh, whose material shows the cracked texture (null without one).
+I3D_face_group *GlassFaces(I3D_mesh *mesh)
+{
+    I3D_mesh_level *level = mesh ? mesh->GetLevel(0) : nullptr;
+    return level ? level->GetFaceGroup(0) : nullptr;
+}
+
+// That face group gets a copy of its material (inline in the original's AddVehiclePart).
+void OwnGlassMaterial(I3D_mesh *mesh)
+{
+    I3D_face_group *faces = GlassFaces(mesh);
+    if (!faces || !faces->material)                     // Fix: a pane without faces or material crashed the original
+        return;
+    I3D_material *material = I3DGetDriver()->CreateMaterial();
+    if (!material)
+        return;
+    material->CopyFrom(faces->material);
+    faces->SetMaterial(material);
+    material->Release();
+}
+
 // Adds the visual to the part of `type` whose group is the number 12 characters after the '['
 // ("[+DEFORM BODY 13]": group 1, slot 3) or makes it the group's first part. Returns 1 when it
 // joined an existing part (no part of its own), 0 when `part` is the group's new part (not
@@ -252,13 +273,8 @@ uint32_t __stdcall AddVehiclePart(I3D_frame *frame, void *context)              
         }
         static_cast<I3D_object_visual *>(frame)->SetMesh(mesh, 0);
         mesh->Release();
-        if (part.type == VEHICLE_PART_GLASS) {
-            I3D_face_group *faces = mesh->GetLevel(0)->GetFaceGroup(0);
-            I3D_material *material = driver->CreateMaterial();
-            material->CopyFrom(faces->material);
-            faces->SetMaterial(material);
-            material->Release();
-        }
+        if (part.type == VEHICLE_PART_GLASS)
+            OwnGlassMaterial(mesh);
         part.mesh = mesh;
     } else {
         part.mesh = static_cast<I3D_visual *>(frame)->GetVisualMesh();
@@ -279,6 +295,38 @@ uint32_t __stdcall AddVehiclePart(I3D_frame *frame, void *context)              
     std::strcpy(part.name, fullName.c_str() + from);
     parts.push_back(part);
     return 0;
+}
+
+bool S_VehiclePart::SwapGlassTexture()
+{
+    I3D_face_group *faces = GlassFaces(mesh);
+    I3D_material *material = faces ? faces->material : nullptr;
+    I3D_texture *shown = material ? material->GetTexture() : nullptr;
+    if (!shown || !glassTexture)
+        return false;
+    shown->AddRef();
+    material->SetTexture(glassTexture);
+    glassTexture->Release();
+    glassTexture = shown;
+    return true;
+}
+
+bool S_VehiclePart::OwnGlassMesh()
+{
+    auto *visual = static_cast<I3D_object_visual *>(frame);
+    I3D_mesh *shared = visual->GetVisualMesh();
+    I3D_mesh *own = shared ? I3DGetDriver()->CreateMesh() : nullptr;
+    if (!own)
+        return false;
+    if (own->Duplicate(shared) != I3D_OK) {
+        own->Release();
+        return false;
+    }
+    visual->SetMesh(own, 0);
+    own->Release();
+    OwnGlassMaterial(own);
+    mesh = own;
+    return true;
 }
 
 bool C_Vehicle::SetupParts()                                                    // 0x004fe6b0
