@@ -11,6 +11,10 @@
 // so its servers and clients would not understand it: not in the 1.12-compatible build.
 constexpr bool ACTOR_SYNC_114 = !HD2_COMPAT_112;
 
+// The vehicles' headlights in network games (C_Car::SwitchHeadlights): a message of the car, and a bit of its state for a
+// joining client. The original has neither: in the 1.12-compatible build the headlights are single player's.
+constexpr bool HEADLIGHTS_SYNC = !HD2_COMPAT_112;
+
 // The bits of an item's type in what is sent about the item store of a vehicle or a static weapon: the whole store
 // (C_Car::WriteStore, C_StaticWeapon::WriteStore) and the ammo added to it (C_SeatWeaponAmmoMessage). The original's 8 cut a
 // type from 256 up, so the clients got another item or none, and could not reload. 16 are what the soldiers' items have.

@@ -55,6 +55,7 @@ console = "grave"
 tell_everybody = "t"
 tell_team = "y"
 hand_brake = "left_alt"
+headlights = "l"               # a vehicle's: OpenHD2's own
 # The squad.
 switch_player = "tab"
 select_soldier_1 = "1"
@@ -146,6 +147,7 @@ console = "grave"
 tell_everybody = "t"
 tell_team = "y"
 hand_brake = "right_alt"
+headlights = "l"               # a vehicle's: OpenHD2's own
 # The squad.
 switch_player = "tab"
 select_soldier_1 = "1"

@@ -35,6 +35,20 @@ I3D_face_group *GlassFaces(I3D_mesh *mesh)
     return level ? level->GetFaceGroup(0) : nullptr;
 }
 
+// (Port) A headlight's glow shines by itself: its material has no light of its own, so it stayed black at night. (In the
+// original's models nothing else has that material.)
+void MakeGlow(I3D_frame *billboard)
+{
+    if (billboard->GetType() != FRAME_VISUAL ||
+        (billboard->GetVisualType() != I3DVISUAL_OBJECT && billboard->GetVisualType() != I3DVISUAL_BILLBOARD))
+        return;
+    I3D_face_group *faces = GlassFaces(static_cast<I3D_visual *>(billboard)->GetVisualMesh());
+    if (faces && faces->material) {
+        faces->material->Flags() |= I3DMATERIAL_TRACE_FLAG;    // (drawn with its own colours, as the tracers)
+        faces->material->SetEmissiveColor(S_vector(1.0f, 1.0f, 1.0f));
+    }
+}
+
 // That face group gets a copy of its material (inline in the original's AddVehiclePart).
 void OwnGlassMaterial(I3D_mesh *mesh)
 {
@@ -454,8 +468,11 @@ void C_Vehicle::SetupLights()                                                   
             S_VehicleLamp lamp = {};
             lamp.frame = frame;
             lamp.billboard = frame->FindChildFrame("BILLBOARD*", ENUMF_WILDMASK | FRAME_MASK_ANY);
-            if (lamp.billboard)
+            if (lamp.billboard) {
                 lamp.billboard->SetOn(false);
+                if (kind == VEHICLE_LAMP_RE)
+                    MakeGlow(lamp.billboard);
+            }
             lamp.projector = CreateLamp(frame, &lamp.light);
             if (lamp.projector)
                 lamp.projector->SetOn(false);

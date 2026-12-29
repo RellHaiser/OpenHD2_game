@@ -291,6 +291,7 @@ void C_Car::RestartMission(bool server)                 // 0x004dd0d0
     }
     m_lastAttacker = -1;
     m_driver = nullptr;
+    SetHeadlights(false);                               // (Port)
     m_deadlyReported = false;
     MarkCheckpoints();
     if (m_chargeVisual)

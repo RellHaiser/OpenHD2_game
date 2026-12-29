@@ -4,6 +4,7 @@
 
 #include <cmath>
 
+#include "game/game.h"
 #include "ls3d/i3d.h"
 
 namespace {
@@ -27,6 +28,19 @@ S_vector WorldDir(const I3D_frame *frame)
     else
         dir.y = dir.y >= 0.0f ? 1.0f : -1.0f;
     return dir;
+}
+
+// (Port) A headlight's spot light into the sector it is in, and only there, so that it shines on the soldiers, vehicles
+// and objects in it. The original's go into a list of sectors that nothing fills (C_Vehicle::s_lightSectors).
+void LightSector(I3D_light *light)
+{
+    I3D_sector *sector = GetGame()->GetScene()->GetSector(light->GetWorldPos());
+    if (light->NumSectors() == (sector ? 1 : 0) && (!sector || light->GetSector(0) == sector))
+        return;
+    for (int i = light->NumSectors(); i-- > 0;)
+        light->GetSector(i)->RemoveLight(light);
+    if (sector)
+        sector->AddLight(light);
 }
 
 }  // namespace
@@ -182,6 +196,8 @@ void C_Vehicle::UpdateLamps(float timeDelta)                                    
                         PlaceLampObject(lamp.light, lamp, lamp.kind == VEHICLE_LAMP_RE ? &ahead : nullptr);
                         lamp.light->SetOn(true);
                         lamp.light->Update();
+                        if (lamp.kind == VEHICLE_LAMP_RE)
+                            LightSector(lamp.light);
                     }
                 } else if (lamp.kind == VEHICLE_LAMP_RE) {
                     DarkenLampObject(lamp.light, lamp);

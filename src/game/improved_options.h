@@ -87,6 +87,9 @@
 //                        ; sounds, in the other games the needle alone (default 0: as in the original, single player only)
 //   ClimbVehicles=0      ; in single player and every multiplayer game a player's soldier cannot climb onto vehicles, as
 //                        ; in 1.12 (default 1: he can, as before a patch of the original took it out)
+//   Headlights=0         ; this machine's: the key for a vehicle's headlights does nothing (default 1: the driver switches
+//                        ; them, as everybody in the game sees; the original has them and never lights them). In the
+//                        ; 1.12-compatible build in single player only
 //   CheckTables=0        ; the multiplayer games this machine hosts let players in whose tables (items, materials, tyres,
 //                        ; rules) are not the server's: a mod's, or without the server's mod (default 1: they are
 //                        ; refused, and told which differ). Not in the 1.12-compatible build, where nobody is refused
@@ -133,6 +136,8 @@ bool CoopDisguise();
 bool Compass();
 // This machine's ClimbVehicles (whether the game that runs has it: host_options::CLIMB_VEHICLES).
 bool ClimbVehicles();
+// Whether this machine's player can switch a vehicle's headlights (C_Car::SwitchHeadlights).
+bool Headlights();
 // This machine's CheckTables (for the games it hosts: host_options::CHECK_TABLES).
 bool CheckTables();
 // The game starts in the main menu, without the logos and the intro (SkipIntro). Asked once, at the start: not cached.

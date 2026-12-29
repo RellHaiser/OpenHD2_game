@@ -300,6 +300,17 @@ bool ClimbVehicles()
     return Cached(on, seen, [] { return ReadOption("Game", "ClimbVehicles", 1) != 0; });
 }
 
+bool Headlights()
+{
+#ifdef HD2_DEDICATED
+    return false;   // (no player here)
+#else
+    static bool on;
+    static unsigned seen;
+    return Cached(on, seen, [] { return ReadOption("Game", "Headlights", 1) != 0; });
+#endif
+}
+
 bool CheckTables()
 {
     static bool on;

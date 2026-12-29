@@ -267,6 +267,9 @@ bool C_KeyBindings::Load(C_chunk &chunk)            // 0x006a8bb0
                 m_bindings.push_back(binding);
             }
             chunk.Ascend();
+#ifndef HD2_DEDICATED
+            menu_tables::AddMissingBindings(m_bindings);   // (Port)
+#endif
             ApplyChanged();
             return true;
         }
