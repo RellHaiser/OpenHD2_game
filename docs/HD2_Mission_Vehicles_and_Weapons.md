@@ -1,6 +1,6 @@
 # Stationary weapons and vehicles by mission
 
-Which stationary weapons and vehicles each Hidden & Dangerous 2 / Sabre Squadron map has, to decide which models to remake first. Generated on 2026-12-29 from `H:\HD2_Unpacked`.
+Which stationary weapons and vehicles each Hidden & Dangerous 2 / Sabre Squadron map has, to decide which models to remake first. Generated on 2026-12-29 from `H:\HD2_Unpacked`. Which ones are remade is as of `OpenHD2_mod`'s pull request 39, the same day.
 
 ## Remake next
 
@@ -8,25 +8,20 @@ Model families in the game's maps that `OpenHD2_mod/mods` has no replacement for
 
 | # | Family | Type | Maps | SP | MP | Placed | Models to make |
 |--:|---|---|--:|--:|--:|--:|---|
-| 1 | Opel Blitz truck | vehicle | 18 | 13 | 5 | 44 | `la_opelafk` (10), `la_opele` (6), `la_opelaf` (2), `la_opelafk_duo` (2), `la_opelwduo` (1), `la_opelwin` (1) |
-| 2 | Kübelwagen | vehicle | 15 | 8 | 7 | 24 | `la_kubelafbez` (7), `la_kubelevbez` (3), `la_kubelaf` (3), `la_kubelw` (1), `la_kubelev` (1), `la_kubel_rus` (1) |
-| 3 | Opel Blitz with Flak 38 | vehicle | 9 | 6 | 3 | 12 | `la_opelfaf` (9) |
-| 4 | Sd.Kfz. 251 half-track | vehicle | 8 | 5 | 3 | 15 | `la_hakl_ev` (5), `la_hakl_af` (3) |
-| 5 | Sherman | vehicle | 8 | 3 | 5 | 15 | `la_sherman` (4), `la_shermanaf` (3), `la_shermanw` (1) |
-| 6 | BMW R75 motorcycle | vehicle | 5 | 3 | 2 | 5 | `la_bmwr75` (5) |
-| 7 | Attacking fighters | vehicle | 3 | 3 | 0 | 4 | `la_ma200_let` (2), `la_bf109let` (1) |
-| 8 | Panther | vehicle | 3 | 1 | 2 | 3 | `la_panther` (3) |
-| 9 | Bunker machine gun | weapon | 2 | 1 | 1 | 5 | `la_m_bunkr01` (2) |
-| 10 | Bedford truck | vehicle | 2 | 1 | 1 | 4 | `la_bedford` (2) |
-| 11 | Mini-submarine | vehicle | 2 | 2 | 0 | 4 | `la_minipon` (2) |
-| 12 | Krupp truck | vehicle | 2 | 0 | 2 | 2 | `la_krupp` (2) |
-| 13 | US-style half-track (`la_halftruck`) | vehicle | 2 | 0 | 2 | 2 | `la_halftruck` (2) |
-| 14 | ISU-152 | vehicle | 1 | 1 | 0 | 1 | `la_isu152` (1) |
-| 15 | Junkers 88 (crewed) | vehicle | 1 | 1 | 0 | 1 | `la_ju88high` (1) |
-| 16 | Panzer III turret emplacement | weapon | 1 | 1 | 0 | 1 | `la_pancer_vez` (1) |
-| 17 | Puma armoured car | vehicle | 1 | 0 | 1 | 1 | `la_puma` (1) |
-| 18 | Steam train | vehicle | 1 | 1 | 0 | 1 | `la_j_lokomt` (1) |
-| 19 | US Jeep | vehicle | 1 | 0 | 1 | 1 | `la_jeepw` (1) |
+| 1 | Sd.Kfz. 251 half-track | vehicle | 8 | 5 | 3 | 15 | `la_hakl_ev` (5), `la_hakl_af` (3) |
+| 2 | Sherman | vehicle | 8 | 3 | 5 | 15 | `la_sherman` (4), `la_shermanaf` (3), `la_shermanw` (1) |
+| 3 | BMW R75 motorcycle | vehicle | 5 | 3 | 2 | 5 | `la_bmwr75` (5) |
+| 4 | Attacking fighters | vehicle | 3 | 3 | 0 | 4 | `la_ma200_let` (2), `la_bf109let` (1) |
+| 5 | Panther | vehicle | 3 | 1 | 2 | 3 | `la_panther` (3) |
+| 6 | Bedford truck | vehicle | 2 | 1 | 1 | 4 | `la_bedford` (2) |
+| 7 | Mini-submarine | vehicle | 2 | 2 | 0 | 4 | `la_minipon` (2) |
+| 8 | Krupp truck | vehicle | 2 | 0 | 2 | 2 | `la_krupp` (2) |
+| 9 | US-style half-track (`la_halftruck`) | vehicle | 2 | 0 | 2 | 2 | `la_halftruck` (2) |
+| 10 | ISU-152 | vehicle | 1 | 1 | 0 | 1 | `la_isu152` (1) |
+| 11 | Junkers 88 (crewed) | vehicle | 1 | 1 | 0 | 1 | `la_ju88high` (1) |
+| 12 | Puma armoured car | vehicle | 1 | 0 | 1 | 1 | `la_puma` (1) |
+| 13 | Steam train | vehicle | 1 | 1 | 0 | 1 | `la_j_lokomt` (1) |
+| 14 | US Jeep | vehicle | 1 | 0 | 1 | 1 | `la_jeepw` (1) |
 
 In brackets: the maps that use that model. Judging by file names and textures, many variants are the same vehicle in other paint or with a small change such as the roof, so one new body may cover several of them.
 
@@ -39,22 +34,22 @@ In brackets: the maps that use that model. Judging by file names and textures, m
 | Type 92 ("Type 97") | 5 | 2 | 3 | 46 | done | `w_97stand` (4 / 43), `w_97crouch` (3 / 3) |
 | 7.5 cm PaK 40 | 5 | 2 | 3 | 11 | done | `la_pak40` (5 / 11) |
 | Browning M1919 | 4 | 2 | 2 | 6 | done | `w_1919crouch` (4 / 6) |
-| Bunker machine gun | 2 | 1 | 1 | 5 | **to do** | `la_m_bunkr01` (2 / 5) |
+| Bunker machine gun | 2 | 1 | 1 | 5 | done | `la_m_bunkr01` (2 / 5) |
 | PT boat twin Browning | 2 | 2 | 0 | 4 | done | `la_boatgun` (2 / 4) |
 | 2 cm Flakvierling 38 | 2 | 1 | 1 | 2 | done | `la_flak4x38` (2 / 2) |
 | "17mm" gun (leFH 18/40) | 1 | 0 | 1 | 3 | done | `la_kan17mmw` (1 / 3) |
-| Panzer III turret emplacement | 1 | 1 | 0 | 1 | **to do** | `la_pancer_vez` (1 / 1) |
+| Panzer III turret emplacement | 1 | 1 | 0 | 1 | done | `la_pancer_vez` (1 / 1) |
 
 ## All vehicles
 
 | Family | Maps | SP | MP | Placed | Remade in OpenHD2_mod | Models (maps / placed) |
 |---|--:|--:|--:|--:|---|---|
-| Opel Blitz truck | 18 | 13 | 5 | 44 | **to do** | `la_opelafk` (10 / 17), `la_opele` (6 / 15), `la_opelaf` (2 / 3), `la_opelafk_duo` (2 / 6), `la_opelwduo` (1 / 1), `la_opelwin` (1 / 2) |
+| Opel Blitz truck | 18 | 13 | 5 | 44 | done | `la_opelafk` (10 / 17), `la_opele` (6 / 15), `la_opelaf` (2 / 3), `la_opelafk_duo` (2 / 6), `la_opelwduo` (1 / 1), `la_opelwin` (1 / 2) |
 | Panzer III | 15 | 7 | 8 | 25 | done | `la_panzer iiiaf` (10 / 16), `la_panzer iii` (5 / 9) |
-| Kübelwagen | 15 | 8 | 7 | 24 | **to do** | `la_kubelafbez` (7 / 11), `la_kubelevbez` (3 / 7), `la_kubelaf` (3 / 3), `la_kubelw` (1 / 1), `la_kubelev` (1 / 1), `la_kubel_rus` (1 / 1) |
+| Kübelwagen | 15 | 8 | 7 | 24 | done | `la_kubelafbez` (7 / 11), `la_kubelevbez` (3 / 7), `la_kubelaf` (3 / 3), `la_kubelw` (1 / 1), `la_kubelev` (1 / 1), `la_kubel_rus` (1 / 1) |
 | SAS Jeep | 11 | 7 | 4 | 22 | done | `la_jeepsas` (11 / 22) |
 | Tiger I | 11 | 5 | 6 | 18 | done | `la_tiger` (6 / 13), `la_tigerev` (4 / 4), `la_tigerw` (1 / 1) |
-| Opel Blitz with Flak 38 | 9 | 6 | 3 | 12 | **to do** | `la_opelfaf` (9 / 12) |
+| Opel Blitz with Flak 38 | 9 | 6 | 3 | 12 | done | `la_opelfaf` (9 / 12) |
 | Sd.Kfz. 251 half-track | 8 | 5 | 3 | 15 | **to do** | `la_hakl_ev` (5 / 9), `la_hakl_af` (3 / 6) |
 | Sherman | 8 | 3 | 5 | 15 | **to do** | `la_sherman` (4 / 4), `la_shermanaf` (3 / 9), `la_shermanw` (1 / 2) |
 | BMW R75 motorcycle | 5 | 3 | 2 | 5 | **to do** | `la_bmwr75` (5 / 5) |
