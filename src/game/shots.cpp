@@ -15,6 +15,7 @@
 #include "game/actor.h"
 #include "game/collision.h"
 #include "game/game.h"
+#include "game/host_options.h"
 #include "game/item_defs.h"
 #include "game/items.h"
 #include "game/particles.h"
@@ -84,6 +85,11 @@ void NormalizeIn(S_vector &v, E_SumOrder order)
     else
         v.y = v.y >= 0.0f ? 1.0f : -1.0f;
 }
+
+// (Port) How far a projectile has flown at most while it can still be in the box of a vehicle that its muzzle was in, and
+// how far around it such a box can reach, in metres.
+constexpr float MUZZLE_IN_BOX = 10.0f;
+constexpr float VEHICLE_BOX_REACH = 25.0f;
 
 constexpr float PI = 3.14159274f;
 constexpr float TWO_PI = 6.28318548f;
@@ -162,6 +168,37 @@ void SortHits(S_CollisionQuery &query)
     // (The original's std::sort instantiation 0x0044a910 / 0x0044ae00 with 0x00455650.)
     std::sort(query.hits.begin(), query.hits.end(),
               [](const S_CollisionHit &a, const S_CollisionHit &b) { return a.distance < b.distance; });
+}
+
+// Fix (1.12-improved, B19): adds the vehicles whose box a projectile at `from` is in, where it meets their models on `step`.
+// The query finds a box only where a shot enters it, so in the original a cannon whose muzzle is in another vehicle's box
+// shoots through that vehicle. (`dir` is `step` normalized; the shooter's own vehicle is left out.)
+void AddVehiclesAround(const S_vector &from, const S_vector &step, const S_vector &dir, const C_Actor *own,
+                       S_CollisionQuery &query)
+{
+    // The boxes around `from` are among those met on the way back to it.
+    S_CollisionQuery back;
+    back.from = dir * VEHICLE_BOX_REACH + from;
+    back.dir = dir * -VEHICLE_BOX_REACH;
+    back.excludeTypes = COLLISION_QUERY_SHOT_EXCLUDE_TYPES;
+    back.excludeFlags = ~0u;                               // (no level geometry)
+    g_collisionWorld.QuerySegment(back);
+    for (const S_CollisionHit &met : back.hits) {
+        const S_CollisionVolume &volume = *met.volume;
+        if (!(volume.flags & COLLISION_FLAG_DYNAMIC) || (volume.flags & COLLISION_SHAPE_MASK) != COLLISION_SHAPE_BOX ||
+            !volume.actor || volume.actor == own || volume.actor->GetType() != ACTOR_CAR)
+            continue;
+        const S_vector at = from * *volume.invMatrix;
+        const I3D_bbox &box = volume.bbox;
+        if (at.x < box.min.x || at.x > box.max.x || at.y < box.min.y || at.y > box.max.y || at.z < box.min.z || at.z > box.max.z)
+            continue;
+        S_CollisionHit hit = met;
+        const float length = MagnitudeZyx(step);
+        if (!IntersectVisual(from, step, dir, volume.actor->GetFrame(), hit) || MagnitudeZyx(hit.pos - from) > length)
+            continue;
+        hit.distance = MagnitudeZyx(hit.pos - from) / length;
+        query.hits.push_back(hit);
+    }
 }
 
 // Reflects `dir` off a surface with `normal`, keeping its length: factor 2 mirrors it,
@@ -911,9 +948,12 @@ bool C_ProjectileShot::Tick(int timeDelta)
     S_CollisionQuery query;
     if (m_distance < 5.0f)
         RemoveShooterCollision(m_shooter);
-    const int count = QueryShotSegment(m_pos, step, query);
+    QueryShotSegment(m_pos, step, query);
     if (m_distance < 5.0f)
         RestoreShooterCollision(m_shooter);
+    if (m_distance < MUZZLE_IN_BOX && host_options::SimulationFixes())
+        AddVehiclesAround(m_pos, step, dir, static_cast<C_Human *>(m_shooter)->GetVehicle(), query);
+    const int count = static_cast<int>(query.hits.size());
     SortHits(query);
 
     auto *weapon = static_cast<C_ProjectileWeaponComp *>(m_weapon);
