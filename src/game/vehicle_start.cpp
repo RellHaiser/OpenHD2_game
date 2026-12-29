@@ -937,6 +937,8 @@ void C_Vehicle::RemoveLights()                                                  
             for (size_t s = s_lightSectors.size(); s-- > 0;)
                 s_lightSectors[s]->RemoveLight(light);
         }
+        for (int s = light->NumSectors(); s-- > 0;)     // (Port) the headlights' (vehicle_lamps.cpp)
+            light->GetSector(s)->RemoveLight(light);
         light->LinkTo(nullptr, 0);
     }
     for (size_t i = m_projectors.size(); i-- > 0;) {

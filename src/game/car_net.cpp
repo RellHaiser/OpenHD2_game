@@ -14,7 +14,7 @@
 
 #include "game/actors_module.h"                         // g_actorsModule
 #include "game/car_internal.h"
-#include "game/compat_112.h"                            // STORE_ITEM_TYPE_BITS
+#include "game/compat_112.h"                            // STORE_ITEM_TYPE_BITS, HEADLIGHTS_SYNC
 #include "game/host_options.h"
 #include "game/human.h"
 #include "game/human_movement.h"                        // C_HumanLighting
@@ -121,6 +121,17 @@ void C_CarFuelMessage::Write(C_BitStream *stream)       // 0x004e00f0
 {
     C_CarMessage::Write(stream);
     WriteFuel(stream, fuel);
+}
+
+void C_CarHeadlightsMessage::Read(C_BitStream *stream)
+{
+    on = stream->ReadBits(1) != 0;
+}
+
+void C_CarHeadlightsMessage::Write(C_BitStream *stream)
+{
+    C_CarMessage::Write(stream);
+    stream->WriteBits(on ? 1 : 0, 1);
 }
 
 void C_Car::SendFuel()                                  // 0x004db310
@@ -235,6 +246,14 @@ void C_Car::OnMessage(C_BitStream *msg)                 // 0x004db360
         TakePush(m.actor, m.point);
         break;
     }
+    case CAR_MSG_HEADLIGHTS: {                          // (Port)
+        C_CarHeadlightsMessage m;
+        m.Read(msg);
+        // (The one who drives here has switched them already, perhaps again since.)
+        if (HEADLIGHTS_SYNC && !(m_driver && m_driver->GetNetId() == g_localPlayerSlot))
+            SetHeadlights(m.on);
+        break;
+    }
     default:                                            // (CAR_MSG_DEADLY_GROUND, CAR_MSG_HIT: the server's)
         break;
     }
@@ -281,6 +300,15 @@ void C_Car::Unknown20(C_BitStream *msg)                 // 0x004db760
         C_CarImpulseMessage m;
         m.Read(msg);
         TakePush(m.actor, m.point);
+        break;
+    }
+    case CAR_MSG_HEADLIGHTS: {                          // (Port)
+        C_CarHeadlightsMessage m;
+        m.Read(msg);
+        if (HEADLIGHTS_SYNC) {
+            SetHeadlights(m.on);
+            SendMessage(m);                             // on to the clients
+        }
         break;
     }
     default:
@@ -408,6 +436,8 @@ void C_Car::WriteState(C_BitStream *msg)                // 0x004ddf90
         msg->WriteBits(wheel && (wheel->flags & WHEEL_DETACHED) ? 1 : 0, 1);
     }
     WriteFuel(msg, m_vehicle.m_fuel);
+    if (HEADLIGHTS_SYNC)                                // (Port)
+        msg->WriteBits(AreHeadlightsOn() ? 1 : 0, 1);
 }
 
 void C_Car::ReadState(C_BitStream *msg)                 // 0x004de270
@@ -441,6 +471,8 @@ void C_Car::ReadState(C_BitStream *msg)                 // 0x004de270
             ThrowWheel(i);
     }
     m_vehicle.SetFuel(ReadFuel(msg));
+    if (HEADLIGHTS_SYNC)                                // (Port)
+        SetHeadlights(msg->ReadBits(1) != 0);
 }
 
 // --- the replication ------------------------------------------------------------------------------------

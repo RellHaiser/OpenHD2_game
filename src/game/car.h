@@ -164,6 +164,7 @@ enum : int {
     CAR_MSG_HIT = 9,                                    // a client's car hurt someone (C_CarHitMessage)
     CAR_MSG_FUEL = 10,                                  // the fuel (C_CarFuelMessage; SendFuel)
     CAR_MSG_IMPULSE = 11,                               // a push for the machine that simulates the car (C_CarImpulseMessage)
+    CAR_MSG_HEADLIGHTS = 12,                            // (Port) the headlights switched (C_CarHeadlightsMessage)
 };
 
 // CAR_MSG_GLASS (vtable 0x008108e0; Hit): the part, its health (truncated) and the shot's direction.
@@ -257,6 +258,18 @@ public:
     void Write(C_BitStream *stream) override;           // 0x004e06c0
 
     int part = 0;                                       // +0x08
+};
+
+// (Port) CAR_MSG_HEADLIGHTS (SwitchHeadlights): on or off, one bit. The driver's machine to the server, the server to the
+// clients. Only with HEADLIGHTS_SYNC.
+class C_CarHeadlightsMessage : public C_CarMessage {
+public:
+    C_CarHeadlightsMessage() : C_CarMessage(CAR_MSG_HEADLIGHTS) {}
+    explicit C_CarHeadlightsMessage(bool on) : C_CarMessage(CAR_MSG_HEADLIGHTS), on(on) {}
+    void Read(C_BitStream *stream) override;
+    void Write(C_BitStream *stream) override;
+
+    bool on = false;
 };
 
 // CAR_MSG_FUEL (vtable 0x008108b8; SendFuel): the fuel, 0..5000 l in 16 bits (log2(50000) + 1;
@@ -499,6 +512,12 @@ public:
     // right, 18 handbrake, 61 the 0x004f23b0 curve's complement), under m_restrictions; starts the
     // engine (with 0.001 l of fuel); a dead driver lets everything go. (`buttons` is not used.)
     void ApplyControls(float *axes, float *buttons);    // 0x004d9050
+    // (Port) The headlights. The original has them ready, lamps, beams and all, and never switches them on. The local
+    // driver's key (C_PlayerController::HandleInput) switches them and tells the other machines. They stay as they are
+    // when the driver leaves; a wreck's go out (ShutDown), and a mission begun again starts with them off.
+    void SwitchHeadlights();
+    bool AreHeadlightsOn() const { return (m_vehicle.m_unknown5B0 & VEHICLE_LIGHT_HEADLIGHTS) != 0; }
+    void SetHeadlights(bool on);
     // A local player sits in one of the seats.
     bool HasLocalPlayerAboard();                        // 0x004dea90
     // The player's side may get in: not wrecked, on its wheels (CAR_DRIVABLE_ON_WHEELS), every

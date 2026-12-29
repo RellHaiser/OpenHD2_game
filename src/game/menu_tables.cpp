@@ -1,6 +1,7 @@
 // OpenHD2's tables of the keys, the options' defaults and the text styles (see menu_tables.h).
 #include "game/menu_tables.h"
 
+#include <cstddef>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -186,6 +187,7 @@ const S_KeyAction ACTIONS[] = {
     {"tell_everybody", 28, 1, 2, 0xB25},
     {"tell_team", 29, 1, 2, 0xB26},
     {"hand_brake", 18, 2, 2, 0xB27},
+    {"headlights", 14, 2, 2, 24126},                    // (Port) (the original has a text for a key of 14, 0xB22 "LIGHT", and no such key)
     {"switch_player", 30, 1, 3, 0xB2D},
     {"select_soldier_1", 35, 1, 3, 0xB2E},
     {"select_soldier_2", 36, 1, 3, 0xB2F},
@@ -263,14 +265,15 @@ const S_KeyAction *FindAction(const std::string &part, const std::string &name)
     return nullptr;
 }
 
-const S_Key *FindKey(const toml_file::S_Value &value)
+const S_Key *FindKey(const std::string &name)
 {
     for (const S_Key &key : KEYS) {
-        if (value.kind == toml_file::TEXT && value.text == key.name)
+        if (name == key.name)
             return &key;
     }
     return nullptr;
 }
+const S_Key *FindKey(const toml_file::S_Value &value) { return value.kind == toml_file::TEXT ? FindKey(value.text) : nullptr; }
 
 bool IsLayout(const std::string &name) { return name == LAYOUT_NAMES[LAYOUT_ARROWS] || name == LAYOUT_NAMES[LAYOUT_WASD]; }
 bool IsPart(const std::string &name) { return name == PART_GAME || name == PART_COMMAND_MAP; }
@@ -504,6 +507,51 @@ std::vector<S_KeyBinding> KeyBindings(E_Layout layout)
         bindings.push_back(binding);
     }
     return bindings;
+}
+
+bool AddMissingBindings(std::vector<S_KeyBinding> &bindings)
+{
+    if (bindings.empty())
+        return false;
+    const auto taken = [&bindings](const S_KeyBinding &wanted) {
+        for (const S_KeyBinding &other : bindings) {
+            const bool overlap = wanted.mode == BINDING_MODE_ALL || other.mode == BINDING_MODE_ALL || wanted.mode == other.mode;
+            if (overlap && other.group != -1 && other.device == wanted.device && other.key == wanted.key && other.direction == wanted.direction)
+                return true;
+        }
+        return false;
+    };
+    bool added = false;
+    for (S_KeyBinding binding : KeyBindings(LAYOUT_ARROWS)) {
+        if (binding.textId < FIRST_PORT_TEXT)
+            continue;
+        size_t place = 0;                               // after the last of its list
+        bool there = false;
+        for (size_t i = 0; i < bindings.size(); ++i) {
+            there |= bindings[i].action == binding.action && bindings[i].mode == binding.mode;
+            if (bindings[i].group == binding.group)
+                place = i + 1;
+        }
+        if (there || place == 0)
+            continue;
+        // Its own key, or the first free one of a few; the options ask for one if they are all taken.
+        for (const char *spare : {"h", "k", "n", "u", "o"}) {
+            if (binding.device == BINDING_DEVICE_NONE || !taken(binding))
+                break;
+            const S_Key *key = FindKey(spare);
+            binding.device = key->device;
+            binding.key = static_cast<uint16_t>(key->key);
+            binding.direction = key->direction;
+        }
+        if (taken(binding)) {
+            binding.device = BINDING_DEVICE_NONE;
+            binding.key = 0;
+            binding.direction = 0;
+        }
+        bindings.insert(bindings.begin() + static_cast<std::ptrdiff_t>(place), binding);
+        added = true;
+    }
+    return added;
 }
 
 const S_Options &Options() { return OptionTable::Get(); }

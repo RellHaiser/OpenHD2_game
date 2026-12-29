@@ -36,8 +36,18 @@ bool Same(const S_KeyBinding &a, const S_KeyBinding &b)
     return a.action == b.action && a.device == b.device && a.key == b.key && a.direction == b.direction && a.mode == b.mode && a.group == b.group &&
            a.textId == b.textId && a.changed == b.changed;
 }
-template <size_t N> bool Same(const std::vector<S_KeyBinding> &bindings, const S_KeyBinding (&original)[N])
+// (But for OpenHD2's own actions, which the original does not have.)
+std::vector<S_KeyBinding> WithoutPorts(std::vector<S_KeyBinding> bindings)
 {
+    for (size_t i = bindings.size(); i-- > 0;) {
+        if (bindings[i].textId >= FIRST_PORT_TEXT)
+            bindings.erase(bindings.begin() + static_cast<std::ptrdiff_t>(i));
+    }
+    return bindings;
+}
+template <size_t N> bool Same(const std::vector<S_KeyBinding> &whole, const S_KeyBinding (&original)[N])
+{
+    const std::vector<S_KeyBinding> bindings = WithoutPorts(whole);
     bool same = bindings.size() == N;
     for (size_t i = 0; same && i < N; ++i)
         same = Same(bindings[i], original[i]);
@@ -101,14 +111,58 @@ void TestOriginal()
     CHECK(g_reported.empty());
 }
 
+// The headlights' key: the default layouts have it, and a player's saved bindings from before get it.
+void TestHeadlights()
+{
+    constexpr int HEADLIGHTS = 14, GAME = 2, KEY_L = 0x26, KEY_H = 0x23;
+    for (const E_Layout layout : {LAYOUT_ARROWS, LAYOUT_WASD}) {
+        const std::vector<S_KeyBinding> whole = KeyBindings(layout);
+        const S_KeyBinding *key = Find(whole, HEADLIGHTS, GAME);
+        CHECK(key && key->device == BINDING_DEVICE_KEYBOARD && key->key == KEY_L && key->group == 2);
+        if (!key)
+            return;
+        std::vector<S_KeyBinding> before = whole;
+        before.erase(before.begin() + (key - whole.data()));
+
+        // As the defaults, in the same place; and only once.
+        std::vector<S_KeyBinding> saved = before;
+        CHECK(AddMissingBindings(saved) && saved.size() == whole.size());
+        for (size_t i = 0; i < whole.size() && i < saved.size(); ++i)
+            CHECK(Same(saved[i], whole[i]));
+        CHECK(!AddMissingBindings(saved) && saved.size() == whole.size());
+
+        // The player has something else on its key: another one, and his stays.
+        saved = before;
+        saved[0].device = BINDING_DEVICE_KEYBOARD;
+        saved[0].key = KEY_L;
+        CHECK(AddMissingBindings(saved) && saved[0].key == KEY_L);
+        key = Find(saved, HEADLIGHTS, GAME);
+        CHECK(key && key->device == BINDING_DEVICE_KEYBOARD && key->key == KEY_H);
+
+        // All of them taken: none.
+        saved = before;
+        const uint16_t all[] = {KEY_L, KEY_H, 0x25, 0x31, 0x16, 0x18};
+        for (size_t i = 0; i < sizeof(all) / sizeof(all[0]); ++i) {
+            saved[i].device = BINDING_DEVICE_KEYBOARD;
+            saved[i].key = all[i];
+            saved[i].direction = 0;
+        }
+        CHECK(AddMissingBindings(saved));
+        key = Find(saved, HEADLIGHTS, GAME);
+        CHECK(key && key->device == BINDING_DEVICE_NONE && key->key == 0);
+    }
+    std::vector<S_KeyBinding> none;
+    CHECK(!AddMissingBindings(none) && none.empty());
+}
+
 // A file of the game's folder changes what it names, and nothing that the machines of a game compare.
 void TestChanges()
 {
     const uint32_t checksum = game_tables::Checksum();
     Read("keys", "[wasd.game]\ncrouch = \"c\"\ncamera = \"none\"\nquick_save = \"f6\"\nnext_weapon = \"wheel_up\"\n[wasd.command_map]\ncrouch = \"num_enter\"\n");
-    const std::vector<S_KeyBinding> wasd = KeyBindings(LAYOUT_WASD);
+    const std::vector<S_KeyBinding> wasd = WithoutPorts(KeyBindings(LAYOUT_WASD));
     int changed = 0;
-    for (size_t i = 0; i < wasd.size(); ++i)
+    for (size_t i = 0; i < wasd.size() && i < std::size(DEFAULTS_WASD); ++i)
         changed += !Same(wasd[i], DEFAULTS_WASD[i]);
     CHECK(changed == 5 && Same(KeyBindings(LAYOUT_ARROWS), DEFAULTS_ARROWS));
     const S_KeyBinding *crouch = Find(wasd, 8, BINDING_MODE_GAME), *camera = Find(wasd, 26, BINDING_MODE_GAME), *save = Find(wasd, 47, BINDING_MODE_ALL),
@@ -177,6 +231,7 @@ int main()
 {
     Read();
     TestOriginal();
+    TestHeadlights();
     TestChanges();
     TestMistakes();
     std::puts(g_failed ? "FAILED" : "all right");

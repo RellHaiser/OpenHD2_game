@@ -15,6 +15,7 @@
 #include "game/combat_tables.h"
 #include "game/game.h"
 #include "game/human.h"
+#include "game/compat_112.h"                            // HEADLIGHTS_SYNC
 #include "game/improved_options.h"
 #include "game/item_defs.h"
 #include "game/items.h"
@@ -111,6 +112,30 @@ void C_Car::ApplyControls(float *axes, float * /*buttons*/)   // 0x004d9050
     m_vehicle.SetHandbrake(axes[18] != 0.0f, !(throttle > 0.0f));
     m_vehicle.SetUnknown4f2630(m_vehicle.m_topSpeed);
     m_vehicle.SetUnknown4f23b0(1.0f - axes[61]);
+}
+
+void C_Car::SetHeadlights(bool on)
+{
+    // (The beams with them: StartMission switches every lamp kind's off.)
+    constexpr uint32_t HEADLIGHTS = VEHICLE_LIGHT_HEADLIGHTS | VEHICLE_LIGHT_HEADLIGHT_BEAMS;
+    if (on && !IsDestroyed())
+        m_vehicle.m_unknown5B0 |= HEADLIGHTS;
+    else
+        m_vehicle.m_unknown5B0 &= ~HEADLIGHTS;
+}
+
+void C_Car::SwitchHeadlights()
+{
+    if (IsDestroyed() || (!IsLocalGame() && !HEADLIGHTS_SYNC))
+        return;
+    SetHeadlights(!AreHeadlightsOn());
+    if (IsLocalGame())
+        return;
+    C_CarHeadlightsMessage msg(AreHeadlightsOn());
+    if (g_gameRole & GAME_ROLE_SERVER)
+        SendMessage(msg);
+    else
+        SendMessageEx(msg);
 }
 
 bool C_Car::SetInput(float throttle, float steering)    // 0x004d9280
@@ -252,7 +277,8 @@ void C_Car::UpdateDetail()                              // 0x004d3970
         options |= VEHICLE_SIM_SKID_MARKS | 0x1;
     if (shown || d2 < 900.0f)
         options |= VEHICLE_SIM_EFFECTS;
-    if (shown || d2 < 600.0f)
+    // (Port) Headlights that are on also light what is in view while the car itself is not.
+    if (shown || d2 < 600.0f || (AreHeadlightsOn() && d2 < 22500.0f))
         options |= VEHICLE_SIM_LAMP_SPOT_LIGHTS | VEHICLE_SIM_LAMP_PROJECTORS;
     if (d2 < 22500.0f)
         options |= VEHICLE_SIM_LAMPS;

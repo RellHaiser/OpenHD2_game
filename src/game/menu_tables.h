@@ -23,6 +23,10 @@ enum E_Layout {
 };
 // The bindings of a new player with this layout, all still to be given to the controls (S_KeyBinding::changed).
 std::vector<S_KeyBinding> KeyBindings(E_Layout layout);
+// The actions that OpenHD2 has and the original does not: those whose text is one of ours (data/texts).
+constexpr int FIRST_PORT_TEXT = 24000;
+// Puts those that a player's saved bindings do not have yet at the end of their lists, with a key that is free. True if any.
+bool AddMissingBindings(std::vector<S_KeyBinding> &bindings);
 // Keys a keyboard binding of the options' lists may not take: F1 to F12, Escape, Pause.
 bool IsReservedKey(uint8_t key);
 
