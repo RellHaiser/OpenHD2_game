@@ -34,3 +34,6 @@ EXPORTS
     _dtaFindFiles@16 @28
     ; Port only: opens each of the files of one name in turn (dta_open.cpp).
     _dtaOpenCopy@12 @29
+    ; Port only: the mods in the Mods folder and their order (dta_mods.cpp).
+    _dtaListMods@8 @30
+    _dtaSaveMods@12 @31

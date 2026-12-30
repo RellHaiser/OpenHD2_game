@@ -30,5 +30,20 @@ struct S_FileCopy {
 // out. With the original rw_data.dll there is only the first, as if it were on the disk.
 std::vector<S_FileCopy> ReadFileCopies(const char *path, int largest);
 
+// A mod in the Mods folder, an archive or a folder.
+struct S_ModFile {
+    std::string file;      // its file name, "MyMod.dta", or its folder's
+    bool enabled = false;  // Mods\load_order.txt does not turn it off
+    bool mounted = false;  // it is used now
+    bool failed = false;   // it is not, as it could not be read
+    std::string description;   // its mod.toml, empty when it has none
+};
+// False with the original rw_data.dll, which knows no mods: then there are none, and nothing can be saved.
+bool CanListMods();
+// The mods as the folder and load_order.txt are now, in their order, those that are off too. (Reads every one of them.)
+std::vector<S_ModFile> FindModFiles();
+// Writes their order, and which are on, into load_order.txt, for the next start. False when it could not.
+bool SaveModOrder(const std::vector<S_ModFile> &mods);
+
 // Copies a file out of an archive (or on the disk): for what opens files by itself. False when it could not.
 bool CopyFromGame(const char *path, const char *to);

@@ -100,6 +100,21 @@ struct S_DtaCopy {
     const char *archive;     // its file name (a mod folder's), valid while it is mounted; "" on the disk
 };
 
+// (Port only) A mod of the Mods folder, as dtaListMods gives it. Valid during the call.
+enum {
+    DTA_MOD_FOLDER = 0x1,             // a folder, not an archive
+    DTA_MOD_ENABLED = 0x2,            // load_order.txt does not turn it off
+    DTA_MOD_MOUNTED = 0x4,            // it is mounted now
+    DTA_MOD_FAILED = 0x8,             // it could not be mounted: mods.log says why
+};
+struct S_DtaMod {
+    const char *file;        // its file name, "MyMod.dta", or a folder's, "MyMod"
+    int flags;               // DTA_MOD_*
+    const char *description; // its mod.toml, whole (`descriptionSize` bytes, no 0 at the end); null: it has none
+    int descriptionSize;
+};
+typedef void(RW_DATA_CDECL *dtaModCallback)(const S_DtaMod *mod, void *context);
+
 // dtaOpenWrite flags.
 enum {
     DTA_WRITE_HIDDEN = 0x1,           // create the file with FILE_ATTRIBUTE_HIDDEN
@@ -135,6 +150,14 @@ RW_DATA_API int RW_DATA_CALL dtaModsMounted(void);
 // with the original DLL too looks the export up: GetProcAddress "_dtaFindFiles@16" on 32-bit Windows.)
 RW_DATA_API int RW_DATA_CALL dtaFindFiles(const char *beginning, const char *ending, dtaFindCallback callback,
                                           void *context);
+// (Port only, ordinal 30) Lists the mods in the Mods folder as it and its load_order.txt are now, those that are turned off
+// too, in their order: what the next start mounts, the first one searched first. Returns their number. (For a host that runs
+// with the original DLL too: GetProcAddress "_dtaListMods@8" on 32-bit Windows.)
+RW_DATA_API int RW_DATA_CALL dtaListMods(dtaModCallback callback, void *context);
+// (Port only, ordinal 31) Writes the mods' order into load_order.txt, by the names dtaListMods gave, and which are on
+// (`enabled` not 0). The rest of the file stays. What is mounted does not change: it is for the next start. False when the
+// file could not be written. (GetProcAddress "_dtaSaveMods@12" on 32-bit Windows.)
+RW_DATA_API bool RW_DATA_CALL dtaSaveMods(const char *const *files, const int *enabled, int count);
 
 // Files ---------------------------------------------------------------------------------
 

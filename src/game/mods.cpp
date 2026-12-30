@@ -4,8 +4,8 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <utility>
 
-#include "common/archive_files.h"
 #include "common/ci_path.h"
 #include "common/toml_file.h"
 #include "game/data_tables.h"
@@ -80,7 +80,11 @@ S_Mod ReadDescription(const S_FileCopy &file, Problems &problems)
             mod.name = PlainText(entry.value, key, problems);
         else if (key == "version")
             mod.version = PlainText(entry.value, key, problems);
-        else if (key == "author" || key == "description" || key == "homepage")
+        else if (key == "author")
+            mod.author = PlainText(entry.value, key, problems);
+        else if (key == "description")
+            mod.description = PlainText(entry.value, key, problems);
+        else if (key == "homepage")
             PlainText(entry.value, key, problems);      // (for people who look into it)
         else if (key == "needs")
             mod.needs = IdTexts(entry.value, key, problems);
@@ -125,28 +129,73 @@ std::vector<S_Mod> Read(const std::vector<S_FileCopy> &files, std::vector<std::s
     return mods;
 }
 
+S_Unsuited FindUnsuited(const std::vector<S_Mod> &mods, size_t place)
+{
+    S_Unsuited unsuited;
+    const auto find = [&mods](const std::string &id) {
+        return std::find_if(mods.begin(), mods.end(), [&id](const S_Mod &other) { return other.id == id; });
+    };
+    for (const std::string &id : mods[place].needs) {
+        if (find(id) == mods.end())
+            unsuited.missing.push_back(id);
+    }
+    for (const std::string &id : mods[place].above) {
+        const auto other = find(id);
+        if (other != mods.end() && static_cast<size_t>(other - mods.begin()) < place)
+            unsuited.above.push_back(&*other);
+    }
+    return unsuited;
+}
+
+std::vector<S_Listed> List()
+{
+    std::vector<S_Listed> mods;
+    for (S_ModFile &file : FindModFiles()) {
+        Problems problems;                              // (errors.log has them, once the mod is used)
+        S_FileCopy description;
+        description.source = FILE_IN_MOD;
+        description.archive = file.file;
+        description.content = file.description;
+        S_Mod about = ReadDescription(description, problems);
+        mods.push_back({std::move(file), std::move(about)});
+    }
+    return mods;
+}
+
+S_Unsuited FindUnsuited(const std::vector<S_Listed> &mods, size_t place)
+{
+    std::vector<S_Mod> on;
+    std::vector<const S_Mod *> listed;
+    size_t among = 0;
+    for (size_t i = 0; i < mods.size(); ++i) {
+        if (i == place)
+            among = on.size();
+        else if (!mods[i].file.enabled)
+            continue;
+        on.push_back(mods[i].about);
+        listed.push_back(&mods[i].about);
+    }
+    S_Unsuited unsuited = FindUnsuited(on, among);
+    for (const S_Mod *&mod : unsuited.above)            // (those of the list, not the copies)
+        mod = listed[static_cast<size_t>(mod - on.data())];
+    return unsuited;
+}
+
 void Check(const std::vector<S_Mod> &mods, std::vector<std::string> &problems)
 {
     for (size_t i = 0; i < mods.size(); ++i) {
         const S_Mod &mod = mods[i];
-        const auto find = [&mods](const std::string &id) {
-            return std::find_if(mods.begin(), mods.end(), [&id](const S_Mod &other) { return other.id == id; });
-        };
         if (!mod.id.empty()) {
-            const S_Mod &first = *find(mod.id);
+            const S_Mod &first = *std::find_if(mods.begin(), mods.end(), [&mod](const S_Mod &other) { return other.id == mod.id; });
             if (&first != &mod)
                 problems.push_back(NameOf(mod) + " and " + NameOf(first) + " are both the mod \"" + mod.id + "\"");
         }
-        for (const std::string &id : mod.needs) {
-            if (find(id) == mods.end())
-                problems.push_back(NameOf(mod) + " needs the mod \"" + id + "\", which is not in the Mods folder");
-        }
-        for (const std::string &id : mod.above) {
-            const auto other = find(id);
-            if (other != mods.end() && static_cast<size_t>(other - mods.begin()) < i)
-                problems.push_back(NameOf(mod) + " has to be above " + NameOf(*other) + ": put it on an earlier line of "
-                                   "Mods\\load_order.txt");
-        }
+        const S_Unsuited unsuited = FindUnsuited(mods, i);
+        for (const std::string &id : unsuited.missing)
+            problems.push_back(NameOf(mod) + " needs the mod \"" + id + "\", which is not in the Mods folder");
+        for (const S_Mod *other : unsuited.above)
+            problems.push_back(NameOf(mod) + " has to be above " + NameOf(*other) + ": put it on an earlier line of "
+                               "Mods\\load_order.txt");
     }
 }
 

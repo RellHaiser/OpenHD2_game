@@ -40,6 +40,18 @@ template <class T> T FindExport(const char *name)
 #endif
 #endif
 
+void RW_DATA_CDECL AddMod(const S_DtaMod *mod, void *context)
+{
+    S_ModFile file;
+    file.file = mod->file;
+    file.enabled = (mod->flags & DTA_MOD_ENABLED) != 0;
+    file.mounted = (mod->flags & DTA_MOD_MOUNTED) != 0;
+    file.failed = (mod->flags & DTA_MOD_FAILED) != 0;
+    if (mod->description)
+        file.description.assign(mod->description, static_cast<size_t>(mod->descriptionSize));
+    static_cast<std::vector<S_ModFile> *>(context)->push_back(std::move(file));
+}
+
 // An open file, whole, and closed; false when it cannot be read or is larger.
 bool ReadOpenFile(int file, int largest, std::string &content)
 {
@@ -93,6 +105,32 @@ std::vector<S_FileCopy> ReadFileCopies(const char *path, int largest)
             copies.push_back(std::move(copy));
     }
     return copies;
+}
+
+bool CanListMods()
+{
+    const auto list = FIND_EXPORT(dtaListMods, 8);
+    return list != nullptr;
+}
+
+std::vector<S_ModFile> FindModFiles()
+{
+    std::vector<S_ModFile> mods;
+    if (const auto list = FIND_EXPORT(dtaListMods, 8))
+        list(AddMod, &mods);
+    return mods;
+}
+
+bool SaveModOrder(const std::vector<S_ModFile> &mods)
+{
+    const auto save = FIND_EXPORT(dtaSaveMods, 12);
+    std::vector<const char *> files;
+    std::vector<int> enabled;
+    for (const S_ModFile &mod : mods) {
+        files.push_back(mod.file.c_str());
+        enabled.push_back(mod.enabled);
+    }
+    return save && save(files.data(), enabled.data(), static_cast<int>(mods.size()));
 }
 
 bool CopyFromGame(const char *path, const char *to)

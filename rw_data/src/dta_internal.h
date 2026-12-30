@@ -260,6 +260,7 @@ extern S_DtaFql g_fql;                                // 0x100478e0..0x1004790b,
 // (port) The mod archives of the Mods folder (dta_mods.cpp).
 struct S_DtaMods {
     std::vector<C_DtaRead *> archives;   // mounted now, one reference each (owned by the DLL)
+    std::vector<std::string> failed;     // the paths of those that could not be mounted
     bool mounted = false;                // the Mods folder was looked at for the archives mounted now
     bool logStarted = false;             // Mods/mods.log was started in this process (then appended to)
     int savedPreferArchives = -1;        // g_preferArchives before load_order.txt set it, or -1
@@ -302,6 +303,8 @@ uint32_t WavDecompressRetail(const uint8_t *src, uint32_t srcSize, const uint8_t
 enum E_DtaSearch { DTA_SEARCH_ALL, DTA_SEARCH_PREFERRED, DTA_SEARCH_OTHERS };
 int OpenFromArchives(const char *fileName, E_DtaSearch which = DTA_SEARCH_ALL);   // 0x1000c110
 int OpenFromDisk(const char *fileName);                                      // 0x1000dea0
+// (port) A file of a mounted archive, whole; false when it is not in it, larger than `largest` or cannot be read.
+bool ReadFromArchive(const C_DtaRead *archive, const char *fileName, int largest, std::string &content);
 // Puts an open file in the first free slot (or a new one); returns its handle.
 int StoreOpenFile(S_DtaOpenFile file);
 // Index in g_archiveTables of the table of an archive file (searched from the end), or -1.

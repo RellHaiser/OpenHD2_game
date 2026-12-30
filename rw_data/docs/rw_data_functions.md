@@ -50,7 +50,7 @@ The DLL is a small virtual file system:
 
 All 26 exports are `extern "C" __stdcall` and exported only under their decorated names
 (`_dtaOpen@8` and so on), with ordinals 1–26 in alphabetical order. (The port adds a 27th to a
-29th, `_dtaModsMounted@0`, `_dtaFindFiles@16` and `_dtaOpenCopy@12`.)
+31st, `_dtaModsMounted@0`, `_dtaFindFiles@16`, `_dtaOpenCopy@12`, `_dtaListMods@8` and `_dtaSaveMods@12`.)
 
 | Group | Functions |
 |---|---|
@@ -544,6 +544,19 @@ which the DLL owns.)
 
 The number of mod archives and folders mounted from the `Mods` folder now (see the README's "Mods"
 section). The export also tells a host that the DLL mounts the mods itself.
+
+#### `int dtaListMods(dtaModCallback callback, void *context)` (port only, ordinal 30)
+
+Calls `callback(mod, context)` for every mod in the `Mods` folder, and returns their number. The folder and `load_order.txt` are read anew, so this is
+what the next start mounts, in that order, with those that are turned off in their places. `mod->flags` says whether it is a folder, is on, is mounted now, or
+could not be mounted; `mod->description` is its `mod.toml` (at most 64 KB). An archive that is not mounted is opened for that and closed again.
+
+#### `bool dtaSaveMods(const char *const *files, const int *enabled, int count)` (port only, ordinal 31)
+
+Writes the order of the mods, by the names that `dtaListMods` gives, and which of them are on, into `load_order.txt`. The file's other lines
+stay where they are, a comment behind a mod's name goes with the mod, and its `+` is kept, also while it is off (then it has two lines, `+` and `-`). Names
+that the file cannot have, such as one with a `#`, are left out. What is mounted does not change. False when there is no `Mods` folder or the file could not be
+written: then it is as before.
 
 #### `int dtaFindFiles(const char *beginning, const char *ending, dtaFindCallback callback, void *context)` (port only, ordinal 28)
 

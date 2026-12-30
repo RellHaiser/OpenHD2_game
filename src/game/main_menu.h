@@ -12,6 +12,7 @@
 
 #include "common/c_str.h"
 #include "game/menu_state.h"
+#include "game/mods.h"
 
 class C_Control;
 class C_MpMenuSettings;
@@ -42,6 +43,7 @@ enum : uint32_t {
     // (Port) The custom campaigns' (game/campaign_pack.h), on the missions screen's model.
     MAIN_SCREEN_CUSTOM_CAMPAIGNS = 15,              // "CUSTOM CAMPAIGNS"
     MAIN_SCREEN_CUSTOM_MISSIONS = 16,               // "CUSTOM MISSIONS"
+    MAIN_SCREEN_MODS = 17,                          // "MODS" (game/mods.h), on that model too
 };
 // The menu's messages of its own (target 0).
 enum : uint32_t {
@@ -50,6 +52,9 @@ enum : uint32_t {
     // (Port) The answers to the newer version's question (game/update_check.h). (0x2000300: the options'.)
     MAIN_MSG_UPDATE_PAGE = 0x2000301,               // its page opened in the browser
     MAIN_MSG_UPDATE_SKIP = 0x2000302,               // that version not offered again
+    // (Port) The mods screen's.
+    MAIN_MSG_PICK_MOD = 0x2000303,                  // the mod at the place `value` picked
+    MAIN_MSG_RESTART = 0x2000304,                   // the restart question's yes
 };
 
 // The game info screen's text styles (made by its description, released when the menu stops).
@@ -140,6 +145,9 @@ protected:
     // ---- the custom campaigns' screens (port; not the original's) ----
     // The single-player screen's two buttons for them, below its last mode's (copies of it).
     void DescribeSingleplayerScreen(S_ScreenDesc *desc, I3D_frame *model);
+    // The missions screen's model made ready for a list of lines and four buttons in two rows, "bload mission" and "bload
+    // lastsave", below them "bcustom left" and "bcustom right". False: a frame missing.
+    bool PrepareListModel(I3D_frame *model, I3D_frame *&lineTemplate, I3D_frame *&group);
     // The custom campaigns' or missions' screen (by the description's id): as the missions screen, with four buttons:
     // campaign, lone wolf, carnage / start, carnage, load the last save; back. False: a frame missing.
     bool DescribeCustomScreen(S_ScreenDesc *desc, I3D_frame *model);
@@ -156,6 +164,25 @@ protected:
     static bool OnCustomPick(void *menu, void *argument, C_Control *control, uint32_t notification, uintptr_t value);
     // A button but back: the campaign started / the mission started, or its last save loaded.
     static bool OnCustomButton(void *menu, void *argument, C_Control *control, uint32_t notification, uintptr_t value);
+
+    // ---- the mods screen (port; not the original's) ----
+    // The main screen's button for it, below the options'; the buttons from there on go up by one. (None with the
+    // original's rw_data.dll.)
+    void DescribeMainScreen(S_ScreenDesc *desc, I3D_frame *model);
+    // The mods in their order; up, on / off, down, back.
+    bool DescribeModsScreen(S_ScreenDesc *desc, I3D_frame *model);
+    // Shown: the mods listed as they are on the disk now, none picked.
+    static bool OnModsShown(void *menu, void *argument, C_Control *control, uint32_t notification, uintptr_t value);
+    // A line picked: what the mod says of itself and what does not suit it, the buttons that do something on.
+    static bool OnModPick(void *menu, void *argument, C_Control *control, uint32_t notification, uintptr_t value);
+    static bool OnModButton(void *menu, void *argument, C_Control *control, uint32_t notification, uintptr_t value);
+    // The list's lines (as many as it has); their texts.
+    std::vector<C_str> ModLines() const;
+    void ShowMod();
+    // The line at the place clicked, as by the player, and scrolled to.
+    void PickMod(int place);
+    // A changed order saved, with the question whether to start the game again; back.
+    void LeaveMods();
 
     // ---- the screens' further descriptions (by kind; later sub-parts) ----
     // The profile screen: the profiles found (ScanProfiles) as the list's lines (its second control). True.
@@ -477,6 +504,10 @@ protected:
     int m_sortTime = 0;                                 // +0x204 the browser's list: since sorted (ms)
     int m_mission = -1;                                 // +0x208 the missions screen's pick (through the campaigns)
     int m_progress = -1;                                // +0x20C the missions shown up to (100: all)
+    std::vector<mods::S_Listed> m_mods;                 // (port) the mods screen's, in the order chosen
+    std::vector<S_ModFile> m_savedMods;                 // (port) the order it began with
+    int m_modLines = 0;                                 // (port) the lines its list has
+    int m_modPick = -1;                                 // (port) the place of the one picked
     int m_customPick = -1;                              // (port) the custom screens' pick: a campaign / a mission's index
     bool m_operationPicked = false;                     // +0x210 an operation's line picked (a mission's clears it)
     bool m_startable = false;                           // +0x212 the create server screen's start allowed
