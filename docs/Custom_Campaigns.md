@@ -135,7 +135,8 @@ In it:
 - `EQUIPMENT`: the equipment screen. Without it there is none, and the squad keeps what it has. `kind="full"` (or no
   `kind`) offers the items in it; in a later mission the squad also keeps what it carries. `kind="change"` offers what the squad brought back from the mission before; items in it
   only count when the mission is played on its own.
-- `ITEM` and `AMMO`: `item_id` and `item_num` (left out: 1). `AMMO` is ammunition for the weapon `item_id`.
+- `ITEM` and `AMMO`: `item_id` and `item_num` (left out: 1). `AMMO` is ammunition for the weapon `item_id`. An item of a mod can be given by its
+  [name](Data_Tables.md#names-for-new-entries), here and in `KIT`: `item_id="my_mod:rifle"`.
 - `REQUIRED`, in `EQUIPMENT`: `item_id` and `item_num` of what the mission cannot be done without. The squad is given it, from
   outside the store too, the screen lists it, and is not left without it. In a solo mission one man gets it all, and he has to
   be the one who goes, or be relieved of it. Ask for no more than one man can carry: in Lone Wolf there is only one.

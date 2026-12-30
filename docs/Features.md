@@ -40,6 +40,8 @@ Most settings are off by default, and off is how the original does it; the table
 - **Mods screen:** MODS in the main menu lists the mods, says what each is and what it misses, moves them up and down and turns them on and off.
 - **Mods together:** each mod's tables need only the values that it changes, and those of several mods come together. The game says what is
   in their way, such as two new items of one number, and what a mod's `mod.toml` finds missing.
+- **Names in the place of numbers:** new items, sounds, effects and materials of a mod can be called `my_mod:rifle` in all these tables. So two mods do not
+  take the same number, and one can change what another has ([how](Data_Tables.md#names-for-new-entries)).
 - **Tables to change:** text files in `Tables\OpenHD2` have what the original had fixed in its code: how weapons are handled and how the
   computer's soldiers fight with them, surfaces, the difficulty levels, the campaigns' special missions, fire support, effects and cameras,
   what soldiers can do, how the enemies and your squad see, aim and behave, ranks and medals, animations, sounds, supply boxes, the maps, rules, points

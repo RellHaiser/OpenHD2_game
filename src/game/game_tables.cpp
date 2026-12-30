@@ -113,7 +113,7 @@ const Fields<S_Planes> &PlanesFields()
     static const Fields<T> fields = {
         Text("model", &T::model),
         Field("speed", &T::speed, 1.0f, 1000.0f, USE_RULE),
-        Field("sound", &T::sound, 0.0f, 10000.0f),
+        Field("sound", &T::sound, 0.0f, 32767.0f),
         Field("bombs", &T::bombs, 0.0f, 100.0f),
         Field("damage", &T::damage, 0.0f, 1000000.0f, USE_RULE),
         Field("range", &T::range, 0.0f, 1000.0f, USE_RULE),
@@ -214,7 +214,7 @@ const Fields<S_CameraSettings> &CameraViewFields()
 
 // --- the files' checks -----------------------------------------------------------------------------
 
-constexpr int LEVELS = 4, CAMPAIGNS = 100, CAMPAIGN_ENTRIES = 1000, SMOKE_EFFECTS = CAMPAIGN_ENTRIES;
+constexpr int LEVELS = 4, CAMPAIGNS = 100, CAMPAIGN_ENTRIES = 1000, SMOKE_EFFECTS = 10000;
 const char *const EVERY_KIND = "default";
 
 void CheckDifficulty(S_Value &layer, Problems &problems)

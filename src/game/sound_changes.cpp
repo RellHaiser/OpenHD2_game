@@ -173,10 +173,10 @@ void ChangeChapter(S_SoundChapter &chapter, const std::string &name, const S_Val
                 Say(problems, entry.value, name + "." + entry.key, "is a new sound and has no \"name\"");
                 continue;
             }
-            while (chapter.groups.size() <= number) {
-                chapter.groups.push_back(new S_SoundGroup);
-                chapter.groups.back()->name = "";
-            }
+            if (chapter.groups.size() <= number)
+                chapter.groups.resize(number + 1);      // (null between: names have high numbers)
+            chapter.groups[number] = new S_SoundGroup;
+            chapter.groups[number]->name = "";
         } else if (called && !SameName(called->text, chapter.groups[number]->name.c_str())) {
             // Another sound: nothing of the old one's stays.
             S_SoundGroup &group = *chapter.groups[number];

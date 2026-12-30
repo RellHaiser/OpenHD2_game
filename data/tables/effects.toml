@@ -27,7 +27,7 @@ while_paused = [44, 45]         # these go on while the game is paused
 
 # --- smoke that cannot be seen through ------------------------------------------------------------
 # The computer's soldiers and dogs see through every effect, as in the original, but not through one that has a table here with
-# its number, [smoke.0] to [smoke.999]. Shots pass. It counts where a grenade, another projectile or a mission's script starts
+# its number, [smoke.0] to [smoke.9999]. Shots pass. It counts where a grenade, another projectile or a mission's script starts
 # the effect. For the soldiers the smoke is a ball: what the players see is the effect's own, so make the two alike.
 #
 # radius       m: 0.1 to 200

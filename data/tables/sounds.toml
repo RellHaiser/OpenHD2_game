@@ -14,6 +14,9 @@
 #   volume = 1.0
 #   always_audible = false                     # true: everywhere, and from no direction
 #
+# In the place of the number a new one can have a name with the mod's id: [weapon_shooting."my_mod:my_gun"], and in items.toml
+# shot_sound = "my_mod:my_gun".
+#
 # near, far and volume can be a list too, with one number for each file.
 #
 # The chapters: puppet_movement (steps), object_manipulation (doors, switches), weapon_shooting (shot_sound, last_shot_sound),

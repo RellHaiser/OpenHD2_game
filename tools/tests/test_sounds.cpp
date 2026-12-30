@@ -92,6 +92,9 @@ void TestChanges()
     // New ones: what is between them and the table's is there and silent.
     Read(table, "[weapon_shooting.600]\nname = 'Mine'\nfiles = ['m.wav']\nnear = 3\nfar = 30\n[explosion.0]\nname = 'Bang'\n[weapon_shooting.5]\nname = 'Five'\n");
     CHECK(g_reported.empty() && Is(Gun(table, 600), 0, "m.wav", 3.0f, 30.0f, 1.0f, 100) && Gun(table, 600).name == "Mine");
+    // (Nothing is between them, and the driver's sounds can be given back.)
+    CHECK(table.GetGroup(SOUND_CHAPTER_WEAPON_SHOOTING, 599) == nullptr);
+    table.ReleaseSounds();
     CHECK(Gun(table, 599).samples.empty() && Gun(table, 5).name == "Five" && table.GetGroup(SOUND_CHAPTER_WEAPON_SHOOTING, 601) == nullptr);
     CHECK(table.GetGroup(SOUND_CHAPTER_EXPLOSION, 0) && table.GetGroup(SOUND_CHAPTER_EXPLOSION, 0)->samples.empty());
 
@@ -159,8 +162,12 @@ void TestConverted(const char *file, const char *text, const char *stock)
     int groups = 0, samples = 0;
     for (int chapter = 0; chapter < SOUND_CHAPTER_COUNT; ++chapter) {
         CHECK(wanted.GetChapter(chapter)->groups.size() == got.GetChapter(chapter)->groups.size());
-        for (int number = 0; const S_SoundGroup *group = wanted.GetGroup(chapter, number); ++number) {
-            const S_SoundGroup *made = got.GetGroup(chapter, number);
+        for (int number = 0; number < static_cast<int>(wanted.GetChapter(chapter)->groups.size()); ++number) {
+            const S_SoundGroup *group = wanted.GetGroup(chapter, number), *made = got.GetGroup(chapter, number);
+            if (!group) {
+                CHECK(!made);
+                continue;
+            }
             if (!CHECK(made && made->samples.size() == group->samples.size() && made->alwaysAudible == group->alwaysAudible)) {
                 std::printf("  %d.%d\n", chapter, number);
                 continue;

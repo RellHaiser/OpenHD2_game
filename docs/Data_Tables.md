@@ -57,9 +57,62 @@ The game reads these sources. A later one goes before an earlier one, value by v
 - **What is the same as in the built-in file is no change.** So the copy in the game's folder does not undo what a mod changes, and a copy with one
   line changed changes that one value.
 - **A new item, material, sound, effect, tyre, kit, voice or soldier of two mods with the same number**, or a new map with the same name, is the higher mod's alone; values of both would
-  make neither.
+  make neither. With [names](#names-for-new-entries) in the place of the numbers this does not happen.
 - **Archives that go before the loose files** (`+` or `prefer_archives` in `Mods\load_order.txt`) do so here too.
 - **The 1.12-compatible build** reads only the first two. It plays with original clients and servers, which have nothing else.
+
+### Names for new entries
+
+What a mod adds needs no number of its own choice. A name does, made of the mod's id and one of your own, with a `:` between:
+
+```toml
+# Tables\OpenHD2\items.toml
+[items."nwm:sten"]                      # the quotes are needed because of the ":"
+record = "animated"
+components = ["firearm"]
+ammo_item = "nwm:sten_magazine"
+
+[items."nwm:sten".firearm]
+shot_sound = "nwm:sten_shot"
+
+# Tables\OpenHD2\sounds.toml
+[weapon_shooting."nwm:sten_shot"]
+name = "Sten"
+files = ["sten_a.wav"]
+
+# Tables\OpenHD2\maps.toml
+[every_map.items]
+"nwm:sten" = [1, 160]
+```
+
+| Of | Defined in | By having | Its number is |
+|---|---|---|---|
+| Items | `items.toml` | `record` | 4096 to 32767 |
+| Sounds: a name can be used in several chapters | `sounds.toml` | `name` | 1024 to 32767 |
+| Particle effects | `particles.toml` | `name` | 1000 to 9999 |
+| Vehicle effects | `car_effects.toml` | `name` | 1000 to 9999 |
+| Materials | `materials.toml` | `name` | 128 to 255 |
+
+- **A name can be wherever a table has the number of one of these**, also in the files of other mods, in the lists of `loadouts.toml` and `campaigns.toml`,
+  and in the `campaign.xml` of a [custom campaign](Custom_Campaigns.md) for items. Numbers work as before, and a file can have both.
+- **Its form:** small letters, digits, `_`, `-` and `.`, with one `:`. The first part is the `id` in your [`mod.toml`](Mods.md#modtoml), so that no other mod
+  has the same name. To change another mod's sten, write `[items."nwm:sten"]` too. If that mod is not there, the change does nothing.
+- **Do not change a name later.** The game itself goes by numbers, and so do saved games, missions, models and other players' games. A name's number is
+  computed from the name, so it is the same on every machine and stays the same whatever other mods there are.
+- **Where a number is needed**, for a mission, a script or the `matid` or `itemid` of a model, `Tables\OpenHD2\names.log` has those of all names. The game writes it when it
+  starts with such mods.
+- **A name can be given to a number** with `number`. So a mod that had numbers before gets names and its saved games go on, and one of the original's items
+  gets a name that is easier to read. In `materials.toml` it is worth having for each new material that a model or a level uses:
+
+  ```toml
+  [items."nwm:welrod"]
+  number = 612                          # saved games of older versions have this one
+  record = "animated"
+  ```
+
+- **Two names can come to the same number**, seldom for items and more often for materials, which have only 128. Then the later one by the alphabet has the next free number, and
+  it goes back when the other one's mod is gone. `errors.log` says so for items and materials: give one of them another name, or a `number`.
+- Tyres, kits, voices, soldiers and texts have no names of this kind, only numbers. For an item's own text [none is needed](#an-items-name).
 
 ### Mistakes in a file
 
@@ -236,19 +289,19 @@ text = { english = "Walther P38 with silencer", german = "Walther P38 mit Schall
 - Two mods can each give the same item names in other languages: the game has both. A number and a name go before each other as other values do.
 - The dedicated server and the players do not need the same names: they do not count in [network games](#network-games).
 
-**A new item** needs a free number, from 0 to 32767, and its `record`. `items.sav` has only the numbers up to 499: the items after them are in
+**A new item** needs a [name](#names-for-new-entries) such as `"my_mod:rifle"` or a free number, from 0 to 32767, and its `record`. `items.sav` has only the numbers up to 499: the items after them are in
 `items.toml` alone. A page of the equipment menus has room for 255 items; `errors.log` says when there are more. Values that are
 not given start at 0 or at the default in `item_fields.inc`:
 
 ```toml
-[items.1000]
+[items."my_mod:rifle"]
 record = "animated"
 components = ["firearm", "scope"]
 behaviour = "rifle"
 model = "w_myrifle"
 text = "My rifle"
 
-[items.1000.firearm]
+[items."my_mod:rifle".firearm]
 damage = 90.0
 ```
 
@@ -319,7 +372,7 @@ These count for every number, also for one that the game's table does not have.
 
 Every value's place is in [`src/game/material_fields.inc`](../src/game/material_fields.inc).
 
-**A new material** needs a number past the table's end, which is 100 in the game's own, and a `name`. Values that are not given start at the
+**A new material** needs a number past the table's end, which is 100 in the game's own, or a [name](#names-for-new-entries) with one, and a `name`. Values that are not given start at the
 default in `material_fields.inc`, and so do materials between the table's end and the new one. A material cannot be taken away.
 
 ```toml
@@ -492,7 +545,7 @@ paused. The effects of weapons are in `items.toml`, those of surfaces in `materi
 
 ### Smoke that cannot be seen through
 
-The computer's soldiers and dogs see through every effect, as in the original. An effect with a table `[smoke.<number>]`, from 0 to 999, blocks
+The computer's soldiers and dogs see through every effect, as in the original. An effect with a table `[smoke.<number>]`, from 0 to 9999, blocks
 their sight, and shots still pass. The built-in file has none, so nothing changes without a mod.
 
 | Key | Value | Without it | What it is |
@@ -554,7 +607,7 @@ end_size = 3.0
 present = false                 # without this kind
 ```
 
-**New ones** have a number that the original's table does not use and a `name`; with `like = 12` they have from number 12 what they do not say.
+**New ones** have a number that the original's table does not use, or a [name](#names-for-new-entries) in its place, and a `name`; with `like = 12` they have from number 12 what they do not say.
 Numbers between that nobody uses are empty. A `name` other than the one of that number has puts a new one in its place, and nothing of the old one stays.
 
 Of an effect:
@@ -1061,8 +1114,8 @@ volume = [1.0, 0.8]
 | `object_manipulation`, `version`, `vehicle_not_car`, `speech`, `interface`, `action` | Doors and switches, objects that break, planes and submarines, signals, the menu, animals and others | The missions, animations and the code |
 | `weapon_shooting_dist` | None | |
 
-- **Numbers:** the original has 0 to 54 in `weapon_shooting` and 0 to 84 in `weapon_manipulation`, and most weapon mods go on right after them. Take
-  some from 500 up, away from other mods'. The highest is 32767.
+- **Numbers:** the original has 0 to 54 in `weapon_shooting` and 0 to 84 in `weapon_manipulation`, and most weapon mods go on right after them. So use
+  [names](#names-for-new-entries), as `[weapon_shooting."my_mod:rifle_shot"]`, or take numbers from 500 up, away from other mods'. The highest is 32767.
 - **`[speech_lengths]`** has how long the spoken lines of the missions take, in ms, by their numbers: the scripts wait for that long. A line that is not in
   it takes 2 seconds.
 
@@ -1267,6 +1320,9 @@ each of these when it joins, and the server refuses a player with others and say
 - `src/common/toml_file.h` reads a file into a tree of values, and lays one file over another. Nothing else includes toml++.
 - `src/game/data_tables.h` finds and joins a table's layers. A new table is a file in `data/tables`, which the build puts into both programs,
   and a function that checks a layer. If it can have new entries by number or name, `S_NewEntries` says which they are.
+- `src/game/entry_names.h` puts the numbers in the place of the names, right after a file is parsed. Nothing else knows of the names. A new value
+  that has the number of an item, a sound, an effect or a material needs a line in its list `PLACES`. How a name's number is computed may
+  never change.
 - `ReadFileCopies` (`src/common/archive_files.h`) reads a file of every mod that has it, with rw_data's `dtaOpenCopy`.
 - `src/game/text_table.h` puts the mods' texts into `g_texts`, after all text files and OpenHD2's own texts. An item's own name gets the number
   `FIRST_ITEM_TEXT` and its item type there.
@@ -1303,7 +1359,7 @@ each of these when it joins, and the server refuses a player with others and say
 - `test_item_table`, `test_material_table`, `test_game_tables`, `test_soldier_tables`, `test_combat_tables`, `test_mp_table`, `test_anim_table`,
   `test_fpv_animations`, `test_sounds`, `test_map_list`, `test_media_tables` and `test_menu_tables` (ctest) check all of it without game files, also that the built-in values are the original's.
   So do `test_record_tables` for the tables on `table_records.h` and `test_campaign_changes`.
-  `test_table_layers` has several mods' files over each other, their texts and their descriptions.
+  `test_table_layers` has several mods' files over each other, their names for new entries, their texts and their descriptions.
   With files, eight compare a table with a converted one:
 
 ```bash

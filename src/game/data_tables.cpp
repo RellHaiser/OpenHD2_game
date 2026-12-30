@@ -11,6 +11,7 @@
 #include "common/crt.h"
 #include "common/os_files.h"
 #include "game/compat_112.h"
+#include "game/entry_names.h"
 #include "ls3d/igraph.h"                                // dbgPrintf
 #include "ls3d/rw_data.h"
 
@@ -25,16 +26,19 @@ constexpr int SEEK_FROM_END = 2;
 // More than any table has.
 constexpr int MAX_FILE_SIZE = 16 * 1024 * 1024;
 
-// A file's values, checked; none when it is no TOML file.
-toml_file::S_Value ReadLayer(const std::string &text, const std::string &file, CheckFunction check,
+// A file's values, checked; none when it is no TOML file. `table`: whose names in it get their numbers, null for none.
+toml_file::S_Value ReadLayer(const std::string &text, const std::string &file, const char *table, CheckFunction check,
                              std::vector<std::string> &problems)
 {
     toml_file::S_Value layer;
     std::string error;
-    if (toml_file::Parse(text, file, layer, error))
+    if (toml_file::Parse(text, file, layer, error)) {
+        if (table)
+            entry_names::ToNumbers(table, layer, problems);
         check(layer, problems);
-    else
+    } else {
         problems.push_back(error + " (nothing of the file is used)");
+    }
     return layer;
 }
 
@@ -103,8 +107,8 @@ void CheckNewValues(const toml_file::S_Value &below, const toml_file::S_Value &l
 }
 
 // Takes the new entries of the lower layers (`below`) out of a section that `layer` has as new ones too.
-void ReplaceNewEntries(toml_file::S_Value &below, const toml_file::S_Value &layer, const std::string &file, const char *section,
-                       const char *key, std::vector<std::string> &problems)
+void ReplaceNewEntries(toml_file::S_Value &below, const toml_file::S_Value &layer, const char *table, const std::string &file,
+                       const char *section, const char *key, std::vector<std::string> &problems)
 {
     toml_file::S_Value *lower = below.Find(section);
     const toml_file::S_Value *upper = layer.Find(section);
@@ -124,7 +128,7 @@ void ReplaceNewEntries(toml_file::S_Value &below, const toml_file::S_Value &laye
         // had taken out.)
         if (gone || toml_file::Same(entry.value, *other))
             continue;
-        AddReplaced(replaced, *made, entry.key);
+        AddReplaced(replaced, *made, entry_names::KeyText(table, entry.key));
     }
     lower->entries.swap(left);
     SayReplaced(replaced, file, section, problems);
@@ -158,7 +162,7 @@ bool ReadGameFile(const std::string &path, std::string &content)
 
 toml_file::S_Value Read(const char *name, CheckFunction check, std::vector<std::string> &problems, const S_NewEntries &newEntries)
 {
-    toml_file::S_Value table = ReadLayer(BuiltIn(name), std::string("the built-in ") + name + ".toml", check, problems);
+    toml_file::S_Value table = ReadLayer(BuiltIn(name), std::string("the built-in ") + name + ".toml", nullptr, check, problems);
     if (HD2_COMPAT_112)
         return table;
     const std::string path = std::string(FOLDER) + "\\" + name + ".toml";
@@ -166,16 +170,17 @@ toml_file::S_Value Read(const char *name, CheckFunction check, std::vector<std::
     toml_file::S_Value changes;
     for (auto copy = copies.rbegin(); copy != copies.rend(); ++copy) {
         const std::string file = FileText(path, *copy);
-        toml_file::S_Value layer = ReadLayer(copy->content, file, check, problems);
+        toml_file::S_Value layer = ReadLayer(copy->content, file, name, check, problems);
         toml_file::RemoveSame(layer, table);
         for (const char *section : newEntries.sections) {
             if (newEntries.key)
-                ReplaceNewEntries(changes, layer, file, section, newEntries.key, problems);
+                ReplaceNewEntries(changes, layer, name, file, section, newEntries.key, problems);
             else if (copy->source != FILE_ON_DISK)
                 CheckNewValues(changes, layer, file, section, newEntries, problems);
         }
         toml_file::Merge(changes, std::move(layer));
     }
+    entry_names::AddProblems(name, problems);
     toml_file::Merge(table, std::move(changes));
     return table;
 }
@@ -188,7 +193,7 @@ void Report(const std::vector<std::string> &found)
     for (const std::string &problem : found) {
         if (std::find(said.begin(), said.end(), problem) == said.end()) {
             said.push_back(problem);
-            problems.push_back(problem);
+            problems.push_back(entry_names::InWords(problem));
         }
     }
     static bool started = false;

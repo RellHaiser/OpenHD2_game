@@ -87,7 +87,7 @@ struct S_SoundChapter {                                 // 0x14 bytes
     void Clear();                                       // 0x00431f80
 
     C_str name;                                         // +0x00 chunk 0x456
-    std::vector<S_SoundGroup *> groups;                 // +0x04 chunk 0x4B0
+    std::vector<S_SoundGroup *> groups;                 // +0x04 chunk 0x4B0 ((Port) null: no sound of that number)
 };
 
 class C_SoundTable {                                    // "C_sound_table", 0x24 bytes

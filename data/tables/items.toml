@@ -5,6 +5,8 @@
 # changed values alone. Any value of items.sav can be given here too, under the names that docs/Data_Tables.md lists.
 # What is wrong in a file is in Tables\OpenHD2\errors.log.
 #
+# A mod's new items have names, [items."my_mod:rifle"], which stand wherever the tables have an item's number.
+#
 # In a network game every player needs the server's values (the server's option "checktables").
 
 

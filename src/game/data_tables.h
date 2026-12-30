@@ -9,6 +9,8 @@
 // What a file has the same as the built-in one is no change: the packages have copies of the built-in files in the game's
 // folder, which are not to undo a mod's, and a mod's file may be such a copy with a few lines changed.
 //
+// A file can have names in the place of numbers for what mods add ("my_mod:rifle"): Read puts the numbers in (entry_names.h).
+//
 // The 1.12-compatible build has only the first: it plays with machines that have nothing but the original's values.
 #pragma once
 
