@@ -614,7 +614,7 @@ void C_Human::SetLeader(C_Human *leader)
         leader->m_formation->AddMember(this);
         leader->m_formation->SetLeader(leader);
         leader->m_formation->SetType(FORMATION_FOLLOW);
-        leader->m_formation->SetScale(g_defaultFormationScale);
+        leader->m_formation->SetScale(GetSquadCommander()->GetFormationScale());
     } else {
         leader->m_formation->AddMember(this);
     }
