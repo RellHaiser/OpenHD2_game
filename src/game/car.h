@@ -568,6 +568,8 @@ public:
     int m_chargeOwner = -1;                             // +0x2554 net id of who placed it
     S_vector4 m_chargePos = {};                         // +0x2560 (AttachCharge)
     S_vector4 m_chargeNormal = {};                      // +0x2570
+    static constexpr int CLAM_ITEM_TYPE = 66;           // (items.sav: "w_charge")
+    int m_chargeItem = CLAM_ITEM_TYPE;                  // (Port) its item type (AttachCharge; saved, for its model)
     // Network games: the server allows vehicles (S_MultiplayerSettings::allowVehicles; StartMission,
     // RestartMission): without it a client's car is not solid.
     bool m_vehiclesAllowed = false;                     // +0x2580

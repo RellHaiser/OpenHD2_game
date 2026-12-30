@@ -22,12 +22,8 @@ enum : uint16_t {
     CHUNK_CAR_LINKS = 0x2714,           // the periodic link, the last attacker
     CHUNK_CAR_ACTOR = 0x2715,           // C_Actor::SaveGame()
     CHUNK_CAR_PARTS = 0x2716,           // the damage parts' (S_CarParts)
-    CHUNK_CAR_CHARGE = 0x2717,          // the placed charge: time, owner, place, normal
+    CHUNK_CAR_CHARGE = 0x2717,          // the placed charge: time, owner, place, normal, (Port) item type
 };
-
-// The explosive charge's item type (items.sav: "w_charge"; the original reads the items module's
-// table entry, 0x0098b138, itself).
-constexpr int CHARGE_ITEM_TYPE = 66;
 
 // The car's seat weapons (C_Car::m_seatWeapons).
 constexpr int MAX_SEAT_WEAPONS = 10;
@@ -75,6 +71,8 @@ bool C_Car::SaveGame(C_chunk &chunk)                    // 0x004dd350
     chunk.Write(m_chargeOwner);
     chunk.Write(&m_chargePos, sizeof(S_vector));
     chunk.Write(&m_chargeNormal, sizeof(S_vector));
+    // (Port) Last in the chunk: the original leaves the chunk without reading it.
+    chunk.Write(m_chargeItem);
     chunk.Ascend();
     return false;                                       // (Quirk kept: the original's)
 }
@@ -131,6 +129,9 @@ bool C_Car::LoadGame(C_chunk &chunk)                    // 0x004dd750
             chunk.Read(m_chargeOwner);
             chunk.Read(&m_chargePos, sizeof(S_vector));
             chunk.Read(&m_chargeNormal, sizeof(S_vector));
+            // (Port) A save without it, the original's or an older one: the Clam.
+            if (!chunk.Read(m_chargeItem))
+                m_chargeItem = CLAM_ITEM_TYPE;
             chunk.Ascend();
             break;
         default:
@@ -139,9 +140,14 @@ bool C_Car::LoadGame(C_chunk &chunk)                    // 0x004dd750
         }
     }
 
-    // A placed charge: its visual made again (as AttachCharge, from the charge item's model).
+    // A placed charge: its visual made again (as AttachCharge, from its item's model). (Port) The original has the
+    // Clam's for every charge (its table entry, 0x0098b138); here only for one whose item or model is gone (a mod
+    // removed since).
     if (m_chargeTime != -1) {
-        I3D_frame *model = g_itemsModule.GetItemDef(CHARGE_ITEM_TYPE)->GetModel();
+        C_ItemDef *def = g_itemsModule.GetItemDef(m_chargeItem);
+        I3D_frame *model = def ? def->GetModel() : nullptr;
+        if (!model)
+            model = g_itemsModule.GetItemDef(CLAM_ITEM_TYPE)->GetModel();
         m_chargeVisual = I3DGetDriver()->CreateVisual(model->GetVisualType());
         m_chargeVisual->Duplicate(model);
         m_chargeVisual->LinkTo(m_frame, 0);
