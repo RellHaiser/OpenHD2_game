@@ -39,6 +39,7 @@ every value of the original table they belong to.
 | Keys | [`data/tables/keys.toml`](../data/tables/keys.toml) | none | The two sets of keys that the options offer |
 | Options | [`data/tables/options.toml`](../data/tables/options.toml) | none | The options of a new player |
 | Text styles | [`data/tables/text_styles.toml`](../data/tables/text_styles.toml) | none | Font, colour, size and place of the texts in the menus, on the display and in the credits |
+| Texts | none: [texts](#texts) | `Text\<language>\*.txt` | A file for each language, `texts\<language>.toml`: it can add texts and change every one |
 
 The files in this repository have only what the original tables have not. They never have the game's own data: see
 [Converting an original table](#converting-an-original-table).
@@ -178,7 +179,7 @@ An item has `record`, its kind of entry, `components`, at most two, and these va
 
 | Where | Keys |
 |---|---|
-| Every item | `name` (a note, the game does not read it), `text` (its name's number in the text files), `model`, `fpv_model`, `image`, `weight`, `size`, `team`, `category`, `shell_sound`, `armed_sound`, `pouch` |
+| Every item | `name` (a note, the game does not read it), `text` (its [name](#an-items-name)), `model`, `fpv_model`, `image`, `weight`, `size`, `team`, `category`, `shell_sound`, `armed_sound`, `pouch` |
 | `record = "ammo"` | `rounds` |
 | `record = "animated"` | `carry_mode`, `behaviour`, `attachment`, `ammo_item` |
 | `record = "static"` | `carry_mode`, `behaviour`, `headgear_item`, `unknown_5c`, `unknown_64` |
@@ -218,6 +219,23 @@ when you set a high rate:
 The `unknown_` keys are values whose meaning is not known, by their offset in the original's class. The list the program and the converter
 are made from, with every value's place in `items.sav`, is [`src/game/item_fields.inc`](../src/game/item_fields.inc).
 
+#### An item's name
+
+`text` is the number of the name in the text files, as in `items.sav`, or the name itself:
+
+```toml
+[items.1000]
+text = "Welrod"
+
+[items.1001]
+text = { english = "Walther P38 with silencer", german = "Walther P38 mit Schalldämpfer" }
+```
+
+- **A name needs no number**, so it cannot clash with another mod's texts.
+- With names by language, a language that is not there shows the English name. The languages are called as the folders in `Text`, in small letters.
+- Two mods can each give the same item names in other languages: the game has both. A number and a name go before each other as other values do.
+- The dedicated server and the players do not need the same names: they do not count in [network games](#network-games).
+
 **A new item** needs a free number, from 0 to 32767, and its `record`. `items.sav` has only the numbers up to 499: the items after them are in
 `items.toml` alone. A page of the equipment menus has room for 255 items; `errors.log` says when there are more. Values that are
 not given start at 0 or at the default in `item_fields.inc`:
@@ -228,6 +246,7 @@ record = "animated"
 components = ["firearm", "scope"]
 behaviour = "rifle"
 model = "w_myrifle"
+text = "My rifle"
 
 [items.1000.firearm]
 damage = 90.0
@@ -1154,6 +1173,32 @@ color = 0xFFFFFF80
 The built-in file says what each value and each number is for. Where the menus' buttons and lists are is not here: it is in the menus' models,
 and which of them a page has is in the code.
 
+## Texts
+
+`Tables\OpenHD2\texts\<language>.toml` changes the game's texts and adds new ones. The language is the name of its folder in `Text`, in small letters:
+`czech`, `english`, `englishus`, `french`, `german`, `italian`, `japan`, `spanish`. The file is UTF-8, in every language:
+
+```toml
+# Tables\OpenHD2\texts\english.toml
+[texts]
+30000 = "Blow up the radar station"     # a new one, for a mission
+7001 = "Colt M1911"                     # in the place of the game's (the number is an example)
+```
+
+- **They go before all text files**, those in the game's folder too. What several mods say comes together [in their order](Mods.md#how-several-mods-come-together).
+- **A language that has no text of a new number shows the English one.** So put the texts of a mod into `english.toml` at least. What `english.toml` changes
+  of the game's own texts stays in English; only `englishus` takes it too, where it has nothing of its own.
+- **The numbers** go from 0 to 268435455. The original has some up to 20521, OpenHD2 24000 to 24999, and older mods some up to 23000: take
+  yours from 30000 on, away from other mods'.
+- **`%s` and `%d`** stand for what the game puts in: a text in the place of one that has them needs the same, in the same order. One without them is
+  left out, and `errors.log` says so.
+- A character that the language's Windows code page has not is shown as a question mark (Czech 1250, the others 1252). Japanese has no such limit.
+- It has the texts of the menus, the missions and the items, not the subtitles and spoken lines (`subtitles\*.txt`, `Dialogs*.bin`).
+
+`Text\<language>\*.txt` files in a mod's archive work as before: they only add what the game's folder has no number for, and of several with the
+same name one is used. A line of such a file, `7001  "Colt M1911"`, becomes `7001 = "Colt M1911"`. Save it as UTF-8, and write `\\` for a
+backslash.
+
 ## Converting an original table
 
 Each table has a script in [`tools/tables`](../tools/tables) (Python 3.11) that translates the unpacked original:
@@ -1206,6 +1251,7 @@ each of these when it joins, and the server refuses a player with others and say
 - `supplies.toml` is not among them either: the server says what is in a box and where it is. With other times a client only sees it fall otherwise.
 - Nor are `fpv_animations.toml` and `sounds.toml`, as the original's tables: what a player sees and hears is his own. The server's `far` says how
   far the computer's soldiers hear.
+- Nor are the [texts](#texts).
 - Nor is `maps.toml`: the players get the map from the server.
 - Nor are `particles.toml`, `car_effects.toml`, `morphs.toml` and `speech.toml`, which are only seen and heard, `loadouts.toml`, with which a player
   only chooses among what the map allows, and `roster.toml` and the missions' values of `campaigns.toml`, which network games do not have.
@@ -1222,6 +1268,8 @@ each of these when it joins, and the server refuses a player with others and say
 - `src/game/data_tables.h` finds and joins a table's layers. A new table is a file in `data/tables`, which the build puts into both programs,
   and a function that checks a layer. If it can have new entries by number or name, `S_NewEntries` says which they are.
 - `ReadFileCopies` (`src/common/archive_files.h`) reads a file of every mod that has it, with rw_data's `dtaOpenCopy`.
+- `src/game/text_table.h` puts the mods' texts into `g_texts`, after all text files and OpenHD2's own texts. An item's own name gets the number
+  `FIRST_ITEM_TEXT` and its item type there.
 - `src/game/mods.h` reads the mods' `mod.toml` and says what is wrong between mods, once, after the archives are mounted.
 - `src/game/item_table.h` applies the items' files to `items.sav`'s entries, before the item definitions are made of them. The code asks an
   item for `GetDef()->GetRules()`.
@@ -1255,7 +1303,7 @@ each of these when it joins, and the server refuses a player with others and say
 - `test_item_table`, `test_material_table`, `test_game_tables`, `test_soldier_tables`, `test_combat_tables`, `test_mp_table`, `test_anim_table`,
   `test_fpv_animations`, `test_sounds`, `test_map_list`, `test_media_tables` and `test_menu_tables` (ctest) check all of it without game files, also that the built-in values are the original's.
   So do `test_record_tables` for the tables on `table_records.h` and `test_campaign_changes`.
-  `test_table_layers` has several mods' files over each other, and their descriptions.
+  `test_table_layers` has several mods' files over each other, their texts and their descriptions.
   With files, eight compare a table with a converted one:
 
 ```bash

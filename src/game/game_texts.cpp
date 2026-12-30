@@ -81,6 +81,15 @@ bool C_GameTexts::Add(int id, const char *text, bool unknown8)
     return true;
 }
 
+void C_GameTexts::Set(int id, const char *text)
+{
+    const int index = Find(id);
+    if (index == -1)
+        Add(id, text, false);
+    else
+        m_texts[static_cast<size_t>(index)].text = text;
+}
+
 void C_GameTexts::Parse(const char *data, int size)
 {
     const char *const end = data + size;

@@ -15,7 +15,10 @@
 #include "game/actors_module.h"
 #include "game/data_tables.h"
 #include "game/game.h"
+#include "game/game_texts.h"
 #include "game/pending.h"
+#include "game/port_texts.h"
+#include "game/profile.h"
 #include "game/resource_cache.h"
 #include "game/surface_marks.h"
 #include "game/world.h"
@@ -378,12 +381,19 @@ void C_ItemsModule::LoadItemsTable()
         return;
     }
     data_tables::Report(problems);
+    const std::string language = g_gameProfile.GetLanguage().c_str();
     m_items.assign(table.size(), nullptr);
     for (size_t type = 0; type < table.size(); ++type) {
         const S_ItemRecord &record = table[type];
         if (!record.present)
             continue;
         const int id = static_cast<int>(type);
+        // (Port) A name of items.toml's own.
+        if (!record.names.empty()) {
+            const std::string name = port_texts::ToGameText(ItemName(record, language), language.c_str(),
+                                                            g_gameProfile.UsesUnicodeFont());
+            g_texts.Set(FIRST_ITEM_TEXT + id, name.c_str());
+        }
         C_ItemDef *def;
         if (record.type == ITEM_AMMO)
             def = new C_AmmoItemDef(id);

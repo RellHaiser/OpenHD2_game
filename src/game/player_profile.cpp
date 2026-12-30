@@ -16,11 +16,13 @@
 #include "common/config_file.h"
 #include "common/os_files.h"
 #include "game/campaign.h"
+#include "game/data_tables.h"
 #include "game/game_app.h"
 #include "game/menu_tables.h"
 #include "game/pending.h"
 #include "game/port_texts.h"
 #include "game/sound_module.h"
+#include "game/text_table.h"
 #include "ls3d/i3d.h"
 #include "ls3d/igraph.h"
 #include "script/script_module.h"
@@ -307,6 +309,10 @@ void LoadGameTexts(const char *language)                // 0x006b13b0
             g_texts.Load(file.name.c_str());
     }
     port_texts::AddTo(g_texts, language, g_gameProfile.UsesUnicodeFont());
+    // And the mods' tables of texts, which change all of these.
+    std::vector<std::string> problems;
+    text_table::Apply(g_texts, language, g_gameProfile.UsesUnicodeFont(), problems);
+    data_tables::Report(problems);
 }
 
 // ---------------------------------------------------------------------------

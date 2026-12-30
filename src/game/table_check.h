@@ -67,6 +67,15 @@ inline bool IsInt32(const toml_file::S_Value &value)
            value.integer <= std::numeric_limits<int32_t>::max();
 }
 
+// A text that is shown: in one line, and not empty.
+inline bool IsShownText(const toml_file::S_Value &value)
+{
+    return value.kind == toml_file::TEXT && !value.text.empty() &&
+           std::all_of(value.text.begin(), value.text.end(), [](char c) {
+               return static_cast<unsigned char>(c) >= ' ' && c != 0x7F;
+           });
+}
+
 // File and frame names: plain characters.
 inline bool IsName(const toml_file::S_Value &value, size_t longest)
 {

@@ -341,6 +341,55 @@ record = "ammo"
 }
 
 // The item types that items.sav has no slot for.
+// A name in items.toml itself.
+void TestOwnNames()
+{
+    const std::string item = "[items.7]\nrecord = 'static'\n";
+    const auto textOf = [](const ItemTable &table) { return Define(table, 7)->GetTextId(); };
+    const ItemTable number = Make(item + "text = 1234");
+    CHECK(textOf(number) == 1234 && number[7].names.empty() && ItemName(number[7], "english").empty());
+
+    const ItemTable one = Make(item + "text = 'G\xC3\xBCrtel'");
+    CHECK(textOf(one) == FIRST_ITEM_TEXT + 7);
+    CHECK(ItemName(one[7], "english") == "G\xC3\xBCrtel" && ItemName(one[7], "Czech") == "G\xC3\xBCrtel");
+
+    const ItemTable several = Make(item + "text = { german = 'Pistole', english = 'Pistol', french = 'Pistolet' }");
+    CHECK(textOf(several) == FIRST_ITEM_TEXT + 7);
+    CHECK(ItemName(several[7], "german") == "Pistole" && ItemName(several[7], "French") == "Pistolet");
+    CHECK(ItemName(several[7], "EnglishUS") == "Pistol" && ItemName(several[7], "Czech") == "Pistol");
+    CHECK(ItemName(Make(item + "text = { german = 'Pistole' }")[7], "Czech") == "Pistole");
+
+    // Names are no part of what the machines of a network game compare.
+    CHECK(ItemTableChecksum(number) == ItemTableChecksum(one) && ItemTableChecksum(number) == ItemTableChecksum(several));
+    CHECK(ItemTableChecksum(number) != ItemTableChecksum(Make(item + "text = 1234\nweight = 2.0")));
+
+    // Over another file's: a name for a number, a number for a name, and languages together.
+    const auto over = [&item](const std::string &lower, const std::string &higher) {
+        Problems problems;
+        toml_file::S_Value values = Layer(item + lower, problems);
+        toml_file::Merge(values, Layer("[items.7]\n" + higher, problems));
+        ItemTable table = Empty();
+        ApplyItemLayers(table, values, problems);
+        CHECK(problems.empty());
+        return table;
+    };
+    CHECK(ItemName(over("text = 5", "text = 'Knife'")[7], "english") == "Knife");
+    CHECK(textOf(over("text = 'Knife'", "text = 5")) == 5 && over("text = 'Knife'", "text = 5")[7].names.empty());
+    const ItemTable both = over("text = { english = 'Knife' }", "text = { german = 'Messer' }");
+    CHECK(ItemName(both[7], "english") == "Knife" && ItemName(both[7], "german") == "Messer");
+    // One of items.sav, and its others stay.
+    const ItemTable changed = over("text = 5\nweight = 3.0", "text = 'Knife'");
+    CHECK(textOf(changed) == FIRST_ITEM_TEXT + 7 && Define(changed, 7)->GetWeight() == 3.0f);
+
+    for (const char *wrong : {"text = ''", "text = 1.5", "text = {}", "text = { german = 5 }", "text = { German = 'a' }",
+                              "text = \"a\\nb\"", "text = ['a']", "text = { english = '' }"}) {
+        Problems problems;
+        const ItemTable table = Apply(Empty(), item + wrong, problems);
+        CHECK(problems.size() == 1 && problems[0].find("items.7.text has to be a text's number, a name") != std::string::npos);
+        CHECK(table[7].names.empty() && textOf(table) == 0);
+    }
+}
+
 void TestHighTypes()
 {
     const ItemTable slots = Make("[items.499]\nrecord = \"ammo\"\n");
@@ -912,6 +961,7 @@ int main(int argc, char **argv)
     TestEveryValue();
     TestNames();
     TestChanges();
+    TestOwnNames();
     TestHighTypes();
     TestProblems();
     TestModels();

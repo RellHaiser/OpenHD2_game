@@ -1,5 +1,5 @@
-// The layers of the port's tables (src/game/data_tables.h) and the mods' descriptions (src/game/mods.h), with made-up mods in
-// the place of the archives.
+// The layers of the port's tables (src/game/data_tables.h), the mods' texts (src/game/text_table.h) and their descriptions
+// (src/game/mods.h), with made-up mods in the place of the archives.
 #include <algorithm>
 #include <cstdarg>
 #include <cstdio>
@@ -12,8 +12,10 @@
 #include "common/os_files.h"
 #include "common/toml_file.h"
 #include "game/data_tables.h"
+#include "game/game_texts.h"
 #include "game/mods.h"
 #include "game/table_check.h"
+#include "game/text_table.h"
 #include "ls3d/igraph.h"
 #include "ls3d/rw_data.h"
 
@@ -248,6 +250,82 @@ std::string ReadText(const char *path)
     return text;
 }
 
+const char *const ENGLISH_TEXTS = "Tables\\OpenHD2\\texts\\english.toml";
+const char *const GERMAN_TEXTS = "Tables\\OpenHD2\\texts\\german.toml";
+
+// The game's texts with those of the mods over them.
+void ApplyTexts(C_GameTexts &texts, const char *language, Problems &problems, bool unicodeFont = false)
+{
+    texts.Clear();
+    texts.AddLines("5 \"Thompson\"\r\n6 \"%s joined team %d\"\r\n7 \"Wood\"\r\n");
+    problems.clear();
+    text_table::Apply(texts, language, unicodeFont, problems);
+}
+
+void TestTexts()
+{
+    C_GameTexts texts;
+    Problems problems;
+    const auto text = [&texts](int id) { return std::string(texts.Get(id).c_str()); };
+
+    // The higher mod's before the lower one's, both before the game's; the game folder's before all.
+    g_files = {{ENGLISH_TEXTS, {Mod("High.dta", "[texts]\n5 = 'High'\n30000 = 'Welrod'"),
+                                Mod("Low.dta", "[texts]\n5 = 'Low'\n7 = 'Oak'\n30001 = 'Sten'")}}};
+    ApplyTexts(texts, "english", problems);
+    CHECK(problems.empty());
+    CHECK(text(5) == "High" && text(7) == "Oak" && text(30000) == "Welrod" && text(30001) == "Sten");
+    CHECK(text(6) == "%s joined team %d");
+    CHECK(texts.GetTexts().size() == 5);
+    g_files[ENGLISH_TEXTS].insert(g_files[ENGLISH_TEXTS].begin(), Loose("texts.5 = 'Mine'\ntexts.30000 = 'My Welrod'"));
+    ApplyTexts(texts, "English", problems);
+    CHECK(problems.empty());
+    CHECK(text(5) == "Mine" && text(30000) == "My Welrod" && text(7) == "Oak");
+
+    // The same new number in two mods; the same text needs no word.
+    g_files = {{ENGLISH_TEXTS, {Mod("High.dta", "[texts]\n5 = 'a'\n30000 = 'b'\n30001 = 'c'\n30002 = 'd'"),
+                                Mod("Low.dta", "[texts]\n5 = 'e'\n30000 = 'f'\n30001 = 'g'\n30002 = 'd'")}}};
+    ApplyTexts(texts, "english", problems);
+    CHECK(text(30000) == "b");
+    CHECK(problems == Problems{std::string(ENGLISH_TEXTS) + " in High.dta: texts 30000, 30001: " + ENGLISH_TEXTS +
+                               " in Low.dta has others of the same number, which are not used"});
+
+    // Another language: its own texts, and the English ones of the numbers that have none.
+    g_files = {{ENGLISH_TEXTS, {Mod("A.dta", "[texts]\n5 = 'English'\n30000 = 'Sling'\n30001 = 'Mine'")}},
+               {GERMAN_TEXTS, {Mod("A.dta", "[texts]\n7 = 'H\xC3\xB6lzer'\n30001 = 'M\xC3\xAAne'")}}};
+    ApplyTexts(texts, "german", problems);
+    CHECK(problems.empty());
+    CHECK(text(5) == "Thompson" && text(7) == "H\xF6lzer" && text(30000) == "Sling" && text(30001) == "M\xEAne");
+    ApplyTexts(texts, "german", problems, true);
+    CHECK(text(7) == "H\xC3\xB6lzer");                      // (the Unicode font)
+    // The American edition has all of the English ones, and its own before them.
+    g_files["Tables\\OpenHD2\\texts\\englishus.toml"] = {Mod("A.dta", "[texts]\n30001 = 'Trap'")};
+    ApplyTexts(texts, "EnglishUS", problems);
+    CHECK(problems.empty());
+    CHECK(text(5) == "English" && text(30000) == "Sling" && text(30001) == "Trap");
+
+    // Mistakes: each is said, and the rest counts.
+    g_files = {{ENGLISH_TEXTS, {Mod("A.dta", "text = 1\n[texts]\n5 = 8\nabc = 'a'\n007 = 'b'\n268435456 = 'c'\n268435455 = 'd'\n"
+                                             "7 = \"\"\n30000 = \"a\\nb\"\n30001 = 'good'")}}};
+    ApplyTexts(texts, "english", problems);
+    CHECK(problems.size() == 7);
+    CHECK(text(5) == "Thompson" && text(7) == "Wood" && !texts.Has(30000) && text(30001) == "good" && text(268435455) == "d");
+
+    // What the game puts in has to stay.
+    const auto taken = [&](const char *six) {
+        g_files = {{ENGLISH_TEXTS, {Mod("A.dta", std::string("texts.6 = '") + six + "'")}}};
+        ApplyTexts(texts, "english", problems);
+        return problems.empty() && text(6) == six;
+    };
+    CHECK(taken("%s is in %d now") && taken("100%% %s, %d") && taken("100% %s, %d"));
+    CHECK(!taken("somebody joined") && text(6) == "%s joined team %d");
+    CHECK(!taken("%d %s") && !taken("%s %d %s") && !taken("%s %.2f") && !taken("%s %%d"));
+    CHECK(problems.size() == 1 && problems[0] == std::string(ENGLISH_TEXTS) + " in A.dta, line 1: texts.6 has to have %s, %d in "
+                                                 "this order, as the text it is for");
+    g_files = {{ENGLISH_TEXTS, {Mod("A.dta", "[texts]\n5 = 'Thompson %s'\n7 = '50 % wood'")}}};
+    ApplyTexts(texts, "english", problems);
+    CHECK(problems.size() == 1 && text(5) == "Thompson" && text(7) == "50 % wood");
+}
+
 void TestReport()
 {
     g_files = {{"mod.toml", {Mod("P.dta", "id = 'p'\nname = 'Pistols'\nversion = '2'\nneeds = ['nwm']")}},
@@ -279,6 +357,7 @@ std::vector<S_FileCopy> ReadFileCopies(const char *path, int)
     return files == g_files.end() ? std::vector<S_FileCopy>() : files->second;
 }
 
+int ShowMessage(const char *, const char *, unsigned int) { return 0; }
 extern "C" {
 int RW_DATA_CALL dtaOpen(const char *, bool) { return -1; }
 int RW_DATA_CALL dtaRead(int, void *, int) { return -1; }
@@ -302,6 +381,7 @@ int main()
     TestNewEntries();
     TestDescriptions();
     TestWholeFiles();
+    TestTexts();
     TestReport();
     if (g_failed)
         std::printf("%d failed\n", g_failed);
