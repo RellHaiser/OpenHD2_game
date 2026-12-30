@@ -15,6 +15,10 @@
 # recoil                  how far a shot moves the aim (1.0 when it is not given)
 # recoil_through_reticle  instead of recoil with a scope that has a reticle (when not given: as recoil)
 # automatic               goes on firing while the fire key is held
+# fire_modes              what the player's fire mode key goes through, and what the weapon starts in is the first: "automatic", "slow"
+#                         (automatic at slow_delay) and "single" (a shot for each press). They only hold a weapon back: one that
+#                         is not automatic does not become it. The computer's soldiers and mounted guns do not use them
+# slow_delay, single_delay  ms between two shots in these modes; nothing if the weapon's attack_delay is longer
 # stance                  how it is fired: "any"; "still", not moving and not lying; "prone", lying and not moving
 # reach, backstab_reach   of the knife, and of its stab in the back, in metres
 # takedown                a knife: the takedown from behind is done with it (when not given: true)
@@ -308,6 +312,44 @@ equip_in_hands = false
 
 [items.261.firearm]
 flare = true
+
+
+# --- the fire modes -------------------------------------------------------------------------------
+# The weapons that had a lever for it. They all start as the original fires them. The single shots come no faster than those
+# of the game's self-loading rifles. The BAR is the M1918A2, whose lever chose between two rates: 171 ms are 350 rounds a
+# minute.
+
+[items.19]                      # ZB 26
+fire_modes = ["automatic", "single"]
+single_delay = 200
+
+[items.20]                      # M1 Thompson
+fire_modes = ["automatic", "single"]
+single_delay = 200
+
+[items.21]                      # Sten
+fire_modes = ["automatic", "single"]
+single_delay = 200
+
+[items.22]                      # Sten with the silencer
+fire_modes = ["automatic", "single"]
+single_delay = 200
+
+[items.24]                      # PPSh
+fire_modes = ["automatic", "single"]
+single_delay = 200
+
+[items.26]                      # MP 44
+fire_modes = ["automatic", "single"]
+single_delay = 200
+
+[items.28]                      # BAR
+fire_modes = ["automatic", "slow"]
+slow_delay = 171
+
+[items.29]                      # Bren
+fire_modes = ["automatic", "single"]
+single_delay = 200
 
 
 # --- the front sights -----------------------------------------------------------------------------

@@ -46,8 +46,12 @@ inline bool PullTrigger(C_WeaponItem *weapon)
     return weapon->GetTrigger().Pull(GetShotTime(), weapon->GetAttackTime());
 }
 
-// After the shot.
+// After the shot, the next one `delay` later.
+inline void SetNextShot(C_WeaponItem *weapon, int delay)
+{
+    weapon->SetAttackTime(weapon->GetTrigger().Next(weapon->GetAttackTime(), delay));
+}
 inline void SetNextShot(C_WeaponItem *weapon)
 {
-    weapon->SetAttackTime(weapon->GetTrigger().Next(weapon->GetAttackTime(), GetShotDelay(weapon->GetDef())));
+    SetNextShot(weapon, GetShotDelay(weapon->GetDef()));
 }

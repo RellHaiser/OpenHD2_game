@@ -51,6 +51,7 @@ enum : uint16_t {
     CHUNK_WEAPON_PROJECTILE_KIND = 0xD0,
     CHUNK_WEAPON_UNKNOWN90 = 0xD1,
     CHUNK_WEAPON_UNKNOWN94 = 0xD2,
+    CHUNK_WEAPON_FIRE_MODE = 0xD3,                      // (Port) only of one that is not in its first; others skip it
 };
 
 constexpr uint32_t FIND_ANY_FRAME = 0xFFFF;
@@ -526,6 +527,19 @@ void C_WeaponItem::PlayEmptySound(C_Actor *owner)
     PlayWeaponSound();
 }
 
+void C_WeaponItem::PlayFireModeSound(C_Actor *owner)
+{
+    if (!IsClient())
+        return;
+    g_weaponSound.pos = S_vector(0.0f, 0.0f, 1.1f);
+    g_weaponSound.chapter = SOUND_CHAPTER_WEAPON_MANIPULATION;
+    g_weaponSound.group = SOUND_GROUP_EMPTY_CLICK;
+    g_weaponSound.source = owner;
+    g_weaponSound.attachTo = GetFrame(0);
+    g_weaponSound.flags = SOUND_AMBIENT | SOUND_SILENT_TO_AI;
+    PlayWeaponSound();
+}
+
 void C_WeaponItem::StopReloadSound()
 {
     if (m_readyTime != 0 && static_cast<int>(m_readyTime - Now()) > RELOAD_SOUND_GRACE && m_soundId != -1)
@@ -668,6 +682,9 @@ bool C_WeaponItem::SaveGame(C_chunk &chunk)
     chunk.WriteChunk(CHUNK_WEAPON_PROJECTILE_KIND, m_projectileKind);
     chunk.WriteChunk(CHUNK_WEAPON_UNKNOWN90, static_cast<int>(m_unknown90));
     chunk.WriteChunk(CHUNK_WEAPON_UNKNOWN94, m_unknown94);
+    // (The mode, not its place: the table may be another when the game is loaded.)
+    if (m_fireModePlace > 0 && m_fireModePlace < MAX_FIRE_MODES)
+        chunk.WriteChunk(CHUNK_WEAPON_FIRE_MODE, m_def->GetRules().fireModes[m_fireModePlace]);
     return true;
 }
 
@@ -688,6 +705,14 @@ bool C_WeaponItem::LoadGame(C_chunk &chunk)
         case CHUNK_WEAPON_PROJECTILE_KIND: m_projectileKind = ReadValue<int>(chunk); break;
         case CHUNK_WEAPON_UNKNOWN90: m_unknown90 = ReadValue<int>(chunk) != 0; break;
         case CHUNK_WEAPON_UNKNOWN94: m_unknown94 = ReadValue<int>(chunk); break;
+        case CHUNK_WEAPON_FIRE_MODE: {
+            const int mode = ReadValue<int>(chunk);
+            for (int i = 0; i < MAX_FIRE_MODES; ++i) {
+                if (mode != FIRE_MODE_NONE && m_def->GetRules().fireModes[i] == mode)
+                    m_fireModePlace = i;
+            }
+            break;
+        }
         default: chunk.Ascend(); break;
         }
     }

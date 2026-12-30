@@ -53,9 +53,9 @@ struct S_Options {
 const S_Options &Options();
 
 // --- text_styles.toml ------------------------------------------------------------------------------
-constexpr int MENU_STYLES = 90, SCORE_STYLES = 73, CREDIT_STYLES = 14, SERVER_STYLES = 12;
+constexpr int MENU_STYLES = 91, SCORE_STYLES = 73, CREDIT_STYLES = 14, SERVER_STYLES = 12;
 struct S_TextStyleTable {
-    S_TextStyleDesc menu[MENU_STYLES] = {};             // the game's own (text_style.h)
+    S_TextStyleDesc menu[MENU_STYLES] = {};             // the game's own (text_style.h); (Port) the last one is OpenHD2's
     S_TextStyleDesc scores[SCORE_STYLES] = {};          // C_InfoScreen's
     S_TextStyleDesc credits[CREDIT_STYLES] = {};        // C_VideoState's
     S_TextStyleDesc server[SERVER_STYLES] = {};         // the page about a server (main_menu.cpp)

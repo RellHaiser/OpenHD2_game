@@ -25,7 +25,7 @@ enum E_Names {
     NAMES_NONE, NAMES_TEAMS, NAMES_CARRY_MODES, NAMES_BEHAVIOURS, NAMES_ATTACHMENTS, NAMES_AIM_MODES, NAMES_SIDES,
     NAMES_BACKPACKS, NAMES_HEADGEAR,
     // The port's rules' (NAMES below).
-    NAMES_STANCES, NAMES_TRIGGERS, NAMES_SUPPORTS, NAMES_RELOADS,
+    NAMES_STANCES, NAMES_TRIGGERS, NAMES_SUPPORTS, NAMES_RELOADS, NAMES_FIRE_MODES,
 };
 enum E_Use { USE_LOOK, USE_RULE };
 
@@ -75,6 +75,9 @@ const S_Name NAMES[] = {
     {NAMES_RELOADS, "reload_1", 0},
     {NAMES_RELOADS, "reload_2", 1},
     {NAMES_RELOADS, "reload_3", 2},
+    {NAMES_FIRE_MODES, "automatic", FIRE_MODE_AUTOMATIC},
+    {NAMES_FIRE_MODES, "slow", FIRE_MODE_SLOW},
+    {NAMES_FIRE_MODES, "single", FIRE_MODE_SINGLE},
 };
 
 const char *const RECORD_TYPES[] = {"ammo", "animated", "static"};   // E_ItemRecordType
@@ -108,6 +111,7 @@ struct S_Rule {
     float (S_ItemRules::*numbers)[2] = nullptr;         // two of them, in an array
     int (S_ItemRules::*integers)[2] = nullptr;
     bool rising = false;                                // the second is larger than the first
+    int (S_ItemRules::*list)[MAX_FIRE_MODES] = nullptr; // different ones of the names, in an array; the rest 0
 };
 
 constexpr S_Rule Number(E_Place place, E_Part part, const char *key, float S_ItemRules::*member, float smallest, float largest)
@@ -143,6 +147,11 @@ const S_Rule RULES[] = {
     Number(PLACE_HANDLING, PART_HEAD, "recoil", &S_ItemRules::recoil, 0.0f, 100.0f),
     Number(PLACE_HANDLING, PART_HEAD, "recoil_through_reticle", &S_ItemRules::recoilThroughReticle, 0.0f, 100.0f),
     Flag(PLACE_HANDLING, PART_HEAD, "automatic", &S_ItemRules::automatic),
+    // (Not in the checksum: a mode only holds the weapon back, fire_modes.h.)
+    {PLACE_HANDLING, PART_HEAD, "fire_modes", nullptr, nullptr, nullptr, nullptr, NAMES_FIRE_MODES, 0.0f, 0.0f, USE_LOOK,
+     nullptr, nullptr, false, &S_ItemRules::fireModes},
+    LookNumber(PLACE_HANDLING, PART_HEAD, "slow_delay", &S_ItemRules::slowDelay, 0.0f, 60000.0f),
+    LookNumber(PLACE_HANDLING, PART_HEAD, "single_delay", &S_ItemRules::singleDelay, 0.0f, 60000.0f),
     Choice(PLACE_HANDLING, PART_HEAD, "stance", &S_ItemRules::stance, NAMES_STANCES),
     Number(PLACE_HANDLING, PART_HEAD, "reach", &S_ItemRules::reach, 0.0f, 100.0f),
     Number(PLACE_HANDLING, PART_HEAD, "backstab_reach", &S_ItemRules::backstabReach, 0.0f, 100.0f),
@@ -304,6 +313,21 @@ bool CheckField(const S_Field &field, const S_Value &value, std::string &wanted)
 
 bool CheckRule(const S_Rule &rule, const S_Value &value, std::string &wanted)
 {
+    if (rule.list) {
+        wanted = "a list of different ones of: " + NamesText(rule.names) + "; as [\"automatic\", \"single\"]";
+        if (value.kind != toml_file::ARRAY || value.elements.size() > static_cast<size_t>(MAX_FIRE_MODES))
+            return false;
+        for (size_t i = 0; i < value.elements.size(); ++i) {
+            int number;
+            if (value.elements[i].kind != toml_file::TEXT || !FindNumber(rule.names, value.elements[i].text, number))
+                return false;
+            for (size_t before = 0; before < i; ++before) {
+                if (value.elements[before].text == value.elements[i].text)
+                    return false;
+            }
+        }
+        return true;
+    }
     if (rule.numbers || rule.integers) {
         const std::string kind = rule.integers ? "whole numbers" : "numbers";
         wanted = "two " + kind + " from " + NumberText(rule.smallest) + " to " + NumberText(rule.largest) +
@@ -573,7 +597,13 @@ void Rebuild(S_ItemRecord &record, int type, const int (&components)[2])
 
 void SetRule(S_ItemRules &rules, const S_Rule &rule, const S_Value &value)
 {
-    if (rule.numbers || rule.integers) {
+    if (rule.list) {
+        for (size_t i = 0; i < static_cast<size_t>(MAX_FIRE_MODES); ++i) {
+            (rules.*rule.list)[i] = 0;
+            if (i < value.elements.size())
+                FindNumber(rule.names, value.elements[i].text, (rules.*rule.list)[i]);
+        }
+    } else if (rule.numbers || rule.integers) {
         for (int i = 0; i < 2; ++i) {
             const S_Value &element = value.elements[static_cast<size_t>(i)];
             if (rule.numbers)
