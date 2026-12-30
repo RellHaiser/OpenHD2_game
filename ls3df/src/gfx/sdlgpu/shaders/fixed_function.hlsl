@@ -335,6 +335,7 @@ VSOut VSMain(VSIn v)
 #define HAS_SUN_SHADOWS (PLAIN_PIXELS == 4 || PLAIN_PIXELS == 5 || PLAIN_PIXELS == 7 || PLAIN_PIXELS == 8 || PLAIN_PIXELS == 10)
 #define HAS_PIXEL_LIGHT (PLAIN_PIXELS == 3 || PLAIN_PIXELS == 5 || PLAIN_PIXELS >= 9)
 #define HAS_SURFACE_MAPS (PLAIN_PIXELS >= 9)
+#define HAS_LIGHT_DIRECTIONS false
 #define HAS_CUBIC(stage) ((PLAIN_PIXELS == 6 || PLAIN_PIXELS == 8) && (stage) == 0)
 #define HAS_WATER_MOTION false
 #define HAS_WATER_FRAME false
@@ -346,6 +347,7 @@ VSOut VSMain(VSIn v)
 #define HAS_SUN_SHADOWS (shadow.x != 0)
 #define HAS_PIXEL_LIGHT (coverage.w != 0)
 #define HAS_SURFACE_MAPS ((surfaceMaps.x | surfaceMaps.y) != 0)
+#define HAS_LIGHT_DIRECTIONS (surfaceMaps.z != 0)
 #define HAS_CUBIC(stage) ((coverage.y & (1 << (stage))) != 0)
 #define HAS_WATER_MOTION (waterFlags.z != 0)
 #define HAS_WATER_FRAME (waterFrame.z != 0.0)
@@ -387,7 +389,10 @@ BLOCK(PixelUniforms, b0, space3)
                                 // frame, z: 1, it fades between them
     float4 waterDrift;          // x, y: how far the frame's picture moves into the next's (texture coordinates)
     int4 surfaceMaps;           // LS3DF.ini SurfaceMaps: x: the draw has a normal map (slot 5); y: a specular map (slot 6),
-                                // 2: with its gloss in alpha
+                                // 2: with its gloss in alpha; z: 1, the draw is lightmapped: they are stage 1's, and slot 7
+                                // has where the lightmap's light comes from (LightmapDirections)
+    float4 lightX;              // world space to camera space, x and y as dot products; z is their cross product times
+    float4 lightY;              // lightX.w
 };
 
 // LS3DF.ini SunShadows: the frame's casters (S_shadowUniforms). Each has a tile of the shadow map (slot 3), its
@@ -415,6 +420,7 @@ uniform sampler2D texture3;     // the scene's depth (soft particles), or the su
 uniform sampler2D texture4;     // an animated water texture's next frame (LS3DF.ini WaterFrameBlend)
 uniform sampler2D texture5;     // a normal map (LS3DF.ini SurfaceMaps)
 uniform sampler2D texture6;     // a specular map
+uniform sampler2D texture7;     // a lightmap's directions (LS3DF.ini LightmapDirections)
 #else
 VK_SAMPLER(0) Texture2D texture0 : register(t0, space2);
 VK_SAMPLER(0) SamplerState sampler0 : register(s0, space2);
@@ -430,6 +436,8 @@ VK_SAMPLER(5) Texture2D texture5 : register(t5, space2);       // a normal map
 VK_SAMPLER(5) SamplerState sampler5 : register(s5, space2);
 VK_SAMPLER(6) Texture2D texture6 : register(t6, space2);       // a specular map
 VK_SAMPLER(6) SamplerState sampler6 : register(s6, space2);
+VK_SAMPLER(7) Texture2D texture7 : register(t7, space2);       // a lightmap's directions
+VK_SAMPLER(7) SamplerState sampler7 : register(s7, space2);
 #endif
 
 float4 Argument(int a, float4 diffuse, float4 current, float4 tex, float4 specular, float4 temp)
@@ -742,6 +750,18 @@ float4 SpecularMap(float2 uv)
 #endif
 }
 
+// LS3DF.ini LightmapDirections. Towards the light of a lightmap, in camera space, as long as the share of the light that comes
+// from there (light_directions.h).
+float3 LightmapDirection(float2 uv)
+{
+#ifdef GLSL
+    const float3 d = (texture(texture7, uv).rgb * 255.0 - 128.0) / 127.0;
+#else
+    const float3 d = (texture7.Sample(sampler7, uv).rgb * 255.0 - 128.0) / 127.0;
+#endif
+    return float3(dot(d, lightX.xyz), dot(d, lightY.xyz), dot(d, cross(lightX.xyz, lightY.xyz)) * lightX.w);
+}
+
 // The unit normal `n` bent by the normal map. The meshes have no tangents: the directions in which u and v grow along the
 // surface come from how they and the position (camera space) change to the next pixels. Divided by a determinant whose sign
 // is kept, they are right for mirrored coordinates, for faces seen from behind and for OpenGL's rows, which run the other way.
@@ -770,6 +790,8 @@ float4 PSMain(VSOut i) SEM(SV_Target)
     const float3 positionDy = ddy(i.litPosition.xyz);
     float4 diffuse = i.diffuse;
     float3 litSpecular = i.specular.rgb;
+    float relief = 1.0;                         // the lightmap's light on the bent normal, of that on the flat one
+    float4 lightmapGloss = float4(0, 0, 0, 0);  // the highlight of the lightmap's light, for a unit of it
     if (HAS_PIXEL_LIGHT) {
         // Per-pixel lighting (LS3DF.ini): the normal as the vertices had it, its length kept (Direct3D lights a
         // normal that is not unit length as it is), its direction between theirs.
@@ -779,7 +801,7 @@ float4 PSMain(VSOut i) SEM(SV_Target)
         if (HAS_SURFACE_MAPS) {
             // (LS3DF.ini SurfaceMaps; a uniform's branches: the samples keep their derivatives.) A map without gloss has the
             // material's power, if it has one.
-            const float2 uv = Projected(i.tex0);
+            const float2 uv = HAS_LIGHT_DIRECTIONS ? Projected(i.tex1) : Projected(i.tex0);
             if (surfaceMaps.x != 0 && dot(n, n) > 0.0)
                 n = MappedNormal(normalize(between), uv, positionDx, positionDy) * i.litNormal.w;
             if (surfaceMaps.y != 0) {
@@ -788,6 +810,22 @@ float4 PSMain(VSOut i) SEM(SV_Target)
                     map.w = exp2(1.0 + 10.0 * map.w);
                 else
                     map.w = lighting.materialPower.x > 1.0 ? lighting.materialPower.x : 32.0;
+            }
+            if (HAS_LIGHT_DIRECTIONS && dot(n, n) > 0.0) {
+                // The lightmap has the light on the flat surface. (It is known to fall at least a little on it: at a grazing
+                // angle the bumps would be all there is.) With a flat normal the picture stays as it was.
+                const float3 toward = LightmapDirection(Projected(i.tex0));
+                const float share = min(length(toward), 1.0);
+                if (share > 0.01) {
+                    const float3 toLight = normalize(toward);
+                    const float3 bent = normalize(n);
+                    const float flatLight = max(dot(normalize(between), toLight), 0.2);
+                    const float bentLight = dot(bent, toLight);
+                    relief = clamp(1.0 + share * (max(bentLight, 0.0) - max(dot(normalize(between), toLight), 0.0)) / flatLight, 0.0, 2.0);
+                    const float nh = dot(bent, normalize(normalize(-i.litPosition.xyz) + toLight));
+                    if (map.w > 0.0 && bentLight > 0.0 && nh > 0.0)
+                        lightmapGloss.rgb = map.rgb * (pow(nh, map.w) * share / flatLight);
+                }
             }
         }
         float4 lit;
@@ -844,6 +882,10 @@ float4 PSMain(VSOut i) SEM(SV_Target)
         float4 tex = Sample(s, tc[s], bump + (s == ws ? waterShift : float2(0.0, 0.0)) + FrameShift(s));
         if (HAS_WATER_FRAME && s == fs)
             tex = lerp(tex, nextFrame, waterFrame.x);
+        if (HAS_LIGHT_DIRECTIONS && s == 0) {
+            litSpecular = saturate(litSpecular + lightmapGloss.rgb * tex.rgb * 2.0);
+            tex.rgb *= relief;
+        }
         // DISABLE ends the stages; so does a stage that reads a texture it does not have (Direct3D's
         // drivers treat it as disabled).
         const bool readsTexture = (c.y & 15) == 2 || (c.z & 15) == 2 || (a.x != 1 && ((a.y & 15) == 2 || (a.z & 15) == 2));

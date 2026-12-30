@@ -12,6 +12,7 @@
 #include "core/fpu.h"
 #include "external/rw_data.h"
 #include "i3d/driver.h"
+#include "i3d/light_directions.h"
 #include "i3d/material.h"
 #include "i3d/water.h"
 #include "i3d/mesh.h"
@@ -47,6 +48,8 @@ void SetSpecular(int on)
 // callers delete the level.)
 void S_lightmapLevel::Free()
 {
+    if (directions)
+        ForgetDirections(this);
     ::operator delete(uvs);
     uvs = nullptr;
     ::operator delete(unknown08);
@@ -483,7 +486,7 @@ namespace {
 // One level of a set from the lightmap file (LoadLightmaps): textures (patches, lightmap
 // vertices, faces) or vertex colours.
 I3D_RESULT ReadLevel(int file, S_lightmapLevel *l, I3D_mesh_level *ml, uint32_t flags, uint8_t version,
-                     const I3D_frame *owner)
+                     const I3D_frame *owner, int level)
 {
     if (!(flags & LMSET_TEXTURES)) {
         if (flags & LMSET_VERTEX_COUNT) {
@@ -621,6 +624,8 @@ I3D_RESULT ReadLevel(int file, S_lightmapLevel *l, I3D_mesh_level *ml, uint32_t 
         }
         l->SetFaceParts(fp, b);
     }
+    if (LightDirectionsOn())
+        KeepForDirections(l, owner, level, indices, numIndices);
     if (!l->Build(ml, true, owner))
         return I3DERR_GENERIC;
     return I3D_OK;
@@ -673,7 +678,7 @@ I3D_RESULT I3D_lit_object::LoadLightmaps(int file)
                 ReportError(I3DERR_OUTOFMEM, kSevFatal);
                 return I3DERR_OUTOFMEM;
             }
-            const I3D_RESULT r = ReadLevel(file, l, ml, set.flags, version, this);
+            const I3D_RESULT r = ReadLevel(file, l, ml, set.flags, version, this, i);
             if (r != I3D_OK) {
                 // (Fix: the original frees a level still in the set.)
                 if (set.levels[i] == l)
@@ -799,8 +804,10 @@ void I3D_lit_object::Draw(const S_renderItem *item)
         ITexture *lightmapTexture = item->texture;
         ITexture *texture = item->texture2;
         // (Port enhancement, LS3DF.ini BicubicLightmaps: the backend told it is a lightmap.)
-        if (lightmapTexture && lightmapTexture->deviceTexture && g_pGfx->CubicLightmaps())
+        if (lightmapTexture && lightmapTexture->deviceTexture && (g_pGfx->CubicLightmaps() || LightDirectionsOn()))
             g_pGfx->MarkLightmap(lightmapTexture->deviceTexture);
+        if (l->directions == LMDIR_KEPT && lightmapTexture && texture && ig::HasSurfaceMaps(texture))
+            WantDirections(l);
         if (texture) {
             if (lightmapTexture) {
                 SetColorOp(0, D3DTOP_ADD);

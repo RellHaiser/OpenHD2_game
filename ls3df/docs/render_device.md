@@ -294,12 +294,22 @@ on soldiers, a lamp-lit door, rock faces and tree trunks (the scene's lightmappe
 [ls3df_ini.md](ls3df_ini.md#surfacemaps)). `ITexture::LoadSurfaceMaps` finds them beside the picture and holds them in a table
 of its own (`ITexture`'s layout is the original's); `SetSurfaceMaps` gives them to the device, which keeps references. A capture has them as
 `OP_SURFACE_MAPS`. A draw the device would light, whose texture at stage 0 has maps, is lit for each pixel as with
-`PerPixelLighting` (`MappedTexture`, `PerPixelLit`), so a lightmapped mesh, whose lightmap is at stage 0, stays as it is. The maps are
+`PerPixelLighting` (`MappedTexture`, `PerPixelLit`), so a lightmapped mesh, whose lightmap is at stage 0, stays as it is without `LightmapDirections` (below). The maps are
 at slots 5 and 6 with stage 0's sampler. The meshes have no tangents: `MappedNormal` takes the directions of u and v from the
 derivatives of the position and the coordinates. The specular map's highlight does not use the lights' specular colours, which
 missions may leave black, nor the material's: it is the map times the lights' diffuse colours, doubled as the texture stages
 double the diffuse light, and added after the stages. `test_render_replay --selftest --live sdlgpu|opengl --surface-maps`
 checks both against the values the formulas give.
+
+**Light directions for lightmaps** (`[Render] LightmapDirections`: both backends, with `SurfaceMaps`; `i3d/light_directions.h`). A
+lightmap has the light's colour, not where it comes from. For each lightmapped mesh drawn with maps, `ComputeLightDirections`
+computes the light of its lightmap's texels again from the level's lamps, with their shadows (`LightmapLightAt`), at most 3 ms a
+frame. What it keeps is the direction in world space, faded out as the computed colour differs from the stored one: whole up to 12
+levels off, none from 40. It is in a texture laid out as the lightmap atlas, which the device knows as the atlas's normal map (slot 7).
+Some levels were baked with other suns and ambient lights than those linked to their sectors now, so `Choose` compares up
+to 256 samples of a sector with every sun and ambient light of the scene, on or off, and takes another pair only when it is clearly
+better. `direction_store.h` keeps the directions on disk. Its key is a hash of the surface, its material and the lamps in reach, and
+a damaged entry is computed again (`test_direction_store`). A change of the computation needs a new version in the file's header.
 
 **Sun shadows** (`[Render] SunShadows`: both backends). The engine's shadows (`i3d/shadow.cpp`) are projected: each
 shadow rasterises its casters' simplified mesh (`.6ds`) into a 64 x 64 alpha map along its light, and the CPU clips the

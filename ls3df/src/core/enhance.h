@@ -68,6 +68,9 @@
 //   SurfaceMaps=1              ; SDL_GPU and OpenGL: what the game lights with lights (soldiers, vehicles, weapons, props)
 //                              ; is lit by the normal and specular maps beside its textures (wall_normal.dds,
 //                              ; wall_specular.dds for wall.bmp; for mods: the game has none), for each pixel
+//   LightmapDirections=1       ; with SurfaceMaps: lightmapped walls and ground take their maps too, lit from
+//                              ; where their light comes from, computed from the level's lamps as they come into view
+//                              ; and kept in LightDirections.idx and .dat beside the settings
 //   SunShadows=1               ; SDL_GPU and OpenGL: the shadows characters and vehicles cast in the sun
 //                              ; drawn from a GPU shadow map instead of projected by the CPU: sharper, and
 //                              ; only on what is behind the caster (the same shadows, darkness and fade)
@@ -154,6 +157,7 @@ struct S_enhancements {
     int softParticlesDistance;              // [Render] SoftParticlesDistance (centimetres)
     bool perPixelLighting;                  // [Render] PerPixelLighting
     bool surfaceMaps;                       // [Render] SurfaceMaps
+    bool lightmapDirections;                // [Render] LightmapDirections
     bool sunShadows;                        // [Render] SunShadows
     bool detailedShadows;                   // [Render] DetailedShadows
     bool waterReflections;                  // [Render] WaterReflections

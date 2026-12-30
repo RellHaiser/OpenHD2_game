@@ -14,6 +14,7 @@
 #include "i3d/driver.h"
 #include "i3d/i3d_links.h"
 #include "i3d/lens.h"
+#include "i3d/light_directions.h"
 #include "i3d/light.h"
 #include "i3d/mesh.h"
 #include "i3d/mirror.h"
@@ -621,6 +622,9 @@ I3D_RESULT I3D_driver::Render(I3D_scene *scene, bool keepScene)
         dbgPrintf("!! Rendering is NOT reentrant   Render()");
         return I3DERR_GENERIC;
     }
+    // (Port enhancement, LS3DF.ini LightmapDirections)
+    if (!g_inRenderCallback)
+        ComputeLightDirections(scene);
     g_rendering = true;
     g_renderScene = scene;
     g_prevRenderStamp = scene->renderStamp;
