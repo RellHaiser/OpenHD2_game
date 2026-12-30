@@ -71,32 +71,32 @@ repository builds on it with improvements and new features, most of them optiona
 <!-- downloads: made by tools/build/downloads.py, do not edit -->
 
 <table>
-<tr><th rowspan="2" width="180" align="left">System</th><th colspan="2">OpenHD2 <a href="https://github.com/RellHaiser/OpenHD2_game/releases/tag/v1.13.2">v1.13.2</a><br><sub>28 December 2026</sub></th><th colspan="2">1.12-compatible <a href="https://github.com/RellHaiser/OpenHD2_game/releases/tag/v1.12.3">v1.12.3</a><br><sub>28 December 2026</sub></th></tr>
+<tr><th rowspan="2" width="180" align="left">System</th><th colspan="2">OpenHD2 <a href="https://github.com/RellHaiser/OpenHD2_game/releases/tag/v1.13.3">v1.13.3</a><br><sub>30 December 2026</sub></th><th colspan="2">1.12-compatible <a href="https://github.com/RellHaiser/OpenHD2_game/releases/tag/v1.12.3">v1.12.3</a><br><sub>28 December 2026</sub></th></tr>
 <tr><th width="160">x64</th><th width="160">arm64</th><th width="160">x64</th><th width="160">arm64</th></tr>
 <tr>
 <td><img alt="Windows" src="https://img.shields.io/badge/Windows-0078D6?style=flat-square"></td>
-<td align="center"><a href="https://github.com/RellHaiser/OpenHD2_game/releases/download/v1.13.2/OpenHD2-v1.13.2-windows-x64.7z"><b>⬇&nbsp;17.4&nbsp;MB</b></a></td>
+<td align="center"><a href="https://github.com/RellHaiser/OpenHD2_game/releases/download/v1.13.3/OpenHD2-v1.13.3-windows-x64.7z"><b>⬇&nbsp;17.4&nbsp;MB</b></a></td>
 <td align="center">–</td>
 <td align="center"><a href="https://github.com/RellHaiser/OpenHD2_game/releases/download/v1.12.3/OpenHD2-v1.12.3-windows-x64.7z"><b>⬇&nbsp;6.3&nbsp;MB</b></a></td>
 <td align="center">–</td>
 </tr>
 <tr>
 <td><img alt="Linux" src="https://img.shields.io/badge/Linux-FCC624?style=flat-square&logo=linux&logoColor=black"></td>
-<td align="center"><a href="https://github.com/RellHaiser/OpenHD2_game/releases/download/v1.13.2/OpenHD2-v1.13.2-linux-x64.tar.gz"><b>⬇&nbsp;32.9&nbsp;MB</b></a></td>
-<td align="center"><a href="https://github.com/RellHaiser/OpenHD2_game/releases/download/v1.13.2/OpenHD2-v1.13.2-linux-arm64.tar.gz"><b>⬇&nbsp;32.5&nbsp;MB</b></a></td>
+<td align="center"><a href="https://github.com/RellHaiser/OpenHD2_game/releases/download/v1.13.3/OpenHD2-v1.13.3-linux-x64.tar.gz"><b>⬇&nbsp;32.9&nbsp;MB</b></a></td>
+<td align="center"><a href="https://github.com/RellHaiser/OpenHD2_game/releases/download/v1.13.3/OpenHD2-v1.13.3-linux-arm64.tar.gz"><b>⬇&nbsp;32.5&nbsp;MB</b></a></td>
 <td align="center"><a href="https://github.com/RellHaiser/OpenHD2_game/releases/download/v1.12.3/OpenHD2-v1.12.3-linux-x64.tar.gz"><b>⬇&nbsp;46.7&nbsp;MB</b></a></td>
 <td align="center"><a href="https://github.com/RellHaiser/OpenHD2_game/releases/download/v1.12.3/OpenHD2-v1.12.3-linux-arm64.tar.gz"><b>⬇&nbsp;46.2&nbsp;MB</b></a></td>
 </tr>
 <tr>
 <td><img alt="macOS" src="https://img.shields.io/badge/macOS-333333?style=flat-square&logo=apple&logoColor=white"> <sub>11 or later</sub></td>
-<td align="center">not built</td>
-<td align="center">not built</td>
+<td align="center"><a href="https://github.com/RellHaiser/OpenHD2_game/releases/download/v1.13.3/OpenHD2-v1.13.3-macos-x64.tar.gz"><b>⬇&nbsp;8.5&nbsp;MB</b></a></td>
+<td align="center"><a href="https://github.com/RellHaiser/OpenHD2_game/releases/download/v1.13.3/OpenHD2-v1.13.3-macos-arm64.tar.gz"><b>⬇&nbsp;7.8&nbsp;MB</b></a></td>
 <td align="center"><a href="https://github.com/RellHaiser/OpenHD2_game/releases/download/v1.12.3/OpenHD2-v1.12.3-macos-x64.tar.gz"><b>⬇&nbsp;10.1&nbsp;MB</b></a></td>
 <td align="center">not built</td>
 </tr>
 <tr>
 <td><img alt="FreeBSD" src="https://img.shields.io/badge/FreeBSD-AB2B28?style=flat-square&logo=freebsd&logoColor=white"> <sub>server</sub></td>
-<td align="center"><a href="https://github.com/RellHaiser/OpenHD2_game/releases/download/v1.13.2/OpenHD2-v1.13.2-server-freebsd-x64.tar.gz"><b>⬇&nbsp;33.3&nbsp;MB</b></a></td>
+<td align="center"><a href="https://github.com/RellHaiser/OpenHD2_game/releases/download/v1.13.3/OpenHD2-v1.13.3-server-freebsd-x64.tar.gz"><b>⬇&nbsp;33.3&nbsp;MB</b></a></td>
 <td align="center">–</td>
 <td align="center"><a href="https://github.com/RellHaiser/OpenHD2_game/releases/download/v1.12.3/OpenHD2-v1.12.3-server-freebsd-x64.tar.gz"><b>⬇&nbsp;38.1&nbsp;MB</b></a></td>
 <td align="center">–</td>
