@@ -159,6 +159,25 @@ void TestStreams()
     net.SendNetMessage(s);
     CHECK(static_cast<C_NetMessage *>(s)->m_pending == 0 && net.m_messages[0].BitPosition() == 5u);
     net.m_messages[0].ResetPosition();
+    // Fix: a map being left: the server's messages of its objects go nowhere, a targeted one too. (A client's go on; the
+    // game messages too: netmessages_tests.inc.)
+    g_gameRole = GAME_ROLE_SERVER;
+    net.m_leavingMap = true;
+    const size_t queued = net.m_outgoing.size();
+    for (int target : {0, 22}) {
+        for (bool reliable : {true, false}) {
+            s = net.BeginMessage(target, 13, reliable, 1);
+            CHECK(s->BitPosition() == 0u);
+            s->WriteBits(0xAB, 8);
+            net.SendNetMessage(s);
+        }
+    }
+    CHECK(net.m_messages[1].BitPosition() == 0u && net.m_unreliable.BitPosition() == 0u && net.m_direct.BitPosition() == 0u &&
+          net.m_outgoing.size() == queued && link.m_channels[2]->m_outgoing.size() == 1);
+    g_gameRole = GAME_ROLE_CLIENT;
+    CHECK(net.CreateMessage(13, 1) == &net.m_messages[1]);
+    net.m_messages[1].ResetPosition();
+    net.m_leavingMap = false;
     net.m_serverLink = nullptr;
     for (C_NetChannel *channel : link.m_channels)
         while (C_NetPacket *p = channel->PopOutgoing())

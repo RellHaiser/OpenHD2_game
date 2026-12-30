@@ -87,6 +87,11 @@ public:
     C_Human *GetCarnageEnemy() const { return m_carnageEnemy; }
 
 private:
+    // (Port) Whether a message may name `index`: a player's slot (it may be empty) or an actor of this map.
+    bool HasActor(int index) const
+    {
+        return index < GetActorCount() && (index < PLAYER_SLOTS || m_actors[index]);
+    }
     void ScheduleRemoval(C_Actor *actor, int delay);                // 0x00476680
     void TickRemovals(int timeDelta);                               // 0x00476860 (DS 0x00493080)
     void ApplyPendingActivations();

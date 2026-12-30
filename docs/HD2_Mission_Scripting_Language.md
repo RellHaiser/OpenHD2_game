@@ -83,8 +83,9 @@ Key facts:
 
 At mission start ([`StartMission`](../src/script/script_module.cpp#L332)) every entry whose
 frame exists in the scene is compiled and started (the list is walked backwards; entries
-for missing frames are dropped). Scripts can attach, replace or remove scripts at run time
-with `ScriptAssign` ([8.1](#81-script-control)). Some script folders also hold `.ver` files
+for missing frames are dropped). The list is read to the end of the file, whatever size its root
+chunk gives: tools that add scripts to a map often leave that size as it was. Scripts can
+attach, replace or remove scripts at run time with `ScriptAssign` ([8.1](#81-script-control)). Some script folders also hold `.ver` files
 (700 in all; the one compared is identical to its `.scr`), apparently editor or
 version-control copies; the script loader only opens `.scr` files.
 
