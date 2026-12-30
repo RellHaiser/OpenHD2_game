@@ -10,6 +10,7 @@
 
 #include "common/c_str.h"
 #include "game/actor.h"
+#include "game/fire_modes.h"
 #include "game/game_internal.h"
 #include "game/human.h"
 #include "game/item_defs.h"
@@ -33,12 +34,17 @@ enum : uint8_t {
     STYLE_CROSSHAIR_NAME = 0x3D,
     STYLE_STANCE_TIMER = 0x3E,
     STYLE_PROGRESS = 0x42,
+    STYLE_FIRE_MODE = 0x5A,                             // (Port)
 };
 
 // The texts.
 enum : int {
     TEXT_DEAD_ENEMY = 0x1BF7,                           // the crosshair on a dead enemy (single player)
     TEXT_ACTION_BACKSTAB = 0x1BA5,                      // "Silent Kill" (its progress bar's)
+    // (Port) The fire modes.
+    TEXT_FIRE_AUTOMATIC = 24131,
+    TEXT_FIRE_SLOW = 24132,
+    TEXT_FIRE_SINGLE = 24133,
 };
 
 // A frame's x / y moved (the others kept).
@@ -238,6 +244,8 @@ bool C_WeaponPanel::Init(I3D_scene *scene)
     m_text->AddText(C_fstr(""), STYLE_WEAPON_HANDS);
     m_text->AddText(C_fstr(""), STYLE_WEAPON_SHOULDER);
     m_text->AddText(C_fstr(""), STYLE_WEAPON_THROWN);
+    m_text->AddText(C_fstr(""), STYLE_FIRE_MODE);
+    m_fireMode = FIRE_MODE_NONE;
     m_thrownItems = -1;
     m_shoulderAmmo = -1;
     m_handsAmmo = -1;
@@ -283,6 +291,18 @@ void C_WeaponPanel::ShowShoulderItem(C_ItemDef *def)
         m_shoulderMaterial->SetTexture(image);
 }
 
+void C_WeaponPanel::ShowFireMode(int mode)
+{
+    if (m_fireMode == mode)
+        return;
+    m_fireMode = mode;
+    if (mode == FIRE_MODE_NONE)
+        m_text->SetText(C_fstr(" "), STYLE_FIRE_MODE, 4);
+    else
+        m_text->SetTextId(mode == FIRE_MODE_SINGLE ? TEXT_FIRE_SINGLE : mode == FIRE_MODE_SLOW ? TEXT_FIRE_SLOW : TEXT_FIRE_AUTOMATIC,
+                          STYLE_FIRE_MODE, 4);
+}
+
 void C_WeaponPanel::ShowRounds(int rounds, int ammo, int which)
 {
     char text[32];
@@ -308,6 +328,7 @@ void C_WeaponPanel::Update(int /*timeDelta*/)
     C_Human *human = ActivePlayer();
     if (!human)
         return;
+    int fireMode = FIRE_MODE_NONE;
     // The hands: a seat's weapon (an item definition), else the item held.
     const int seat = human->GetVehicleSeat();
     C_Actor *vehicle = human->GetVehicle();
@@ -321,6 +342,8 @@ void C_WeaponPanel::Update(int /*timeDelta*/)
         int ammo = 0;
         if (C_Item *item = human->GetHandsItem()) {
             ShowHandsItem(item->GetDef());
+            if (item->GetKind() == ITEM_KIND_WEAPON && CountFireModes(item->GetDef()->GetRules()) > 1)
+                fireMode = GetFireMode(static_cast<C_WeaponItem *>(item));
             if (item->GetDef()->GetCarryMode() == ITEM_CARRY_EQUIPMENT) {
                 rounds = 1;
                 ammo = 1;
@@ -335,6 +358,7 @@ void C_WeaponPanel::Update(int /*timeDelta*/)
         }
         ShowRounds(rounds, ammo, 1);
     }
+    ShowFireMode(fireMode);
     // The shoulder (a firearm's rounds only).
     int rounds = 0;
     int ammo = 0;

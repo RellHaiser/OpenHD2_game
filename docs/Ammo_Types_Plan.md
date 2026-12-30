@@ -314,6 +314,6 @@ The trial for phase 5 should be made early: its result decides the keys for the 
 
 - Whether the equipment screen of single player has room for one more tab.
 - That the item number of a used-up magazine can be given to another item at once, on the server and on the clients.
-- That action 14 is free for the new key. It is in none of the lists of keys.
+- Which action the new key can have. 14 is the headlights' and 63 the fire mode's, and none of the 64 (`CONTROL_COUNT`) seems to be left.
 - What a restarted round does with a vehicle's store, which the stock has to follow.
 - That the new key reaches a mounted gun (`C_SeatWeapon::ApplyControls`) as the reload key does.

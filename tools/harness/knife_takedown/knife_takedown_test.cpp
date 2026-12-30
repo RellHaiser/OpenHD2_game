@@ -24,6 +24,7 @@
 #include "game/collision.h"
 #include "game/combat_tables.h"
 #include "game/controller_internal.h"
+#include "game/fire_modes.h"
 #include "game/first_person_view.h"
 #include "game/game.h"
 #include "game/host_options.h"
@@ -196,6 +197,8 @@ int g_sinceTick;                // of the mission's time
 uint32_t GetShotTime() { return g_testGame->m_missionTime + static_cast<uint32_t>(g_sinceTick); }
 void C_WeaponItem::PlayShotSound(C_Actor *, I3D_frame *, bool) { g_log.push_back("sound"); }
 void C_WeaponItem::PlayEmptySound(C_Actor *) {}
+int g_clicks;
+void C_WeaponItem::PlayFireModeSound(C_Actor *) { ++g_clicks; }
 I3D_frame *C_WeaponItem::GetShotDummy() { return nullptr; }
 I3D_frame *C_Item::GetFrame(int) { return nullptr; }
 // (Only the other weapons' code calls these.)
@@ -232,6 +235,8 @@ float RandFloat() { return 0.0f; }
 void I3D_frame::UpdateWMatrixProc() {}
 namespace improved {
 bool KnifeTakedown() { return g_option; }
+bool g_fireModes = true;
+bool FireModes() { return g_fireModes; }
 // (The hosted games' own setting; not set: as the one above.)
 int g_coopOption = -1;
 bool CoopKnifeTakedown() { return g_coopOption < 0 ? g_option : g_coopOption != 0; }
@@ -874,7 +879,8 @@ template <class F> void *Address(F f)
     return address;
 }
 
-int ShotsIn10s(uint32_t role, float delay, int frame, bool held = true)
+// (With a fire mode the fire key goes down once and is held, and the mode's own delay is `modeDelay`.)
+int ShotsIn10s(uint32_t role, float delay, int frame, bool held = true, int mode = FIRE_MODE_NONE, float modeDelay = 0.0f)
 {
     Clear();
     g_gameRole = role;
@@ -883,7 +889,15 @@ int ShotsIn10s(uint32_t role, float delay, int frame, bool held = true)
     auto *comp = static_cast<C_WeaponComp *>(static_cast<C_AnimatedItemDef *>(gun->m_def)->m_component);
     comp->m_kind = ICK_FIREARM;
     comp->m_attackDelay = delay;
-    static_cast<C_AnimatedItemDef *>(gun->m_def)->m_rules.automatic = held;
+    S_ItemRules &rules = static_cast<C_AnimatedItemDef *>(gun->m_def)->m_rules;
+    rules.automatic = held;
+    if (mode != FIRE_MODE_NONE) {
+        rules.fireModes[0] = FIRE_MODE_AUTOMATIC;
+        rules.fireModes[1] = mode;
+        rules.slowDelay = mode == FIRE_MODE_SLOW ? modeDelay : 1.0f;
+        rules.singleDelay = mode == FIRE_MODE_SINGLE ? modeDelay : 1.0f;
+        gun->m_fireModePlace = 1;
+    }
     static void *itemTable[64], *controllerTable[128], *compTable[32], *handsTable[32];
     compTable[VirtualSlot(&C_WeaponComp::GetAimedDispersion)] = Address(&S_Fakes::GetAimedDispersion);
     *reinterpret_cast<void ***>(comp) = compTable;
@@ -921,6 +935,8 @@ int ShotsIn10s(uint32_t role, float delay, int frame, bool held = true)
             if (Player()->FiresInFrames() || ticked)
                 Player()->WeaponControls(frame);
         }
+        if (mode != FIRE_MODE_NONE)
+            g_buttons[BUTTON_FIRE] = 0.0f;
     }
     g_sinceTick = 0;
     return g_shots;
@@ -946,6 +962,53 @@ void TestRate()
     }
 }
 
+void TestFireModes()
+{
+    const auto about = [](int shots, double expected) { return std::fabs(shots - expected) <= 2.0; };
+    for (const uint32_t role : {static_cast<uint32_t>(GAME_ROLE_LOCAL), CLIENT, LISTENING}) {
+        for (const int frame : {2, 7, 16, 33}) {
+            // The BAR: 350 rounds a minute, between the ticks though its attack_delay is not.
+            CHECK(about(ShotsIn10s(role, 100.0f, frame, true, FIRE_MODE_SLOW, 171.0f), 10000 / 171.0));
+            // Slower, never faster.
+            CHECK(about(ShotsIn10s(role, 133.0f, frame, true, FIRE_MODE_SLOW, 50.0f), 10000 / 133.0));
+            // One for the press, however long it is held.
+            CHECK(ShotsIn10s(role, 100.0f, frame, true, FIRE_MODE_SINGLE, 200.0f) == 1);
+            CHECK(ShotsIn10s(role, 75.0f, frame, true, FIRE_MODE_SINGLE, 0.0f) == 1);
+            // A weapon that is not automatic does not become it.
+            CHECK(ShotsIn10s(role, 200.0f, frame, false, FIRE_MODE_SLOW, 0.0f) == 1);
+        }
+    }
+    // With the option off as the item says.
+    improved::g_fireModes = false;
+    CHECK(about(ShotsIn10s(GAME_ROLE_LOCAL, 100.0f, 16, true, FIRE_MODE_SINGLE, 200.0f), 100));
+    improved::g_fireModes = true;
+
+    // The key: round the modes and back; nothing without a choice, at a vehicle's wheel, or with the option off.
+    ShotsIn10s(GAME_ROLE_LOCAL, 100.0f, 33, true, FIRE_MODE_SINGLE, 200.0f);
+    C_WeaponItem *gun = static_cast<C_WeaponItem *>(State(g_player).hands);
+    S_ItemRules &rules = static_cast<C_AnimatedItemDef *>(gun->m_def)->m_rules;
+    CHECK(GetFireMode(gun) == FIRE_MODE_SINGLE && GetPlayerShotDelay(gun) == 200);
+    g_clicks = 0;
+    Player()->SwitchFireMode();
+    CHECK(GetFireMode(gun) == FIRE_MODE_AUTOMATIC && GetPlayerShotDelay(gun) == 100 && g_clicks == 1);
+    Player()->SwitchFireMode();
+    CHECK(GetFireMode(gun) == FIRE_MODE_SINGLE && g_clicks == 2);
+    improved::g_fireModes = false;
+    Player()->SwitchFireMode();
+    CHECK(gun->m_fireModePlace == 1 && GetFireMode(gun) == FIRE_MODE_NONE && g_clicks == 2);
+    improved::g_fireModes = true;
+    rules.fireModes[1] = FIRE_MODE_NONE;
+    Player()->SwitchFireMode();
+    CHECK(gun->m_fireModePlace == 1 && GetFireMode(gun) == FIRE_MODE_AUTOMATIC && g_clicks == 2);
+    g_behaviour = ITEM_BEHAVIOUR_MELEE;
+    rules.fireModes[1] = FIRE_MODE_SINGLE;
+    Player()->SwitchFireMode();
+    CHECK(gun->m_fireModePlace == 1 && g_clicks == 2);
+    State(g_player).hands = nullptr;
+    Player()->SwitchFireMode();
+    CHECK(g_clicks == 2);
+}
+
 }  // namespace
 
 int main()
@@ -963,6 +1026,7 @@ int main()
     TestCoopKeys();
     TestAllows();
     TestRate();
+    TestFireModes();
     g_tickFirst = true;
     TestKeys();
     TestOriginal();

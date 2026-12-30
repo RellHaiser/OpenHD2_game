@@ -98,10 +98,17 @@ Under `[behaviours.<name>]`, `[carry_modes.<name>]` or `[items.<number>]`:
 | `recoil` | 0 to 100 | 1.0 | How far a shot moves the aim |
 | `recoil_through_reticle` | 0 to 100 | as `recoil` | The same with a scope that has a reticle |
 | `automatic` | true, false | true | The weapon goes on firing while the key is held |
+| `fire_modes` | a list of `automatic`, `slow`, `single` | none | What the player's [fire mode key](Features.md#game) goes through; the weapon starts in the first. See below |
+| `slow_delay` | 0 to 60000 | 0 | In the mode `slow`: ms between two shots |
+| `single_delay` | 0 to 60000 | 0 | In the mode `single`: ms between two shots, however fast the key is pressed |
 | `stance` | `any`, `still`, `prone` | `any` | How it is fired: `still` not moving and not lying, `prone` lying and not moving |
 | `reach` | 0 to 100 | 1.2 | How far a blow reaches, in metres |
 | `backstab_reach` | 0 to 100 | 0.5 | The same for the stab in the back, with `KnifeTakedown=0` |
 | `takedown` | true, false | true | An item of the behaviour `melee`: the takedown from behind (`KnifeTakedown`) is done with it. The empty hands have false |
+
+A fire mode only holds a weapon back. A delay shorter than the weapon's `attack_delay` changes nothing, and a weapon with `automatic = false` fires
+once for each press in every mode. The computer's soldiers and mounted guns do not use the modes, and the machines of a network game do not compare
+these three keys. An example: `fire_modes = ["automatic", "single"]` and `single_delay = 200`.
 
 Without a `holster_slot`, ammunition is worn by its `pouch` (0 in slot 2, 1 in slot 3), other items up to number 238 in slot 5, and the items
 after that nowhere. That is the original's rule.
@@ -847,7 +854,7 @@ What the options are for a new player: `[options]`, and what each level of detai
 
 | Table | What it holds |
 |---|---|
-| `[menu]` | `0` to `89`: the game's own styles. The menus, the display and the subtitles use them by their numbers, one often in several places |
+| `[menu]` | `0` to `89`: the game's own styles, and `90` for the weapon's fire mode. The menus, the display and the subtitles use them by their numbers, one often in several places |
 | `[scores]` | `0` to `72`: the mission's information and the scores |
 | `[credits]` | The rolling credits |
 | `[server]`, `[session]` | The page about a server, and the lines while a game is joined or started |
@@ -892,7 +899,7 @@ each of these when it joins, and the server refuses a player with others and say
 
 | Name | Tables | What counts |
 |---|---|---|
-| items | `Tables\items.sav` and `items.toml` | What changes the play, not names, texts, models, pictures, sounds, effects and holster slots |
+| items | `Tables\items.sav` and `items.toml` | What changes the play, not names, texts, models, pictures, sounds, effects, holster slots and fire modes |
 | materials | `Tables\hdmaterials.def` and `materials.toml` | What changes the play, not names, sounds, effects, marks, dust and footprints |
 | tyres | `Tables\tyres.bin` | The whole file |
 | rules | `difficulty.toml`, `Tables\airsupport.tbl`, `fire_support.toml`, `soldiers.toml`, `ai.toml`, `formations.toml`, `vehicles.toml`, `shots.toml`, `planes.toml` and `animations.toml` | What counts in network games; of the fire support not the models, sounds and the number of blasts, of vehicles and planes not what is only seen or heard, of the formations not how far apart the squad is, of the animations only the slots' files |

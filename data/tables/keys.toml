@@ -39,6 +39,7 @@ reload = "enter"
 previous_weapon = "left_bracket"
 next_weapon = "right_bracket"
 drop_item = "backspace"
+fire_mode = "h"                # automatic, single: OpenHD2's own
 # The others of a soldier and the game.
 action_button = "mouse_right"
 action_menu = "mouse_middle"
@@ -131,6 +132,7 @@ reload = "r"
 previous_weapon = "z"
 next_weapon = "left_alt"
 drop_item = "backspace"
+fire_mode = "h"                # automatic, single: OpenHD2's own
 # The others of a soldier and the game.
 action_button = "space"
 action_menu = "apostrophe"

@@ -60,8 +60,10 @@ bool Same(const S_TextStyleDesc &a, const S_TextStyleDesc &b)
            a.above == b.above && a.unknown20 == b.unknown20 && a.align == b.align && a.valign == b.valign && a.joins == b.joins && a.wraps == b.wraps &&
            a.flags30 == b.flags30;
 }
-template <size_t N> bool Same(const S_TextStyleDesc (&styles)[N], const S_TextStyleDesc (&original)[N])
+// (The table may have OpenHD2's own after the original's.)
+template <size_t M, size_t N> bool Same(const S_TextStyleDesc (&styles)[M], const S_TextStyleDesc (&original)[N])
 {
+    static_assert(M >= N, "fewer than the original's");
     for (size_t i = 0; i < N; ++i) {
         if (!Same(styles[i], original[i])) {
             std::printf("  style %d\n", static_cast<int>(i));
@@ -114,13 +116,20 @@ void TestOriginal()
 // The headlights' key: the default layouts have it, and a player's saved bindings from before get it.
 void TestHeadlights()
 {
-    constexpr int HEADLIGHTS = 14, GAME = 2, KEY_L = 0x26, KEY_H = 0x23;
+    constexpr int HEADLIGHTS = 14, FIRE_MODE = 63, GAME = 2, KEY_L = 0x26, KEY_H = 0x23, KEY_K = 0x25;
     for (const E_Layout layout : {LAYOUT_ARROWS, LAYOUT_WASD}) {
         const std::vector<S_KeyBinding> whole = KeyBindings(layout);
         const S_KeyBinding *key = Find(whole, HEADLIGHTS, GAME);
         CHECK(key && key->device == BINDING_DEVICE_KEYBOARD && key->key == KEY_L && key->group == 2);
-        if (!key)
+        const S_KeyBinding *mode = Find(whole, FIRE_MODE, GAME);
+        CHECK(mode && mode->device == BINDING_DEVICE_KEYBOARD && mode->key == KEY_H && mode->group == 1);
+        if (!key || !mode)
             return;
+        // Neither: a profile from before both.
+        std::vector<S_KeyBinding> neither = WithoutPorts(whole);
+        CHECK(neither.size() + 2 == whole.size() && AddMissingBindings(neither) && neither.size() == whole.size());
+        for (size_t i = 0; i < whole.size() && i < neither.size(); ++i)
+            CHECK(Same(neither[i], whole[i]));
         std::vector<S_KeyBinding> before = whole;
         before.erase(before.begin() + (key - whole.data()));
 
@@ -137,7 +146,7 @@ void TestHeadlights()
         saved[0].key = KEY_L;
         CHECK(AddMissingBindings(saved) && saved[0].key == KEY_L);
         key = Find(saved, HEADLIGHTS, GAME);
-        CHECK(key && key->device == BINDING_DEVICE_KEYBOARD && key->key == KEY_H);
+        CHECK(key && key->device == BINDING_DEVICE_KEYBOARD && key->key == KEY_K);     // (H is the fire mode's)
 
         // All of them taken: none.
         saved = before;
@@ -205,7 +214,7 @@ void TestMistakes()
         {"options", "[options]\ndifficulty = 0\n", "test.toml, line 2: options.difficulty has to be a whole number from 1 to 4"},
         {"options", "[options]\ndetail = 2\n", "test.toml, line 2: options.detail has to be one of these: \"low\", \"medium\", \"high\", \"custom\""},
         {"options", "[detail.highest]\n", "test.toml, line 1: detail.highest is not known"},
-        {"text_styles", "[menu]\n90 = {size = 0.02}\n", "test.toml, line 2: menu.90 is not known"},
+        {"text_styles", "[menu]\n91 = {size = 0.02}\n", "test.toml, line 2: menu.91 is not known"},
         {"text_styles", "[menu.8]\ncolor = -1\n", "test.toml, line 2: menu.8.color has to be a colour, as 0xFF000000: how solid it is, red, green, blue"},
         {"text_styles", "[menu.8]\ncolor = 0x1FF000000\n", "test.toml, line 2: menu.8.color has to be a colour, as 0xFF000000: how solid it is, red, green, blue"},
         {"text_styles", "[menu.8]\nsize = 0\n", "test.toml, line 2: menu.8.size has to be a number from 0.001 to 1"},

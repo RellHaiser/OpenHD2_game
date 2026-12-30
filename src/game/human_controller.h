@@ -600,6 +600,8 @@ private:
     void UpdateZoom();                                  // 0x005457e0
     void WeaponControls(int timeDelta);                 // 0x005433b0 (DS 0x00539010)
     void FireHandsWeapon(C_WeaponItem *weapon);         // (its shot: inline in the original)
+    // (Port) The weapon in the hands goes to its next fire mode (game/fire_modes.h).
+    void SwitchFireMode();
     // (Port) The weapon in the hands fires between the ticks (game/fine_weapons.h): in single player and on the host's
     // machine its controls run in the frames too, as a client's always do.
     bool FiresInFrames() const;

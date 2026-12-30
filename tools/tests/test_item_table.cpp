@@ -717,6 +717,42 @@ void TestSights()
     CHECK(ItemTableChecksum(changed) == ItemTableChecksum(table));
 }
 
+// The weapons with a choice of fire modes, what a file can say of them, and that the machines of a game do not compare them.
+void TestFireModes()
+{
+    std::string text;
+    for (int id = 0; id < ITEMS_TABLE_SLOTS; ++id)
+        text += "[items." + std::to_string(id) + "]\nrecord = \"animated\"\ncomponents = [\"firearm\"]\nbehaviour = \"smg\"\n";
+    const ItemTable table = Make(text);
+    int single = 0, slow = 0;
+    for (const S_ItemRecord &record : table) {
+        const S_ItemRules &rules = record.rules;
+        if (rules.fireModes[0] == FIRE_MODE_NONE) {
+            CHECK(rules.slowDelay == 0.0f && rules.singleDelay == 0.0f);
+            continue;
+        }
+        // (It starts as the original fires it.)
+        CHECK(rules.fireModes[0] == FIRE_MODE_AUTOMATIC && rules.fireModes[2] == FIRE_MODE_NONE);
+        single += rules.fireModes[1] == FIRE_MODE_SINGLE && rules.singleDelay == 200.0f;
+        slow += rules.fireModes[1] == FIRE_MODE_SLOW && rules.slowDelay == 171.0f;
+    }
+    CHECK(single == 7 && slow == 1 && table[28].rules.fireModes[1] == FIRE_MODE_SLOW);
+
+    Problems problems;
+    ItemTable changed = Apply(table, "[items.300]\nfire_modes = [\"single\", \"slow\", \"automatic\"]\nslow_delay = 150\n[items.20]\nfire_modes = []\n",
+                              problems);
+    const int all[] = {FIRE_MODE_SINGLE, FIRE_MODE_SLOW, FIRE_MODE_AUTOMATIC};
+    CHECK(problems.empty() && std::memcmp(changed[300].rules.fireModes, all, sizeof all) == 0 && changed[300].rules.slowDelay == 150.0f);
+    CHECK(changed[20].rules.fireModes[0] == FIRE_MODE_NONE && changed[21].rules.fireModes[1] == FIRE_MODE_SINGLE);
+    CHECK(ItemTableChecksum(changed) == ItemTableChecksum(table));
+    for (const char *wrong : {"\"single\"", "[\"burst\"]", "[1]", "[\"single\", \"single\"]",
+                              "[\"automatic\", \"slow\", \"single\", \"automatic\"]"}) {
+        problems.clear();
+        changed = Apply(table, std::string("[items.20]\nfire_modes = ") + wrong + "\n", problems);
+        CHECK(problems.size() == 1 && changed[20].rules.fireModes[1] == FIRE_MODE_SINGLE);
+    }
+}
+
 // --- the holsters ---------------------------------------------------------------------------------
 
 // HolsterJoint as the original has it.
@@ -882,6 +918,7 @@ int main(int argc, char **argv)
     TestOriginalRules();
     TestSoldiers();
     TestSights();
+    TestFireModes();
     TestHolsters();
     std::printf(g_failed ? "%d failed\n" : "all right\n", g_failed);
     return g_failed != 0;

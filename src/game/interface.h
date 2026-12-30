@@ -805,6 +805,8 @@ private:
     // The item in the hands / on the shoulder (null: the empty icon); its picture.
     void ShowHandsItem(C_ItemDef *def);                 // 0x004a9320
     void ShowShoulderItem(C_ItemDef *def);              // 0x004a93e0
+    // (Port) The fire mode (FIRE_MODE_*) of a weapon that has a choice.
+    void ShowFireMode(int mode);
     // "rounds/ammo" of the hands' (1) or the shoulder's (2) weapon.
     void ShowRounds(int rounds, int ammo, int which);   // 0x004a9420
 
@@ -817,12 +819,14 @@ private:
     I3D_material *m_shoulderMaterial = nullptr;         // +0x18
     C_ItemDef *m_handsDef = nullptr;                    // +0x1C shown
     C_ItemDef *m_shoulderDef = nullptr;                 // +0x20
-    C_TextBox *m_text = nullptr;                        // +0x24 runs: the name, the two weapons' rounds, the grenades
+    C_TextBox *m_text = nullptr;                        // +0x24 runs: the name, the two weapons' rounds, the grenades,
+                                                        // (Port) the fire mode
     int m_handsRounds = -1;                             // +0x28 shown
     int m_shoulderRounds = -1;                          // +0x2C
     int m_handsAmmo = -1;                               // +0x30
     int m_shoulderAmmo = -1;                            // +0x34
     int m_thrownItems = -1;                             // +0x38
+    int m_fireMode = 0;                                 // (Port) shown
 };
 
 class C_StancePanel {                                   // +0x1081C, 0x38 bytes ("tabl01": the stance, the pace, the

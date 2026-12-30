@@ -90,6 +90,8 @@
 //   Headlights=0         ; this machine's: the key for a vehicle's headlights does nothing (default 1: the driver switches
 //                        ; them, as everybody in the game sees; the original has them and never lights them). In the
 //                        ; 1.12-compatible build in single player only
+//   FireModes=0          ; this machine's: the key for the weapon's fire mode does nothing, and weapons fire as in the original
+//                        ; (default 1: it goes through the modes that items.toml gives a weapon, as automatic and single)
 //   CheckTables=0        ; the multiplayer games this machine hosts let players in whose tables (items, materials, tyres,
 //                        ; rules) are not the server's: a mod's, or without the server's mod (default 1: they are
 //                        ; refused, and told which differ). Not in the 1.12-compatible build, where nobody is refused
@@ -138,6 +140,8 @@ bool Compass();
 bool ClimbVehicles();
 // Whether this machine's player can switch a vehicle's headlights (C_Car::SwitchHeadlights).
 bool Headlights();
+// Whether this machine's player can choose how a weapon fires (game/fire_modes.h).
+bool FireModes();
 // This machine's CheckTables (for the games it hosts: host_options::CHECK_TABLES).
 bool CheckTables();
 // The game starts in the main menu, without the logos and the intro (SkipIntro). Asked once, at the start: not cached.

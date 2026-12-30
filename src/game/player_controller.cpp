@@ -109,6 +109,7 @@ enum : int {
     BUTTON_HOLD_BREATH = 0x13,
     BUTTON_TOGGLE_HUD = 0x1A,
     BUTTON_DROP_WEAPON = 0x22,
+    BUTTON_FIRE_MODE = 0x3F,                            // (Port) another
     AXIS_MOUSE_X = 0x34,
     AXIS_MOUSE_Y = 0x35,
 };
@@ -706,6 +707,9 @@ void C_PlayerController::HandleInput(float *held, float *pressed)
     if (pressed[BUTTON_HEADLIGHTS] != 0.0f && improved::Headlights() && m_human->m_seat == 0 && m_human->m_vehicle &&
         m_human->m_vehicle->GetType() == ACTOR_CAR && InVehicleSeat(m_human->m_vehicle))
         static_cast<C_Car *>(m_human->m_vehicle)->SwitchHeadlights();
+    // (Port) The weapon's next fire mode ([Game] FireModes).
+    if (pressed[BUTTON_FIRE_MODE] != 0.0f)
+        SwitchFireMode();
     // The pace: down to the slowest, up to marching (standing, with the stamina for it).
     if (pressed[BUTTON_PACE_DOWN] > 0.0f) {
         if (m_stateFlags == MOVE_PACE_MARCH)

@@ -12,6 +12,7 @@
 #include "game/combat_tables.h"
 #include "game/controller_internal.h"
 #include "game/fine_weapons.h"
+#include "game/fire_modes.h"
 #include "game/game.h"
 #include "game/human.h"
 #include "game/human_internal.h"
@@ -108,9 +109,9 @@ int AttackDelayOf(const C_Item *item)
 }
 
 // Between two shots of it. (A weapon of any component may be in the hands: the others' is the table's.)
-int ShotDelayOf(const C_Item *item)
+int ShotDelayOf(const C_WeaponItem *weapon)
 {
-    return HasShotDelay(item->GetDef()) ? GetShotDelay(item->GetDef()) : AttackDelayOf(item);
+    return HasShotDelay(weapon->GetDef()) ? GetPlayerShotDelay(weapon) : AttackDelayOf(weapon);
 }
 
 const S_vector4 ZERO = {0.0f, 0.0f, 0.0f, 0.0f};
@@ -263,7 +264,7 @@ void C_PlayerController::WeaponControls(int timeDelta)
         m_buttons[BUTTON_RELOAD] = 0.0f;
         m_buttons[BUTTON_FIRE] = 0.0f;
     }
-    if (!weapon->GetDef()->GetRules().automatic)
+    if (!FiresWhileHeld(weapon))
         m_axes[AXIS_FIRE] = 0.0f;
     if (m_buttons[BUTTON_FIRE] == 0.0f && m_axes[AXIS_FIRE] == 0.0f) {
         // The reload key, when the human is free for it and the weapon not full.
@@ -308,7 +309,7 @@ void C_PlayerController::WeaponControls(int timeDelta)
         RequestAction(CONTROLLER_ACTION_EMPTY, &ZERO, &ZERO, 0.0f, -1, -1);
         return;
     }
-    if (!FiresBetweenTicks(weapon->GetDef())) {
+    if (!PlayerFiresBetweenTicks(weapon)) {
         if (static_cast<int>(now - weapon->GetAttackTime()) >= 0)
             FireHandsWeapon(weapon);
         return;
@@ -323,10 +324,28 @@ void C_PlayerController::WeaponControls(int timeDelta)
     }
 }
 
+void C_PlayerController::SwitchFireMode()
+{
+    // Of the weapon that the fire key fires: not the one of a vehicle's seat, nor the driver's.
+    if (C_Actor *vehicle = m_human->m_vehicle) {
+        if (m_human->m_seat == 0 || vehicle->HasSeatWeapon(m_human->m_seat))
+            return;
+    }
+    C_Item *item = HandsItemOf(m_human);
+    if (!item || item->GetKind() != ITEM_KIND_WEAPON || !IsFirearm(BehaviourOf(item)))
+        return;
+    const int count = CountFireModes(item->GetDef()->GetRules());
+    if (count < 2 || !improved::FireModes())
+        return;
+    C_WeaponItem *weapon = static_cast<C_WeaponItem *>(item);
+    weapon->SetFireModePlace((weapon->GetFireModePlace() + 1) % count);
+    weapon->PlayFireModeSound(m_human);
+}
+
 bool C_PlayerController::FiresInFrames() const
 {
     const C_Item *item = HandsItemOf(m_human);
-    return item && item->GetKind() == ITEM_KIND_WEAPON && FiresBetweenTicks(item->GetDef());
+    return item && item->GetKind() == ITEM_KIND_WEAPON && PlayerFiresBetweenTicks(static_cast<const C_WeaponItem *>(item));
 }
 
 void C_PlayerController::FireHandsWeapon(C_WeaponItem *weapon)
@@ -368,8 +387,8 @@ void C_PlayerController::FireHandsWeapon(C_WeaponItem *weapon)
     m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_ACTION, BODY_ACTION_FIRE));
     GetGame()->GetFirstPersonView()->OnInventoryEvent(m_handsItem->GetAmount() == 0.0f ? FPV_EVENT_FIRE_LAST : FPV_EVENT_FIRE, 0);
     weapon = static_cast<C_WeaponItem *>(m_handsItem);
-    if (FiresBetweenTicks(weapon->GetDef()))
-        SetNextShot(weapon);
+    if (PlayerFiresBetweenTicks(weapon))
+        SetNextShot(weapon, GetPlayerShotDelay(weapon));
     else
         weapon->SetAttackTime(GetGame()->GetMissionTime() + ShotDelayOf(weapon));
     RequestAction(CONTROLLER_ACTION_FIRE, &origin, &dir, 0.0f, -1, -1);

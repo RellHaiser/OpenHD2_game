@@ -805,6 +805,7 @@ const S_PortLabel PORT_LABELS[] = {
     {"Game", "KnifeTakedown", 24096},
     {"Game", "TakedownCue", 24097},
     {"Game", "Headlights", 24125},
+    {"Game", "FireModes", 24129},
     {"Game", "SkipIntro", 24108},
     {"Game", "UpdateCheck", 24115},
     {"Graphics", "TrilinearFiltering", 24077},
@@ -1430,7 +1431,7 @@ void C_OptionsHandler::BuildPageRows(S_ScreenDesc *desc, const S_PortTemplates &
                 {"Mouse/SensitivityPercent", "Mouse/FullTurns", "Mouse/ZoomMatched"}, t, false);
     AddPageRows(desc, 0xA00000, "gameoptions", GAME_ROWS, "PO", {"subtitles", "parental lock"},
                 {"Fixes/Simulation", "Game/KnifeTakedown", "Game/TakedownCue", "Game/Headlights",
-                 "Game/SkipIntro", "Game/UpdateCheck"}, t, true);
+                 "Game/FireModes", "Game/SkipIntro", "Game/UpdateCheck"}, t, true);
 }
 
 void C_OptionsHandler::AddSliderBoxes(S_ScreenDesc *desc, const S_PortTemplates &t)

@@ -394,6 +394,11 @@ public:
     void SetAttackTime(uint32_t time) { m_attackTime = time; }
     // (Port) Of a weapon that fires between the ticks (game/fine_weapons.h; its attack time is in GetShotTime()'s).
     C_ShotTrigger &GetTrigger() { return m_trigger; }
+    // (Port) The fire mode its player has chosen, by its place in the item's fireModes (game/fire_modes.h).
+    int GetFireModePlace() const { return m_fireModePlace; }
+    void SetFireModePlace(int place) { m_fireModePlace = place; }
+    // The click of its lever, for its own player alone.
+    void PlayFireModeSound(C_Actor *owner);
 
 private:
     // Looks up the projectile frame ("projectile"/"mag1" kind 2, "mag2" 3, "mag3" 4) and
@@ -433,4 +438,5 @@ private:
     I3D_frame *m_shotDummy = nullptr;                   // +0xA4 "shdum": where shots sound
     int m_soundId = -1;                                 // +0xA8 reload sound slot
     C_ShotTrigger m_trigger;                            // (Port)
+    int m_fireModePlace = 0;                            // (Port)
 };

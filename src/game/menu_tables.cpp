@@ -172,6 +172,7 @@ const S_KeyAction ACTIONS[] = {
     {"previous_weapon", 32, 2, 1, 0xB09},
     {"next_weapon", 33, 2, 1, 0xB0A},
     {"drop_item", 34, 2, 1, 0xB0B},
+    {"fire_mode", 63, 2, 1, 24130},                     // (Port)
     {"action_button", 19, 1, 2, 0xB19},
     {"action_menu", 20, 1, 2, 0xB1A},
     {"game_info", 21, 1, 2, 0xB1B},

@@ -98,6 +98,14 @@ enum : int {
     ITEM_STANCE_STILL = 1,          // fired only by who stands or crouches and does not move
     ITEM_STANCE_PRONE = 2,          // fired only by who lies and does not move
 };
+// What a player can choose between for a weapon (fire_modes.h). They are saved with it.
+enum : int {
+    FIRE_MODE_NONE = 0,
+    FIRE_MODE_AUTOMATIC = 1,
+    FIRE_MODE_SLOW = 2,             // automatic, by slowDelay
+    FIRE_MODE_SINGLE = 3,           // a shot for each press
+};
+constexpr int MAX_FIRE_MODES = 3;
 enum : int { ITEM_TRIGGER_ANY = 0, ITEM_TRIGGER_HUMANS = 1, ITEM_TRIGGER_VEHICLES = 2 };
 enum : int { ITEM_SUPPORT_NONE = 0, ITEM_SUPPORT_AIR_ATTACK = 1, ITEM_SUPPORT_ARTILLERY = 2 };
 
@@ -108,6 +116,9 @@ struct S_ItemRules {
     float recoil = 1.0f;
     float recoilThroughReticle = -1.0f;                 // instead of it, with a scope that has a reticle; -1: the same
     bool automatic = true;                              // the held fire key goes on firing
+    int fireModes[MAX_FIRE_MODES] = {};                 // FIRE_MODE_*, the first the weapon's own; the rest 0
+    float slowDelay = 0.0f;                             // ms between two shots, if that is longer than the attack delay
+    float singleDelay = 0.0f;
     int stance = ITEM_STANCE_ANY;
     float reach = 1.2f;                                 // melee: m
     float backstabReach = 0.5f;

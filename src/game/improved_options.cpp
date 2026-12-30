@@ -311,6 +311,17 @@ bool Headlights()
 #endif
 }
 
+bool FireModes()
+{
+#ifdef HD2_DEDICATED
+    return false;   // (no player here)
+#else
+    static bool on;
+    static unsigned seen;
+    return Cached(on, seen, [] { return ReadOption("Game", "FireModes", 1) != 0; });
+#endif
+}
+
 bool CheckTables()
 {
     static bool on;
