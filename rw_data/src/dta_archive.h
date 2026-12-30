@@ -8,6 +8,8 @@ public:
     // Opens the archive and reads its magic; on success registers its table and appends
     // it to the search order (with one reference) and sets `ok`.
     C_DtaRead(const char *fileName, bool &ok);                                  // 0x1000333f
+    // (port) Mounts a folder of the disk in the place of an archive: its files are opened where they are.
+    C_DtaRead(const std::string &path, DtaFolder files);
     ~C_DtaRead();                                                               // 0x1000433b
 
     void *RW_DATA_THISCALL DeletingDestructor(unsigned flags) override;         // 0x1000c000
@@ -33,5 +35,6 @@ private:
     uint32_t m_refCount = 0;
     HANDLE m_file = INVALID_HANDLE_VALUE;
     int m_version = -1;           // 0 = ISD0, 1 = ISD1
+    bool m_isFolder = false;      // (port) m_file is no file then
     std::string m_fileName;
 };

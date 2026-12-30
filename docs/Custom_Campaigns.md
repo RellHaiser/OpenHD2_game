@@ -35,13 +35,14 @@ python rw_data/tools/dta_pack.py my_pack Mods/my_pack.dta --key blank
 ```
 
 - It needs OpenHD2's `rw_data.dll`, not the original game's.
+- The folder also works without packing, as `Mods\my_pack` ([a mod as a folder](Mods.md#a-mod-as-a-folder)).
 - A pack of more than 2 GB becomes several archives, `my_pack_0.dta`, `my_pack_1.dta` and so on: all of them go in `Mods`.
 - A file in the game's folders is taken before the same one in an archive, so a campaign can be tried loose and packed later:
   its saved games and progress stay.
 - Textures, models and sounds go right into `Maps`, `Models` and `Sounds`: folders in those are only found on the disk.
 - A video in an archive is copied to `GameMovie\from_archive.bik` while it plays. The copy stays if the game is closed
   in the middle of it, until the next such video.
-- `Mods\mods.log` says which archives were read, `Campaigns\campaigns.log` which campaigns are from which.
+- `Mods\mods.log` says which archives and folders were read, `Campaigns\campaigns.log` which campaigns are from which.
 - A mod's own `text\english\*.txt` (or another language's) is read too, after the game's: a number the game has keeps its text.
 
 ## In the menu

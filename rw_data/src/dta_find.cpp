@@ -1,4 +1,4 @@
-// (port only) Listing the files in the mounted archives. The original looks up names it is given and cannot list any.
+// (port only) Listing the files in the mounted archives and folders. The original looks up names it is given and cannot list any.
 #include "dta_archive.h"
 
 #include <algorithm>
@@ -71,18 +71,23 @@ extern "C" RW_DATA_API int RW_DATA_CALL dtaFindFiles(const char *beginning, cons
             if ((slot.prefer && !g_preferArchives) != prefer)
                 continue;
             const S_DtaArchiveTable &archive = g_archiveTables[slot.table];
-            for (const S_DtaFileEntry &entry : archive.entries) {
-                std::string name;
-                if (!TailMatches(entry, upperEnding) || !ReadName(archive, entry, name))
-                    continue;
-                std::string upperName = name;
-                UpperCase(upperName);
+            const auto add = [&](const std::string &name, const std::string &upperName) {
                 if (upperName.size() >= upperBeginning.size() + upperEnding.size() &&
                     upperName.compare(0, upperBeginning.size(), upperBeginning) == 0 &&
                     upperName.compare(upperName.size() - upperEnding.size(), upperEnding.size(), upperEnding) == 0 &&
                     known.insert(upperName).second) {
                     found.emplace_back(name, archive.fileName);
                 }
+            };
+            for (const auto &file : archive.folder)
+                add(file.second.name, file.first);
+            for (const S_DtaFileEntry &entry : archive.entries) {
+                std::string name;
+                if (!TailMatches(entry, upperEnding) || !ReadName(archive, entry, name))
+                    continue;
+                std::string upperName = name;
+                UpperCase(upperName);
+                add(name, upperName);
             }
         }
     }

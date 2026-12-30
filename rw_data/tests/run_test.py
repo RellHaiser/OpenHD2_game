@@ -94,6 +94,19 @@ def make_mods_fixture(work):
     pack(os.path.join(mods, "Off.dta"), "blank", {"off.txt": b"off", listed % "Off": b"o"})
     with open(os.path.join(mods, "NotAnArchive.dta"), "wb") as f:
         f.write(b"nope")
+    # Mods that are folders, beside archives.
+    folders = os.path.join(fixture, "FolderMods")
+    pack(os.path.join(folders, "Arch.dta"), "blank", {"readme.txt": b"arch", "arch.txt": b"arch"})
+    pack(os.path.join(folders, "MyMod.dta"), "blank", {"readme.txt": b"packed", "packed_only.txt": b"packed"})
+    for name, data in {
+            "MyMod/readme.txt": b"folder", "MyMod/Models/Deep/Big.bin": mods_pattern(13), "MyMod/Models/empty.txt": b"",
+            "MyMod/" + loose: b"folder", "MyMod/.git/config": b"no", "MyMod/" + listed % "One": b"1",
+            "OnlyToml/mod.toml": b"", "OnlyToml/top.txt": b"top", "ZMod/Tables/readme.txt": b"z", "ZMod/readme.txt": b"z",
+            "Notes/notes.txt": b"no", "Away/Old.dta": b"no", ".hidden/Tables/hidden.txt": b"no"}.items():
+        path = os.path.join(folders, *name.split("/"))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(data)
     os.makedirs(os.path.join(fixture, "Loose"))
     with open(os.path.join(fixture, *loose.split("/")), "wb") as f:
         f.write(b"disk")

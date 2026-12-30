@@ -110,6 +110,13 @@ class SpanTest(unittest.TestCase):
         self.assertEqual(result["archives"], [self.output])
         self.check(files, ["Mod.dta"])
 
+    def test_hidden_names_are_left_out(self):
+        files = {"Models/a.4ds": b"a", "mod.toml": b""}
+        with_hidden = dict(files, **{".git/config": b"no", "Models/.svn/b": b"no", ".gitignore": b"no"})
+        self.write(with_hidden)
+        self.pack()
+        self.check(files, ["Mod.dta"])
+
     def test_spans(self):
         files = self.write({f"Dir{i % 3}/{i:02}.bin": self.noise(40_000 + 977 * i) for i in range(20)})
         result = self.pack()

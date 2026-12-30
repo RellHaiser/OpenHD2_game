@@ -68,8 +68,8 @@ $XDG_DATA_HOME/HD2SabreSquadron, else ~/.local/share/HD2SabreSquadron).
 
 Needed from the system: OpenAL Soft (libopenal1), and a Vulkan or OpenGL 3.3 driver. FFmpeg 7 is here when the
 package brings it ({bundled}).
-Mods: every .dta archive in a Mods folder beside the executable is mounted ahead of the game's own, so its
-files replace the game's (Mods/load_order.txt sets the order; RW_DATA_MODS_DIR names another folder).
+Mods: every .dta archive or unpacked folder in a Mods folder beside the executable goes before the game's own
+archives, so its files replace the game's (Mods/load_order.txt sets the order; RW_DATA_MODS_DIR names another folder).
 
 Third-party code and its licences: THIRD-PARTY-NOTICES.txt.
 """
@@ -90,8 +90,8 @@ Support/HD2SabreSquadron). Everything else it needs is here: {bundled}.
 
 When something goes wrong, please send log.txt, OpenHD2.RPT (after a crash) and what Terminal showed.
 
-Mods: every .dta archive in a Mods folder beside the executable is mounted ahead of the game's own, so its
-files replace the game's (Mods/load_order.txt sets the order; RW_DATA_MODS_DIR names another folder).
+Mods: every .dta archive or unpacked folder in a Mods folder beside the executable goes before the game's own
+archives, so its files replace the game's (Mods/load_order.txt sets the order; RW_DATA_MODS_DIR names another folder).
 
 Third-party code and its licences: THIRD-PARTY-NOTICES.txt.
 """
@@ -102,8 +102,8 @@ Extract this package into a folder with an installed game's data (its Maps, Miss
 files: real copies, not links), then run ./OpenHD2DS -c ServerConfigs/<file>.cfg there.
 
 Only the dedicated server is packaged for this system: the game itself has not been tried on it yet.
-Mods: every .dta archive in a Mods folder beside the executable is mounted ahead of the game's own, so its
-files replace the game's (Mods/load_order.txt sets the order; RW_DATA_MODS_DIR names another folder).
+Mods: every .dta archive or unpacked folder in a Mods folder beside the executable goes before the game's own
+archives, so its files replace the game's (Mods/load_order.txt sets the order; RW_DATA_MODS_DIR names another folder).
 
 Third-party code and its licences: THIRD-PARTY-NOTICES.txt.
 """

@@ -13,6 +13,8 @@
 //   Mods/Keyed.dta       packed with the test key (rejected)
 //   Mods/Off.dta         blank key: off.txt "off"
 //   Mods/NotAnArchive.dta "nope" (rejected)
+//   FolderMods/          Arch.dta, MyMod.dta and the folders MyMod, OnlyToml and ZMod, which are mods, and Notes, Away and
+//                        .hidden, which are not
 // and Packs\<name>\campaign.xml to list: Game in Game.dta, One in a_mod (with Other\One\campaign.xml) and in another
 // case in B_Mod, Two in B_Mod, Keyed in Keyed, Off in Off.
 // It follows the Rust port's tests/archive.rs mod_archives. Exit code 0 when every check passed.
@@ -55,6 +57,8 @@ struct S_Api {
     decltype(&dtaModsMounted) modsMounted;
     decltype(&dtaFindFiles) findFiles;
     decltype(&dtaOpenCopy) openCopy;
+    decltype(&dtaSeek) seek;
+    decltype(&dtaGetPackDirectAccess) directAccess;
 };
 
 S_Api g_api;
@@ -94,6 +98,8 @@ bool LoadApi(const char *path)
     ok &= Load(dll, "_dtaModsMounted@0", g_api.modsMounted);
     ok &= Load(dll, "_dtaFindFiles@16", g_api.findFiles);
     ok &= Load(dll, "_dtaOpenCopy@12", g_api.openCopy);
+    ok &= Load(dll, "_dtaSeek@12", g_api.seek);
+    ok &= Load(dll, "_dtaGetPackDirectAccess@8", g_api.directAccess);
     return ok;
 }
 
@@ -109,7 +115,8 @@ bool ChangeDir(const std::string &dir)
 #else
 bool LoadApi(const char *)
 {
-    g_api = {dtaCreate, dtaOpen, dtaRead, dtaClose, dtaSetCallbackERR, dtaModsMounted, dtaFindFiles, dtaOpenCopy};
+    g_api = {dtaCreate, dtaOpen, dtaRead, dtaClose, dtaSetCallbackERR, dtaModsMounted, dtaFindFiles, dtaOpenCopy,
+             dtaSeek, dtaGetPackDirectAccess};
     return true;
 }
 
@@ -249,6 +256,90 @@ bool Contains(const std::string &text, const char *part)
     return text.find(part) != std::string::npos;
 }
 
+// Mods that are folders: like archives, in every way.
+void TestFolders(const std::string &dir)
+{
+    const std::string mods = Join(dir, "FolderMods");
+    const char *loose = "Loose\\loose.txt";
+    const int errors = g_errors;
+    SetModsDir(mods);
+    std::remove(Join(mods, "load_order.txt").c_str());
+    C_DtaArchive *game = MountGame(dir);
+    Check(g_api.modsMounted() == 4, "folders: Arch.dta, MyMod, OnlyToml and ZMod mounted");
+    Check(game && game->GetPriority() == 4, "folders: before the game's archive");
+    if (!game)
+        return;
+    Check(Copies("ReadMe.txt") == "arch<mod Arch.dta|folder<mod MyMod|z<mod ZMod|game<game Game.dta|",
+          "folders: in one order with the archives, and not MyMod.dta");
+    Check(Read("packed_only.txt", false) == "<none>", "folders: the archive of the same name is not used");
+    Check(Read("models\\deep\\BIG.bin", false) == Pattern(13), "folders: a file below others, in any case");
+    Check(Read("top.txt", false) == "top" && Read("mod.toml", false).empty(), "folders: one with a mod.toml alone");
+    Check(Read("Models\\empty.txt", false).empty(), "folders: an empty file");
+    Check(Read("notes.txt", false) == "<none>" && Read("Old.dta", false) == "<none>" &&
+              Read("Tables\\hidden.txt", false) == "<none>" && Read(".git\\config", false) == "<none>",
+          "folders: what is no mod's, or hidden");
+    Check(Read("nothing.txt", false) == "<none>" && Read("Models", false) == "<none>", "folders: no such file");
+    Check(Copies(loose) == "disk<disk |folder<mod MyMod|game<game Game.dta|", "folders: loose files go before them");
+    Check(Read(loose, true) == "folder", "folders: archivesFirst");
+    Check(Find("models\\", ".BIN") == "Models\\Deep\\Big.bin<MyMod|" && Find("packs\\", "\\campaign.xml") ==
+              "Packs\\Game\\campaign.xml<Game.dta|Packs\\One\\campaign.xml<MyMod|" && Find("", "readme.txt") ==
+              "Tables\\readme.txt<ZMod|readme.txt<Arch.dta|",
+          "folders: listing");
+    {
+        const int file = g_api.open("Models\\Deep\\Big.bin", false);
+        char part[4] = {};
+        Check(g_api.seek(file, 0, 2) == static_cast<int>(BIG_SIZE) && g_api.seek(file, 70000, 0) == 70000 &&
+                  g_api.read(file, part, 4) == 4 && std::string(part, 4) == Pattern(13).substr(70000, 4),
+              "folders: seeking");
+        g_api.close(file);
+    }
+    {
+        int offset = -1;
+        void *const none = reinterpret_cast<void *>(static_cast<intptr_t>(-1));
+        void *const file = g_api.directAccess("Models\\Deep\\Big.bin", &offset);
+        Check(file != none && file != nullptr && offset == 0, "folders: direct access");
+#if TEST_LOAD_DLL
+        Check(GetFileSize(file, nullptr) == BIG_SIZE, "folders: direct access to the file itself");
+        CloseHandle(file);
+#endif
+        const int next = g_api.open("top.txt", false);
+        Check(next == 0, "folders: no handle stays open");
+        g_api.close(next);
+    }
+    // A change counts at once; a file that is gone is the next mod's.
+    Check(WriteText(Join(mods, "ZMod/readme.txt"), "changed") && WriteText(Join(mods, "MyMod/readme.txt"), "again"),
+          "folders: files changed");
+    Check(Copies("readme.txt") == "arch<mod Arch.dta|again<mod MyMod|changed<mod ZMod|game<game Game.dta|", "folders: the changes");
+    std::remove(Join(mods, "MyMod/readme.txt").c_str());
+    Check(Copies("readme.txt") == "arch<mod Arch.dta|changed<mod ZMod|game<game Game.dta|", "folders: a file taken away");
+    Check(g_errors == errors, "folders: no errors");
+    std::string log = ReadText(Join(mods, "mods.log"));
+    Check(Contains(log, "Mod archive 1: ") && Contains(log, "Mod folder 2: "), "folders: mods.log numbers both");
+    Check(Contains(log, "Mod archive not used: ") && Contains(log, "(the folder MyMod is, in its place)"), "folders: mods.log, MyMod.dta");
+    Check(Contains(log, "Notes (a mod's has folders like Models or Tables in it, or a mod.toml)") &&
+              Contains(log, "Away (its archives have to be in the Mods folder itself)") && !Contains(log, "hidden"),
+          "folders: mods.log, those that are no mods");
+    game->Release();
+    Check(g_api.modsMounted() == 0 && Read("top.txt", false) == "<none>", "folders: released");
+
+    // The load order has them by their names, with ".dta" or without.
+    Check(WriteText(Join(mods, "load_order.txt"), "ZMOD\n+mymod.dta\n-OnlyToml\nNotes\n"), "folders: load_order.txt");
+    game = MountGame(dir);
+    Check(g_api.modsMounted() == 3 && Read("top.txt", false) == "<none>", "folders: one is off");
+    Check(Copies(loose) == "folder<mod MyMod|disk<disk |game<game Game.dta|", "folders: '+'");
+    Check(Copies("readme.txt") == "changed<mod ZMod|arch<mod Arch.dta|game<game Game.dta|", "folders: their order");
+    log = ReadText(Join(mods, "mods.log"));
+    Check(Contains(log, "MyMod (searched before loose files)") && Contains(log, "Mod folder disabled: ") &&
+              Contains(log, "'Notes.dta' is in load_order.txt but not"),
+          "folders: mods.log, the order");
+    game->Release();
+
+    Check(WriteText(Join(mods, "load_order.txt"), "-MyMod\n"), "folders: load_order.txt again");
+    game = MountGame(dir);
+    Check(Read(loose, true) == "game" && Read("packed_only.txt", false) == "<none>", "folders: off, with its archive");
+    game->Release();
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -386,6 +477,8 @@ int main(int argc, char **argv)
     SetModsDir(mods);
     Check(g_api.create(Join(dir, "missing_archive.dta").c_str()) == nullptr, "a missing archive fails");
     Check(g_api.modsMounted() == 0, "a failed dtaCreate mounts nothing");
+
+    TestFolders(dir);
 
     g_api.setCallback(previous);
     std::printf("test_mods: %d failure(s)\n", g_failures);

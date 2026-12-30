@@ -10,6 +10,7 @@
 #endif
 
 #include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -84,13 +85,23 @@ struct S_DtaFileHeader {
 #pragma pack(pop)
 static_assert(sizeof(S_DtaFileHeader) == 0x20, "file headers are 0x20 bytes");
 
+// (port) The files of a folder that is mounted like an archive (dta_mods.cpp), by their names in upper case.
+struct S_DtaFolderFile {
+    std::string name;   // as an archive would have it: "Models\\w_colt.4ds"
+    std::string path;   // on the disk
+};
+using DtaFolder = std::map<std::string, S_DtaFolderFile>;
+
 // A mounted archive (S_ArchiveTable, 0x128 bytes in the original).
 struct S_DtaArchiveTable {
-    HANDLE file = INVALID_HANDLE_VALUE;
+    HANDLE file = INVALID_HANDLE_VALUE;   // (a folder's: a value of its own that is no file)
     uint64_t key = 0;
     std::string fileName;
     std::vector<S_DtaFileEntry> entries;
     int version = 0;   // 0 = ISD0, 1 = ISD1
+    // (port) A folder, not an archive: `folder` has its files, and `entries` is empty.
+    bool isFolder = false;
+    DtaFolder folder;
 };
 
 // Entry of the archive search order.
@@ -134,6 +145,7 @@ struct S_DtaOpenFile {
     S_DtaCursor cursor;
     uint64_t key = 0;                    // archived files: the archive's key
     std::string tempFileName;            // DTA_FILE_TEMP: "<name>.tmp"
+    std::string folderPath;              // (port) a file of a mounted folder: where it is on the disk
     std::vector<uint8_t> buffer;         // 32 KB: the decoded block / the file data
     std::vector<uint8_t> wavHeader;      // RIFF header of compressed WAV files (else empty)
     bool blockTables = false;            // ISD1: the block sizes are in the tables below
@@ -307,7 +319,7 @@ bool FqlWrite(const void *data, uint32_t size);                              // 
 bool FqlIsExtensionFiltered(const char *fileName);                           // 0x1000e920
 void FqlRecordOpen(int handle, const char *fileName);                        // 0x1000e880
 
-// dta_mods.cpp (port only). ModsMount mounts the Mods folder's archives at the end of the search
+// dta_mods.cpp (port only). ModsMount mounts the Mods folder's archives and folders at the end of the search
 // order (dtaCreate moves its own archive ahead of them); ModsUnmount releases them. Both run under
 // the lock.
 void ModsMount();

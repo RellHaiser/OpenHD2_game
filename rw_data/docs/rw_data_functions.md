@@ -96,9 +96,10 @@ Whether the disk or the archives are searched first is chosen per `dtaOpen` call
 (`archivesFirst`) or globally (`C_DtaArchive::SetPreferArchives`): by default a loose file on
 disk overrides the archived one.
 
-(Port only) The archives of the `Mods` folder are mounted by the host's first `dtaCreate`, ahead
+(Port only) The archives and mods' folders of the `Mods` folder are mounted by the host's first `dtaCreate`, ahead
 of the host's archives, and some of them can be searched before the disk on their own (a search
-slot's `prefer` flag); see the README's "Mods" section and `src/dta_mods.cpp`.
+slot's `prefer` flag); see the README's "Mods" section and `src/dta_mods.cpp`. A folder has a search slot and a table like an
+archive, with its files' names in place of the entries, and its files are opened as files on disk.
 
 ### 2.3 The key
 
@@ -541,7 +542,7 @@ which the DLL owns.)
 
 #### `int dtaModsMounted(void)` (port only, ordinal 27)
 
-The number of mod archives mounted from the `Mods` folder now (see the README's "Mods"
+The number of mod archives and folders mounted from the `Mods` folder now (see the README's "Mods"
 section). The export also tells a host that the DLL mounts the mods itself.
 
 #### `int dtaFindFiles(const char *beginning, const char *ending, dtaFindCallback callback, void *context)` (port only, ordinal 28)

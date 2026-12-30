@@ -250,10 +250,26 @@ uint32_t NameHash(const std::string &upperName)
     return length << 16 | sum;
 }
 
+// (port) The same from a mounted folder. A file that is gone since is not in it.
+int OpenFromFolder(const DtaFolder &folder, const std::string &upperName)
+{
+    const auto file = folder.find(upperName);
+    if (file == folder.end())
+        return ENTRY_NO_MATCH;
+    const std::string path = file->second.path;
+    const int handle = OpenFromDisk(path.c_str());
+    if (handle < 0)
+        return ENTRY_NO_MATCH;
+    g_openFiles[static_cast<size_t>(handle)].folderPath = path;
+    return handle;
+}
+
 // Opens the file from the archive in a search slot: a handle, ENTRY_NO_MATCH when it is not in it, or ENTRY_ERROR.
 int OpenFromSlot(uint32_t slot, const std::string &upperName, uint32_t hash, bool recorded)
 {
     const int table = g_searchOrder[slot].table;
+    if (g_archiveTables[table].isFolder)
+        return OpenFromFolder(g_archiveTables[table].folder, upperName);
     const uint32_t entryCount = static_cast<uint32_t>(g_archiveTables[table].entries.size());
     const int first = ArchiveFindEntry(table, hash);
     if (first == -1)
@@ -544,6 +560,13 @@ RW_DATA_API void *RW_DATA_CALL dtaGetPackDirectAccess(const char *fileName, int 
             result = CreateFileA(fileName, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
                                  FILE_FLAG_RANDOM_ACCESS | FILE_ATTRIBUTE_NORMAL, nullptr);
             *offset = 0;
+        } else if (!g_openFiles[handle].folderPath.empty()) {
+            // (port) A file of a mounted folder is itself what holds it. (And always closed.)
+            result = CreateFileA(g_openFiles[handle].folderPath.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+                                 OPEN_EXISTING, FILE_FLAG_RANDOM_ACCESS | FILE_ATTRIBUTE_NORMAL, nullptr);
+            *offset = 0;
+            dtaClose(handle);
+            handle = -1;
         } else {
             *offset = static_cast<int>(g_openFiles[handle].dataOffset);
             const int table = FindArchiveTable(g_openFiles[handle].file);
