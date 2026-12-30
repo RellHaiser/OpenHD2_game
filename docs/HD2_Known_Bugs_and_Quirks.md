@@ -271,7 +271,7 @@ These are odd but part of how the game plays and runs: missions, AI tuning, play
 
 | ID | Where | Behaviour | If changed |
 | --- | --- | --- | --- |
-| Q1 | `globals.cpp:32` | `g_defaultFormationScale` is never written, so every follower's formation slot is the leader's position; followers are only kept 1.2 m apart. | High risk: all squad and AI movement changes |
+| Q1 | `human_control.cpp` (`SetLeader`) | *(Withdrawn, 30 December 2026: not in the original.)* The scale of the followers' formations was said never to be written, so that every follower's place was the leader's. It is the squad commander's own (`C_SquadCommander::m_formationScale`, 0x0089ad40 + 0x110), which `UpdateScale` writes through the object: 3.75 m to begin with. Earlier versions of the port had it as a separate variable that stayed 0, and followers crowded and circled round a standing leader (issue #134). | |
 | Q2 | `car_callbacks.cpp:201` | In multiplayer a car hurts no human for 3 s after anyone leaves any of its seats: an exploitable no-roadkill window. | Medium: vehicle combat |
 | Q3 | `car.h:66` (`Hit`) | The ray that finds which car part was hit starts at `pos - 2*dir`, moved back twice. | Medium: hit zones and damage |
 | Q4 | `vehicle_collide.cpp:243` | Dents and wear use the largest impulse of the step so far, not each contact's own. | Medium: vehicle damage rates |
