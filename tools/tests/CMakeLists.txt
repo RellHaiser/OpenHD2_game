@@ -47,6 +47,10 @@ foreach(build 0 1)
   add_test(NAME test_version_${build} COMMAND test_version_${build})
 endforeach()
 
+# The levels of detail that cast in the detailed sun shadows.
+port_test(test_shadow_levels)
+target_include_directories(test_shadow_levels PRIVATE "${PROJECT_SOURCE_DIR}/ls3df/src")
+
 # An option that is as another when it is not set.
 port_test(test_improved_options SOURCES game/improved_options.cpp)
 
