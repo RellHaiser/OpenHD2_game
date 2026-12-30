@@ -103,7 +103,7 @@ struct S_DtaCopy {
 // (Port only) A mod of the Mods folder, as dtaListMods gives it. Valid during the call.
 enum {
     DTA_MOD_FOLDER = 0x1,             // a folder, not an archive
-    DTA_MOD_ENABLED = 0x2,            // load_order.txt does not turn it off
+    DTA_MOD_ENABLED = 0x2,            // load_order.txt (the profile) does not turn it off
     DTA_MOD_MOUNTED = 0x4,            // it is mounted now
     DTA_MOD_FAILED = 0x8,             // it could not be mounted: mods.log says why
 };
@@ -157,6 +157,7 @@ RW_DATA_API int RW_DATA_CALL dtaListMods(dtaModCallback callback, void *context)
 // (Port only, ordinal 31) Writes the mods' order into load_order.txt, by the names dtaListMods gave, and which are on
 // (`enabled` not 0). The rest of the file stays. What is mounted does not change: it is for the next start. False when the
 // file could not be written. (GetProcAddress "_dtaSaveMods@12" on 32-bit Windows.)
+// For both load_order.txt is the profile's file, when Mods\profile.txt or RW_DATA_MOD_PROFILE names one (dta_mods.cpp).
 RW_DATA_API bool RW_DATA_CALL dtaSaveMods(const char *const *files, const int *enabled, int count);
 
 // Files ---------------------------------------------------------------------------------

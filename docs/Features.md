@@ -38,6 +38,8 @@ Most settings are off by default, and off is how the original does it; the table
 - **Mods:** every `.dta` archive in the `Mods` folder is loaded ahead of the game's files, in an order you can set
   ([how](Mods.md)). No game file is overwritten. A mod can also be a folder there, not packed: so its maker can try changes at once.
 - **Mods screen:** MODS in the main menu lists the mods, says what each is and what it misses, moves them up and down and turns them on and off.
+- **Mod profiles:** several sets of mods, each with its own order, to switch between in the Mods screen or with `-modprofile <name>`, which the
+  dedicated server takes too ([how](Mods.md#profiles)). `vanilla` is the game without mods.
 - **Mods of a server:** if you cannot join because your mods are not the server's, or its map is missing, the game shows which mods you lack, and
   downloads them from the server if its host allows it and you agree ([how](Mods.md#mods-of-a-server)).
 - **Mods in saved games:** a saved game knows its mods. If one is missing, off or another version when you load it, the main menu says so and asks first

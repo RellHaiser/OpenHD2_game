@@ -40,6 +40,9 @@ port_test(test_saved_mods SOURCES common/chunk.cpp common/toml_file.cpp game/mod
           net/mod_share.cpp)
 target_compile_definitions(test_saved_mods PRIVATE RW_DATA_API=)
 
+# The mod profiles.
+port_test(test_mod_profiles SOURCES common/c_str.cpp common/os_files.cpp game/mod_profiles.cpp)
+
 # The main loop's clock and frame limit.
 port_test(test_frame_clock)
 # What is done once a frame, at more than 100 frames a second.

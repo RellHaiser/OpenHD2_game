@@ -27,9 +27,34 @@ every mod in the file, and leaves your comments and the rest as they are. The re
 
 | File | Says |
 |---|---|
-| `Mods\mods.log` | Which archives and folders were loaded, in their order, and which were not, and why. Then the names and versions of those with a [description](#modtoml) |
+| `Mods\mods.log` | The [profile](#profiles), if another than `default` is used. Which archives and folders were loaded, in their order, and which were not, and why. Then the names and versions of those with a [description](#modtoml) |
 | `Tables\OpenHD2\errors.log` | What is wrong with the mods or in their way: see [below](#what-the-game-says). It is not there when nothing is |
 | `Tables\OpenHD2\names.log` | Which numbers the [names](Data_Tables.md#names-for-new-entries) of new items, sounds, effects and materials have |
+
+### Profiles
+
+A profile is a set of mods with its own order: one for each mod you play, one for a server, one without any. **PROFILE** at the top of the Mods screen
+shows the current one, and opens the list of them. Pick one there, or create, rename or delete one. A new one begins with the mods of the current one.
+What you change in the Mods screen goes into the current profile, and the others stay as they are. Another profile takes effect when the game starts again.
+
+Two are always there:
+
+- `default` is `Mods\load_order.txt`, and what you have without profiles.
+- `vanilla` has all mods off. It cannot be changed. If you take a server's mods while you play it, they go into a profile called `server`.
+
+A profile is a file, `Mods\profiles\<name>.txt`, written as `load_order.txt` is, with one difference: **mods that it does not name are off**. So a mod that
+you add later comes into `default` alone, until you turn it on in another. `Mods\profile.txt` has the current one's name.
+
+**From the command line**, the game and the dedicated server take a profile for one run, whatever `profile.txt` says:
+
+```
+OpenHD2.exe -modprofile cmp
+OpenHD2DS.exe -modprofile "co-op server" -cmd exec ServerConfigs/coop.cfg
+```
+
+So shortcuts can start the game with different mods, and several servers can run from one folder. On the server it goes before `-cmd` or `-c`. When there is
+no such profile, `load_order.txt` is used, and the logs say so. Avoid `-c` in such a name (`my-coop`): the game then starts in a window.
+The environment variable `RW_DATA_MOD_PROFILE` does the same as `-modprofile`.
 
 ### Saved games
 
@@ -166,6 +191,7 @@ them. Items can keep their numbers and have a name as well: with `number = 296` 
 | `Tables\OpenHD2\items.toml in A.dta, line 9: the item "a:rifle" has the number 5001, because 5000 is that of "a:pistol"...` | It works. For the mods' makers: give one of the two a `number` or another name before the mod is out |
 | `Tables\OpenHD2\texts\english.toml in A.dta: texts 30000, 30001: Tables\OpenHD2\texts\english.toml in B.dta has others of the same number, which are not used` | The same for texts. If one mod is to change the other's texts, this is as it should be |
 | `Tables\OpenHD2\sounds.toml in A.dta, line 4: weapon_shooting.55 "Welrod" takes the place of "Walther P38"` | A's sound has the number of one in the whole `IngameSounds.def` that is used. One of them needs another number |
+| `There is no mod profile "coop" (Mods\profiles\coop.txt): Mods\load_order.txt is used` | The name behind `-modprofile` or in `Mods\profile.txt` is wrong, or the file is gone. Pick a profile in the Mods screen |
 | `Pistol aiming (A.dta) needs the mod "new_weapon_mod", which is not in the Mods folder` | Install it. An older version may have no `mod.toml` and work all the same |
 | `Pistol aiming (A.dta) has to be above New Weapon Mod (B.dta): put it on an earlier line of Mods\load_order.txt` | Do so, or move it up in the Mods screen |
 | `Tables\OpenHD2\items.toml in A.dta, line 12: ...` | A [mistake in the file](Data_Tables.md#mistakes-in-a-file); the rest of it counts |

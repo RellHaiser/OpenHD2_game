@@ -36,8 +36,6 @@ std::string Lower(std::string text)
 
 namespace {
 
-const char *const LOAD_ORDER_FILE = "load_order.txt";
-
 std::string Trim(const std::string &text)
 {
     const char *const space = " \t\r\n\v\f";
@@ -103,10 +101,10 @@ const S_LoadOrder::S_Mod *S_LoadOrder::Find(const std::string &name) const
 bool S_LoadOrder::IsDisabled(const std::string &name) const
 {
     const S_Mod *const mod = Find(name);
-    return mod != nullptr && mod->disabled;
+    return mod != nullptr ? mod->disabled : othersOff;
 }
 
-S_LoadOrder ParseLoadOrder(const std::string &text, std::vector<std::string> *problems)
+S_LoadOrder ParseLoadOrder(const std::string &text, std::vector<std::string> *problems, const std::string &fileName)
 {
     S_LoadOrder order;
     int number = 0;
@@ -120,7 +118,7 @@ S_LoadOrder ParseLoadOrder(const std::string &text, std::vector<std::string> *pr
             else if (value == "no" || value == "false" || value == "off" || value == "0")
                 order.preferArchives = 0;
             else if (problems != nullptr)
-                problems->push_back(std::string(LOAD_ORDER_FILE) + " line " + std::to_string(number) +
+                problems->push_back(fileName + " line " + std::to_string(number) +
                                     ": prefer_archives must be yes or no, not '" + line.value + "'");
             continue;
         }
@@ -134,6 +132,22 @@ S_LoadOrder ParseLoadOrder(const std::string &text, std::vector<std::string> *pr
         mod->disabled = mod->disabled || line.mark == '-';
     }
     return order;
+}
+
+std::string ParseProfileName(const std::string &text)
+{
+    for (const std::string &line : Lines(text)) {
+        const std::string name = Trim(line.substr(0, line.find('#')));
+        if (!name.empty())
+            return name;
+    }
+    return std::string();
+}
+
+bool IsProfileName(const std::string &name)
+{
+    return !name.empty() && name[0] != '.' && name.find_first_of("/\\:*?\"<>|#") == std::string::npos &&
+           std::none_of(name.begin(), name.end(), [](char c) { return static_cast<unsigned char>(c) < ' '; });
 }
 
 std::string ChangeLoadOrder(const std::string &old, const std::vector<S_ModChoice> &mods)

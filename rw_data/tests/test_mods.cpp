@@ -36,6 +36,7 @@
 #else
 #define TEST_LOAD_DLL 0
 #include "platform/win_types.h"   // FILETIME, which rw_data.h only declares (-I rw_data/src)
+#include <sys/stat.h>
 #include <unistd.h>
 #if defined(_WIN32)
 #include <direct.h>
@@ -107,9 +108,14 @@ bool LoadApi(const char *path)
     return ok;
 }
 
-void SetModsDir(const std::string &dir)
+void SetVariable(const char *name, const std::string &value)
 {
-    SetEnvironmentVariableA("RW_DATA_MODS_DIR", dir.c_str());
+    SetEnvironmentVariableA(name, value.c_str());
+}
+
+void MakeDir(const std::string &dir)
+{
+    CreateDirectoryA(dir.c_str(), nullptr);
 }
 
 bool ChangeDir(const std::string &dir)
@@ -124,12 +130,21 @@ bool LoadApi(const char *)
     return true;
 }
 
-void SetModsDir(const std::string &dir)
+void SetVariable(const char *name, const std::string &value)
 {
 #if defined(_WIN32)
-    _putenv_s("RW_DATA_MODS_DIR", dir.c_str());
+    _putenv_s(name, value.c_str());
 #else
-    setenv("RW_DATA_MODS_DIR", dir.c_str(), 1);
+    setenv(name, value.c_str(), 1);
+#endif
+}
+
+void MakeDir(const std::string &dir)
+{
+#if defined(_WIN32)
+    _mkdir(dir.c_str());
+#else
+    mkdir(dir.c_str(), 0777);
 #endif
 }
 
@@ -154,6 +169,11 @@ void RW_DATA_CDECL CountErrors(C_DtaArchive *, const char *fileName, int error)
 {
     std::printf("  error callback: %s %d\n", fileName ? fileName : "", error);
     ++g_errors;
+}
+
+void SetModsDir(const std::string &dir)
+{
+    SetVariable("RW_DATA_MODS_DIR", dir);
 }
 
 std::string Join(const std::string &dir, const char *name)
@@ -432,6 +452,57 @@ void TestList(const std::string &dir)
     Check(Mods().empty() && !Save({{"A.dta", 1}}), "list: no Mods folder");
 }
 
+// Profiles: another file in load_order.txt's place, in which the mods that it does not name are off.
+void TestProfiles(const std::string &dir)
+{
+    const std::string mods = Join(dir, "FolderMods"), order = Join(mods, "load_order.txt"), chosen = Join(mods, "profile.txt"),
+                      coop = Join(mods, "profiles/Co-op server.txt");
+    const char *const log = "mods.log";
+    const std::string all = "Arch.dta on <name = 'Arch'>|MyMod/ on|OnlyToml/ on <>|ZMod/ on|";
+    const std::string none = "Arch.dta off <name = 'Arch'>|MyMod/ off|OnlyToml/ off <>|ZMod/ off|";
+    SetModsDir(mods);
+    std::remove(order.c_str());
+    MakeDir(Join(mods, "profiles"));
+    Check(WriteText(coop, "# for the server\r\nzmod\r\n+Arch\r\n") && WriteText(chosen, "\r\n# the one in use\r\n co-op SERVER  # yes\r\n"),
+          "profiles: the files");
+    Check(Mods() == "ZMod/ on|Arch.dta on <name = 'Arch'>|MyMod/ off|OnlyToml/ off <>|", "profiles: what is not named is off");
+    std::remove(Join(mods, log).c_str());
+    C_DtaArchive *game = MountGame(dir);
+    Check(g_api.modsMounted() == 2, "profiles: mounted");
+    std::string text = ReadText(Join(mods, log));
+    Check(Contains(text, "Profile: co-op SERVER") && !Contains(text, "ERROR") && !Contains(text, "profiles ("), "profiles: mods.log");
+    game->Release();
+
+    // What is saved is the profile's; load_order.txt stays as it is.
+    Check(Save({{"MyMod", 1}, {"ZMod", 1}, {"Arch.dta", 0}, {"OnlyToml", 0}}) && ReadText(order).empty() &&
+              ReadText(coop) == "# for the server\r\nMyMod\r\nZMod\r\n+Arch.dta\r\n-Arch.dta\r\n-OnlyToml\r\n",
+          "profiles: saved");
+    Check(Mods() == "MyMod/ on|ZMod/ on|Arch.dta off <name = 'Arch'>|OnlyToml/ off <>|", "profiles: the new order");
+
+    // The variable counts before the file. "vanilla" and "default" need none, and vanilla cannot be changed.
+    SetVariable("RW_DATA_MOD_PROFILE", "Vanilla");
+    Check(Mods() == none && !Save({{"MyMod", 1}}), "profiles: vanilla");
+    game = MountGame(dir);
+    Check(g_api.modsMounted() == 0, "profiles: vanilla has no mods");
+    game->Release();
+    SetVariable("RW_DATA_MOD_PROFILE", "default");
+    Check(Mods() == all, "profiles: default");
+    // One that is not there, or is no name of a file in that folder.
+    for (const char *const wrong : {"nothing", "../load_order", "..\\load_order"}) {
+        SetVariable("RW_DATA_MOD_PROFILE", wrong);
+        std::remove(Join(mods, log).c_str());
+        game = MountGame(dir);
+        Check(g_api.modsMounted() == 4, "profiles: load_order.txt in the place of a missing one");
+        Check(Contains(ReadText(Join(mods, log)), (std::string("ERROR: there is no profile '") + wrong + "'").c_str()),
+              "profiles: said in mods.log");
+        game->Release();
+    }
+    SetVariable("RW_DATA_MOD_PROFILE", "");
+    std::remove(chosen.c_str());
+    std::remove(coop.c_str());
+    Check(Mods() == all, "profiles: none chosen");
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -572,6 +643,7 @@ int main(int argc, char **argv)
 
     TestFolders(dir);
     TestList(dir);
+    TestProfiles(dir);
 
     g_api.setCallback(previous);
     std::printf("test_mods: %d failure(s)\n", g_failures);

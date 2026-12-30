@@ -558,6 +558,9 @@ stay where they are, a comment behind a mod's name goes with the mod, and its `+
 that the file cannot have, such as one with a `#`, are left out. What is mounted does not change. False when there is no `Mods` folder or the file could not be
 written: then it is as before.
 
+With a profile (`Mods/profile.txt` or `RW_DATA_MOD_PROFILE`, see the README) both functions are about its file in the place of `load_order.txt`.
+`vanilla` cannot be written: false.
+
 #### `int dtaFindFiles(const char *beginning, const char *ending, dtaFindCallback callback, void *context)` (port only, ordinal 28)
 
 Calls `callback(fileName, archiveName, context)` for every file in the mounted archives whose name begins with
