@@ -317,6 +317,14 @@ enum : uint32_t {
     VEHICLE_LIGHT_FLASH_PHASE = 0x20000000,             // set: the left LI lamps
 };
 
+// (Port) A lamp's spot light. The original's has a power of 2 (1 with one lamp of two left) and the engine's falloff, 10 / the
+// distance, but it reached no sector and lit nothing. So lit, what is nearer than 15 m would be brighter than its texture,
+// up to twice. This falloff is 1 at the lamp and only falls, and the power makes the colour's red (0.769) 1: the texture's
+// own brightness, never more.
+constexpr float LAMP_SPOT_POWER = 1.3f;
+constexpr float LAMP_SPOT_POWER_ONE_SIDE = 0.65f;
+constexpr float LAMP_SPOT_ATTENUATION[3] = {1.0f, 0.03f, 0.0f};   // constant, linear, quadratic
+
 // A lamp (C_Vehicle +0x590; "LIGHT<xx>*" visuals): its own projected light, or with a partner
 // below a "PROJECTOR*" dummy the projector's.
 struct S_VehicleLamp {                                  // 0x20 bytes

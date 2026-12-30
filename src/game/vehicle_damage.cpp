@@ -429,7 +429,7 @@ bool C_Vehicle::BreakProjectorSide(const I3D_projector_visual *projector, uint16
         p.projector->SetTexture(p.textures[1]);
     p.projector->Update();
     if (p.light) {                                      // Fix: the original crashes without a spot light
-        p.light->SetPower(1.0f);
+        p.light->SetPower(LAMP_SPOT_POWER_ONE_SIDE);
         p.light->Update();
     }
     return false;
