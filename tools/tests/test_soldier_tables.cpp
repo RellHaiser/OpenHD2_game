@@ -3,6 +3,7 @@
 // original's code has.
 #include "game/soldier_tables.h"
 
+#include <cfloat>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -416,6 +417,47 @@ void TestProblems()
     Use();
 }
 
+// --- read at either precision
+
+#if defined(_MSC_VER) && defined(_M_IX86)
+unsigned int Precision()
+{
+    unsigned int now;
+    _controlfp_s(&now, 0, 0);
+    return now & _MCW_PC;
+}
+void SetPrecision(unsigned int precision)
+{
+    unsigned int now;
+    _controlfp_s(&now, precision, _MCW_PC);
+}
+
+// A dedicated server reads the tables before the main loop, a joining client in it, where the x87 has single precision.
+void TestPrecision()
+{
+    const unsigned int before = Precision();
+    // (The built-in values, then some whose last bits single precision would lose.)
+    for (const char *text : {"", "[hits]\narms = 0.7\nlegs = 1.1\n[actions]\npick_lock = [1.1, 5000.3]\n"}) {
+        uint32_t sums[2];
+        double arms[2];
+        for (int i = 0; i < 2; ++i) {
+            const unsigned int precision = i == 0 ? _PC_53 : _PC_24;
+            SetPrecision(precision);
+            Use("soldiers", text);
+            sums[i] = game_tables::Checksum();
+            arms[i] = Soldiers().hits.arms;
+            CHECK(Precision() == precision && g_reported.empty());
+        }
+        SetPrecision(before);
+        CHECK(sums[0] == sums[1]);
+        CHECK(arms[0] == arms[1] && arms[0] == (*text ? 0.7 : 0.2));
+    }
+    Use();
+}
+#else
+void TestPrecision() {}
+#endif
+
 }  // namespace
 
 int main()
@@ -431,6 +473,7 @@ int main()
     TestCommander();
     TestFormations();
     TestChecksum();
+    TestPrecision();
     TestProblems();
     std::puts(g_failed ? "FAILED" : "all right");
     return g_failed != 0;
