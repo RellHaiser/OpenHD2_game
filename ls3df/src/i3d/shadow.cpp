@@ -26,6 +26,7 @@
 #include "i3d/render_state.h"
 #include "i3d/scene.h"
 #include "i3d/sector.h"
+#include "i3d/shadow_levels.h"
 #include "i3d/vb_manager.h"
 #include "igraph/igraph.h"
 #include "igraph/igraph_state.h"
@@ -887,7 +888,8 @@ std::vector<gfx::S_sunCaster> s_sunDevice;
 // the level of detail it is drawn with, skinned as drawn, in world space. What the alpha test cuts out of a surface
 // is cut out of the shadow (the triangles of a material whose texture has alpha go with it, its alpha tested in the
 // map); additive and translucent surfaces (lights, glass) cast none. A model linked in with a skinned mesh of its
-// own (a soldier in a vehicle's seat) is left out: the game decides its shadow (SeatedShadows).
+// own (a soldier in a vehicle's seat) is left out: the game decides its shadow (SeatedShadows). A model with more
+// vertices than 16-bit indices reach casts with simpler levels (shadow_levels.h).
 struct S_detailed {
     std::vector<S_vector4> vertices;
     std::vector<float> uvs;                         // u, v of each vertex
@@ -896,6 +898,9 @@ struct S_detailed {
     std::vector<std::vector<uint16_t>> cutIndices;  // (kept: their capacity is reused)
     size_t numCuts = 0;
     std::vector<gfx::S_sunCutout> cutouts;
+    int steps = 0;                                  // how much simpler than drawn the levels are
+    bool measuring = false;                         // only the vertices counted, in `measured`
+    size_t measured = 0;
 
     void Clear()
     {
@@ -921,7 +926,7 @@ struct S_detailed {
 };
 S_detailed s_detailed[gfx::kMaxSunCasters];
 
-// A visual's mesh, as drawn, into `d`; `skinned`: it is a skinned mesh.
+// A visual's mesh, as drawn (or `d.steps` levels simpler), into `d`; `skinned`: it is a skinned mesh.
 void AddDetailedVisual(I3D_visual *v, S_detailed &d, bool &skinned)
 {
     if (v->visualFlags & VISF_MIRRORED)
@@ -936,16 +941,23 @@ void AddDetailedVisual(I3D_visual *v, S_detailed &d, bool &skinned)
     I3D_mesh *mesh = o->mesh;
     if (!mesh || !(o->alpha >= 0.5f))
         return;
-    // (The level drawn; texture LODs share level 0's geometry.)
-    const int index = (o->visualFlags & VISF_TEXTURE_LOD) ? 0 : o->textureLevel;
-    if (index < 0 || index >= static_cast<int>(mesh->numLevels) || index >= I3D_mesh::kMaxLevels)
+    // (The level drawn; texture LODs share level 0's geometry. A skinned mesh is always cast as drawn.)
+    const int numLevels = std::min(static_cast<int>(mesh->numLevels), static_cast<int>(I3D_mesh::kMaxLevels));
+    int index = (o->visualFlags & VISF_TEXTURE_LOD) ? 0 : o->textureLevel;
+    if (index < 0 || index >= numLevels)
         return;
+    if (!skin && !(o->visualFlags & VISF_TEXTURE_LOD))
+        index = ShadowLevel(index, numLevels, d.steps, [mesh](int i) { return mesh->levels[i] ? mesh->levels[i]->numVertices : 0; });
     I3D_mesh_level *level = mesh->levels[index];
     if (!level || level->numVertices <= 0)
         return;
     const size_t base = d.vertices.size();
     const int n = level->numVertices;
-    if (base + static_cast<size_t>(n) > 65536)
+    if (d.measuring) {
+        d.measured += static_cast<size_t>(n);
+        return;
+    }
+    if (base + static_cast<size_t>(n) > kMaxShadowVertices)
         return;
     const auto *raw = static_cast<const uint8_t *>(level->LockVertices(1));
     if (!raw)
@@ -1008,13 +1020,14 @@ void AddDetailedFrame(I3D_frame *f, S_detailed &d, bool &skinned)
             AddDetailedFrame(c, d, skinned);
             continue;
         }
-        const size_t vertices = d.vertices.size(), indices = d.indices.size(), cuts = d.numCuts;
+        const size_t vertices = d.vertices.size(), indices = d.indices.size(), cuts = d.numCuts, measured = d.measured;
         std::vector<size_t> cutSizes(cuts);
         for (size_t i = 0; i < cuts; ++i)
             cutSizes[i] = d.cutIndices[i].size();
         bool character = false;
         AddDetailedFrame(c, d, character);
         if (character) {
+            d.measured = measured;
             d.vertices.resize(vertices);
             d.uvs.resize(vertices * 2);
             d.indices.resize(indices);
@@ -1036,6 +1049,14 @@ bool DetailedCaster(I3D_shadow *s, S_detailed &d, gfx::S_sunCaster &c)
     if (!model)
         model = s->parent;
     bool skinned = false;
+    d.measuring = true;
+    d.steps = ShadowSteps(I3D_mesh::kMaxLevels - 1, [&](int steps) {
+        d.steps = steps;
+        d.measured = 0;
+        AddDetailedFrame(model, d, skinned);
+        return d.measured;
+    });
+    d.measuring = false;
     AddDetailedFrame(model, d, skinned);
     for (size_t i = 0; i < d.numCuts; ++i) {
         if (d.cutIndices[i].size() >= 3)
