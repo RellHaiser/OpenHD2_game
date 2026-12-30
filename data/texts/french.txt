@@ -159,3 +159,6 @@
 24171    "Téléchargement : %s sur %s Mo."
 24172    "Le téléchargement a échoué. Rien n'a été changé."
 24173    "Mods du serveur absents :"
+24174    "Sauvegardé avec d'autres mods : %s. Charger quand même ?"
+24175    "%s et %d de plus"
+24176    "Sauvegardé avec d'autres mods : %s"

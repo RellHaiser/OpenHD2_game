@@ -159,3 +159,6 @@
 24171    "Herunterladen: %s von %s MB."
 24172    "Das Herunterladen ist fehlgeschlagen. Nichts wurde geändert."
 24173    "Ihnen fehlen Mods des Servers:"
+24174    "Mit anderen Mods gespeichert: %s. Trotzdem laden?"
+24175    "%s und %d weitere"
+24176    "Mit anderen Mods gespeichert: %s"

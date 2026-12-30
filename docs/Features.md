@@ -40,6 +40,8 @@ Most settings are off by default, and off is how the original does it; the table
 - **Mods screen:** MODS in the main menu lists the mods, says what each is and what it misses, moves them up and down and turns them on and off.
 - **Mods of a server:** if you cannot join because your mods are not the server's, or its map is missing, the game shows which mods you lack, and
   downloads them from the server if its host allows it and you agree ([how](Mods.md#mods-of-a-server)).
+- **Mods in saved games:** a saved game knows its mods. If one is missing, off or another version when you load it, the main menu says so and asks first
+  ([more](Mods.md#saved-games)).
 - **Mods together:** each mod's tables need only the values that it changes, and those of several mods come together. The game says what is
   in their way, such as two new items of one number, and what a mod's `mod.toml` finds missing.
 - **Names in the place of numbers:** new items, sounds, effects and materials of a mod can be called `my_mod:rifle` in all these tables. So two mods do not

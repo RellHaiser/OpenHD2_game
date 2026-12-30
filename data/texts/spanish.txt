@@ -159,3 +159,6 @@
 24171    "Descargando: %s de %s MB."
 24172    "La descarga ha fallado. No se ha cambiado nada."
 24173    "Le faltan mods del servidor:"
+24174    "Guardada con otros mods: %s. ¿Cargarla de todos modos?"
+24175    "%s y %d más"
+24176    "Guardada con otros mods: %s"

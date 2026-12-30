@@ -12,7 +12,7 @@ namespace port_texts {
 // (port_texts_builtin.cpp, made by cmake/BuiltInFiles.cmake); empty for a language that has none.
 std::string BuiltIn(const std::string &language);
 
-// UTF-8 (`text` has to be valid) as the game's texts are in a language: UTF-8 with the Unicode font, else a byte a character, in Windows-1250 for
+// UTF-8 as the game's texts are in a language: UTF-8 with the Unicode font, else a byte a character, in Windows-1250 for
 // Central Europe's languages and Windows-1252 for the others.
 std::string ToGameText(const std::string &text, const char *language, bool unicodeFont);
 
