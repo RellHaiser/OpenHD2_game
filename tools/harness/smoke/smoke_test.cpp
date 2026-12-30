@@ -4,6 +4,7 @@
 #include <windows.h>
 #else
 #include "common/win_shim.h"
+#define _strdup strdup
 #endif
 
 #include <algorithm>
