@@ -521,7 +521,10 @@ void C_PlayerController::Tick(int timeDelta)
         if (m_latchReload != 0)
             m_buttons[BUTTON_RELOAD] = static_cast<float>(m_latchReload);
     }
-    WeaponControls(timeDelta);
+    // (Port: not when TickLocal does it, in the frames.)
+    if (!(IsClient() && (IsLocalGame() || g_localPlayerSlot == m_human->GetNetId()) && !m_spectating &&
+          FiresInFrames()))
+        WeaponControls(timeDelta);
     if (m_buttons) {
         if (m_latchThrow != 0)
             m_buttons[BUTTON_THROW] = 0.0f;

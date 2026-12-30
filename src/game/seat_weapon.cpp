@@ -24,6 +24,7 @@
 #include "game/car.h"
 #include "game/collision.h"                             // g_collisionWorld
 #include "game/compat_112.h"                            // STORE_ITEM_TYPE_BITS
+#include "game/fine_weapons.h"
 #include "game/game.h"                                  // GetGame
 #include "game/coop_disguise.h"
 #include "game/human.h"
@@ -891,6 +892,17 @@ void C_SeatWeapon::Fire()                               // 0x004c4780 (__fastcal
 {
     if (m_delay > 0 || m_item->GetAmount() == 0.0f || !m_gunner)
         return;
+    if (!FiresBetweenTicks(m_item->GetDef())) {
+        FireBarrel();
+        return;
+    }
+    // (Port) Between the ticks: by the time of the item's next shot, not by the delay that they count down.
+    for (int shots = 0; shots < MAX_SHOTS_A_FRAME && m_item->GetAmount() != 0.0f && PullTrigger(m_item); ++shots)
+        FireBarrel();
+}
+
+void C_SeatWeapon::FireBarrel()
+{
     // (The muzzle's world position as the matrix holds it when the shot leaves: the barrel's
     // animation may move it.)
     I3D_frame *muzzle = m_barrels[m_barrel].muzzle;
@@ -938,7 +950,12 @@ void C_SeatWeapon::Fire()                               // 0x004c4780 (__fastcal
         const S_vector4 dir4 = {dir.x, dir.y, dir.z, dirW};
         m_sender(SEAT_WEAPON_MSG_SHOT, &pos4, &dir4, m_barrel, m_seat, m_senderContext);
     }
-    m_delay = component ? static_cast<int>(component->GetAttackDelay()) : 0;
+    if (FiresBetweenTicks(m_item->GetDef()))
+        SetNextShot(m_item);
+    else if (HasShotDelay(m_item->GetDef()))
+        m_delay = GetShotDelay(m_item->GetDef());
+    else
+        m_delay = component ? static_cast<int>(component->GetAttackDelay()) : 0;
     ShowFlash(m_barrel);
     m_item->Use(1.0f);
     if (static_cast<size_t>(++m_barrel) >= m_barrels.size())
@@ -1239,7 +1256,11 @@ bool C_SeatWeapon::SaveGame(C_chunk &chunk)             // 0x004c6660
     chunk.Write(m_turn);
     chunk.Write(m_flags);
     chunk.Write(m_barrel);
-    chunk.Write(m_delay);
+    // (Port: what is left to the next shot of one that fires between the ticks.)
+    int delay = m_delay;
+    if (FiresBetweenTicks(m_item->GetDef()))
+        delay = std::max(delay, static_cast<int>(m_item->GetAttackTime() - GetShotTime()));
+    chunk.Write(delay);
     chunk.Write(m_reloadLeft);
     chunk.Write(m_reloadTime);
     chunk.Ascend();

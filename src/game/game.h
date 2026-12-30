@@ -391,6 +391,9 @@ private:
 };
 
 C_game *GetGame();                                  // 0x006987d0
+// (Port) The mission's time for the shots between the ticks (game/shot_timing.h), in which the server's goes on from one
+// tick to the next. (A network client's mission time does so itself.)
+uint32_t GetShotTime();
 // A human or a car within 2 m above `pos` (spawning there would collide).
 bool IsSpawnBlocked(const S_vector4 &pos);           // 0x0069d970
 // Occupation: a respawning player faces the zone to take from `pos` (a C_game method in the

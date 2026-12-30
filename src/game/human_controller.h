@@ -17,6 +17,7 @@
 #include "game/actor_arg.h"
 #include "game/ai_parts.h"
 #include "game/controller_messages.h"
+#include "game/shot_timing.h"
 #include "ls3d/math.h"
 
 class C_Actor;
@@ -31,6 +32,7 @@ class C_Item;
 class C_NetObject;
 class C_Script;
 class C_NetActionMessage;
+class C_WeaponItem;
 class I3D_frame;
 struct S_Checkpoint;
 struct S_RememberedSound;
@@ -397,6 +399,9 @@ public:
     // `fireFlags` go to C_Item::Fire).
     void ApplyMoveControls();                                               // 0x00583c30 (__fastcall)
     void ApplyWeaponControls(int timeDelta, uint32_t fireFlags);            // 0x0058baf0
+    // (Port) Every frame, for the AI on the server's side: the weapon whose trigger the last tick held, in the hands or at
+    // the vehicle's seat, goes on firing until the next tick when it fires between them (game/fine_weapons.h).
+    void FireBetweenTicks();
     // Network clients: the control bits and the velocity of a remote human back into controls.
     void DecodeControls(float *axes, float *buttons, int unused, const float *velocity,
                         const float *viewDir, int unused2, uint32_t bits);  // 0x00584c00
@@ -461,6 +466,16 @@ protected:
     bool m_alarmRaised = false;                         // +0xB5 an enemy raised the alarm when it took control
     int m_speechDelay = 0;                              // +0xB8 ms until the next Say()
     int m_unknownBC = 0;                                // +0xBC
+
+private:
+    // A shot of the hands' weapon along the view, as the weapon controls fire it.
+    void FireHandsWeapon(C_WeaponItem *weapon, uint32_t fireFlags);
+
+    // (Port) FireBetweenTicks: the item whose trigger is held since the tick at m_triggerTick, null for none.
+    const C_Item *m_triggerItem = nullptr;
+    bool m_seatTrigger = false;                         // the seat's weapon instead
+    uint32_t m_triggerTick = 0;
+    uint32_t m_triggerFlags = 0;
 };
 
 // The local player's controller (vtable 0x00811848, 0x560 bytes; player_controller.cpp,
@@ -584,6 +599,10 @@ private:
     void UpdateWeaponReady(int timeDelta);              // 0x00545b90
     void UpdateZoom();                                  // 0x005457e0
     void WeaponControls(int timeDelta);                 // 0x005433b0 (DS 0x00539010)
+    void FireHandsWeapon(C_WeaponItem *weapon);         // (its shot: inline in the original)
+    // (Port) The weapon in the hands fires between the ticks (game/fine_weapons.h): in single player and on the host's
+    // machine its controls run in the frames too, as a client's always do.
+    bool FiresInFrames() const;
     // The throw being charged: released, it goes (true: the charge is going on or ended).
     bool UpdateCharge(int timeDelta);                   // 0x00542e20
     void MeleeStrike();                                 // 0x00542b80 (__fastcall)
@@ -627,6 +646,7 @@ private:
     int m_squadCombatOrder = 0xC;                       // +0x548
     bool m_vip = false;                                 // +0x550
     int m_disguiseSent = -1;                            // (Port) the level the clients were told (game/coop_disguise.h)
+    C_ShotLimit m_shotLimit;                            // (Port) the server's: a client's shots between the ticks
 };
 
 // What C_AIController::UpdateMove returns (S_AIMoveOrder::unknown4C; names inferred).

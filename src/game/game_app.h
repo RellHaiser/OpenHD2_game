@@ -64,6 +64,8 @@ public:
 
     // The fixed 100 ms server ticks of the active state (false: the application ends).
     bool UpdateServer(int timeDelta);               // 0x006c3420
+    // (Port) The ms since the last of them (more than one's while they catch up).
+    int GetTimeSinceTick() const { return m_serverTime; }
     // Input, the state's frame update and the switch to what the state asks for (false: the
     // application ends).
     bool UpdateClient(int timeDelta);               // 0x006c2410

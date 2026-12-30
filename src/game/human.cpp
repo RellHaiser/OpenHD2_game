@@ -1074,6 +1074,7 @@ void C_Human::Update(int frameTime)
     OnHandsChanged();
     UpdateBleeding(frameTime);
     m_controller->Update(frameTime);
+    m_controller->FireBetweenTicks();                   // (Port)
     m_body.SetFacingDir(m_controller->GetFacingDir());
     m_body.SetLookAt(m_controller->GetLookAt());
     m_body.SetViewDir(m_controller->GetViewDir());
