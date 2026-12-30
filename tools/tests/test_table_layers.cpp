@@ -12,6 +12,7 @@
 #include "common/os_files.h"
 #include "common/toml_file.h"
 #include "game/data_tables.h"
+#include "game/entry_names.h"
 #include "game/game_texts.h"
 #include "game/mods.h"
 #include "game/table_check.h"
@@ -66,6 +67,7 @@ S_Value Read(const char *name, const std::vector<S_FileCopy> &files, Problems &p
 {
     g_files = {{std::string("Tables\\OpenHD2\\") + name + ".toml", files}};
     problems.clear();
+    entry_names::Forget();
     return data_tables::Read(name, CheckLayer, problems, newEntries);
 }
 
@@ -189,6 +191,185 @@ void TestNewEntries()
     CHECK(problems.empty() && At(table, "items.600.w") == 2 && At(table, "items.600.x") == 1);
 }
 
+void WriteText(const char *path, const std::string &text)
+{
+    if (FILE *file = std::fopen(ci_path::Resolve(path).c_str(), "w")) {
+        std::fwrite(text.data(), 1, text.size(), file);
+        std::fclose(file);
+    }
+}
+
+std::string ReadText(const char *path)
+{
+    std::string text;
+    if (FILE *file = std::fopen(ci_path::Resolve(path).c_str(), "r")) {
+        for (int c; (c = std::fgetc(file)) != EOF;)
+            text += static_cast<char>(c);
+        std::fclose(file);
+    }
+    return text;
+}
+
+// The tables' files of some mods, by the tables' names.
+void UseTables(const std::map<std::string, std::vector<S_FileCopy>> &tables)
+{
+    g_files.clear();
+    for (const auto &table : tables)
+        g_files["Tables\\OpenHD2\\" + table.first + ".toml"] = table.second;
+    entry_names::Forget();
+}
+
+void TestNames()
+{
+    using namespace entry_names;
+    const data_tables::S_NewEntries items = {{"items"}, "record"};
+    Problems problems;
+    const auto read = [&](const char *table, const data_tables::S_NewEntries &newEntries = {}) {
+        problems.clear();
+        return data_tables::Read(table, CheckLayer, problems, newEntries);
+    };
+
+    // A name's number is the same for ever and on every machine: saved games and models have it. These may not change.
+    const std::string sten = "[items.'nwm:sten']\nrecord = 'a'\nammo_item = 'nwm:45_acp'\nshell_sound = 'nwm:shell'\nweight = 3\n"
+                             "[items.'nwm:sten'.weapon]\nshot_sound = 'nwm:sten_shot'\neffect = 'nwm:smoke'\n"
+                             "[items.'nwm:45_acp']\nrecord = 'b'\n";
+    const std::string sounds = "[weapon_shooting.'nwm:sten_shot']\nname = 'Sten'\n[falling_hit.'nwm:shell']\nname = 'Shell'\n";
+    UseTables({{"items", {Mod("Sten.dta", sten)}}, {"sounds", {Mod("Sten.dta", sounds)}},
+               {"particles", {Mod("Sten.dta", "[effects.'nwm:smoke']\nname = 'Smoke'\nlike = 5")}},
+               {"car_effects", {Mod("Sten.dta", "[effects.'nwm:smoke']\nname = 'Dust'\nlike = 'nwm:smoke'")}},
+               {"materials", {Mod("Sten.dta", "[materials.'nwm:mud']\nname = 'Mud'\nhit_sound = 'nwm:shell'\ncar_dust_effect = 'nwm:smoke'\n"
+                                              "hit_effect = 'nwm:smoke'")}},
+               {"effects", {Mod("Sten.dta", "[effects]\nexplosions = [43, 'nwm:smoke']\nflare = 'nwm:smoke'\n[smoke.'nwm:smoke']\nradius = 5")}},
+               {"tyres", {Mod("Sten.dta", "[types.42.surfaces.'nwm:mud']\nrolling = 1")}},
+               {"loadouts", {Mod("Sten.dta", "[presets.70]\nhands = 'nwm:sten'\nhead = -1\nbelt = [['nwm:45_acp', 5], [60, 1]]")}},
+               {"campaigns", {Mod("Sten.dta", "[campaigns.0.missions.1]\nkits = [[70, 'nwm:sten', -1]]\n[campaigns.0.missions.1.items]\n"
+                                              "'nwm:sten' = 2\n5 = 1")}},
+               {"maps", {Mod("Sten.dta", "[every_map.items]\n'nwm:sten' = [1, 20]\n[deathmatch.'My Map'.items]\n'nwm:sten' = false")}},
+               {"fpv_animations", {Mod("Sten.dta", "[items.'nwm:sten']\nlike = 'nwm:45_acp'")}},
+               {"music", {Mod("Sten.dta", "[tracks]\nmenu = 'nwm:shell'")}}});
+    CHECK(Find(ITEM, "nwm:sten") == 20705 && Find(ITEM, "nwm:45_acp") == 17593 && Find(SOUND, "nwm:sten_shot") == 28290);
+    CHECK(Find(EFFECT, "nwm:smoke") == 8934 && Find(CAR_EFFECT, "nwm:smoke") == 8934 && Find(MATERIAL, "nwm:mud") == 249);
+    CHECK(Find(ITEM, "nwm:mud") == -1 && Find(ITEM, "sten") == -1);
+    const int shell = Find(SOUND, "nwm:shell");
+    CHECK(shell >= 1024);
+
+    S_Value table = read("items", items);
+    CHECK(problems.empty() && At(table, "items.20705.weight") == 3 && At(table, "items.20705.ammo_item") == 17593);
+    CHECK(At(table, "items.20705.shell_sound") == shell && At(table, "items.20705.weapon.shot_sound") == 28290);
+    CHECK(At(table, "items.20705.weapon.effect") == 8934 && table.Find("items")->Find("17593"));
+    CHECK(table.Find("items")->Find("20705")->Find("ammo_item")->kind == toml_file::INTEGER);
+    CHECK(read("sounds").Find("weapon_shooting")->Find("28290") && problems.empty());
+    CHECK(read("particles").Find("effects")->Find("8934") && problems.empty());
+    CHECK(At(read("car_effects"), "effects.8934.like") == 8934 && problems.empty());
+    table = read("materials");
+    CHECK(problems.empty() && At(table, "materials.249.hit_sound") == shell && At(table, "materials.249.hit_effect") == 8934 &&
+          At(table, "materials.249.car_dust_effect") == 8934);
+    table = read("effects");
+    CHECK(problems.empty() && At(table, "effects.flare") == 8934 && At(table, "smoke.8934.radius") == 5);
+    CHECK(toml_file::Same(*table.Find("effects")->Find("explosions"), *Parsed("a = [43, 8934]").Find("a")));
+    CHECK(At(read("tyres"), "types.42.surfaces.249.rolling") == 1 && problems.empty());
+    table = read("loadouts");
+    CHECK(problems.empty() && toml_file::Same(*table.Find("presets")->Find("70"),
+                                              Parsed("hands = 20705\nhead = -1\nbelt = [[17593, 5], [60, 1]]")));
+    table = read("campaigns");
+    CHECK(problems.empty() && toml_file::Same(*table.Find("campaigns")->Find("0")->Find("missions")->Find("1"),
+                                              Parsed("kits = [[70, 20705, -1]]\nitems = {20705 = 2, 5 = 1}")));
+    table = read("maps");
+    CHECK(problems.empty() && table.Find("every_map")->Find("items")->Find("20705") &&
+          table.Find("deathmatch")->Find("My Map")->Find("items")->Find("20705"));
+    CHECK(At(read("fpv_animations"), "items.20705.like") == 17593 && problems.empty());
+    CHECK(At(read("music"), "tracks.menu") == shell && problems.empty());
+    // The list for people.
+    const std::string list = ReadText("Tables\\OpenHD2\\names.log");
+    CHECK(Has(list, "\nitems\n 17593  nwm:45_acp\n 20705  nwm:sten\n") && Has(list, "\nmaterials\n   249  nwm:mud\n"));
+
+    // Another mod changes one by its name or its number, and the higher one counts. Without that mod nothing is said.
+    const std::string change = "[items.'nwm:sten']\nweight = 4\n[items.17593]\nweight = 5\n";
+    UseTables({{"items", {Mod("Up.dta", change), Mod("Sten.dta", sten)}}, {"sounds", {Mod("Sten.dta", sounds)}}});
+    table = read("items", items);
+    CHECK(At(table, "items.20705.weight") == 4 && At(table, "items.20705.ammo_item") == 17593 && At(table, "items.17593.weight") == 5);
+    // (No file has the effect here: the value is left out and said.)
+    CHECK(problems.size() == 1 && Said(problems, "Sten.dta, line 8: items.\"nwm:sten\".weapon.effect has \"nwm:smoke\"",
+                                       "is no effect of any mod that is there"));
+    CHECK(At(table, "items.20705.weapon.effect") == -1 && At(table, "items.20705.weapon.shot_sound") == 28290);
+    UseTables({{"items", {Mod("Up.dta", "[items.'nwm:sten']\nweight = 4")}}});
+    CHECK(!read("items", items).Find("items")->Find("20705") && problems.empty());
+    // One of a mod that is there, but written wrong or without its record.
+    UseTables({{"items", {Mod("Up.dta", "[items.'nwm:stn']\nweight = 4\n[items.'Big:one']\nrecord = 'a'\n[items.5]\nammo_item = 'a:b:c'"),
+                          Mod("Sten.dta", "[items.'nwm:sten']\nrecord = 'a'")}}});
+    table = read("items", items);
+    CHECK(problems.size() == 3 && Said(problems, "items.\"nwm:stn\" is no item", "has no \"record\" to be a new one"));
+    CHECK(Said(problems, "items.\"Big:one\" is no name", "") && Said(problems, "items.5.ammo_item has \"a:b:c\", which is no name", ""));
+    CHECK(!table.Find("items")->Find("5") || !table.Find("items")->Find("5")->Find("ammo_item"));
+
+    // Two mods with the same new name: as with the same number, said with the name.
+    UseTables({{"items", {Mod("Up.dta", "[items.'nwm:sten']\nrecord = 'b'\nweight = 7"),
+                          Mod("Low.dta", "[items.'nwm:sten']\nrecord = 'a'\nx = 1")}}});
+    table = read("items", items);
+    CHECK(At(table, "items.20705.weight") == 7 && At(table, "items.20705.x") == -1);
+    CHECK(problems.size() == 1 && Said(problems, "in Up.dta: items \"nwm:sten\": ", "in Low.dta has others of the same name"));
+
+    // A name for a number: a new item's, one of the original's, and one that other mods call by its number.
+    UseTables({{"items", {Mod("Up.dta", "[items.612]\nweight = 9\n[items.13]\nammo_item = 'nwm:sten'"),
+                          Mod("Sten.dta", "[items.'nwm:sten']\nrecord = 'a'\nnumber = 612\nweight = 3\n"
+                                          "[items.'nwm:colt']\nnumber = 12\nweight = 1")}}});
+    CHECK(Find(ITEM, "nwm:sten") == 612 && Find(ITEM, "nwm:colt") == 12);
+    table = read("items", items);
+    CHECK(problems.empty() && At(table, "items.612.weight") == 9 && At(table, "items.12.weight") == 1 && At(table, "items.13.ammo_item") == 612);
+    CHECK(!table.Find("items")->Find("612")->Find("number"));
+    UseTables({{"materials", {Mod("A.dta", "[materials.'a:b']\nname = 'x'\nnumber = 256\n[materials.'a:c']\nname = 'x'\nnumber = 'y'")}}});
+    read("materials");
+    CHECK(problems.size() == 2 && Said(problems, "materials.\"a:b\".number has to be a whole number from 0 to 255", ""));
+
+    // Two names of the same number: the later one by the alphabet goes on, whatever the order of the mods, and it is said where
+    // the numbers last. A number that a file has itself is no name's.
+    std::map<int, std::string> byNumber;
+    std::string first, second;
+    for (int i = 0; second.empty(); ++i) {
+        const std::string name = "a:" + std::to_string(1000 + i);
+        UseTables({{"materials", {Mod("A.dta", "[materials.'" + name + "']\nname = 'x'")}}});
+        const auto other = byNumber.emplace(Find(MATERIAL, name), name);
+        if (!other.second) {
+            first = other.first->second;
+            second = name;
+        }
+    }
+    const auto material = [](const std::string &name) { return "[materials.'" + name + "']\nname = '" + name + "'\n"; };
+    UseTables({{"materials", {Mod("A.dta", material(first))}}});
+    const int number = Find(MATERIAL, first), next = number == 255 ? 128 : number + 1;
+    for (const bool swapped : {false, true}) {
+        UseTables({{"materials", {Mod("A.dta", material(swapped ? first : second)), Mod("B.dta", material(swapped ? second : first))}}});
+        CHECK(Find(MATERIAL, first) == number && Find(MATERIAL, second) == next);
+        read("materials");
+        CHECK(problems.size() == 1 && Said(problems, ("the material \"" + second + "\" has the number " + std::to_string(next)).c_str(),
+                                           ("is that of \"" + first + "\"").c_str()));
+    }
+    UseTables({{"materials", {Mod("A.dta", material(first)), Mod("B.dta", "[materials." + std::to_string(number) + "]\nname = 'old'")}}});
+    CHECK(Find(MATERIAL, first) == next);
+    // More than there is room for.
+    std::string many;
+    for (int i = 0; i < 130; ++i)
+        many += material("a:" + std::to_string(i));
+    UseTables({{"materials", {Mod("A.dta", many)}}});
+    std::map<int, int> used;
+    for (int i = 0; i < 130; ++i)
+        ++used[Find(MATERIAL, "a:" + std::to_string(i))];
+    CHECK(used.size() == 129 && used[-1] == 2 && used.begin()->second == 2 && used.rbegin()->first == 255);
+    read("materials");
+    CHECK(Said(problems, "is left out: there are no numbers left", ""));
+
+    // What the tables' own checks say has the names again.
+    UseTables({{"items", {Mod("Sten.dta", sten)}}, {"sounds", {Mod("Sten.dta", sounds)}}});
+    CHECK(InWords("Tables\\OpenHD2\\items.toml in A.dta, line 5: items.20705.weight has to be a number from 0 to 1000") ==
+          "Tables\\OpenHD2\\items.toml in A.dta, line 5: items.\"nwm:sten\".weight has to be a number from 0 to 1000");
+    CHECK(InWords("sounds.toml: weapon_shooting.28290.near is 1.5") == "sounds.toml: weapon_shooting.\"nwm:sten_shot\".near is 1.5");
+    CHECK(InWords("items.5.weight 20705 presets.20705") == "items.5.weight 20705 presets.20705" && InWords("").empty());
+
+    // Without names nothing is left of the list.
+    UseTables({});
+    CHECK(Find(ITEM, "nwm:sten") == -1 && !FileExists("Tables\\OpenHD2\\names.log"));
+}
+
 void TestDescriptions()
 {
     Problems problems;
@@ -229,26 +410,6 @@ void TestWholeFiles()
     problems.clear();
     mods::CheckWholeFile("Tables\\items.sav", {Loose("l"), Mod("B.dta", "b"), game}, problems);
     CHECK(problems.size() == 1 && problems[0] == "Tables\\items.sav: the one in the game's folder is used, and not that of B.dta");
-}
-
-// All of it at the program's start, into the log and the file.
-void WriteText(const char *path, const std::string &text)
-{
-    if (FILE *file = std::fopen(ci_path::Resolve(path).c_str(), "w")) {
-        std::fwrite(text.data(), 1, text.size(), file);
-        std::fclose(file);
-    }
-}
-
-std::string ReadText(const char *path)
-{
-    std::string text;
-    if (FILE *file = std::fopen(ci_path::Resolve(path).c_str(), "r")) {
-        for (int c; (c = std::fgetc(file)) != EOF;)
-            text += static_cast<char>(c);
-        std::fclose(file);
-    }
-    return text;
 }
 
 const char *const ENGLISH_TEXTS = "Tables\\OpenHD2\\texts\\english.toml";
@@ -358,6 +519,7 @@ void TestModList()
     CHECK(mods::FindUnsuited(list, 2).above.size() == 2 && mods::FindUnsuited(list, 1).missing.empty());
 }
 
+// All of it at the program's start, into the log and the file.
 void TestReport()
 {
     g_files = {{"mod.toml", {Mod("P.dta", "id = 'p'\nname = 'Pistols'\nversion = '2'\nneeds = ['nwm']")}},
@@ -413,6 +575,7 @@ int main()
     TestValues();
     TestLayers();
     TestNewEntries();
+    TestNames();
     TestDescriptions();
     TestWholeFiles();
     TestTexts();

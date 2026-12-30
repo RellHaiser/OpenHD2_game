@@ -29,6 +29,7 @@ every mod in the file, and leaves your comments and the rest as they are. The re
 |---|---|
 | `Mods\mods.log` | Which archives and folders were loaded, in their order, and which were not, and why. Then the names and versions of those with a [description](#modtoml) |
 | `Tables\OpenHD2\errors.log` | What is wrong with the mods or in their way: see [below](#what-the-game-says). It is not there when nothing is |
+| `Tables\OpenHD2\names.log` | Which numbers the [names](Data_Tables.md#names-for-new-entries) of new items, sounds, effects and materials have |
 
 ## How several mods come together
 
@@ -60,12 +61,13 @@ item 2 has both. If both mods had its `weight`, it would be the higher one's.
   lower mod.
 - **Texts are such tables too:** `Tables\OpenHD2\texts\english.toml` and those of the other languages ([Texts](Data_Tables.md#texts)). They can also change
   the game's own texts, which a mod's `Text\english\*.txt` cannot.
-- **New items have to have numbers of their own.** If two mods have a new item (one with a `record`) of the same number, the higher mod's is used
-  whole and the lower one's not at all. The same goes for new materials, sounds, effects, tyres, kits, voices and soldiers, those with a `name`, and for new maps with the same name. The numbers
-  up to 499 are those of `items.sav`; from 500 to 32767
-  there is room, so take some hundreds in a row away from other mods'. New texts need such numbers too, from 30000 on; the name
-  of an item [needs none](Data_Tables.md#an-items-name). **Do not change the numbers later:** saved games, missions and other
-  players' games go by them.
+- **New items, sounds, effects and materials have names:** `[items."my_mod:rifle"]`, with the `id` of your `mod.toml` before the `:`. Then no two mods are in
+  each other's way, and other mods can call yours by its name ([Names for new entries](Data_Tables.md#names-for-new-entries)).
+- **What has a number needs one of its own.** If two mods have a new item (one with a `record`) of the same number, the higher mod's is used
+  whole and the lower one's not at all. The same goes for new materials, sounds, effects, tyres, kits, voices and soldiers, those with a `name`, and for new maps with the same name.
+  An item without a name can have a number from 500 to 4095: take some in a row away from other mods'. New texts need numbers from 30000 on; the name
+  of an item [needs none](Data_Tables.md#an-items-name).
+- **Do not change names or numbers later:** saved games, missions and other players' games go by the numbers, and a name's comes from the name.
 
 ## Making one
 
@@ -140,7 +142,8 @@ New weapons that the campaigns have too are in `Gamedata00.gdt`, `Gamedata01.gdt
 (`convert_loadouts.py`), and their explosions in `effects.def` (`convert_particles.py`).
 
 **Sounds keep their numbers when they are converted**, and nearly all weapon mods number theirs right after the original's. Two such mods clash even
-when both are converted. To make them fit, give the sounds of one of them other numbers, in `sounds.toml` and where `items.toml` calls them.
+when both are converted. To make them fit, give the sounds [names](Data_Tables.md#names-for-new-entries) in the place of the numbers, in `sounds.toml` and where `items.toml` calls
+them. Items can keep their numbers and have a name as well: with `number = 296` in `[items."my_mod:rifle"]` saved games go on.
 
 ## What the game says
 
@@ -148,7 +151,9 @@ when both are converted. To make them fit, give the sounds of one of them other 
 |---|---|
 | `Tables\items.sav: the one in A.dta is used, and not that of B.dta` | Both have the whole file. Convert one of them, or leave one out |
 | `mpmaplist.txt: the one in the game's folder is used, and not that of A.dta` | The mod's maps are not in the list. Convert its `mpmaplist.txt` into a `maps.toml` |
-| `Tables\OpenHD2\items.toml in A.dta: items 600 to 612: Tables\OpenHD2\items.toml in B.dta has others of the same number, which are not used` | One of the mods needs other numbers |
+| `Tables\OpenHD2\items.toml in A.dta: items 600 to 612: Tables\OpenHD2\items.toml in B.dta has others of the same number, which are not used` | One of the mods needs other numbers, or [names](Data_Tables.md#names-for-new-entries) |
+| `Tables\OpenHD2\items.toml in A.dta, line 3: items."a:rifle".ammo_item has "b:rounds", which is no item of any mod that is there` | The mod with that item is missing or off, or the name is written wrong |
+| `Tables\OpenHD2\items.toml in A.dta, line 9: the item "a:rifle" has the number 5001, because 5000 is that of "a:pistol"...` | It works. For the mods' makers: give one of the two a `number` or another name before the mod is out |
 | `Tables\OpenHD2\texts\english.toml in A.dta: texts 30000, 30001: Tables\OpenHD2\texts\english.toml in B.dta has others of the same number, which are not used` | The same for texts. If one mod is to change the other's texts, this is as it should be |
 | `Tables\OpenHD2\sounds.toml in A.dta, line 4: weapon_shooting.55 "Welrod" takes the place of "Walther P38"` | A's sound has the number of one in the whole `IngameSounds.def` that is used. One of them needs another number |
 | `Pistol aiming (A.dta) needs the mod "new_weapon_mod", which is not in the Mods folder` | Install it. An older version may have no `mod.toml` and work all the same |

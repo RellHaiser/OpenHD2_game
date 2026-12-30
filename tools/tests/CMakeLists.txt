@@ -147,8 +147,8 @@ foreach(name IN ITEMS test_fpv_animations test_sounds test_map_list test_record_
 endforeach()
 
 # The layers of those tables: several mods' files, one over the other, the mods' texts, and what the mods say of themselves.
-port_test(test_table_layers SOURCES common/c_str.cpp common/os_files.cpp common/toml_file.cpp game/data_tables.cpp game/game_texts.cpp
-          game/mods.cpp game/port_texts.cpp game/text_table.cpp)
+port_test(test_table_layers SOURCES common/c_str.cpp common/os_files.cpp common/toml_file.cpp game/data_tables.cpp game/entry_names.cpp
+          game/game_texts.cpp game/mods.cpp game/port_texts.cpp game/text_table.cpp)
 target_sources(test_table_layers PRIVATE ${data_tables_source} ${port_texts_source})
 set_property(TARGET test_table_layers PROPERTY COMPILE_OPTIONS)
 hd2_compile_flags(test_table_layers)

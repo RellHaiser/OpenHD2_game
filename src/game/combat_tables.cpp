@@ -306,11 +306,11 @@ const Fields<S_SupplySounds> &SupplySoundsFields()
 {
     using T = S_SupplySounds;
     static const Fields<T> fields = {
-        Field("plane", &T::plane, 0.0f, 10000.0f),
-        Field("landed", &T::landed, 0.0f, 10000.0f),
-        Field("opening", &T::opening, 0.0f, 10000.0f),
-        Field("closing", &T::closing, 0.0f, 10000.0f),
-        Field("destroyed", &T::destroyed, 0.0f, 10000.0f),
+        Field("plane", &T::plane, 0.0f, 32767.0f),
+        Field("landed", &T::landed, 0.0f, 32767.0f),
+        Field("opening", &T::opening, 0.0f, 32767.0f),
+        Field("closing", &T::closing, 0.0f, 32767.0f),
+        Field("destroyed", &T::destroyed, 0.0f, 32767.0f),
     };
     return fields;
 }

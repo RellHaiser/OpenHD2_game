@@ -339,7 +339,7 @@ void TestProblems()
         {"fire_support", "[artillery]\nshells = 0\n", "test.toml, line 2: artillery.shells has to be a whole number from 1 to 200"},
         {"effects", "[effects]\nexplosions = [1, 2]\n",
          "test.toml, line 2: effects.explosions has to be three whole numbers from -1 to 60000, as [1, 2, 3]"},
-        {"effects", "[smoke.1000]\n", "test.toml, line 1: smoke.1000 is not known"},
+        {"effects", "[smoke.10000]\n", "test.toml, line 1: smoke.10000 is not known"},
         {"effects", "[smoke.5]\nsee_through = 0\n", "test.toml, line 2: smoke.5.see_through has to be a number from 0.1 to 200"},
         {"cameras", "[camera]\nvehicle_yaw = \"far\"\n", "test.toml, line 2: camera.vehicle_yaw has to be a number from 0 to 180"},
     };

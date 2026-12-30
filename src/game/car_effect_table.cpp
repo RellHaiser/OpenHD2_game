@@ -17,7 +17,7 @@ using toml_file::S_Value;
 
 const char *const EFFECTS_FILE = "tables\\effects_car.def";
 
-constexpr int MAX_EFFECTS = 1000;
+constexpr int MAX_EFFECTS = 10000;
 constexpr float LONG = 3600000.0f, WIDE = 10000.0f, TURNS = 36000.0f;
 
 // The bits of S_CarEffectDef::flags (the engine's EMITF_*). Neither of the first two: added to what is behind.

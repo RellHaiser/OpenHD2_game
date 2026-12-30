@@ -12,6 +12,7 @@
 #include "common/ci_path.h"
 #include "common/crt.h"
 #include "common/os_files.h"
+#include "game/entry_names.h"
 #include "game/items_module.h"
 #include "game/port_texts.h"
 #include "game/profile.h"
@@ -107,6 +108,7 @@ private:
     // An item and its count (`known`: the element's attributes). False: neither good, noted.
     // A whole number from 0 on, and nothing after it; else `number` stays.
     static bool ReadNumber(const char *text, int &number);
+    static bool ReadItemType(const char *text, int &type);  // a number, or a mod's name for one
     // An item that the game does not have (it is dropped when the equipment screen is built).
     void NoteItem(int type);
     bool ReadItem(const C_XmlNode *node, const char *known, S_CampaignItem &item);
@@ -246,6 +248,14 @@ bool C_PacksReader::ReadNumber(const char *text, int &number)
     return true;
 }
 
+bool C_PacksReader::ReadItemType(const char *text, int &type)
+{
+    if (!text || !std::strchr(text, ':'))
+        return ReadNumber(text, type);
+    type = entry_names::Find(entry_names::ITEM, text);  // ("my_mod:rifle")
+    return type >= 0;
+}
+
 void C_PacksReader::NoteItem(int type)
 {
     if (!m_itemTypes.empty() && (static_cast<size_t>(type) >= m_itemTypes.size() || !m_itemTypes[static_cast<size_t>(type)]))
@@ -260,7 +270,7 @@ bool C_PacksReader::ReadItem(const C_XmlNode *node, const char *known, S_Campaig
     item.count = 1;
     item.ammo = -1;
     item.ammunition = node->IsNamed("AMMO");
-    if (ReadNumber(id, item.itemId) && (!count || ReadNumber(count, item.count)) && item.count >= 1 &&
+    if (ReadItemType(id, item.itemId) && (!count || ReadNumber(count, item.count)) && item.count >= 1 &&
         item.count <= MAX_ITEM_COUNT) {
         NoteItem(item.itemId);
         return true;
@@ -277,7 +287,7 @@ void C_PacksReader::ReadKit(const C_XmlNode *node, S_PackMission &mission)
         const char *value = node->GetAttribute(name);
         if (!value)
             return;
-        if (ReadNumber(value, type))
+        if (ReadItemType(value, type))
             NoteItem(type);
         else
             Note(std::string("KIT ") + name + "=\"" + value + "\" is not an item's number.");

@@ -207,6 +207,8 @@ void C_SoundTable::ReleaseSounds()
         const S_SoundChapter *chapter = m_chapters[c];
         for (std::size_t g = chapter->groups.size(); g-- > 0;) {
             const S_SoundGroup *group = chapter->groups[g];
+            if (!group)
+                continue;                               // (Port) (a number between the original's and a mod's)
             for (std::size_t s = group->samples.size(); s-- > 0;)
                 group->samples[s]->ReleaseSounds();
         }
