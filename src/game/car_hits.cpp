@@ -465,6 +465,7 @@ bool C_Car::AttachCharge(C_Item *item, C_Human *human, const S_vector4 &pos, con
 {
     m_chargePos = pos;
     m_chargeNormal = normal;
+    m_chargeItem = item->GetDef()->GetId();
     I3D_frame *model = item->GetDef()->GetModel();
     m_chargeVisual = I3DGetDriver()->CreateVisual(model->GetVisualType());
     m_chargeVisual->Duplicate(model);
