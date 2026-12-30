@@ -23,6 +23,7 @@
 #include "game/pending.h"
 #include "game/shots.h"
 #include "game/sound_module.h"
+#include "game/squad_commander.h"
 #include "game/surface_marks.h"
 #include "game/world.h"
 #include "ls3d/igraph.h"
@@ -556,6 +557,12 @@ bool C_Human::LoadGame(C_chunk &chunk)
                 if (!m_formation)
                     m_formation = new C_FormationShape();
                 m_formation->LoadGame(chunk);
+                // (Port) Games saved by earlier versions have the scale 0, all places being the leader's: the squad's, as SQUAD_COMMAND_SPACING_LESS sets it.
+                const S_vector4 &scale = m_formation->GetScale();
+                if (scale.x == 0.0f && scale.y == 0.0f && scale.z == 0.0f && m_formation->HasSlots()) {
+                    m_formation->SetScale(GetSquadCommander()->GetFormationScale());
+                    m_formation->SetType(m_formation->GetType());
+                }
             }
             chunk.Ascend();
             break;

@@ -98,6 +98,8 @@ public:
     virtual bool GetFlag3F() { return m_flag3F; }       // 0x70 0x00456820 (DS 0x0046f890)
     virtual bool GetFlag3C() { return m_flag3C; }       // 0x74 0x00456830 (DS 0x0046f8b0)
     virtual bool GetFlag40() { return m_flag40; }       // 0x78 0x00456840 (DS 0x0046f8d0)
+    // How far apart those who follow a leader are: the scale of the formations. (The original reads the member itself, at 0x0089ae50.)
+    S_vector GetFormationScale() const { return S_vector(m_formationScale.x, m_formationScale.y, m_formationScale.z); }
     // Mission start / restart.
     virtual void Reset();                               // 0x7C 0x00456440
     // Every game tick (the team manager's): the timers, the groups, the idle reports.

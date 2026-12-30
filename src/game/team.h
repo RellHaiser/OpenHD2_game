@@ -76,6 +76,7 @@ public:
     ~C_FormationShape();                                // 0x00594a70 (SetType(FORMATION_NONE))
     void SetType(E_FormationType type);                 // 0x00597420
     void SetScale(const S_vector &scale);               // 0x005977f0
+    const S_vector4 &GetScale() const { return m_scale; }   // (Port)
     E_FormationType GetType() const { return m_type; }  // 0x00597b40 (DS 0x005a1b90) (+0x78)
     int GetMemberCount() const { return m_memberCount; }   // +0x7C
     bool AddMember(C_Human *member);                    // 0x00597f80
@@ -138,14 +139,13 @@ private:
     bool m_scripted = false;                            // +0x8C
     S_FormationSlot *m_slots = nullptr;                 // +0x90
 };
-// Scale of the formations of humans following a leader.
-extern S_vector g_defaultFormationScale;                // 0x0089ae50
 
 // Fix (issue #25): whether a formation's leader stands still for its followers. The original tests the
 // leader's velocity for exactly zero, which a standing leader's position gives it at the original's float
 // precision; in the port a standing leader's position can change by a rounding step from frame to frame,
 // and that "moving" leader turned the slots round it (PushAside) for ever. Below 0.1 m/s across the ground
 // counts as standing, the threshold the original itself uses for members waiting at a door.
+// (This was not what made the followers circle: their places were all the leader's, for want of the scale. See C_Human::SetLeader.)
 bool IsFormationLeaderStill(const C_Human *leader);
 
 // ---------------------------------------------------------------------------
