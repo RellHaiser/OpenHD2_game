@@ -21,6 +21,7 @@
 
 #include "common/c_str.h"
 #include "common/chunk.h"
+#include "game/data_archives.h"
 #include "game/frame_clock.h"
 #include "game/game.h"
 #include "game/human.h"
@@ -283,19 +284,6 @@ void InitInputAndTexts()
 // Mounts the data archives in priority order (patches first).  0x006dba30 (DS 0x00724b50)
 void MountDataArchives()
 {
-    struct S_ArchiveKey {
-        uint32_t low, high;
-    };
-    // Per-archive decryption keys, in g_archives order.
-    static const S_ArchiveKey keys[16] = {
-        {0xA0A0A0A4, 0xA0A0A0A0}, {0xA0A0A0A3, 0xA0A0A0A0}, {0xA0A0A0A2, 0xA0A0A0A0},
-        {0xA0A0A0A1, 0xA0A0A0A0}, {0xA0A0A0F1, 0xA0A0A0A0}, {0xA0A0A0A0, 0xA0A0A0A0},
-        {0xA0A0A0A0, 0xA0A0A0A0}, {0x5D805270, 0x10ACB252}, {0x5D805259, 0x10ACB252},
-        {0x7654A3F0, 0x22BCDA98}, {0xB438D0A5, 0xF26527FA}, {0x4FE85106, 0x8D2965CA},
-        {0x0AB4E72D, 0xCF761298}, {0xEA85902A, 0x65F7AB23}, {0xB038D0A0, 0xE26520FA},
-        {0xB038D1A1, 0xF26520FA},
-    };
-
     // The random masks of the keys below. The numbers drawn matter to the modules started later
     // (the generator is seeded at the end of InitGame).
     uint32_t maskHigh = MsRand() & 0xFFFF;
@@ -303,11 +291,9 @@ void MountDataArchives()
     maskLow |= MsRand() & 0xFFFF;
 
     C_str languageArchive;                         // (named below)
-    const char *names[16] = {
-        "PatchX03.dta", "PatchX02.dta", "PatchX01.dta", "SabreSquadron.dta", "",
-        "", "LangEnglish.dta", "Patch.dta", "Models.dta", "Missions.dta",
-        "Maps.dta", "Sounds.dta", "Scripts.dta", "Others.dta", "Maps_C.dta", "Maps_U.dta",
-    };
+    const char *names[16];
+    for (int i = 0; i < 16; ++i)
+        names[i] = DATA_ARCHIVES[i].name;
 
     for (int i = 0; i < 16; ++i)
         g_archives[i] = nullptr;
@@ -318,11 +304,11 @@ void MountDataArchives()
     mod_profiles::UseCommandLine(GetCommandLineA());
 #endif
     for (int i = 0; i < 16; ++i) {
-        if (i == 4)
+        if (i == DATA_ARCHIVE_LEFT_OUT)
             continue;                              // (an archive left out of the release)
         if (i == 6 && g_archives[5])
             continue;                              // English only when the language archive is missing
-        if (i == 5) {
+        if (i == DATA_ARCHIVE_LANGUAGE) {
             // (Port: asked here, not before the first archive: with it the mods were mounted, and one of them may have
             // the language's texts.)
             languageArchive = C_fstr("Lang%s.dta", static_cast<const char *>(g_gameProfile.GetLanguage()));
@@ -337,13 +323,13 @@ void MountDataArchives()
 
     for (int i = 0; i < 16; ++i) {
         if (C_DtaArchive *archive = g_archives[i]) {
-            // The key is applied in two steps with a random mask in between; the resulting key is exactly keys[i].
+            // The key is applied in two steps with a random mask in between; the resulting key is exactly the archive's.
             maskHigh = maskHigh << 16 | maskLow >> 16;
             maskLow = maskLow << 16 | (MsRand() & 0xFFFF);
-            archive->XorKey(keys[i].low ^ maskLow, keys[i].high ^ maskHigh);
+            archive->XorKey(DATA_ARCHIVES[i].low ^ maskLow, DATA_ARCHIVES[i].high ^ maskHigh);
             const uint64_t current = archive->GetKey();
-            archive->XorKey(static_cast<uint32_t>(current) ^ keys[i].low,
-                            static_cast<uint32_t>(current >> 32) ^ keys[i].high);
+            archive->XorKey(static_cast<uint32_t>(current) ^ DATA_ARCHIVES[i].low,
+                            static_cast<uint32_t>(current >> 32) ^ DATA_ARCHIVES[i].high);
         } else {                                   // (said of the archives not tried too)
             dbgPrintf(C_fstr("# ERROR DATAFILE : datafile '%s' missing", names[i]));
         }

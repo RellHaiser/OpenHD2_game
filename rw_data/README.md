@@ -53,7 +53,7 @@ afresh). Every program that uses the DLL gets the mods, the dedicated server inc
 environment variable `RW_DATA_MODS_DIR` names another folder. (`src/dta_mods.cpp`; the same
 feature, `load_order.txt` and `mods.log` as the Rust port's `src/mods.rs`.)
 
-Mod archives are not encrypted: pack them with a blank key. Any compression works, LZ4 included.
+Mod archives are not encrypted: OpenHD2's `hd2mod pack MyMod` makes them, or `dta_pack.py` with a blank key. Any compression works, LZ4 included.
 
 ```bash
 python tools/dta_pack.py MyMod Mods/MyMod.dta --key blank --compression lz4hc

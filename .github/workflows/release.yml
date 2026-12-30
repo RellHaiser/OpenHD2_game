@@ -8,7 +8,7 @@
 #
 # How to make a release, from the version's number to the update check: tools/build/README.md, Making a release.
 #
-# What it publishes: OpenHD2-<tag>-windows-x64.7z (OpenHD2.exe, OpenHD2DS.exe, LS3DF.dll, LS3DRF.dll and rw_data.dll, the
+# What it publishes: OpenHD2-<tag>-windows-x64.7z (OpenHD2.exe, OpenHD2DS.exe, LS3DF.dll, LS3DRF.dll, rw_data.dll and hd2mod.exe, the
 # DLLs they bring along, the data tables and the licences), its PDBs (OpenHD2-<tag>-windows-x64-symbols.7z), the Linux and macOS tarballs (OpenHD2-<tag>-linux-x64, -arm64, -macos-x64,
 # -macos-arm64), the FreeBSD server's (OpenHD2-<tag>-server-freebsd-x64), the sources of FFmpeg and OpenAL Soft
 # (OpenHD2-<tag>-third-party-sources: the LGPL wants them beside the packages), and SHA256SUMS.txt. The draft's text

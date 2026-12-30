@@ -5,7 +5,7 @@
 // With arguments it compares real tables instead (they are the game's, so not in ctest):
 //   test_item_table ITEMS.SAV                          that each item is worn where the original's code has it
 //   test_item_table ITEMS.SAV ITEMS.TOML [BASE.SAV]    and that the file, over BASE.SAV or alone, makes the same table
-//                                                      (tools/tables/convert_items.py)
+//                                                      (hd2mod convert)
 #include "game/item_table.h"
 
 #include <cstdio>

@@ -3,7 +3,7 @@
 //
 //   test_anim_table                               the file of the repository, and small ones
 //   test_anim_table anim.sav animations.toml      also that this file, over an empty anim.sav, has all of that anim.sav
-//                                                 (tools/tables/convert_animations.py)
+//                                                 (hd2mod convert)
 #include "game/anim_table.h"
 
 #include <cstdint>

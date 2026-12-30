@@ -1,5 +1,5 @@
-// (Port) Every value of Tables\items.sav by the name it has in items.toml. The game includes this file (item_table.cpp);
-// the converter, tools/tables/convert_items.py, reads it as text: one entry a line, with no expressions but numbers.
+// (Port) Every value of Tables\items.sav by the name it has in items.toml. The game includes this file (item_table.cpp),
+// and so does hd2mod, which converts whole tables (tools/hd2mod/convert_items.cpp).
 //
 // ITEM_COMPONENT(part, key, size)
 //     A component: items.sav's number for it is its place here, from 1; `size` the bytes of its stream.

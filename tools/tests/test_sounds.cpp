@@ -2,7 +2,7 @@
 //
 //   test_sounds                                            a made-up table
 //   test_sounds IngameSounds.def sounds.toml [stock.def]   also that this file, over nothing or the stock table, makes all of that
-//                                                          IngameSounds.def (tools/tables/convert_sounds.py)
+//                                                          IngameSounds.def (hd2mod convert)
 #include "game/sound_table.h"
 
 #include <cstdio>

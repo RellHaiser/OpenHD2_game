@@ -1,5 +1,5 @@
 // The numbers of the animations, once for the code (human_anim_ids.h: HUMAN_ANIM_STAND) and for the names of
-// Tables\OpenHD2\animations.toml ("stand"; anim_table.cpp and tools/tables/convert_animations.py).
+// Tables\OpenHD2\animations.toml ("stand"; anim_table.cpp and hd2mod).
 //
 // ANIM_ID(list, name, number). The numbers are places in Tables\anim.sav and dog_anim.sav, are sent to the other machines and
 // written to saved games, and the code goes by their ranges: they stay as they are. A number that is not here has no use that

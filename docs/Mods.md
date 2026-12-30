@@ -113,10 +113,12 @@ MyMod\Tables\OpenHD2\items.toml
 MyMod\Models\...
 ```
 
-Put that folder into `Mods` as it is and try it there. When it is done, pack it, and give the archive to others:
+Put that folder into `Mods` as it is and try it there. When it is done, pack it, and give the archive to others. [hd2mod](#hd2mod) does both ends of it:
 
-```bash
-python rw_data/tools/dta_pack.py Mods/MyMod Mods/MyMod.dta --key blank
+```
+hd2mod new MyMod
+hd2mod check MyMod
+hd2mod pack MyMod
 ```
 
 A loose file in the game's folder goes before the mods. If a change does not show, look whether there is one.
@@ -128,14 +130,43 @@ A loose file in the game's folder goes before the mods. If a change does not sho
 - **Changed files need no packing.** The game reads them where they are. It looks which files there are when it starts, so start it again for a new one;
   most tables are read once in a run too.
 - **While the folder is there, an archive of the same name is not used.** So the two can lie side by side. To try the archive, move the folder out of `Mods`,
-  or rename it so that its name begins with a `.`. (A mod of more than 2 GB is packed into parts with names of their own, `MyMod_0.dta`: those are used beside it.)
+  or rename it so that its name begins with a `.`.
 - **What is a mod:** a folder in `Mods` that has a folder in it (`Models`, `Tables` ...) or a `mod.toml`. The game leaves others alone, such as one with a readme or
   with archives put away, and `mods.log` says so. The files belong right into it: `Mods\MyMod\Models`, not `Mods\MyMod\MyMod\Models`.
 - Files and folders whose names begin with a `.` are left out, so it can be a Git repository.
 - Give players the archive: it is one file, smaller, and cannot be half copied.
 
+- An archive can have 2 GB. A larger mod stays a folder, or becomes two.
+
 A map for network games also needs its line in the list of maps. The game's `mpmaplist.txt` is a loose file, so one in the archive is not used: add the map in
 `Tables\OpenHD2\maps.toml` ([maps.toml](Data_Tables.md#mapstoml)). A new weapon goes there too, or no map allows it.
+
+### hd2mod
+
+A program for the command line, in every package of OpenHD2 beside the game: `hd2mod.exe`, or `./hd2mod` on other systems. It needs nothing else. Open a
+command line in the game's folder. Without anything behind it, it lists all it can do.
+
+| Command | Does |
+|---|---|
+| `hd2mod new MyMod` | Makes the folder `Mods\MyMod` with a `mod.toml`. `--id` and `--name` set what is in it |
+| `hd2mod convert MyMod` | Makes [small tables](#from-a-whole-table-to-a-small-one) of the mod's whole ones |
+| `hd2mod check` | Reads every table as the game does, with all mods that are on, and lists [what the game would say](#what-the-game-says). It also finds files that nothing reads, because of their name or folder. `hd2mod check MyMod` says only what is about that mod |
+| `hd2mod values` | Shows every value that the mods change, with its file and line, the values of lower mods that it hides, and the built-in one. `hd2mod values items.27` shows those of one table or entry, and `--mod MyMod` those that a mod has |
+| `hd2mod pack MyMod` | Makes `Mods\MyMod.dta` of the folder |
+
+```
+> hd2mod values items.27
+items.toml
+  items.27.weight = 4.5    (PistolAiming, line 2)
+      not 3.9    (NewWeaponMod.dta, line 14)
+```
+
+- **A mod is a name in `Mods` or a path.** `--game FOLDER` says where the game is, if hd2mod is neither in its folder nor started there.
+- `check` and `values` use the current [profile](#profiles), or the one that `--profile` names.
+- Nothing is overwritten without `--force`, but for the archive that `pack` makes of a folder of the same name.
+- **`check` does not look at everything:** it knows the tables and the texts, not models, textures, missions and scripts. Texts are checked for the languages
+  that the game's folder has.
+- `rw_data/tools/dta_pack.py` (Python) can still pack, also with keys, with LZ4 and in parts.
 
 ### mod.toml
 
@@ -160,27 +191,28 @@ The game says when a mod in `needs` is missing or one in `above` is higher. It l
 
 ### From a whole table to a small one
 
-A mod that has a whole table of the original's, such as `items.sav`, `IngameSounds.def`, `effects.def`, `presets.def` or `Gamedata00.gdt`, works as ever, but not together with another that has the same one. A whole `mpmaplist.txt` does nothing in an archive. The [converters](Data_Tables.md#converting-an-original-table)
-write what is different between two tables:
+A mod that has a whole table of the original's, such as `items.sav`, `IngameSounds.def`, `effects.def`, `presets.def` or `Gamedata00.gdt`, works as ever, but not together with another that has the same one. A whole `mpmaplist.txt` does nothing in an archive. [`hd2mod convert`](Data_Tables.md#converting-an-original-table)
+writes what is different from the original's:
 
-```bash
-python tools/tables/convert_items.py MyMod/items.sav items.toml --base stock/items.sav
-python tools/tables/convert_items.py PistolAiming/items.sav items.toml --base NewWeaponMod/items.sav      # a mod for another mod
+```
+hd2mod convert MyMod
+hd2mod convert PistolAiming --base NewWeaponMod         # a mod for another mod
 ```
 
-Put the result into `Tables\OpenHD2` of the mod, as `items.toml`, and leave the whole table out. Compare with the table that the mod was made from: the
-original's, or the mod's that it is for, which then belongs into `needs` and `above`.
+It converts all whole tables of the mod's folder at once, into its `Tables\OpenHD2`. **Then take the whole ones out:** one that stays still goes before a
+lower mod's. Compare with what the mod was made from: the original's, which it takes from the game's archives, or the mod's that it is for (`--base`), which
+then belongs into `needs` and `above`.
 
-A weapon mod usually has three: `items.sav`, `FpvAnims.sav` (`convert_fpv_animations.py`) and `IngameSounds.def` (`convert_sounds.py`), and often a list of
-maps that allow its weapons, `mpmaplist.txt` (`convert_maps.py`). **Convert all of them:** one that stays whole still goes before a lower mod's.
-New weapons that the campaigns have too are in `Gamedata00.gdt`, `Gamedata01.gdt` and `miss_itm.def` (`convert_campaigns.py`, for all of them at once) and in `presets.def`
-(`convert_loadouts.py`), and their explosions in `effects.def` (`convert_particles.py`).
+A weapon mod usually has three: `items.sav`, `FpvAnims.sav` and `IngameSounds.def`, and often a list of maps that allow its weapons, `mpmaplist.txt`.
+New weapons that the campaigns have too are in `Gamedata00.gdt`, `Gamedata01.gdt` and `miss_itm.def` and in `presets.def`, and their explosions in `effects.def`.
 
 **Sounds keep their numbers when they are converted**, and nearly all weapon mods number theirs right after the original's. Two such mods clash even
 when both are converted. To make them fit, give the sounds [names](Data_Tables.md#names-for-new-entries) in the place of the numbers, in `sounds.toml` and where `items.toml` calls
 them. Items can keep their numbers and have a name as well: with `number = 296` in `[items."my_mod:rifle"]` saved games go on.
 
 ## What the game says
+
+In `Tables\OpenHD2\errors.log`, when it reads the tables. `hd2mod check` says the same without starting the game.
 
 | Message | What to do |
 |---|---|

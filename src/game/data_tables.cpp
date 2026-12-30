@@ -17,6 +17,8 @@
 
 namespace data_tables {
 
+S_Listener *g_listener;
+
 namespace {
 
 const char *const FOLDER = "Tables\\OpenHD2";
@@ -172,6 +174,8 @@ toml_file::S_Value Read(const char *name, CheckFunction check, std::vector<std::
         const std::string file = FileText(path, *copy);
         toml_file::S_Value layer = ReadLayer(copy->content, file, name, check, problems);
         toml_file::RemoveSame(layer, table);
+        if (g_listener)
+            g_listener->OnFile(name, layer);
         for (const char *section : newEntries.sections) {
             if (newEntries.key)
                 ReplaceNewEntries(changes, layer, name, file, section, newEntries.key, problems);
@@ -181,6 +185,8 @@ toml_file::S_Value Read(const char *name, CheckFunction check, std::vector<std::
         toml_file::Merge(changes, std::move(layer));
     }
     entry_names::AddProblems(name, problems);
+    if (g_listener)
+        g_listener->OnTable(name, changes);
     toml_file::Merge(table, std::move(changes));
     return table;
 }
@@ -195,6 +201,10 @@ void Report(const std::vector<std::string> &found)
             said.push_back(problem);
             problems.push_back(entry_names::InWords(problem));
         }
+    }
+    if (g_listener) {
+        g_listener->OnProblems(problems);
+        return;
     }
     static bool started = false;
     if (problems.empty()) {

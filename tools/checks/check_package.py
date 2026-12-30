@@ -10,7 +10,7 @@ lost one, or has one under another name or without a function that the engine ca
 
 - The files: exactly those in SYSTEMS below, and the data tables, with no folder around them. A file that is added or taken
   away is changed there too.
-- The data: the game and the server have every file of data/tables and data/texts built in, and the tables beside them are
+- The data: the game, the server and hd2mod have every file of data/tables and data/texts built in, and the tables beside them are
   the same. (So check a package with the sources it was made of.)
 - The licences: THIRD-PARTY-NOTICES.txt has every text that third_party.py wants for these files.
 - The libraries: the engine's source looks for them by these names, and they have the functions it takes from them.
@@ -47,11 +47,11 @@ SYSTEMS = {
     "windows-x64-symbols": (package.WINDOWS_PDBS, {}),
     "windows-x86": (package.WINDOWS_FILES + package.WINDOWS_PDBS,
                     {"SDL3": ["SDL3.dll"], "OpenAL": ["soft_oal.dll"], "FFmpeg": FFMPEG_X86}),
-    "linux": (["OpenHD2", "OpenHD2DS", "libls3df.so", "libls3drf.so", "librw_data.so", "README-port.txt"],
+    "linux": (["OpenHD2", "OpenHD2DS", "hd2mod", "libls3df.so", "libls3drf.so", "librw_data.so", "README-port.txt"],
               {"FFmpeg": ["libopenhd2_ffmpeg.so"]}),
-    "macos": (["OpenHD2", "OpenHD2DS", "libls3df.dylib", "libls3drf.dylib", "librw_data.dylib", "README-port.txt"],
+    "macos": (["OpenHD2", "OpenHD2DS", "hd2mod", "libls3df.dylib", "libls3drf.dylib", "librw_data.dylib", "README-port.txt"],
               {"OpenAL": ["libopenal.1.dylib"], "FFmpeg": ["libopenhd2_ffmpeg.dylib"]}),
-    "server-freebsd": (["OpenHD2DS", "libls3drf.so", "librw_data.so", "README-port.txt"], {}),
+    "server-freebsd": (["OpenHD2DS", "hd2mod", "libls3drf.so", "librw_data.so", "README-port.txt"], {}),
 }
 # Where the engine names each library and its functions: the file with the names, the file with the lists, the lists. (Also
 # the functions it can do without: a package's SDL3 is our own choice of version, and has them.)
@@ -288,7 +288,7 @@ def check_package(archive, work):
             check_names(library, files)
     if any(name not in present for name in expected):
         return
-    check_data(folder, [name for name in own if name.partition(".")[0] in ("OpenHD2", "OpenHD2DS") and not name.endswith(".pdb")])
+    check_data(folder, [name for name in own if name.partition(".")[0] in ("OpenHD2", "OpenHD2DS", "hd2mod") and not name.endswith(".pdb")])
     if windows:
         check_windows(folder, binaries, wanted, x86)
     elif system != "macos":

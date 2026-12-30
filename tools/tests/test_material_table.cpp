@@ -3,7 +3,7 @@
 //
 // With arguments it compares real tables instead (they are the game's, so not in ctest):
 //   test_material_table HDMATERIALS.DEF MATERIALS.TOML [BASE.DEF]   that the file, over BASE.DEF or alone, makes the same
-//                                                                   table (tools/tables/convert_materials.py)
+//                                                                   table (hd2mod convert)
 #include "game/material_table.h"
 
 #include <cstddef>

@@ -2,7 +2,7 @@
 //
 //   test_campaign_changes                                               a made-up campaign
 //   test_campaign_changes <mod's GameData> campaigns.toml <stock's>     also that this file makes the mod's campaigns of the stock ones
-//                                                                       (tools/tables/convert_campaigns.py)
+//                                                                       (hd2mod convert)
 #include <cstdio>
 #include <map>
 #include <string>

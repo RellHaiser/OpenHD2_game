@@ -1254,35 +1254,43 @@ backslash.
 
 ## Converting an original table
 
-Each table has a script in [`tools/tables`](../tools/tables) (Python 3.11) that translates the unpacked original:
+[`hd2mod`](Mods.md#hd2mod), which is beside the game, translates the original's tables, those of a mod or single ones:
 
-```bash
-python tools/tables/convert_items.py items.sav items.toml                    # every value of every item
-python tools/tables/convert_items.py items.sav items.toml --base stock.sav   # only what differs from another table
-python tools/tables/convert_materials.py hdmaterials.def materials.toml      # every value of every material; --base too
-python tools/tables/convert_cameras.py gamecam.set cameras.toml              # every value of every view; --base too
-python tools/tables/convert_air_support.py airsupport.tbl fire_support.toml  # every value of every kind of planes; --base too
-python tools/tables/convert_animations.py anim.sav animations.toml           # every slot that has an animation; dog_anim.sav and --base too
-python tools/tables/convert_fpv_animations.py FpvAnims.sav fpv_animations.toml  # every item that has animations; --base too
-python tools/tables/convert_sounds.py IngameSounds.def sounds.toml           # every sound and spoken line; --base too
-python tools/tables/convert_maps.py mpmaplist.txt maps.toml                  # every map; --base too
-python tools/tables/convert_particles.py effects.def particles.toml          # every effect; --base too
-python tools/tables/convert_car_effects.py effects_car.def car_effects.toml  # every effect of vehicles; --base too
-python tools/tables/convert_tyres.py tyres.bin tyres.toml                    # every type of tyre; --base too
-python tools/tables/convert_roster.py HumanStore.def roster.toml             # every soldier; --base too
-python tools/tables/convert_loadouts.py presets.def loadouts.toml            # every kit; --base too
-python tools/tables/convert_speech.py speech.set speech.toml                 # every voice; --base too
-python tools/tables/convert_morphs.py morph.sav morphs.toml                  # every state that has weights; --base too
-python tools/tables/convert_campaigns.py GameData campaigns.toml             # a folder: the .gdt files and miss_itm.def that it has; --base too
+```
+hd2mod convert MyMod                                  a mod's folder: all whole tables in it, only what differs from the original's
+hd2mod convert items.sav                              one table
+hd2mod convert items.sav --base other\items.sav       only what differs from another table (or mod)
+hd2mod convert items.sav --all                        every value
+hd2mod convert PatchX01.dta --all --table items       from an archive, also one of the game's
 ```
 
-- Without `--base` the file has the whole table. With it, it has what a mod changes, compared with the table it was made from.
-- The script reads its own result back and compares it with the table before it writes the file.
-- A value that cannot be read, such as a file name with other than plain characters, is left out and said. With `--base` it keeps the other table's.
-- The names are read as Windows-1250. `--encoding` sets another code page.
-- `convert_maps.py --base` writes `like` for a new map that allows nearly the same as another, and what changes alike in every map as `[every_map]`.
+| Original | Becomes | |
+|---|---|---|
+| `Tables\items.sav` | `items.toml` | |
+| `Tables\hdmaterials.def` | `materials.toml` | |
+| `Tables\gamecam.set` | `cameras.toml` | |
+| `Tables\airsupport.tbl` | `fire_support.toml` | |
+| `Tables\anim.sav`, `dog_anim.sav` | `animations.toml` | Both at once |
+| `Tables\FpvAnims.sav` | `fpv_animations.toml` | |
+| `Tables\IngameSounds.def` | `sounds.toml` | |
+| `mpmaplist.txt` | `maps.toml` | |
+| `Tables\effects.def` | `particles.toml` | |
+| `Tables\effects_car.def` | `car_effects.toml` | |
+| `Tables\tyres.bin` | `tyres.toml` | |
+| `Tables\HumanStore.def` | `roster.toml` | |
+| `GameData\presets.def` | `loadouts.toml` | |
+| `Tables\speech.set` | `speech.toml` | |
+| `Tables\morph.sav` | `morphs.toml` | |
+| `GameData\*.gdt`, `miss_itm.def` | `campaigns.toml` | All that are there at once |
+
+- With `--all` the file has the whole table. Without, it has what a mod changes, compared with the original's table in the game's archives, or `--base`.
+- It knows a table by its file's name. `--table items` says what one of another name is.
+- It reads its own result back and compares it with the table before it writes the file.
+- A value that cannot be read, such as a file name with other than plain characters, is left out and said. In a comparison it keeps the other table's.
+- The names are read as Windows-1250. `--encoding 1252` sets the other code page.
+- **Maps:** a new map that allows nearly the same as another one gets `like`, and what changes alike in every map is in `[every_map]`.
   A map that the list has not gets `present = false`: leave those out if the mod does not mean to take maps away.
-- `convert_campaigns.py` says when a mod's campaign has more missions or other screens than the other folder's, which `campaigns.toml` cannot give it: make
+- **Campaigns:** it says when a mod's campaign has more missions or other screens than the original's, which `campaigns.toml` cannot give it: make
   that mod a [campaign of its own](Custom_Campaigns.md).
 - **Two of the original's tables have no TOML form:** `Tables\Vertanim.def`, which has recorded movements of models' corners and nothing to set, and
   `Tables\fnt_matrix.bin`, a font. `Tables\IngameSounds.dat`, `manmorph.def`, `dabing.bin`, `textdb_cz.def` and the `item_*.tbl` files are not read by the game.

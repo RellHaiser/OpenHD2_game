@@ -37,10 +37,11 @@ They need a compiler and no game files: see [harness/README.md](harness/README.m
 | `ds_port_compare.py` | Which functions compile differently for the dedicated server (with the commands of the `windows-x86` build) |
 | `name_audit.py` | Model and animation names in the source with the unpacked game's files |
 
-## Data tables (`tables/`)
+## The tool for makers of mods (`hd2mod/`)
 
-`convert_items.py` and `convert_materials.py` translate a table of the original game into OpenHD2's format, whole or only what a mod changes
-([docs](../docs/Data_Tables.md#converting-an-original-table)).
+A program in C++ that every package has: it makes, converts, checks and packs mods ([docs](../docs/Mods.md#hd2mod)). It reads the tables with the game's
+own code, from `src/`. A new table of the game's is called in `table_reading.cpp`, and one that has an original gets a converter, in the list in
+`convert.cpp`.
 
 ## Debugging a running game or server (`debug/`)
 
