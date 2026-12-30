@@ -1,5 +1,6 @@
 # OpenHD2: the effects of Tables\effects.def that the game itself starts, by their place in that file, the first is 0. (Weapons'
 # effects are in items.sav, surfaces' in hdmaterials.def.) -1 is none.
+# At the end: effects that the computer's soldiers cannot see through.
 #
 # The game reads what is built into the program, which is this file, and then Tables\OpenHD2\effects.toml. The later one
 # counts, value by value: that file may be this one with changes, or have the changed values alone. What is wrong in a file is
@@ -23,3 +24,25 @@ plane_shot = 4                  # an attacking plane's shot hits the ground
 plane_dust = 59                 # the dust under it
 flare = 23                      # a burning flare
 while_paused = [44, 45]         # these go on while the game is paused
+
+# --- smoke that cannot be seen through ------------------------------------------------------------
+# The computer's soldiers and dogs see through every effect, as in the original, but not through one that has a table here with
+# its number, [smoke.0] to [smoke.999]. Shots pass. It counts where a grenade, another projectile or a mission's script starts
+# the effect. For the soldiers the smoke is a ball: what the players see is the effect's own, so make the two alike.
+#
+# radius       m: 0.1 to 200
+# height       m: the ball's centre above the place of the effect, -200 to 200
+# grow         ms until it has its radius, from nothing
+# hold         ms from then until it fades; -1: until the script that started it ends it
+# fade         ms from then until it is gone
+# see_through  m: how far one sees in it before it fades, 0.1 to 200. The smoke of several balls adds up.
+#
+# With the values that one without any has:
+#
+# [smoke.110]
+# radius = 5.0
+# height = 0.0
+# grow = 3000
+# hold = 20000
+# fade = 5000
+# see_through = 2.0

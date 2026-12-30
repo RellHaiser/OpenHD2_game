@@ -186,8 +186,9 @@ public:
     void StartMission(bool server) override;            // 0x0046efd0
     void StopMission(bool server) override;             // 0x0046eff0
     void RestartMission(bool server) override;          // 0x00470090
-    bool SaveGame(C_chunk &) override { return true; }  // 0x0046ef00 (DS 0x0048ab10)
-    bool LoadGame(C_chunk &) override { return true; }  // 0x0046ef10 (DS 0x0048ab30)
+    // (Port) The smoke that is in the world (game/smoke.h). A client has some too, so the four above drop it on both sides.
+    bool SaveGame(C_chunk &chunk) override;             // 0x0046ef00 (DS 0x0048ab10)
+    bool LoadGame(C_chunk &chunk) override;             // 0x0046ef10 (DS 0x0048ab30)
 
     // Registration ids (a free slot reused, else appended); -1 on failure (the frame registered
     // already, no human or meleeTracker; a target's mask 0 or over 15).

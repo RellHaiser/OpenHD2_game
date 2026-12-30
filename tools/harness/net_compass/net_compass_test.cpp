@@ -26,6 +26,7 @@
 #include "game/interface.h"
 #include "game/net_compass.h"
 #include "game/profile.h"
+#include "game/smoke.h"
 #include "game/soldier_tables.h"
 #include "game/sound_module.h"
 #include "game/sound_table.h"
@@ -113,6 +114,9 @@ S_CollisionVolume *C_CollisionWorld::RayTest(const S_vector &from, const S_vecto
     g_hit.flags = g_wallActor ? COLLISION_FLAG_DYNAMIC : 0;
     return &g_hit;
 }
+// (smoke_test.cpp has the smoke itself; here it is across at this z.)
+float g_smokeAt;
+bool smoke::Blocks(const S_vector &from, const S_vector &to) { return (from.z < g_smokeAt) != (to.z < g_smokeAt); }
 float RandFloat() { return 1.0f; }
 void I3D_frame::UpdateWMatrixProc() {}
 namespace improved {
@@ -164,6 +168,7 @@ void Clear(uint32_t role = CLIENT, bool cooperative = true)
     g_wall = -1000.0f;
     g_wallTop = 100.0f;
     g_wallActor = nullptr;
+    g_smokeAt = -1000.0f;
     g_gameRole = SERVER;
     const int sent = host_options::WriteRule(1, cooperative);
     g_gameRole = role;
@@ -237,6 +242,15 @@ void TestRadar()
     Frames();
     CHECK(!Shown(g_guard));
     g_guard->m_vehicle = g_wallActor = g_mate;
+    Frames();
+    CHECK(Shown(g_guard));
+    // Smoke between them, and behind him.
+    Clear();
+    Frames();
+    g_smokeAt = 10.0f;
+    Frames();
+    CHECK(!Shown(g_guard));
+    g_smokeAt = 30.0f;
     Frames();
     CHECK(Shown(g_guard));
     // How far: 1.4 times his visibility, and no further than the view.

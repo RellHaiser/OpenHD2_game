@@ -127,6 +127,18 @@ struct S_Effects {
     std::vector<int> whilePaused;                       // these go on while the game is paused
 };
 const S_Effects &Effects();
+// [smoke.<number>]: an effect that the computer's soldiers cannot see through (game/smoke.h), a ball. Only the server asks for
+// it, and a client's compass.
+struct S_Smoke {
+    float radius = 5.0f;                                // m
+    float height = 0.0f;                                // m: its centre above the effect's place
+    int grow = 3000;                                    // ms until it has that radius
+    int hold = 20000;                                   // ms from then until it fades; -1 until a script ends the effect
+    int fade = 5000;                                    // ms
+    float seeThrough = 2.0f;                            // m of it, not faded, hide what is behind them
+};
+// Null: an effect without smoke.
+const S_Smoke *Smoke(int effect);
 
 // --- cameras.toml ----------------------------------------------------------------------------------
 struct S_Camera {

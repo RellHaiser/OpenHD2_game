@@ -3,13 +3,16 @@
 #include "game/host_options.h"
 #include "game/sight.h"
 
+#include <algorithm>
 #include <cstring>
+#include <iterator>
 
 #include "game/actor.h"
 #include "game/collision.h"
 #include "game/game.h"
 #include "game/human.h"
 #include "game/melee_tracker.h"
+#include "game/smoke.h"
 #include "ls3d/i3d.h"
 
 C_SightModule g_sightModule(MODULE_SIGHT, "Sight");     // 0x0089b288
@@ -67,6 +70,22 @@ template <size_t N> void FindParts(std::vector<I3D_frame *> &parts, I3D_frame *m
         if (model)
             model->EnumFrames(FindPart, &search, FRAME_MASK_VOLUME, nullptr);
     }
+}
+
+// (Port) Whether smoke is between the two (game/smoke.h). It is asked for the bodies, not for each part: who is behind it is out
+// of view at once, not a part a second.
+bool IsBehindSmoke(C_Actor *observer, C_Actor *target)
+{
+    const auto place = [](C_Actor *actor) {
+        I3D_frame *body = nullptr;
+        if (actor->GetType() == ACTOR_HUMAN)
+            body = static_cast<C_Human *>(actor)->GetBodyFrame();
+        else if (actor->GetType() == ACTOR_MELEE_TRACKER)
+            body = static_cast<C_MeleeTracker *>(actor)->GetBodyFrame();
+        return body ? body : actor->GetFrame();
+    };
+    const I3D_frame *from = place(observer), *to = place(target);
+    return from && to && smoke::Blocks(from->GetWorldPos(), to->GetWorldPos());
 }
 
 // The relation of an observer's owner to a target's (friend, hostile; neither: neutral).
@@ -209,7 +228,7 @@ bool C_HumanSightObserver::TestNow(int target)          // 0x0046d8c0
         return true;
     const S_vector eye = human->GetBodyFrame()->GetWorldPos();
     C_Actor *other = t->GetActor();
-    if (other == human)
+    if (other == human || IsBehindSmoke(human, other))
         return false;
     bool collisionOff = false;
     C_Actor *vehicle = nullptr;
@@ -359,7 +378,7 @@ void C_HumanSightObserver::Update(uint32_t, int target, int timeDelta)   // 0x00
     } else {
         return;
     }
-    if (visibility != 100.0f) {
+    if (visibility != 100.0f || IsBehindSmoke(human, other)) {
         if (before != 0)
             human->OnSightEvent(1, target);
         record.parts = 0;
@@ -475,6 +494,15 @@ void C_MeleeTrackerSightObserver::Update(uint32_t, int target, int timeDelta)   
         return;
     const uint32_t before = record.parts;
     record.seenBefore = record.seen;
+    C_SightTarget *t = ValidTarget(target);
+    if (t && IsBehindSmoke(meleeTracker, t->GetActor())) {
+        record.parts = 0;
+        record.visible = false;
+        std::fill(std::begin(record.view), std::end(record.view), 0.0f);   // (or a part in view is not tested again: WantsTest)
+        if (before != 0)
+            meleeTracker->OnSightEvent(1, target);
+        return;
+    }
     if (TestPart(target, timeDelta)) {
         record.parts |= 1u << record.part;
         record.visible = true;
@@ -520,12 +548,14 @@ void C_SightModule::Clear()                             // 0x0046ffb0
 
 void C_SightModule::LoadMissionData(bool server)        // 0x0046eee0 (DS 0x0048aad0)
 {
+    smoke::Clear();
     if (server)
         Clear();
 }
 
 void C_SightModule::FreeMissionData(bool server)        // 0x0046eef0 (DS 0x0048aaf0)
 {
+    smoke::Clear();
     if (server)
         Clear();
 }
@@ -541,14 +571,29 @@ void C_SightModule::StartMission(bool server)           // 0x0046efd0
 
 void C_SightModule::StopMission(bool server)            // 0x0046eff0 (DS 0x0048ac80)
 {
+    smoke::Clear();
     if (server)
         Clear();
 }
 
 void C_SightModule::RestartMission(bool)                // 0x00470090
 {
+    smoke::Clear();
     Clear();
     m_startDelay = 4000;
+}
+
+// (The original saves nothing here, and the chunk stays empty without smoke.)
+bool C_SightModule::SaveGame(C_chunk &chunk)            // 0x0046ef00 (DS 0x0048ab10)
+{
+    smoke::SaveGame(chunk);
+    return true;
+}
+
+bool C_SightModule::LoadGame(C_chunk &chunk)            // 0x0046ef10 (DS 0x0048ab30)
+{
+    smoke::LoadGame(chunk);
+    return true;
 }
 
 void C_SightModule::Tick(int timeDelta)                 // 0x0046f000

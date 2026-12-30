@@ -16,6 +16,7 @@
 #include "game/particles.h"
 #include "game/pending.h"
 #include "game/resource_cache.h"
+#include "game/smoke.h"
 #include "game/team.h"
 #include "ls3d/i3d.h"
 #include "net/bitstream.h"
@@ -627,8 +628,11 @@ void C_ScriptModule::HandleClientMessage(int type, C_BitStream *msg)
     case SCRIPT_MSG_CREATE_PARTICLE: {
         const int effect = static_cast<int>(msg->ReadBits(8));
         msg->ReadString(name, 0xFF);
-        if (I3D_frame *frame = game->GetScene()->FindFrame(name, 0xFFFF))
+        if (I3D_frame *frame = game->GetScene()->FindFrame(name, 0xFFFF)) {
             g_particlesModule.Create(effect, frame->GetMatrix(), frame, true, false);
+            if (!(g_gameRole & GAME_ROLE_SERVER))           // (the server has its smoke from the command)
+                smoke::Start(effect, frame);
+        }
         break;
     }
     case SCRIPT_MSG_SET_GROUP_LIGHTMAP: {

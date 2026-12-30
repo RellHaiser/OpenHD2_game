@@ -13,6 +13,7 @@
 #include "game/human_internal.h"
 #include "game/interface.h"
 #include "game/profile.h"
+#include "game/smoke.h"
 #include "game/soldier_tables.h"
 #include "game/sound_module.h"
 #include "game/sound_table.h"
@@ -70,7 +71,9 @@ bool IsInSight(const C_Human *watcher, const C_Human *enemy)
 {
     const S_vector eye = BodyPlace(watcher), body = BodyPlace(enemy);
     for (const float height : LOOKED_AT) {
-        const S_vector dir = S_vector(body.x, body.y + height, body.z) - eye;
+        const S_vector place(body.x, body.y + height, body.z), dir = place - eye;
+        if (smoke::Blocks(eye, place))
+            continue;
         const S_CollisionVolume *hit = g_collisionWorld.RayTest(eye, dir, nullptr, nullptr, PASSED_TYPES, PASSED_FLAGS);
         // (The vehicles the two sit in are not in the way.)
         if (!hit || ((hit->flags & COLLISION_FLAG_DYNAMIC) && hit->actor &&

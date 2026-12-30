@@ -42,6 +42,7 @@
 #include "game/item_defs.h"
 #include "game/items.h"
 #include "game/particles.h"
+#include "game/smoke.h"
 #include "game/pending.h"
 #include "game/physics.h"
 #include "game/profile.h"
@@ -271,6 +272,10 @@ void C_CameraModule::SetSpecialMode(int mode, bool on, I3D_frame *target)
 {
     g_cameraLog.push_back(std::to_string(mode) + (on ? " on " : " off ") + (target ? "frame" : "null"));
 }
+namespace {
+std::vector<std::pair<int, S_vector>> g_smokes;
+bool OneSmoke(int effect, const S_vector &pos) { return g_smokes.size() == 1 && g_smokes[0].first == effect && Same(g_smokes[0].second, pos); }
+}
 int C_ParticlesModule::Create(int effect, const S_matrix &, I3D_frame *frame, bool a, bool b)
 {
     g_effects.push_back(effect);
@@ -285,6 +290,8 @@ int C_ParticlesModule::CreateAt(int effect, const S_vector &, const S_vector &, 
     g_effects.push_back(effect);
     return 1;
 }
+// (The smoke that cannot be seen through: smoke_test.cpp. Here, what is asked of it.)
+void smoke::Start(int effect, const S_vector &pos) { g_smokes.push_back({effect, pos}); }
 void C_ParticlesModule::Destroy(int id) { g_particleLog.push_back("destroy " + std::to_string(id)); }
 void C_ParticlesModule::ToggleEmission(int id, int on) { g_particleLog.push_back("toggle " + std::to_string(id) + " " + std::to_string(on)); }
 C_PlayerOptions *C_GameProfile::GetDetailSettings() { return reinterpret_cast<C_PlayerOptions *>(g_soundModuleBytes); }
@@ -806,6 +813,7 @@ void Reset(uint32_t role = GAME_ROLE_LOCAL)
     g_sounds.clear();
     g_framesHit.clear();
     g_effects.clear();
+    g_smokes.clear();
     g_hits.clear();
     g_intersects.clear();
     g_intersectFrames.clear();
@@ -2322,16 +2330,16 @@ void TestProjectileWalls()
     Reset(GAME_ROLE_SERVER);
     g_queryHits = {Hit(S_vector(4, 10, 0), S_vector(-1, 0, 0), StaticVolume(2), 0.4f)};
     Launch(S_vector(0, 10, 0), S_vector(1, 0, 0))->Tick(100);
-    CHECK(g_explosions.size() == 1 && g_sounds.empty() && g_effects.empty());
+    CHECK(g_explosions.size() == 1 && g_sounds.empty() && g_effects.empty() && OneSmoke(33, S_vector(4, 10, 0)));
     Reset(GAME_ROLE_CLIENT);
     g_queryHits = {Hit(S_vector(4, 10, 0), S_vector(-1, 0, 0), StaticVolume(2), 0.4f)};
     Launch(S_vector(0, 10, 0), S_vector(1, 0, 0))->Tick(100);
-    CHECK(g_explosions.empty() && g_sounds.size() == 1 && g_effects.size() == 2);
+    CHECK(g_explosions.empty() && g_sounds.size() == 1 && g_effects.size() == 2 && OneSmoke(33, S_vector(4, 10, 0)));
     // STOP: gone without an explosion (a server alone returns at once).
     Reset();
     g_queryHits = {Hit(S_vector(4, 10, 0), S_vector(-1, 0, 0), StaticVolume(MATERIAL_STOP), 0.4f)};
     p = Launch(S_vector(0, 10, 0), S_vector(1, 0, 0));
-    CHECK(!p->Tick(100) && p->m_exploded && g_explosions.empty() && g_sounds.empty() && Same(p->m_pos, S_vector(4, 10, 0)));
+    CHECK(!p->Tick(100) && p->m_exploded && g_explosions.empty() && g_sounds.empty() && Same(p->m_pos, S_vector(4, 10, 0)) && g_smokes.empty());
     Reset(GAME_ROLE_SERVER);
     g_queryHits = {Hit(S_vector(4, 10, 0), S_vector(-1, 0, 0), StaticVolume(MATERIAL_STOP), 0.4f)};
     CHECK(Launch(S_vector(0, 10, 0), S_vector(1, 0, 0))->Tick(100));
@@ -3157,7 +3165,7 @@ void TestThrownFlight()
     CHECK(g_explosions.size() == 1 && Same(g_explosions[0].pos, S_vector(4, 0.5f, 0)) && Same(g_explosions[0].range, 6.0f) &&
           Same(g_explosions[0].damage, 300.0f) && g_explosions[0].source == g_shooter);
     CHECK(g_bodyCalls.back() == "stop" && g_effects.empty());
-    CHECK(s->Tick(100));
+    CHECK(s->Tick(100) && OneSmoke(44, S_vector(4, 0.5f, 0)));
     // A client: Tick does not simulate; Update does; the fuse plays the explosion with the shot's material.
     Reset(GAME_ROLE_CLIENT);
     s = Throw(MakeGrenade(), S_vector(0, 0, 0), S_vector(1, 0, 0));
@@ -3168,7 +3176,7 @@ void TestThrownFlight()
     s->Update(2001);
     CHECK(s->m_state == T::STATE_FINISHED && g_explosions.empty() && (g_effects == std::vector<int>{44, 503}));
     s->Update(10);
-    CHECK(g_bodyCalls.size() == 2);                                       // (finished: no more simulation)
+    CHECK(g_bodyCalls.size() == 2 && g_smokes.size() == 1);               // (finished: no more simulation)
     // An impact (server and client): stopped; the explosion 0.2 along the contact normal, played at the model
     // without a material; finished.
     Reset();
@@ -3178,7 +3186,7 @@ void TestThrownFlight()
     s->m_normal = S_vector(0, 1, 0);
     s->Update(10);
     CHECK(s->m_state == T::STATE_FINISHED && g_explosions.size() == 1 && Same(g_explosions[0].pos, S_vector(4, 0.2f, 0)));
-    CHECK((g_effects == std::vector<int>{44}) && s->m_time == 0);
+    CHECK((g_effects == std::vector<int>{44}) && s->m_time == 0 && OneSmoke(44, S_vector(4, 0, 0)));
     Reset(GAME_ROLE_SERVER);
     s = Throw(MakeGrenade(), S_vector(0, 0, 0), S_vector(1, 0, 0));
     s->m_state = T::STATE_IMPACT;
@@ -3199,7 +3207,7 @@ void TestThrownFlight()
     s = Throw(MakeGrenade(), S_vector(0, 0, 0), S_vector(1, 0, 0));
     s->m_fuseTime = 0;
     CHECK(!s->Tick(15000));
-    CHECK(s->Tick(1) && g_explosions.empty());
+    CHECK(s->Tick(1) && g_explosions.empty() && g_smokes.empty());
 }
 
 // ---- shells, blood, muzzle lights (the manager's effects) ----

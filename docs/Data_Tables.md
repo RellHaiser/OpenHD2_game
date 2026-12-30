@@ -12,7 +12,7 @@ every value of the original table they belong to.
 | Missions | [`data/tables/missions.toml`](../data/tables/missions.toml) | none | Cold, face paint, light, dust and how long it goes on at its end, by the mission's folder |
 | Campaigns | [`data/tables/campaigns.toml`](../data/tables/campaigns.toml) | none | What is special about the missions and operations of the game's campaigns: medals, end screens, missions for one soldier |
 | Fire support | [`data/tables/fire_support.toml`](../data/tables/fire_support.toml) | `Tables\airsupport.tbl`, which the game reads but does not have | The air attacks and the artillery that a radio calls |
-| Effects | [`data/tables/effects.toml`](../data/tables/effects.toml) | none | Which effects of `Tables\effects.def` the game itself starts |
+| Effects | [`data/tables/effects.toml`](../data/tables/effects.toml) | none | Which effects of `Tables\effects.def` the game itself starts, and which are smoke that soldiers cannot see through |
 | Cameras | [`data/tables/cameras.toml`](../data/tables/cameras.toml) | `Tables\gamecam.set` | How the camera turns and shakes. It can give any value of `gamecam.set` too |
 | Vehicles | [`data/tables/vehicles.toml`](../data/tables/vehicles.toml) | none | What vehicles do to people: run over and crashes. When they and their guns' ammunition come back, the sound of a wheel without its tyre |
 | Shots | [`data/tables/shots.toml`](../data/tables/shots.toml) | none | How bullets and projectiles fly and ricochet, minefields, how grenades are thrown |
@@ -434,6 +434,47 @@ The last shell has to hit within 20 seconds after the call. With an `arrival` an
 `[effects]` has the effects that the game starts by itself, by their place in `Tables\effects.def`, the first is 0, and -1 for none. The built-in
 file says what each is. `explosions` are three of which one is taken by chance, `while_paused` any number that go on while the game is
 paused. The effects of weapons are in `items.toml`, those of surfaces in `materials.toml`.
+
+### Smoke that cannot be seen through
+
+The computer's soldiers and dogs see through every effect, as in the original. An effect with a table `[smoke.<number>]`, from 0 to 999, blocks
+their sight, and shots still pass. The built-in file has none, so nothing changes without a mod.
+
+| Key | Value | Without it | What it is |
+|---|---|---|---|
+| `radius` | 0.1 to 200 | 5 | For the soldiers the smoke is a ball of this radius, in metres |
+| `height` | -200 to 200 | 0 | How far the ball's centre is above the place of the effect, in metres |
+| `grow` | 0 to 3600000 | 3000 | How long it takes to grow to that radius, in milliseconds |
+| `hold` | -1 to 3600000 | 20000 | How long it stays so, in milliseconds. -1: until the script that started it ends it |
+| `fade` | 0 to 3600000 | 5000 | How long it then takes to fade, in milliseconds |
+| `see_through` | 0.1 to 200 | 2 | How far one sees in it before it fades, in metres. Several balls in the way add up |
+
+A smoke grenade, with an effect that a mod added to `effects.def`, takes two files:
+
+```toml
+# Tables\OpenHD2\effects.toml
+[smoke.110]
+radius = 6.0
+height = 1.5
+hold = 30000
+
+# Tables\OpenHD2\items.toml: item 600, a grenade of the mod, has the effect and hurts nobody
+[items.600.projectile]
+explosion_effect = 110
+explosion_damage = 0.0
+```
+
+- **What starts it:** a grenade or another projectile whose `explosion_effect` it is, and the script commands `FRM_CreateParticle` and
+  `FRM_CreateIndexedParticle`. `FRM_FinishIndexedParticle` lets the smoke fade, `FRM_DestroyIndexedParticle` takes it away at once. Mines, explosive
+  charges, surfaces, vehicles and what the game starts by itself have no smoke, whatever their effect.
+- **What the players see is the effect alone.** Choose the values so that the ball is where the effect looks thick.
+- **Who is behind it** is lost from sight whole, within about a second of the smoke being between the two. It works both ways: the player's squad does
+  not see through it either, nor does the compass show whom only somebody behind it could see. Everybody hears as before.
+- **In network games** the server's file counts for the soldiers, on a dedicated server too. A player's own file is only for his compass. The players
+  see only effects that they are told of: those of grenades and of `FRM_CreateParticle`. An effect of `FRM_CreateIndexedParticle` is not sent to them, so it
+  blocks sight without being seen there.
+- **Saved games** keep the smoke. Older versions of the game read them without it.
+- The 1.12-compatible build reads only the built-in file, so it has no such smoke.
 
 ## cameras.toml
 
@@ -909,6 +950,7 @@ each of these when it joins, and the server refuses a player with others and say
 - Nor are `fpv_animations.toml` and `sounds.toml`, as the original's tables: what a player sees and hears is his own. The server's `far` says how
   far the computer's soldiers hear.
 - Nor is `maps.toml`: the players get the map from the server.
+- Nor is `effects.toml`: only the server asks for its smoke, and a player's compass.
 - It is the host's to decide: `[Game] CheckTables=0`, **MATCHING MODS ONLY** on the Create Server screen, or the server command `checktables 0`
   lets everybody in. It is on by default.
 - The server's console names the players it refused, and the tables.
@@ -926,7 +968,7 @@ each of these when it joins, and the server refuses a player with others and say
   item for `GetDef()->GetRules()`.
 - `src/game/material_table.h` does the same with `materials.toml` and `hdmaterials.def`'s records, at the start of each mission. The code asks
   `GetMaterialRules(number)` (`src/game/materials.h`).
-- `src/game/game_tables.h` has the other tables, each as a struct of its values: `game_tables::Difficulty(level)`, `Effects()`,
+- `src/game/game_tables.h` has the other tables, each as a struct of its values: `game_tables::Difficulty(level)`, `Effects()`, `Smoke(effect)`,
   `MissionLook(folder)`. `game_tables.cpp` lists their keys with the smallest and largest value. A table is read when it is asked for the
   first time.
 - `src/game/soldier_tables.h` has those of the soldiers in the same way: `soldier_tables::Soldiers()`, `Ai()`, `Squad()`, `Formations()`.

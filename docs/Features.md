@@ -200,6 +200,8 @@ are the same for every profile.
   it says, also above 600 rounds a minute. In the original the delay counts as the next multiple of 100, and its server refuses most of such a
   weapon's shots when the trigger is held. The game's own weapons fire as before ([how](Data_Tables.md#the-values-of-itemssav)). In network games the
   1.12-compatible build keeps the multiples of 100.
+- **Smoke that blocks sight, for mods:** an effect can hide what is behind it from the computer's soldiers and dogs, while shots pass: a smoke
+  grenade, or smoke that a mission's script starts ([how](Data_Tables.md#smoke-that-cannot-be-seen-through)). The game's own effects are as before.
 - **The radio for artillery attack** (item 244) works in multiplayer. In the original the other players' games crash when a strike ends, and only
   one of its shells does damage. A map offers it with `<ITEM item_id="244" item_num="1"/>` in its `ALLOWEDITEMS` in `mpmaplist.txt`.
   With this radio and the one for air raids (item 243) everyone near the caller now hears what is said

@@ -17,6 +17,7 @@
 #include "game/media_tables.h"
 #include "game/particles.h"
 #include "game/pending.h"
+#include "game/smoke.h"
 #include "game/track.h"
 #include "game/tshift.h"
 #include "game/world.h"
@@ -909,6 +910,7 @@ bool C_Script::ExecuteCommand(const S_ScriptCommand &cmd)
 
     case OP_FRM_CreateParticle:
         // The clients create the effect (the original does not check the frame).
+        smoke::Start(numberArg(0) & 0xFF, frameArg(1));     // (Port; the number as it is sent)
         if (C_BitStream *out = BeginScriptNetMessage(SCRIPT_MSG_CREATE_PARTICLE, true)) {
             out->WriteBits(numberArg(0), 8);
             out->WriteString(frameArg(1) ? frameArg(1)->GetName() : "");
@@ -919,18 +921,23 @@ bool C_Script::ExecuteCommand(const S_ScriptCommand &cmd)
     case OP_FRM_CreateIndexedParticle: {
         I3D_frame *frame = frameArg(1);
         if (frame)
-            numberArg(2) = g_particlesModule.Create(numberArg(0), frame->GetMatrix(), frame, true, false);
+            numberArg(2) = smoke::StartIndexed(numberArg(0), frame,
+                                               g_particlesModule.Create(numberArg(0), frame->GetMatrix(), frame, true, false));
         break;
     }
 
     case OP_FRM_DestroyIndexedParticle:
-        if (numberArg(0) != -1)
+        if (numberArg(0) != -1) {
             g_particlesModule.Destroy(numberArg(0));
+            smoke::Destroy(numberArg(0));
+        }
         break;
 
     case OP_FRM_FinishIndexedParticle:
-        if (numberArg(0) != -1)
+        if (numberArg(0) != -1) {
             g_particlesModule.Finish(numberArg(0));
+            smoke::Finish(numberArg(0));
+        }
         break;
 
     case OP_MakeExplosion: {
