@@ -81,6 +81,7 @@ Most settings are off by default, and off is how the original does it; the table
 | Vehicle lighting | `[Graphics] VehicleLighting` | Vehicles darken in the shade, as soldiers do |
 | Soldier lighting | `[Graphics] SoldierLighting` | Partial shade shows on soldiers, and changes gradually |
 | Per-pixel lighting | `[Render] PerPixelLighting` | Soldiers, vehicles and weapons are lit for each pixel |
+| Normal and specular maps | `[Render] SurfaceMaps` | For mods: soldiers, vehicles, weapons and props are lit by the `wall_normal.dds` and `wall_specular.dds` beside `wall.bmp` ([how](../ls3df/docs/ls3df_ini.md#surfacemaps)). The game has no such files, so without a mod nothing changes; walls and ground with a lightmap are not changed |
 | Sun shadows | `[Render] SunShadows` | The shadows of soldiers and vehicles come from a shadow map on the graphics card |
 | Detailed shadows | `[Render] DetailedShadows` | Those shadows have the shape of the real models, not of simplified ones |
 | Seated soldiers' shadows | `[Graphics] SeatedShadows` | Soldiers in open vehicles keep their shadow |

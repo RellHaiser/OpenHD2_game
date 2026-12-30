@@ -36,12 +36,13 @@ using namespace fixed;
 using sdl3::api;
 
 // The pixel shader's sampler slots: the stages, the scene's depth or the sun's shadow map (3), an animated water
-// texture's next frame (4: LS3DF.ini WaterFrameBlend), the rest unused. SDL 3.4's Direct3D 12 backend checks
+// texture's next frame (4: LS3DF.ini WaterFrameBlend), a normal and a specular map (5, 6: SurfaceMaps), the rest unused. SDL 3.4's Direct3D 12 backend checks
 // only that a GPU descriptor heap (2048 samplers, 65536 views) is not yet full before it writes a
 // draw's descriptors, not that they all fit: with 3 a draw, a write straddles the heap's end and
 // fails (CopyDescriptorsSimple, an invalid handle). The count must divide both sizes: 8.
 constexpr int kSamplerSlots = 8;
 constexpr int kNextFrameSlot = 4;
+constexpr int kMapSlots = 5;
 
 // What a run of commands draws into (each its own pipelines): the frame's targets; a depth texture alone (the sun's
 // shadow map, the scene's depth); the reflection's target, one sample a pixel (LS3DF.ini WaterReflections).
@@ -98,6 +99,7 @@ SDL_GPUTextureFormat TextureFormat(E_gpuFormat f)
     case GF_BC2: return SDL_GPU_TEXTUREFORMAT_BC2_RGBA_UNORM;
     case GF_BC3: return SDL_GPU_TEXTUREFORMAT_BC3_RGBA_UNORM;
     case GF_RG8_SNORM: return SDL_GPU_TEXTUREFORMAT_R8G8_SNORM;
+    case GF_BC5: return SDL_GPU_TEXTUREFORMAT_BC5_RG_UNORM;
     default: return SDL_GPU_TEXTUREFORMAT_INVALID;
     }
 }
@@ -203,6 +205,8 @@ public:
         plainShaders[6] = shader(SHADER_CODE(kFixedFunctionPlainPS6), "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 3);
         plainShaders[7] = shader(SHADER_CODE(kFixedFunctionPlainPS7), "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 3);
         plainShaders[8] = shader(SHADER_CODE(kFixedFunctionPlainPS8), "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 3);
+        plainShaders[9] = shader(SHADER_CODE(kFixedFunctionPlainPS9), "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 3);
+        plainShaders[10] = shader(SHADER_CODE(kFixedFunctionPlainPS10), "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 3);
         depthShader = shader(SHADER_CODE(kFixedFunctionDepthPS), "PSDepth", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0);
         presentVS = shader(SHADER_CODE(kPresentVS), "VSMain", SDL_GPU_SHADERSTAGE_VERTEX, 0, 0);
         presentPS = shader(SHADER_CODE(kPresentPS), "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, kSamplerSlots, 0);
@@ -863,6 +867,9 @@ public:
                 bindings[2] = {reflectionBound, Sampler(kReflectionSampler)};
             if (c.nextFrame && c.nextFrame->gpu && !depthOnly)
                 bindings[kNextFrameSlot] = {static_cast<SDL_GPUTexture *>(c.nextFrame->gpu), Sampler(c.nextSampler)};
+            for (int k = 0; k < 2 && !depthOnly; ++k)       // (with stage 0's sampler, as set above)
+                if (c.maps[k] && c.maps[k]->gpu)
+                    bindings[kMapSlots + k].texture = static_cast<SDL_GPUTexture *>(c.maps[k]->gpu);
             if (std::memcmp(bindings, boundSamplers, sizeof bindings) != 0) {
                 api.SDL_BindGPUFragmentSamplers(pass, 0, bindings, kSamplerSlots);
                 std::memcpy(boundSamplers, bindings, sizeof bindings);
@@ -870,9 +877,9 @@ public:
             if (c.vertexUniforms != boundVertexUniforms) {
                 const S_vertexUniforms &vu = frame.vertexBlocks[c.vertexUniforms];
                 api.SDL_PushGPUVertexUniformData(cmd, 0, &vu, sizeof vu);
-                // The lighting again for the pixel stage (LS3DF.ini PerPixelLighting); without the option, once
+                // The lighting again for the pixel stage (LS3DF.ini PerPixelLighting, SurfaceMaps); without the options, once
                 // (the pixel shader has the block, which it then never reads).
-                if (Enhancements().perPixelLighting || boundVertexUniforms == ~0u)
+                if (Enhancements().perPixelLighting || Enhancements().surfaceMaps || boundVertexUniforms == ~0u)
                     api.SDL_PushGPUFragmentUniformData(cmd, 1, &vu.lighting, sizeof vu.lighting);
                 boundVertexUniforms = c.vertexUniforms;
             }

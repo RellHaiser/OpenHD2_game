@@ -74,6 +74,7 @@ S_enhancements ReadIni()
     o.softParticles = platform::IniInt("Render", "SoftParticles", 0, path) != 0;
     o.softParticlesDistance = platform::IniInt("Render", "SoftParticlesDistance", 100, path);
     o.perPixelLighting = platform::IniInt("Render", "PerPixelLighting", 0, path) != 0;
+    o.surfaceMaps = platform::IniInt("Render", "SurfaceMaps", 0, path) != 0;
     o.sunShadows = platform::IniInt("Render", "SunShadows", 0, path) != 0;
     o.detailedShadows = platform::IniInt("Render", "DetailedShadows", 0, path) != 0;
     o.waterReflections = platform::IniInt("Render", "WaterReflections", 0, path) != 0;

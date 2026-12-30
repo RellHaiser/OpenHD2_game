@@ -32,6 +32,9 @@ enum : uint32_t {
     // (Port enhancement, LS3DF.ini ColorKeyMipmaps) mip levels for a texture still drawn alpha-tested:
     // with ITC_MIPMAP and ITC_ALPHA_1BIT, each level's alpha 0 or 255 with level 0's coverage.
     ITC_KEY_MIPS = 0x10000000,
+    // (Port enhancement, LS3DF.ini SurfaceMaps) a normal or specular map (ITexture::LoadSurfaceMaps): never the texture that
+    // a file of the same name asked for as a picture is.
+    ITC_SURFACE_MAP = 0x08000000,
     ITC_QUEUED = 0x40000000,            // (internal) ITC_STREAMED: requested from the thread
     ITC_RESIDENT = 0x80000000,          // (internal) ITC_STREAMED: holds a staging texture
     // Options a .dds file does not take (LoadTexture clears them).
@@ -80,7 +83,12 @@ public:
     // picture's names and flags; I3DERR_NOFILE when it has none (IGraph::LoadTexture).
     HRESULT CreateReplacement(const char *picture, const char *opacity, uint32_t flags);
 
+    // (Port enhancement, LS3DF.ini SurfaceMaps) Finds the normal and specular maps beside `picture`, the file the texture is
+    // made from (dds_file.h: SurfaceMapName), and gives them to the render device with it.
+    void LoadSurfaceMaps(const char *picture);
+
 private:
+    HRESULT CreateSurfaceMap(const char *name, bool *alpha);
     // The two halves of Create (one function in the original).
     HRESULT CreateFromDds(const char *fileName);
     HRESULT FillFromDds(int file, const ls3d::dds::S_file &dds, bool complete, const char **why);

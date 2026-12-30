@@ -466,6 +466,85 @@ void TestDrawnAlike()
     std::printf("%ld ways to ask for a texture drawn as the picture's\n", cases);
 }
 
+// LS3DF.ini SurfaceMaps: the maps beside a texture (LoadSurfaceMaps; IGraph calls it where the device takes maps, which this
+// one does not). They are textures in the list of the shared ones, a reference for each texture that has them.
+int Refs(const char *name)
+{
+    int refs = 0;
+    for (int i = ls3d::ig::g_cachedTextures.Size(); i--;) {
+        const ITexture *t = ls3d::ig::g_cachedTextures[i];
+        if (t->requestedFlags == ITC_SURFACE_MAP && t->fileName && !std::strcmp(t->fileName, name))
+            refs += static_cast<int>(t->refCount);
+    }
+    return refs;
+}
+
+void TestSurfaceMaps()
+{
+    Save("rock.bmp", Bmp(16, 24));
+    T_bytes bc5 = Dds(32, 32, BC3, 6);
+    for (int i = 0; i < 4; ++i)
+        bc5[84 + i] = static_cast<uint8_t>("ATI2"[i]);
+    Save("rock_normal.dds", bc5);
+    Save("rock_specular.dds", Dds(16, 16, BC3, 5));
+    const auto refs = [] { return std::to_string(Refs("rock_normal.dds")) + " " + std::to_string(Refs("rock_specular.dds")); };
+
+    S_loaded a = Load("rock.bmp", nullptr, C), b = Load("rock.bmp", nullptr, C | M);
+    Check(a.texture && b.texture && a.texture != b.texture, "one picture, two textures");
+    Check(refs() == "0 0", "a device without maps: none loaded", refs());
+    a.texture->LoadSurfaceMaps("rock.bmp");
+    Check(refs() == "1 1", "both maps", refs());
+    b.texture->LoadSurfaceMaps("rock.bmp");
+    Check(refs() == "2 2", "shared by the picture's textures", refs());
+    for (int i = ls3d::ig::g_cachedTextures.Size(); i--;) {
+        const ITexture *t = ls3d::ig::g_cachedTextures[i];
+        if (t->fileName && !std::strcmp(t->fileName, "rock_normal.dds"))
+            Check(t->format == D3DFMT_ATI2 && t->width == 32 && t->levels == 6, "the normal map is the file's");
+        if (t->fileName && !std::strcmp(t->fileName, "rock_specular.dds"))
+            Check(t->format == D3DFMT_DXT5 && (t->flags & ITC_SOURCE_ALPHA), "the specular map has its gloss");
+    }
+    ITexture *copy = g_pIGraph->CreateITexture();
+    Check(copy->Duplicate(a.texture) >= 0 && refs() == "3 3", "a duplicate has them too", refs());
+    copy->Release();
+    Drop(a);
+    Check(refs() == "1 1", "let go with their textures", refs());
+
+    // A file of a map's name asked for as a picture is another texture.
+    S_loaded named = Load("rock_specular.dds", nullptr, 0);
+    Check(named.texture && named.texture->requestedFlags != ITC_SURFACE_MAP && refs() == "1 1", "a map asked for as a texture", refs());
+    Drop(named);
+    Drop(b);
+    Check(refs() == "0 0", "none left", refs());
+
+    // One map alone; one that cannot be used.
+    Remove("rock_specular.dds");
+    T_bytes cut = bc5;
+    cut.resize(cut.size() - 1);
+    a = Load("rock.bmp", nullptr, C);
+    a.texture->LoadSurfaceMaps("rock.bmp");
+    Check(refs() == "1 0", "a normal map alone", refs());
+    Drop(a);
+    Save("rock_normal.dds", cut);
+    a = Load("rock.bmp", nullptr, C);
+    a.texture->LoadSurfaceMaps("rock.bmp");
+    Check(refs() == "0 0", "a broken map is none", refs());
+    Drop(a);
+    // Two colors are no picture.
+    Save("two.bmp", Bmp(16, 24));
+    Save("two.dds", bc5);
+    a = Load("two.bmp", nullptr, C);
+    Check(a.texture && a.texture->width == 16, "BC5 does not take a picture's place", a.Text());
+    Drop(a);
+
+    // What is still held when the engine closes.
+    Save("rock_normal.dds", bc5);
+    a = Load("rock.bmp", nullptr, C);
+    a.texture->LoadSurfaceMaps("rock.bmp");
+    ls3d::ig::ReleaseSurfaceMaps();
+    Check(refs() == "0 0" && a.texture->refCount == 1, "let go before the textures", refs());
+    Drop(a);
+}
+
 }  // namespace
 
 int main()
@@ -490,6 +569,7 @@ int main()
         g_fmtDxt1 = D3DFMT_DXT1;
         g_fmtDxt3 = D3DFMT_DXT3;
         g_fmtDxt5 = D3DFMT_DXT5;
+        g_fmtBc5 = D3DFMT_ATI2;
         g_caps = IGCAPS_DXT;
         g_maxTextureWidth = g_maxTextureHeight = 512;
     }
@@ -498,6 +578,7 @@ int main()
     TestNotTaken();
     TestKeptPixels();
     TestDrawnAlike();
+    TestSurfaceMaps();
     RemoveAll({"*.bmp", "*.tga", "*.dds", "*.DX?", "*.565", "*.555"});
     std::printf("test_dds_textures: %d checks, %d failed\n", g_checks, g_failed);
     return g_failed != 0;

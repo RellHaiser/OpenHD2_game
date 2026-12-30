@@ -77,416 +77,416 @@ vertex VSMain_out VSMain(VSMain_in in [[stage_in]], constant type_VertexUniforms
     float _560;
     if (VertexUniforms.mode.x == 1)
     {
-        float _107;
+        float _501;
         if (in.in_var_TEXCOORD0.w != 0.0)
         {
-            _107 = 1.0 / in.in_var_TEXCOORD0.w;
+            _501 = 1.0 / in.in_var_TEXCOORD0.w;
         }
         else
         {
-            _107 = 1.0;
+            _501 = 1.0;
         }
-        float4 _151 = select(float4(0.0), in.in_var_TEXCOORD3.zyxw, bool4((VertexUniforms.mode.w & 4) != 0));
-        float _158;
+        float4 _545 = select(float4(0.0), in.in_var_TEXCOORD3.zyxw, bool4((VertexUniforms.mode.w & 4) != 0));
+        float _552;
         if (VertexUniforms.mode.z != 0)
         {
-            _158 = _151.w;
+            _552 = _545.w;
         }
         else
         {
-            _158 = 1.0;
+            _552 = 1.0;
         }
-        _553 = float4(float2((((in.in_var_TEXCOORD0.x + 0.5) - VertexUniforms.viewport.x) * VertexUniforms.viewport.z) - 1.0, (((in.in_var_TEXCOORD0.y + 0.5) - VertexUniforms.viewport.y) * VertexUniforms.viewport.w) + 1.0) * _107, ((in.in_var_TEXCOORD0.z - VertexUniforms.pixelOffset.z) / ((VertexUniforms.pixelOffset.w != 0.0) ? VertexUniforms.pixelOffset.w : 1.0)) * _107, _107);
+        _553 = float4(float2((((in.in_var_TEXCOORD0.x + 0.5) - VertexUniforms.viewport.x) * VertexUniforms.viewport.z) - 1.0, (((in.in_var_TEXCOORD0.y + 0.5) - VertexUniforms.viewport.y) * VertexUniforms.viewport.w) + 1.0) * _501, ((in.in_var_TEXCOORD0.z - VertexUniforms.pixelOffset.z) / ((VertexUniforms.pixelOffset.w != 0.0) ? VertexUniforms.pixelOffset.w : 1.0)) * _501, _501);
         _554 = float3(0.0);
-        _555 = _151;
+        _555 = _545;
         _556 = select(float4(1.0), in.in_var_TEXCOORD2.zyxw, bool4((VertexUniforms.mode.w & 2) != 0));
         _557 = float4(0.0);
         _558 = float4(0.0);
         _559 = float3(0.0, 0.0, 1.0);
-        _560 = _158;
+        _560 = _552;
     }
     else
     {
-        float3 _204;
-        float4 _205;
-        float3 _206;
+        float3 _145;
+        float4 _146;
+        float3 _147;
         if (VertexUniforms.mode.x == 2)
         {
-            float4 _166 = float4(in.in_var_TEXCOORD0.xyz, 1.0);
-            _204 = _166.xyz;
-            _205 = float4(dot(_166, VertexUniforms.rows[0]), dot(_166, VertexUniforms.rows[1]), dot(_166, VertexUniforms.rows[2]), dot(_166, VertexUniforms.rows[3]));
-            _206 = float3(0.0, 0.0, 1.0);
+            float4 _130 = float4(in.in_var_TEXCOORD0.xyz, 1.0);
+            _145 = _130.xyz;
+            _146 = float4(dot(_130, VertexUniforms.rows[0]), dot(_130, VertexUniforms.rows[1]), dot(_130, VertexUniforms.rows[2]), dot(_130, VertexUniforms.rows[3]));
+            _147 = float3(0.0, 0.0, 1.0);
         }
         else
         {
-            float4 _187 = VertexUniforms.worldView * float4(in.in_var_TEXCOORD0.xyz, 1.0);
-            float3 _197 = (VertexUniforms.worldView * float4(in.in_var_TEXCOORD1, 0.0)).xyz;
-            float3 _203;
+            float4 _110 = VertexUniforms.worldView * float4(in.in_var_TEXCOORD0.xyz, 1.0);
+            float3 _120 = (VertexUniforms.worldView * float4(in.in_var_TEXCOORD1, 0.0)).xyz;
+            float3 _126;
             if ((VertexUniforms.mode.w & 8) != 0)
             {
-                _203 = fast::normalize(_197);
+                _126 = fast::normalize(_120);
             }
             else
             {
-                _203 = _197;
+                _126 = _120;
             }
-            _204 = _187.xyz;
-            _205 = VertexUniforms.projection * _187;
-            _206 = _203;
+            _145 = _110.xyz;
+            _146 = VertexUniforms.projection * _110;
+            _147 = _126;
         }
-        float2 _213 = _205.xy + (VertexUniforms.pixelOffset.xy * _205.w);
-        float4 _218 = float4(_204, 0.0);
-        bool _226;
+        float2 _154 = _146.xy + (VertexUniforms.pixelOffset.xy * _146.w);
+        float4 _159 = float4(_145, 0.0);
+        bool _167;
         if (VertexUniforms.mode.y != 0)
         {
-            _226 = (VertexUniforms.mode.w & 1) != 0;
+            _167 = (VertexUniforms.mode.w & 1) != 0;
         }
         else
         {
-            _226 = false;
+            _167 = false;
         }
-        float4 _506;
-        float4 _507;
-        float4 _508;
-        float4 _509;
-        if (_226)
+        float4 _447;
+        float4 _448;
+        float4 _449;
+        float4 _450;
+        if (_167)
         {
-            float4 _494;
-            float4 _495;
-            float4 _496;
-            float4 _497;
+            float4 _443;
+            float4 _444;
+            float4 _445;
+            float4 _446;
             if ((VertexUniforms.mode.w & 64) != 0)
             {
-                _494 = in.in_var_TEXCOORD3.zyxw;
-                _495 = in.in_var_TEXCOORD2.zyxw;
-                _496 = float4(_204, in.in_var_TEXCOORD3.w);
-                _497 = float4(_206, length(_206));
+                _443 = in.in_var_TEXCOORD3.zyxw;
+                _444 = in.in_var_TEXCOORD2.zyxw;
+                _445 = float4(_145, in.in_var_TEXCOORD3.w);
+                _446 = float4(_147, length(_147));
             }
             else
             {
-                float4 _266;
+                float4 _208;
                 do
                 {
-                    bool _255;
+                    bool _197;
                     if (VertexUniforms.lighting.materialSource.x == 1)
                     {
-                        _255 = (VertexUniforms.lighting.lightCount.y & 2) != 0;
+                        _197 = (VertexUniforms.lighting.lightCount.y & 2) != 0;
                     }
                     else
                     {
-                        _255 = false;
+                        _197 = false;
                     }
-                    if (_255)
+                    if (_197)
                     {
-                        _266 = in.in_var_TEXCOORD2.zyxw;
+                        _208 = in.in_var_TEXCOORD2.zyxw;
                         break;
                     }
-                    bool _263;
+                    bool _205;
                     if (VertexUniforms.lighting.materialSource.x == 2)
                     {
-                        _263 = (VertexUniforms.lighting.lightCount.y & 4) != 0;
+                        _205 = (VertexUniforms.lighting.lightCount.y & 4) != 0;
                     }
                     else
                     {
-                        _263 = false;
+                        _205 = false;
                     }
-                    if (_263)
+                    if (_205)
                     {
-                        _266 = in.in_var_TEXCOORD3.zyxw;
+                        _208 = in.in_var_TEXCOORD3.zyxw;
                         break;
                     }
-                    _266 = VertexUniforms.lighting.materialDiffuse;
+                    _208 = VertexUniforms.lighting.materialDiffuse;
                     break;
                 } while(false);
-                float4 _289;
+                float4 _231;
                 do
                 {
-                    bool _278;
+                    bool _220;
                     if (VertexUniforms.lighting.materialSource.y == 1)
                     {
-                        _278 = (VertexUniforms.lighting.lightCount.y & 2) != 0;
+                        _220 = (VertexUniforms.lighting.lightCount.y & 2) != 0;
                     }
                     else
                     {
-                        _278 = false;
+                        _220 = false;
                     }
-                    if (_278)
+                    if (_220)
                     {
-                        _289 = in.in_var_TEXCOORD2.zyxw;
+                        _231 = in.in_var_TEXCOORD2.zyxw;
                         break;
                     }
-                    bool _286;
+                    bool _228;
                     if (VertexUniforms.lighting.materialSource.y == 2)
                     {
-                        _286 = (VertexUniforms.lighting.lightCount.y & 4) != 0;
+                        _228 = (VertexUniforms.lighting.lightCount.y & 4) != 0;
                     }
                     else
                     {
-                        _286 = false;
+                        _228 = false;
                     }
-                    if (_286)
+                    if (_228)
                     {
-                        _289 = in.in_var_TEXCOORD3.zyxw;
+                        _231 = in.in_var_TEXCOORD3.zyxw;
                         break;
                     }
-                    _289 = VertexUniforms.lighting.materialSpecular;
+                    _231 = VertexUniforms.lighting.materialSpecular;
                     break;
                 } while(false);
-                float4 _312;
+                float4 _254;
                 do
                 {
-                    bool _301;
+                    bool _243;
                     if (VertexUniforms.lighting.materialSource.z == 1)
                     {
-                        _301 = (VertexUniforms.lighting.lightCount.y & 2) != 0;
+                        _243 = (VertexUniforms.lighting.lightCount.y & 2) != 0;
                     }
                     else
                     {
-                        _301 = false;
+                        _243 = false;
                     }
-                    if (_301)
+                    if (_243)
                     {
-                        _312 = in.in_var_TEXCOORD2.zyxw;
+                        _254 = in.in_var_TEXCOORD2.zyxw;
                         break;
                     }
-                    bool _309;
+                    bool _251;
                     if (VertexUniforms.lighting.materialSource.z == 2)
                     {
-                        _309 = (VertexUniforms.lighting.lightCount.y & 4) != 0;
+                        _251 = (VertexUniforms.lighting.lightCount.y & 4) != 0;
                     }
                     else
                     {
-                        _309 = false;
+                        _251 = false;
                     }
-                    if (_309)
+                    if (_251)
                     {
-                        _312 = in.in_var_TEXCOORD3.zyxw;
+                        _254 = in.in_var_TEXCOORD3.zyxw;
                         break;
                     }
-                    _312 = VertexUniforms.lighting.materialAmbient;
+                    _254 = VertexUniforms.lighting.materialAmbient;
                     break;
                 } while(false);
-                float4 _335;
+                float4 _277;
                 do
                 {
-                    bool _324;
+                    bool _266;
                     if (VertexUniforms.lighting.materialSource.w == 1)
                     {
-                        _324 = (VertexUniforms.lighting.lightCount.y & 2) != 0;
+                        _266 = (VertexUniforms.lighting.lightCount.y & 2) != 0;
                     }
                     else
                     {
-                        _324 = false;
+                        _266 = false;
                     }
-                    if (_324)
+                    if (_266)
                     {
-                        _335 = in.in_var_TEXCOORD2.zyxw;
+                        _277 = in.in_var_TEXCOORD2.zyxw;
                         break;
                     }
-                    bool _332;
+                    bool _274;
                     if (VertexUniforms.lighting.materialSource.w == 2)
                     {
-                        _332 = (VertexUniforms.lighting.lightCount.y & 4) != 0;
+                        _274 = (VertexUniforms.lighting.lightCount.y & 4) != 0;
                     }
                     else
                     {
-                        _332 = false;
+                        _274 = false;
                     }
-                    if (_332)
+                    if (_274)
                     {
-                        _335 = in.in_var_TEXCOORD3.zyxw;
+                        _277 = in.in_var_TEXCOORD3.zyxw;
                         break;
                     }
-                    _335 = VertexUniforms.lighting.materialEmissive;
+                    _277 = VertexUniforms.lighting.materialEmissive;
                     break;
                 } while(false);
-                float3 _340;
-                float3 _343;
-                float3 _345;
-                _340 = float3(0.0);
-                _343 = float3(0.0);
-                _345 = VertexUniforms.lighting.globalAmbient.xyz;
-                float3 _346;
-                float3 _341;
-                float3 _344;
-                for (int _347 = 0; _347 < VertexUniforms.lighting.lightCount.x; _340 = _341, _343 = _344, _345 = _346, _347++)
+                float3 _282;
+                float3 _285;
+                float3 _287;
+                _282 = float3(0.0);
+                _285 = float3(0.0);
+                _287 = VertexUniforms.lighting.globalAmbient.xyz;
+                float3 _288;
+                float3 _283;
+                float3 _286;
+                for (int _289 = 0; _289 < VertexUniforms.lighting.lightCount.x; _282 = _283, _285 = _286, _287 = _288, _289++)
                 {
-                    int _369 = int(VertexUniforms.lighting.lights[_347].att2_cosTheta_cosPhi_type.w);
-                    float3 _428;
-                    float _429;
-                    if (_369 == 3)
+                    int _311 = int(VertexUniforms.lighting.lights[_289].att2_cosTheta_cosPhi_type.w);
+                    float3 _370;
+                    float _371;
+                    if (_311 == 3)
                     {
-                        _428 = -VertexUniforms.lighting.lights[_347].direction.xyz;
-                        _429 = 1.0;
+                        _370 = -VertexUniforms.lighting.lights[_289].direction.xyz;
+                        _371 = 1.0;
                     }
                     else
                     {
-                        float3 _377 = VertexUniforms.lighting.lights[_347].position.xyz - _204;
-                        float _378 = length(_377);
-                        float3 _381 = _377 / float3(precise::max(_378, 9.9999996826552253889678874634872e-21));
-                        float _401;
-                        if (_378 > VertexUniforms.lighting.lights[_347].range_falloff_att0_att1.x)
+                        float3 _317 = VertexUniforms.lighting.lights[_289].position.xyz - _145;
+                        float _318 = length(_317);
+                        float3 _321 = _317 / float3(precise::max(_318, 9.9999996826552253889678874634872e-21));
+                        float _341;
+                        if (_318 > VertexUniforms.lighting.lights[_289].range_falloff_att0_att1.x)
                         {
-                            _401 = 0.0;
+                            _341 = 0.0;
                         }
                         else
                         {
-                            float _394 = (VertexUniforms.lighting.lights[_347].range_falloff_att0_att1.z + (VertexUniforms.lighting.lights[_347].range_falloff_att0_att1.w * _378)) + ((VertexUniforms.lighting.lights[_347].att2_cosTheta_cosPhi_type.x * _378) * _378);
-                            float _400;
-                            if (_394 > 0.0)
+                            float _334 = (VertexUniforms.lighting.lights[_289].range_falloff_att0_att1.z + (VertexUniforms.lighting.lights[_289].range_falloff_att0_att1.w * _318)) + ((VertexUniforms.lighting.lights[_289].att2_cosTheta_cosPhi_type.x * _318) * _318);
+                            float _340;
+                            if (_334 > 0.0)
                             {
-                                _400 = 1.0 / _394;
+                                _340 = 1.0 / _334;
                             }
                             else
                             {
-                                _400 = 1.0;
+                                _340 = 1.0;
                             }
-                            _401 = _400;
+                            _341 = _340;
                         }
-                        float _427;
-                        if (_369 == 2)
+                        float _367;
+                        if (_311 == 2)
                         {
-                            float _407 = dot(-_381, VertexUniforms.lighting.lights[_347].direction.xyz);
-                            float _425;
-                            if (_407 > VertexUniforms.lighting.lights[_347].att2_cosTheta_cosPhi_type.y)
+                            float _347 = dot(-_321, VertexUniforms.lighting.lights[_289].direction.xyz);
+                            float _365;
+                            if (_347 > VertexUniforms.lighting.lights[_289].att2_cosTheta_cosPhi_type.y)
                             {
-                                _425 = 1.0;
+                                _365 = 1.0;
                             }
                             else
                             {
-                                float _424;
-                                if (_407 <= VertexUniforms.lighting.lights[_347].att2_cosTheta_cosPhi_type.z)
+                                float _364;
+                                if (_347 <= VertexUniforms.lighting.lights[_289].att2_cosTheta_cosPhi_type.z)
                                 {
-                                    _424 = 0.0;
+                                    _364 = 0.0;
                                 }
                                 else
                                 {
-                                    _424 = powr(fast::clamp((_407 - VertexUniforms.lighting.lights[_347].att2_cosTheta_cosPhi_type.z) / (VertexUniforms.lighting.lights[_347].att2_cosTheta_cosPhi_type.y - VertexUniforms.lighting.lights[_347].att2_cosTheta_cosPhi_type.z), 0.0, 1.0), VertexUniforms.lighting.lights[_347].range_falloff_att0_att1.y);
+                                    _364 = powr(fast::clamp((_347 - VertexUniforms.lighting.lights[_289].att2_cosTheta_cosPhi_type.z) / (VertexUniforms.lighting.lights[_289].att2_cosTheta_cosPhi_type.y - VertexUniforms.lighting.lights[_289].att2_cosTheta_cosPhi_type.z), 0.0, 1.0), VertexUniforms.lighting.lights[_289].range_falloff_att0_att1.y);
                                 }
-                                _425 = _424;
+                                _365 = _364;
                             }
-                            _427 = _401 * _425;
+                            _367 = _341 * _365;
                         }
                         else
                         {
-                            _427 = _401;
+                            _367 = _341;
                         }
-                        _428 = _381;
-                        _429 = _427;
+                        _370 = _321;
+                        _371 = _367;
                     }
-                    _346 = _345 + (VertexUniforms.lighting.lights[_347].ambient.xyz * _429);
-                    float _432 = dot(_206, _428);
-                    if (_432 > 0.0)
+                    _288 = _287 + (VertexUniforms.lighting.lights[_289].ambient.xyz * _371);
+                    float _374 = dot(_147, _370);
+                    if (_374 > 0.0)
                     {
-                        float3 _472;
+                        float3 _414;
                         if ((VertexUniforms.lighting.lightCount.y & 32) != 0)
                         {
-                            float3 _451;
+                            float3 _393;
                             if ((VertexUniforms.lighting.lightCount.y & 16) != 0)
                             {
-                                _451 = fast::normalize(-_204);
+                                _393 = fast::normalize(-_145);
                             }
                             else
                             {
-                                _451 = float3(0.0, 0.0, -1.0);
+                                _393 = float3(0.0, 0.0, -1.0);
                             }
-                            float _454 = dot(_206, fast::normalize(_451 + _428));
-                            bool _461;
-                            if (_454 > 0.0)
+                            float _396 = dot(_147, fast::normalize(_393 + _370));
+                            bool _403;
+                            if (_396 > 0.0)
                             {
-                                _461 = VertexUniforms.lighting.materialPower.x > 0.0;
+                                _403 = VertexUniforms.lighting.materialPower.x > 0.0;
                             }
                             else
                             {
-                                _461 = false;
+                                _403 = false;
                             }
-                            float3 _471;
-                            if (_461)
+                            float3 _413;
+                            if (_403)
                             {
-                                _471 = _340 + (VertexUniforms.lighting.lights[_347].specular.xyz * (powr(_454, VertexUniforms.lighting.materialPower.x) * _429));
+                                _413 = _282 + (VertexUniforms.lighting.lights[_289].specular.xyz * (powr(_396, VertexUniforms.lighting.materialPower.x) * _371));
                             }
                             else
                             {
-                                _471 = _340;
+                                _413 = _282;
                             }
-                            _472 = _471;
+                            _414 = _413;
                         }
                         else
                         {
-                            _472 = _340;
+                            _414 = _282;
                         }
-                        _341 = _472;
-                        _344 = _343 + (VertexUniforms.lighting.lights[_347].diffuse.xyz * (_432 * _429));
+                        _283 = _414;
+                        _286 = _285 + (VertexUniforms.lighting.lights[_289].diffuse.xyz * (_374 * _371));
                     }
                     else
                     {
-                        _341 = _340;
-                        _344 = _343;
+                        _283 = _282;
+                        _286 = _285;
                     }
                 }
-                _494 = float4(fast::clamp(_289.xyz * _340, float3(0.0), float3(1.0)), 0.0);
-                _495 = float4(fast::clamp(((_312.xyz * _345) + (_266.xyz * _343)) + _335.xyz, float3(0.0), float3(1.0)), fast::clamp(_266.w, 0.0, 1.0));
-                _496 = _218;
-                _497 = float4(0.0);
+                _443 = float4(fast::clamp(_231.xyz * _282, float3(0.0), float3(1.0)), 0.0);
+                _444 = float4(fast::clamp(((_254.xyz * _287) + (_208.xyz * _285)) + _277.xyz, float3(0.0), float3(1.0)), fast::clamp(_208.w, 0.0, 1.0));
+                _445 = _159;
+                _446 = float4(0.0);
             }
-            _506 = _494;
-            _507 = _495;
-            _508 = _496;
-            _509 = _497;
+            _447 = _443;
+            _448 = _444;
+            _449 = _445;
+            _450 = _446;
         }
         else
         {
-            _506 = select(float4(0.0), in.in_var_TEXCOORD3.zyxw, bool4((VertexUniforms.mode.w & 4) != 0));
-            _507 = select(float4(1.0), in.in_var_TEXCOORD2.zyxw, bool4((VertexUniforms.mode.w & 2) != 0));
-            _508 = _218;
-            _509 = float4(0.0);
+            _447 = select(float4(0.0), in.in_var_TEXCOORD3.zyxw, bool4((VertexUniforms.mode.w & 4) != 0));
+            _448 = select(float4(1.0), in.in_var_TEXCOORD2.zyxw, bool4((VertexUniforms.mode.w & 2) != 0));
+            _449 = _159;
+            _450 = float4(0.0);
         }
-        float _510 = abs(_204.z);
-        float _552;
+        float _451 = abs(_145.z);
+        float _493;
         if (VertexUniforms.mode.z == 3)
         {
-            _552 = fast::clamp((VertexUniforms.fog.y - _510) * VertexUniforms.fog.w, 0.0, 1.0);
+            _493 = fast::clamp((VertexUniforms.fog.y - _451) * VertexUniforms.fog.w, 0.0, 1.0);
         }
         else
         {
-            float _551;
+            float _485;
             if (VertexUniforms.mode.z == 1)
             {
-                _551 = fast::clamp(exp((-VertexUniforms.fog.z) * _510), 0.0, 1.0);
+                _485 = fast::clamp(exp((-VertexUniforms.fog.z) * _451), 0.0, 1.0);
             }
             else
             {
-                float _550;
+                float _478;
                 if (VertexUniforms.mode.z == 2)
                 {
-                    float _540 = VertexUniforms.fog.z * _510;
-                    _550 = fast::clamp(exp((-_540) * _540), 0.0, 1.0);
+                    float _473 = VertexUniforms.fog.z * _451;
+                    _478 = fast::clamp(exp((-_473) * _473), 0.0, 1.0);
                 }
                 else
                 {
-                    float _549;
+                    float _470;
                     if (VertexUniforms.mode.z == 4)
                     {
-                        _549 = _506.w;
+                        _470 = _447.w;
                     }
                     else
                     {
-                        _549 = 1.0;
+                        _470 = 1.0;
                     }
-                    _550 = _549;
+                    _478 = _470;
                 }
-                _551 = _550;
+                _485 = _478;
             }
-            _552 = _551;
+            _493 = _485;
         }
-        _553 = float4(_213.x, _213.y, _205.z, _205.w);
-        _554 = _204;
-        _555 = _506;
-        _556 = _507;
-        _557 = _508;
-        _558 = _509;
-        _559 = _206;
-        _560 = _552;
+        _553 = float4(_154.x, _154.y, _146.z, _146.w);
+        _554 = _145;
+        _555 = _447;
+        _556 = _448;
+        _557 = _449;
+        _558 = _450;
+        _559 = _147;
+        _560 = _493;
     }
     float4 _561 = _555;
     _561.w = _560;
@@ -497,85 +497,85 @@ vertex VSMain_out VSMain(VSMain_in in [[stage_in]], constant type_VertexUniforms
     }
     else
     {
-        float4 _607;
+        float4 _603;
         if (VertexUniforms.texGen[0].y == 2)
         {
-            _607 = float4(_554, 1.0);
+            _603 = float4(_554, 1.0);
         }
         else
         {
-            float4 _606;
+            float4 _598;
             if (VertexUniforms.texGen[0].y == 3)
             {
-                float3 _585 = fast::normalize(_554);
-                _606 = float4(_585 - (_559 * (2.0 * dot(_585, _559))), 1.0);
+                float3 _589 = fast::normalize(_554);
+                _598 = float4(_589 - (_559 * (2.0 * dot(_589, _559))), 1.0);
             }
             else
             {
-                float4 _605;
+                float4 _588;
                 if (VertexUniforms.texGen[0].x == 0)
                 {
-                    _605 = float4(in.in_var_TEXCOORD4.xy, 1.0, 1.0);
+                    _588 = float4(in.in_var_TEXCOORD4.xy, 1.0, 1.0);
                 }
                 else
                 {
-                    _605 = float4(in.in_var_TEXCOORD5.xy, 1.0, 1.0);
+                    _588 = float4(in.in_var_TEXCOORD5.xy, 1.0, 1.0);
                 }
-                _606 = _605;
+                _598 = _588;
             }
-            _607 = _606;
+            _603 = _598;
         }
-        _608 = _607;
+        _608 = _603;
     }
     int _610 = VertexUniforms.texGen[0].z & 255;
     float4 _650;
     if (_610 != 0)
     {
-        float4 _622;
+        float4 _623;
         if (VertexUniforms.texGen[0].y == 0)
         {
-            _622 = float4(_608.xy, 1.0, 0.0);
+            _623 = float4(_608.xy, 1.0, 0.0);
         }
         else
         {
-            _622 = _608;
+            _623 = _608;
         }
-        float4 _625 = VertexUniforms.textureMatrix[0] * _622;
-        float4 _648;
+        float4 _626 = VertexUniforms.textureMatrix[0] * _623;
+        float4 _649;
         if ((VertexUniforms.texGen[0].z & 256) != 0)
         {
-            float _643;
+            float _645;
             if (_610 == 2)
             {
-                _643 = _625.y;
+                _645 = _626.y;
             }
             else
             {
-                float _642;
+                float _643;
                 if (_610 == 3)
                 {
-                    _642 = _625.z;
+                    _643 = _626.z;
                 }
                 else
                 {
-                    _642 = _625.w;
+                    _643 = _626.w;
                 }
-                _643 = _642;
+                _645 = _643;
             }
-            _648 = float4(_625.xy, 1.0, _643);
+            _649 = float4(_626.xy, 1.0, _645);
         }
         else
         {
-            _625.w = 1.0;
-            _648 = _625;
+            _626.w = 1.0;
+            _649 = _626;
         }
-        _650 = _648;
+        _650 = _649;
     }
     else
     {
-        float4 _649 = _608;
-        _649.w = 1.0;
-        _650 = _649;
+        float4 _615 = _608;
+        _615.w = 1.0;
+        _650 = _615;
     }
     float4 _697;
     if (VertexUniforms.texGen[1].y == 1)
@@ -584,85 +584,85 @@ vertex VSMain_out VSMain(VSMain_in in [[stage_in]], constant type_VertexUniforms
     }
     else
     {
-        float4 _696;
+        float4 _692;
         if (VertexUniforms.texGen[1].y == 2)
         {
-            _696 = float4(_554, 1.0);
+            _692 = float4(_554, 1.0);
         }
         else
         {
-            float4 _695;
+            float4 _687;
             if (VertexUniforms.texGen[1].y == 3)
             {
-                float3 _674 = fast::normalize(_554);
-                _695 = float4(_674 - (_559 * (2.0 * dot(_674, _559))), 1.0);
+                float3 _678 = fast::normalize(_554);
+                _687 = float4(_678 - (_559 * (2.0 * dot(_678, _559))), 1.0);
             }
             else
             {
-                float4 _694;
+                float4 _677;
                 if (VertexUniforms.texGen[1].x == 0)
                 {
-                    _694 = float4(in.in_var_TEXCOORD4.xy, 1.0, 1.0);
+                    _677 = float4(in.in_var_TEXCOORD4.xy, 1.0, 1.0);
                 }
                 else
                 {
-                    _694 = float4(in.in_var_TEXCOORD5.xy, 1.0, 1.0);
+                    _677 = float4(in.in_var_TEXCOORD5.xy, 1.0, 1.0);
                 }
-                _695 = _694;
+                _687 = _677;
             }
-            _696 = _695;
+            _692 = _687;
         }
-        _697 = _696;
+        _697 = _692;
     }
     int _699 = VertexUniforms.texGen[1].z & 255;
     float4 _739;
     if (_699 != 0)
     {
-        float4 _711;
+        float4 _712;
         if (VertexUniforms.texGen[1].y == 0)
         {
-            _711 = float4(_697.xy, 1.0, 0.0);
+            _712 = float4(_697.xy, 1.0, 0.0);
         }
         else
         {
-            _711 = _697;
+            _712 = _697;
         }
-        float4 _714 = VertexUniforms.textureMatrix[1] * _711;
-        float4 _737;
+        float4 _715 = VertexUniforms.textureMatrix[1] * _712;
+        float4 _738;
         if ((VertexUniforms.texGen[1].z & 256) != 0)
         {
-            float _732;
+            float _734;
             if (_699 == 2)
             {
-                _732 = _714.y;
+                _734 = _715.y;
             }
             else
             {
-                float _731;
+                float _732;
                 if (_699 == 3)
                 {
-                    _731 = _714.z;
+                    _732 = _715.z;
                 }
                 else
                 {
-                    _731 = _714.w;
+                    _732 = _715.w;
                 }
-                _732 = _731;
+                _734 = _732;
             }
-            _737 = float4(_714.xy, 1.0, _732);
+            _738 = float4(_715.xy, 1.0, _734);
         }
         else
         {
-            _714.w = 1.0;
-            _737 = _714;
+            _715.w = 1.0;
+            _738 = _715;
         }
-        _739 = _737;
+        _739 = _738;
     }
     else
     {
-        float4 _738 = _697;
-        _738.w = 1.0;
-        _739 = _738;
+        float4 _704 = _697;
+        _704.w = 1.0;
+        _739 = _704;
     }
     float4 _786;
     if (VertexUniforms.texGen[2].y == 1)
@@ -671,85 +671,85 @@ vertex VSMain_out VSMain(VSMain_in in [[stage_in]], constant type_VertexUniforms
     }
     else
     {
-        float4 _785;
+        float4 _781;
         if (VertexUniforms.texGen[2].y == 2)
         {
-            _785 = float4(_554, 1.0);
+            _781 = float4(_554, 1.0);
         }
         else
         {
-            float4 _784;
+            float4 _776;
             if (VertexUniforms.texGen[2].y == 3)
             {
-                float3 _763 = fast::normalize(_554);
-                _784 = float4(_763 - (_559 * (2.0 * dot(_763, _559))), 1.0);
+                float3 _767 = fast::normalize(_554);
+                _776 = float4(_767 - (_559 * (2.0 * dot(_767, _559))), 1.0);
             }
             else
             {
-                float4 _783;
+                float4 _766;
                 if (VertexUniforms.texGen[2].x == 0)
                 {
-                    _783 = float4(in.in_var_TEXCOORD4.xy, 1.0, 1.0);
+                    _766 = float4(in.in_var_TEXCOORD4.xy, 1.0, 1.0);
                 }
                 else
                 {
-                    _783 = float4(in.in_var_TEXCOORD5.xy, 1.0, 1.0);
+                    _766 = float4(in.in_var_TEXCOORD5.xy, 1.0, 1.0);
                 }
-                _784 = _783;
+                _776 = _766;
             }
-            _785 = _784;
+            _781 = _776;
         }
-        _786 = _785;
+        _786 = _781;
     }
     int _788 = VertexUniforms.texGen[2].z & 255;
     float4 _828;
     if (_788 != 0)
     {
-        float4 _800;
+        float4 _801;
         if (VertexUniforms.texGen[2].y == 0)
         {
-            _800 = float4(_786.xy, 1.0, 0.0);
+            _801 = float4(_786.xy, 1.0, 0.0);
         }
         else
         {
-            _800 = _786;
+            _801 = _786;
         }
-        float4 _803 = VertexUniforms.textureMatrix[2] * _800;
-        float4 _826;
+        float4 _804 = VertexUniforms.textureMatrix[2] * _801;
+        float4 _827;
         if ((VertexUniforms.texGen[2].z & 256) != 0)
         {
-            float _821;
+            float _823;
             if (_788 == 2)
             {
-                _821 = _803.y;
+                _823 = _804.y;
             }
             else
             {
-                float _820;
+                float _821;
                 if (_788 == 3)
                 {
-                    _820 = _803.z;
+                    _821 = _804.z;
                 }
                 else
                 {
-                    _820 = _803.w;
+                    _821 = _804.w;
                 }
-                _821 = _820;
+                _823 = _821;
             }
-            _826 = float4(_803.xy, 1.0, _821);
+            _827 = float4(_804.xy, 1.0, _823);
         }
         else
         {
-            _803.w = 1.0;
-            _826 = _803;
+            _804.w = 1.0;
+            _827 = _804;
         }
-        _828 = _826;
+        _828 = _827;
     }
     else
     {
-        float4 _827 = _786;
-        _827.w = 1.0;
-        _828 = _827;
+        float4 _793 = _786;
+        _793.w = 1.0;
+        _828 = _793;
     }
     out.gl_Position = _553;
     out.out_var_TEXCOORD0 = _556;

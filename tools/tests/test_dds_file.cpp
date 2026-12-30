@@ -97,6 +97,17 @@ void TestHeader()
     Taken("1:5:5:5", S_test(8, 8, 1).Rgb(16, 0x7c00, 0x3e0, 0x1f, 0x8000), dds::PIXELS_1555, 1);
     Taken("4:4:4:4", S_test(8, 8, 1).Rgb(16, 0xf00, 0xf0, 0xf, 0xf000), dds::PIXELS_4444, 1);
 
+    // Two channels, for a normal map: not as a texture that a material names itself.
+    for (const char *code : {"ATI2", "BC5U"}) {
+        const char four[5] = {code[0], code[1], code[2], code[3], 0};
+        const S_test t = S_test(16, 8, 5).Four(four);
+        dds::S_file f;
+        Check(!t.Read(true, &f) && f.pixels == dds::PIXELS_BC5 && f.levels == 5, "BC5", code);
+        Check(dds::LevelSize(f, 0) == 128 && dds::LevelSize(f, 4) == 16 && !dds::HasAlpha(f), "BC5's levels", code);
+        Check(t.Read(false, &f) != nullptr, "BC5 named by a material", code);
+        Check(S_test(6, 8, 1).Four(four).Read(true, &f) != nullptr, "BC5 with an odd width", code);
+    }
+
     Refused("no .dds", S_test(8, 8, 1).Four("DXT1").Set(0, 0x4d42), false);
     Refused("no width", S_test(0, 8, 1).Four("DXT1"), false);
     Refused("too high", S_test(8, 0x10000, 1).Four("DXT1"), false);
@@ -156,6 +167,24 @@ void TestName()
     Check(Name("wall.bmp", "A.bmp", 11) == "wall_A.dds" && Name("wall.bmp", "A.bmp", 10) == "-", "a pair's length");
 }
 
+void TestMapName()
+{
+    const auto name = [](const char *picture, const char *map, size_t size = 0x100) {
+        std::string out(0x400, '#');
+        if (!dds::SurfaceMapName(picture, map, out.data(), size))
+            return std::string("-");
+        const size_t end = out.find('\0');
+        return end < size && out[size] == '#' ? out.substr(0, end) : std::string("written past its end");
+    };
+    Check(name("Maps\\Wall.bmp", dds::kNormalMap) == "Maps\\Wall_normal.dds", "a normal map's name");
+    Check(name("Maps\\a.b\\WALL.TGA", dds::kSpecularMap) == "Maps\\a.b\\WALL_specular.dds", "a specular map's name");
+    Check(name("Maps\\Snow.dds", dds::kNormalMap) == "Maps\\Snow_normal.dds", "a .dds has maps too");
+    Check(name("Maps\\wall_normal.dds", dds::kSpecularMap) == "-" && name("wall_SPECULAR.bmp", dds::kNormalMap) == "-", "a map has none");
+    Check(name("normal.bmp", dds::kNormalMap) == "normal_normal.dds", "only the whole suffix is a map's");
+    Check(name("Maps\\wall", dds::kNormalMap) == "-" && name(nullptr, dds::kNormalMap) == "-", "no picture");
+    Check(name("wall.bmp", dds::kNormalMap, 16) == "wall_normal.dds" && name("wall.bmp", dds::kNormalMap, 15) == "-", "a map's name, just fits");
+}
+
 void TestFlags()
 {
     dds::S_file bc1, bc1Levels, bc3, bc3Levels, bgra, xrgb;
@@ -206,6 +235,7 @@ int main()
 {
     TestHeader();
     TestName();
+    TestMapName();
     TestFlags();
     std::printf("test_dds_file: %d checks, %d failed\n", g_checks, g_failed);
     return g_failed != 0;

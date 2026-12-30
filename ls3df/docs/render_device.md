@@ -290,6 +290,17 @@ option off, the pictures are the same as before, byte for byte, on Direct3D 12, 
 on soldiers, a lamp-lit door, rock faces and tree trunks (the scene's lightmapped surfaces do not change); Direct3D
 12 and OpenGL agree. At 60 Hz the frames take the same time.
 
+**Normal and specular maps** (`[Render] SurfaceMaps`: both backends; how to make them:
+[ls3df_ini.md](ls3df_ini.md#surfacemaps)). `ITexture::LoadSurfaceMaps` finds them beside the picture and holds them in a table
+of its own (`ITexture`'s layout is the original's); `SetSurfaceMaps` gives them to the device, which keeps references. A capture has them as
+`OP_SURFACE_MAPS`. A draw the device would light, whose texture at stage 0 has maps, is lit for each pixel as with
+`PerPixelLighting` (`MappedTexture`, `PerPixelLit`), so a lightmapped mesh, whose lightmap is at stage 0, stays as it is. The maps are
+at slots 5 and 6 with stage 0's sampler. The meshes have no tangents: `MappedNormal` takes the directions of u and v from the
+derivatives of the position and the coordinates. The specular map's highlight does not use the lights' specular colours, which
+missions may leave black, nor the material's: it is the map times the lights' diffuse colours, doubled as the texture stages
+double the diffuse light, and added after the stages. `test_render_replay --selftest --live sdlgpu|opengl --surface-maps`
+checks both against the values the formulas give.
+
 **Sun shadows** (`[Render] SunShadows`: both backends). The engine's shadows (`i3d/shadow.cpp`) are projected: each
 shadow rasterises its casters' simplified mesh (`.6ds`) into a 64 x 64 alpha map along its light, and the CPU clips the
 meshes it falls on into its volume (a box along the light from the casters, `depth` long) and draws them blended with
@@ -329,9 +340,9 @@ UHD 750 at 640x480) the slices and this took a frame with 30 dead soldiers in vi
 from 11.9 to 9.8. The pictures are the same.
 
 **Plain draws.** `PSMain` holds everything a draw can ask for, and what a draw does not ask for costs it time all the same.
-So it is compiled nine times more for less (`PLAIN_PIXELS`): for the two texture stage setups that nearly all of the game's
+So it is compiled eleven times more for less (`PLAIN_PIXELS`): for the two texture stage setups that nearly all of the game's
 draws have (a texture times the diffuse colour, doubled; a lightmap plus the diffuse colour, times a texture, doubled), each
-also with what the options add to it (per-pixel lighting to the first, the cubic filter to the second, sun shadows to both), and
+also with what the options add to it (per-pixel lighting to the first, with surface maps or without, the cubic filter to the second, sun shadows to both), and
 for any other setup without. `PlainPixels` says from a draw's pixel block which of them draws it as `PSMain` would: none for
 water, a soft fade or a cross-fade. The pictures are the same, byte for byte. Burgundy 1 in co-op, 20 views at 1280x720 on an Intel
 UHD 750 with the enhancements off, December 2026: 18.6 to 6.3 ms a frame on OpenGL, 10.5 to 5.9 on Direct3D 12. A new optional

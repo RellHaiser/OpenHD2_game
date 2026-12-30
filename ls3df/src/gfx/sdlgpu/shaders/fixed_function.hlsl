@@ -3,7 +3,7 @@
 // - compiled to DXIL (Direct3D 12) and SPIR-V (Vulkan) by build.py, with SDL_GPU's bindings: vertex
 //   uniforms b0 space1 (Vulkan set 1), fragment samplers t/s0-2 space2 (set 2) and the scene's depth
 //   t/s3 (soft particles; the sun's shadow map for a draw that takes sun shadows), an animated water
-//   texture's next frame t/s4, fragment uniforms b0
+//   texture's next frame t/s4, a normal and a specular map t/s5 and 6, fragment uniforms b0
 //   space3 (set 3), the lighting b1 space3 (per-pixel lighting: the vertex block's first part, pushed
 //   again) and the sun shadows' casters b2 space3. build.py compiles each entry point with its
 //   stage alone defined, VERTEX_STAGE or PIXEL_STAGE, as the OpenGL driver does;
@@ -28,7 +28,8 @@
 // WaterMotion still water's texture drifts and sways (a second, larger layer of it moving across shifts where it
 // is read), and with WaterGlint the sun glints on the waves its brightness gives. With WaterFrameBlend an
 // animated water texture fades from its frame into the next (slot 4) as the animation goes, instead of jumping;
-// where the frames' picture drifts, each is read moved along with it, so the picture glides.
+// where the frames' picture drifts, each is read moved along with it, so the picture glides. With LS3DF.ini SurfaceMaps
+// a lit draw whose texture has a normal or a specular map is lit for each pixel by them (slots 5 and 6).
 
 #define MAX_LIGHTS 8
 #define STAGES 3
@@ -152,7 +153,10 @@ float4 Source(int source, float4 material, float4 diffuse, float4 specular, int 
 
 // Direct3D's lighting of a point (camera space; `n` as the vertex had it) with the vertex's colours: the lit
 // diffuse colour (alpha: the diffuse source's) and specular colour, each clamped.
-void Light(float3 cameraPosition, float3 n, float4 vertexDiffuse, float4 vertexSpecular, out float4 litDiffuse,
+// `map` (LS3DF.ini SurfaceMaps): the specular map's colour here, and the highlight's power (0: no map). Its highlight is of
+// the lights' own colour, not their specular one, whatever the material's specular settings, seen from where the camera is;
+// doubled, as the texture stages double the diffuse colour, and as much less as the material's diffuse colour is dark.
+void Light(float3 cameraPosition, float3 n, float4 vertexDiffuse, float4 vertexSpecular, float4 map, out float4 litDiffuse,
            out float4 litSpecular)
 {
     const int flags = lighting.lightCount.y;
@@ -197,7 +201,11 @@ void Light(float3 cameraPosition, float3 n, float4 vertexDiffuse, float4 vertexS
         const float nl = dot(n, toLight);
         if (nl > 0.0) {
             diffuse += l.diffuse.rgb * (nl * attenuation);
-            if ((flags & F_SPECULARENABLE) != 0) {
+            if (map.w > 0.0) {
+                const float nh = dot(normalize(n), normalize(normalize(-cameraPosition) + toLight));
+                if (nh > 0.0)
+                    specular += l.diffuse.rgb * (pow(nh, map.w) * attenuation);
+            } else if ((flags & F_SPECULARENABLE) != 0) {
                 const float3 toViewer = (flags & F_LOCALVIEWER) != 0 ? normalize(-cameraPosition) : float3(0, 0, -1);
                 const float nh = dot(n, normalize(toViewer + toLight));
                 if (nh > 0.0 && lighting.materialPower.x > 0.0)
@@ -206,7 +214,10 @@ void Light(float3 cameraPosition, float3 n, float4 vertexDiffuse, float4 vertexS
         }
     }
     litDiffuse = float4(saturate(ca.rgb * ambient + cd.rgb * diffuse + ce.rgb), saturate(cd.a));
-    litSpecular = float4(saturate(cs.rgb * specular), 0);
+    if (map.w > 0.0)
+        litSpecular = float4(saturate(map.rgb * specular * (2.0 * saturate(max(cd.r, max(cd.g, cd.b))))), 0);
+    else
+        litSpecular = float4(saturate(cs.rgb * specular), 0);
 }
 
 #ifdef VERTEX_STAGE
@@ -287,7 +298,7 @@ VSOut VSMain(VSIn v)
                 o.litPosition = float4(cameraPosition, vertexSpecular.a);
                 o.litNormal = float4(cameraNormal, length(cameraNormal));
             } else {
-                Light(cameraPosition, cameraNormal, vertexDiffuse, vertexSpecular, o.diffuse, o.specular);
+                Light(cameraPosition, cameraNormal, vertexDiffuse, vertexSpecular, float4(0, 0, 0, 0), o.diffuse, o.specular);
             }
         } else {
             o.diffuse = (flags & F_DIFFUSE) != 0 ? vertexDiffuse : float4(1, 1, 1, 1);
@@ -319,10 +330,11 @@ VSOut VSMain(VSIn v)
 // same: so it is also compiled for what they have (PLAIN_PIXELS; PlainPixels, gfx/fixed/fixed_device.h, says which draws).
 // 0: any texture stages, and nothing optional. 1: one texture times the diffuse colour, doubled; 2: a lightmap plus the
 // diffuse colour, times a texture, doubled. 3 - 5: 1 with per-pixel lighting, with sun shadows, with both. 6 - 8: 2 with the
-// lightmap through the cubic filter, with sun shadows, with both.
+// lightmap through the cubic filter, with sun shadows, with both. 9, 10: 3 and 5 with surface maps.
 #ifdef PLAIN_PIXELS
-#define HAS_SUN_SHADOWS (PLAIN_PIXELS == 4 || PLAIN_PIXELS == 5 || PLAIN_PIXELS == 7 || PLAIN_PIXELS == 8)
-#define HAS_PIXEL_LIGHT (PLAIN_PIXELS == 3 || PLAIN_PIXELS == 5)
+#define HAS_SUN_SHADOWS (PLAIN_PIXELS == 4 || PLAIN_PIXELS == 5 || PLAIN_PIXELS == 7 || PLAIN_PIXELS == 8 || PLAIN_PIXELS == 10)
+#define HAS_PIXEL_LIGHT (PLAIN_PIXELS == 3 || PLAIN_PIXELS == 5 || PLAIN_PIXELS >= 9)
+#define HAS_SURFACE_MAPS (PLAIN_PIXELS >= 9)
 #define HAS_CUBIC(stage) ((PLAIN_PIXELS == 6 || PLAIN_PIXELS == 8) && (stage) == 0)
 #define HAS_WATER_MOTION false
 #define HAS_WATER_FRAME false
@@ -333,6 +345,7 @@ VSOut VSMain(VSIn v)
 #else
 #define HAS_SUN_SHADOWS (shadow.x != 0)
 #define HAS_PIXEL_LIGHT (coverage.w != 0)
+#define HAS_SURFACE_MAPS ((surfaceMaps.x | surfaceMaps.y) != 0)
 #define HAS_CUBIC(stage) ((coverage.y & (1 << (stage))) != 0)
 #define HAS_WATER_MOTION (waterFlags.z != 0)
 #define HAS_WATER_FRAME (waterFrame.z != 0.0)
@@ -373,6 +386,8 @@ BLOCK(PixelUniforms, b0, space3)
     float4 waterFrame;          // LS3DF.ini WaterFrameBlend: x how far to the next frame (slot 4), y the stage of the
                                 // frame, z: 1, it fades between them
     float4 waterDrift;          // x, y: how far the frame's picture moves into the next's (texture coordinates)
+    int4 surfaceMaps;           // LS3DF.ini SurfaceMaps: x: the draw has a normal map (slot 5); y: a specular map (slot 6),
+                                // 2: with its gloss in alpha
 };
 
 // LS3DF.ini SunShadows: the frame's casters (S_shadowUniforms). Each has a tile of the shadow map (slot 3), its
@@ -398,6 +413,8 @@ BLOCK(ShadowUniforms, b2, space3)
 uniform sampler2D texture0, texture1, texture2;
 uniform sampler2D texture3;     // the scene's depth (soft particles), or the sun's shadow map (sun shadows)
 uniform sampler2D texture4;     // an animated water texture's next frame (LS3DF.ini WaterFrameBlend)
+uniform sampler2D texture5;     // a normal map (LS3DF.ini SurfaceMaps)
+uniform sampler2D texture6;     // a specular map
 #else
 VK_SAMPLER(0) Texture2D texture0 : register(t0, space2);
 VK_SAMPLER(0) SamplerState sampler0 : register(s0, space2);
@@ -409,6 +426,10 @@ VK_SAMPLER(3) Texture2D texture3 : register(t3, space2);       // the scene's de
 VK_SAMPLER(3) SamplerState sampler3 : register(s3, space2);
 VK_SAMPLER(4) Texture2D texture4 : register(t4, space2);       // an animated water texture's next frame
 VK_SAMPLER(4) SamplerState sampler4 : register(s4, space2);
+VK_SAMPLER(5) Texture2D texture5 : register(t5, space2);       // a normal map
+VK_SAMPLER(5) SamplerState sampler5 : register(s5, space2);
+VK_SAMPLER(6) Texture2D texture6 : register(t6, space2);       // a specular map
+VK_SAMPLER(6) SamplerState sampler6 : register(s6, space2);
 #endif
 
 float4 Argument(int a, float4 diffuse, float4 current, float4 tex, float4 specular, float4 temp)
@@ -702,6 +723,46 @@ float SunLight(float3 position, float3 dx, float3 dy)
     return light;
 }
 
+// LS3DF.ini SurfaceMaps. The normal and the specular map where the draw's texture is read.
+float4 NormalMap(float2 uv)
+{
+#ifdef GLSL
+    return texture(texture5, uv);
+#else
+    return texture5.Sample(sampler5, uv);
+#endif
+}
+
+float4 SpecularMap(float2 uv)
+{
+#ifdef GLSL
+    return texture(texture6, uv);
+#else
+    return texture6.Sample(sampler6, uv);
+#endif
+}
+
+// The unit normal `n` bent by the normal map. The meshes have no tangents: the directions in which u and v grow along the
+// surface come from how they and the position (camera space) change to the next pixels. Divided by a determinant whose sign
+// is kept, they are right for mirrored coordinates, for faces seen from behind and for OpenGL's rows, which run the other way.
+float3 MappedNormal(float3 n, float2 uv, float3 dx, float3 dy)
+{
+    const float2 uvDx = ddx(uv);
+    const float2 uvDy = ddy(uv);
+    const float2 bend = NormalMap(uv).xy * 2.0 - 1.0;
+    const float3 acrossDy = cross(dy, n);
+    const float3 acrossDx = cross(n, dx);
+    const float side = dot(dx, acrossDy) < 0.0 ? -1.0 : 1.0;
+    const float3 alongU = (acrossDy * uvDx.x + acrossDx * uvDy.x) * side;
+    const float3 alongV = (acrossDy * uvDx.y + acrossDx * uvDy.y) * side;
+    // (Both by the longer one's length: a texture stretched one way bends as much less across it.)
+    const float longest = max(dot(alongU, alongU), dot(alongV, alongV));
+    if (longest <= 0.0)
+        return n;
+    const float height = sqrt(saturate(1.0 - dot(bend, bend)));
+    return normalize((alongU * bend.x + alongV * bend.y) * (1.0 / sqrt(longest)) + n * height);
+}
+
 float4 PSMain(VSOut i) SEM(SV_Target)
 {
     // (Outside any branch: a derivative needs its neighbours.)
@@ -713,9 +774,24 @@ float4 PSMain(VSOut i) SEM(SV_Target)
         // Per-pixel lighting (LS3DF.ini): the normal as the vertices had it, its length kept (Direct3D lights a
         // normal that is not unit length as it is), its direction between theirs.
         const float3 between = i.litNormal.xyz;
-        const float3 n = dot(between, between) > 0.0 ? normalize(between) * i.litNormal.w : float3(0, 0, 0);
+        float3 n = dot(between, between) > 0.0 ? normalize(between) * i.litNormal.w : float3(0, 0, 0);
+        float4 map = float4(0, 0, 0, 0);
+        if (HAS_SURFACE_MAPS) {
+            // (LS3DF.ini SurfaceMaps; a uniform's branches: the samples keep their derivatives.) A map without gloss has the
+            // material's power, if it has one.
+            const float2 uv = Projected(i.tex0);
+            if (surfaceMaps.x != 0 && dot(n, n) > 0.0)
+                n = MappedNormal(normalize(between), uv, positionDx, positionDy) * i.litNormal.w;
+            if (surfaceMaps.y != 0) {
+                map = SpecularMap(uv);
+                if (surfaceMaps.y == 2)
+                    map.w = exp2(1.0 + 10.0 * map.w);
+                else
+                    map.w = lighting.materialPower.x > 1.0 ? lighting.materialPower.x : 32.0;
+            }
+        }
         float4 lit;
-        Light(i.litPosition.xyz, n, i.diffuse, float4(i.specular.rgb, i.litPosition.w), diffuse, lit);
+        Light(i.litPosition.xyz, n, i.diffuse, float4(i.specular.rgb, i.litPosition.w), map, diffuse, lit);
         litSpecular = lit.rgb;
     }
     const float4 specular = float4(litSpecular, 1);
@@ -749,7 +825,7 @@ float4 PSMain(VSOut i) SEM(SV_Target)
     // reliable derivatives, and Vulkan's drivers then pick the smallest mip level. (An unbound stage
     // samples white.)
     bool on = true;
-#if defined(PLAIN_PIXELS) && (PLAIN_PIXELS == 1 || (PLAIN_PIXELS >= 3 && PLAIN_PIXELS <= 5))
+#if defined(PLAIN_PIXELS) && (PLAIN_PIXELS == 1 || (PLAIN_PIXELS >= 3 && PLAIN_PIXELS <= 5) || PLAIN_PIXELS >= 9)
 #define USED_STAGES 1
 #define COLOR_STAGE(s) int4(5, 2, 0, 1)
 #define ALPHA_STAGE(s) int4(4, 2, 0, 0)

@@ -158,6 +158,7 @@ constexpr S_SettingKey kKeys[] = {
     {"Render", "SoftParticlesDistance", KIND_NUMBER, 10, 300, 5, 100, nullptr, APPLY_RESTART, BACKEND_NEW, PAGE_ADVANCED,
      "Render/SoftParticles", NO_FIELD},
     {"Render", "PerPixelLighting", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_RESTART, BACKEND_NEW, PAGE_GRAPHICS, nullptr, NO_FIELD},
+    {"Render", "SurfaceMaps", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_RESTART, BACKEND_NEW, PAGE_GRAPHICS, nullptr, NO_FIELD},
     {"Render", "SunShadows", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_RESTART, BACKEND_NEW, PAGE_GRAPHICS, nullptr, NO_FIELD},
     {"Render", "DetailedShadows", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_RESTART, BACKEND_NEW, PAGE_GRAPHICS, "Render/SunShadows",
      NO_FIELD},

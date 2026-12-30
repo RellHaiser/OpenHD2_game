@@ -54,6 +54,7 @@ extern D3DFORMAT g_fmtTrueColor;                // 0x100d1774 A8R8G8B8
 extern D3DFORMAT g_fmtDxt1;                     // 0x100d1898
 extern D3DFORMAT g_fmtDxt3;                     // 0x100d1edc
 extern D3DFORMAT g_fmtDxt5;                     // 0x100d1a90
+extern D3DFORMAT g_fmtBc5;                      // (Port) D3DFMT_ATI2: normal maps (LS3DF.ini SurfaceMaps)
 extern D3DFORMAT g_fmtBump;                     // 0x100d1d10 V8U8
 
 // Vertex shaders (declarations of D3DVSD_REG(0) position, ..., created by the device reset).
@@ -105,6 +106,8 @@ extern D3DMATERIAL8 g_defaultMaterial;
 // Textures (LoadTexture shares the cached ones), video players.
 extern C_vector<ITexture *> g_cachedTextures;   // 0x100d19dc
 extern C_vector<ITexture *> g_uncachedTextures; // 0x100d19cc
+// (Port enhancement, LS3DF.ini SurfaceMaps) Lets go of every texture's normal and specular maps (itexture.cpp).
+void ReleaseSurfaceMaps();
 extern C_vector<IShow *> g_shows;               // 0x100d1ee0
 extern ITexture *g_defaultTexture;              // 0x100d21b8 8 x 8 white
 extern ITexture *g_bumpAnimTextures[17];        // 0x100d1df8 BumpAnim_00.dds ...

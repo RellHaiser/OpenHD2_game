@@ -6,9 +6,11 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <mutex>
 #include <new>
 #include <set>
 #include <string>
+#include <unordered_map>
 #include <utility>
 
 #include "core/debug.h"
@@ -353,7 +355,66 @@ uint32_t KeyColor(D3DFORMAT format, uint8_t r, uint8_t g, uint8_t b, bool *known
     }
 }
 
+// (Port enhancement, LS3DF.ini SurfaceMaps) The textures' normal and specular maps, a reference to each: beside the textures,
+// whose layout is the original's. (The texture thread may let textures go: the lock.)
+struct S_surfaceMaps {
+    ITexture *normal = nullptr, *specular = nullptr;
+    bool gloss = false;                         // the specular map's alpha is its gloss
+};
+std::unordered_map<const ITexture *, S_surfaceMaps> g_surfaceMaps;
+std::mutex g_surfaceMapsLock;
+
+S_surfaceMaps FindSurfaceMaps(const ITexture *texture, bool take)
+{
+    std::lock_guard<std::mutex> lock(g_surfaceMapsLock);
+    const auto found = g_surfaceMaps.find(texture);
+    if (found == g_surfaceMaps.end())
+        return {};
+    const S_surfaceMaps maps = found->second;
+    if (take)
+        g_surfaceMaps.erase(found);
+    return maps;
+}
+
+// Gives `texture` these maps, whose references become its.
+void GiveSurfaceMaps(const ITexture *texture, const S_surfaceMaps &maps)
+{
+    {
+        std::lock_guard<std::mutex> lock(g_surfaceMapsLock);
+        g_surfaceMaps[texture] = maps;
+    }
+    gfx::g_pGfx->SetSurfaceMaps(texture->deviceTexture, maps.normal ? maps.normal->deviceTexture : nullptr,
+                                maps.specular ? maps.specular->deviceTexture : nullptr, maps.gloss);
+}
+
+void DropSurfaceMaps(const ITexture *texture)
+{
+    const S_surfaceMaps maps = FindSurfaceMaps(texture, true);
+    if (!maps.normal && !maps.specular)
+        return;
+    if (texture->deviceTexture)
+        gfx::g_pGfx->SetSurfaceMaps(texture->deviceTexture, nullptr, nullptr, false);
+    if (maps.normal)
+        maps.normal->Release();
+    if (maps.specular)
+        maps.specular->Release();
+}
+
 }  // namespace
+
+void ls3d::ig::ReleaseSurfaceMaps()
+{
+    for (;;) {
+        const ITexture *texture;
+        {
+            std::lock_guard<std::mutex> lock(g_surfaceMapsLock);
+            if (g_surfaceMaps.empty())
+                return;
+            texture = g_surfaceMaps.begin()->first;
+        }
+        DropSurfaceMaps(texture);
+    }
+}
 
 // 0x10073720 (The original leaves the size, format, color key, level count and stream record
 // unset until Create; the port starts them at 0.)
@@ -433,6 +494,13 @@ HRESULT __stdcall ITexture::Duplicate(const ITexture *source)
         gfx::g_pGfx->Release(from);
         gfx::g_pGfx->Release(to);
     }
+    if (S_surfaceMaps maps = FindSurfaceMaps(source, false); deviceTexture && (maps.normal || maps.specular)) {
+        if (maps.normal)
+            ++maps.normal->refCount;
+        if (maps.specular)
+            ++maps.specular->refCount;
+        GiveSurfaceMaps(this, maps);
+    }
     AddToList(g_uncachedTextures, this);
     loaded = true;
     Preload();
@@ -484,6 +552,7 @@ out_of_memory:
 HRESULT __stdcall ITexture::Close()
 {
     Unlock();
+    DropSurfaceMaps(this);
     if (flags & ITC_STREAMED) {
         tex::StreamRemove(this);
         stream = nullptr;
@@ -821,6 +890,8 @@ HRESULT ITexture::CreateReplacement(const char *picture, const char *opacity, ui
         why = dds::ReadHeader(header, size, true, &dds);
     if (!why && (dds.width > static_cast<uint32_t>(g_maxTextureWidth) || dds.height > static_cast<uint32_t>(g_maxTextureHeight)))
         why = "the graphics card takes no texture of its size";
+    if (!why && dds.pixels == dds::PIXELS_BC5)
+        why = "BC5 has two colors only: it is for normal maps";
     HRESULT hr = I3DERR_BADTEXTUREFORMAT;
     if (why) {
         dtaClose(file);
@@ -852,6 +923,82 @@ HRESULT ITexture::CreateReplacement(const char *picture, const char *opacity, ui
     return hr;
 }
 
+// (Port enhancement, LS3DF.ini SurfaceMaps) The texture as the map in the file `name`; I3DERR_NOFILE when there is none.
+// `alpha`: whether the file has one.
+HRESULT ITexture::CreateSurfaceMap(const char *name, bool *alpha)
+{
+    const int file = dtaOpen(name, false);
+    if (file < 0)
+        return I3DERR_NOFILE;
+    const char *why = nullptr;
+    uint8_t header[dds::kHeaderSize] = {};
+    dds::S_file dds;
+    const int size = dtaSeek(file, 0, SEEK_END);
+    dtaSeek(file, 0, SEEK_SET);
+    if (dtaRead(file, header, sizeof header) != static_cast<int>(sizeof header))
+        why = "it is shorter than its header says";
+    else
+        why = dds::ReadHeader(header, size, true, &dds);
+    if (!why && (dds.width > static_cast<uint32_t>(g_maxTextureWidth) || dds.height > static_cast<uint32_t>(g_maxTextureHeight)))
+        why = "the graphics card takes no texture of its size";
+    HRESULT hr = I3DERR_BADTEXTUREFORMAT;
+    if (why) {
+        dtaClose(file);
+    } else {
+        flags = requestedFlags = ITC_SURFACE_MAP;
+        if (!CopyBaseName(name, &fileName)) {
+            dtaClose(file);
+            ReportError(I3DERR_OUTOFMEM, kSevFatal);
+            return I3DERR_OUTOFMEM;
+        }
+        *alpha = dds::HasAlpha(dds);
+        hr = FillFromDds(file, dds, true, &why);
+        if (hr >= 0)
+            return hr;
+    }
+    static std::set<std::string> said;
+    if (said.insert(name).second)
+        EnhancementLog("SurfaceMaps: %s is not used: %s", name, why);
+    return hr;
+}
+
+void ITexture::LoadSurfaceMaps(const char *picture)
+{
+    if (!deviceTexture)
+        return;
+    const auto load = [picture](const char *map, bool *alpha) -> ITexture * {
+        char name[0x200];
+        if (!dds::SurfaceMapName(picture, map, name, sizeof name))
+            return nullptr;
+        // (Shared by the textures made from the same picture in different ways.)
+        const char *const slash = std::strrchr(name, '\\');
+        for (int i = g_cachedTextures.Size(); i--;) {
+            ITexture *const t = g_cachedTextures[i];
+            if (t->requestedFlags == ITC_SURFACE_MAP && t->fileName && !StrICmp(t->fileName, slash ? slash + 1 : name)) {
+                ++t->refCount;
+                *alpha = (t->flags & ITC_SOURCE_ALPHA) != 0;
+                return t;
+            }
+        }
+        ITexture *const t = g_pIGraph->CreateITexture();
+        if (!t)
+            return nullptr;
+        if (t->CreateSurfaceMap(name, alpha) < 0) {
+            t->Release();
+            return nullptr;
+        }
+        if (*alpha)
+            t->flags |= ITC_SOURCE_ALPHA;
+        return t;
+    };
+    S_surfaceMaps maps;
+    bool unused = false;
+    maps.normal = load(dds::kNormalMap, &unused);
+    maps.specular = load(dds::kSpecularMap, &maps.gloss);
+    if (maps.normal || maps.specular)
+        GiveSurfaceMaps(this, maps);
+}
+
 // The texture and its levels from the file, whose header has been read; closes it. `complete`: every level has to be read
 // whole. On failure `why` says what it was.
 HRESULT ITexture::FillFromDds(int file, const dds::S_file &dds, bool complete, const char **why)
@@ -871,6 +1018,7 @@ HRESULT ITexture::FillFromDds(int file, const dds::S_file &dds, bool complete, c
     case dds::PIXELS_BC1: format = g_fmtDxt1; break;
     case dds::PIXELS_BC2: format = g_fmtDxt3; break;
     case dds::PIXELS_BC3: format = g_fmtDxt5; break;
+    case dds::PIXELS_BC5: format = g_fmtBc5; break;
     }
     *why = "the graphics card does not take its format";
     // (The device's formats may be others than the file's: 16 bits a pixel in another order.)

@@ -101,7 +101,7 @@ texture, stays as it is.
 | `leaf.bmp` with the opacity map `leafA.bmp` | `leaf_leafA.dds`, its alpha the opacity map. A plain `leaf.dds` is not used then (`log.txt` says so) |
 
 - **Formats:** BC1 (DXT1), BC2 (DXT3), BC3 (DXT5), 32-bit BGRA or RGBA with or without alpha, and 16-bit 5:6:5, 5:5:5, 1:5:5:5 and 4:4:4:4.
-  Not BC7 yet, nor cube maps, volumes or bump maps.
+  Not BC7 yet, nor cube maps, volumes or bump maps. (Normal maps are files of their own: [SurfaceMaps](#surfacemaps).)
 - **Size:** both sides of a compressed file are multiples of 4, and no larger than the graphics card takes.
 - **Mip levels** are the file's. A file with none shimmers at a distance: save all of them.
 - **Transparency.** A texture with a color key (leaves, fences: the first color of an 8-bit picture's palette is not drawn) has it as alpha
@@ -116,6 +116,30 @@ texture, stays as it is.
 - One file stands for every use of the picture, and for both where there is a `wall.bmp` and a `wall.tga` (16 of the original's names, such
   as `X_WE` and `B_grass`).
 - The picture need not be there, but the original game, and this one with `DdsTextures=0`, needs it.
+
+### SurfaceMaps
+
+With `[Render] SurfaceMaps=1` a texture has up to two more files beside it. The model stays as it is.
+
+| The texture is | Its normal map | Its specular map |
+|---|---|---|
+| `wall.bmp`, `wall.tga` or `wall.dds`, whatever its opacity map | `wall_normal.dds` | `wall_specular.dds` |
+
+Either can be there alone. They work with and without `DdsTextures`, which is about the texture itself.
+
+- **The normal map:** x in red (to the right in the picture) and y in green, *down* in the picture, as for DirectX. (If bumps look
+  like dents under a light from above, turn the green channel over.) Blue is not read: z comes from the other two. BC5 (`ATI2` or `BC5U`) is
+  the best format, 32 bits the largest, BC1 the coarsest. The surface's direction comes from the texture coordinates, mirrored ones too, so the
+  model needs no tangents.
+- **The specular map:** the color and strength of the highlight, black for none. Its alpha is the gloss, 0 broad (a power of 2) to 255
+  sharp (2048). A file without alpha (BC1, 32 bits without) takes the material's own power, or 32 where it has none. The highlight has the light's
+  color and is as strong as the light, so begin dark: about 40 for cloth, 150 for bare metal.
+- **Formats:** those of `DdsTextures`, and BC5 for normal maps. Not `DX10` files (BC7, or BC5 saved so). Give them all their mip levels.
+- **Where they show:** where the game lights the surface with its lights and the texture is the first of its material. Not on
+  walls and ground with a lightmap, on what shines by itself, nor on Direct3D 8.
+- **Ground without a lightmap does take them.** In the desert missions such ground borders on lightmapped ground with the same texture, so a
+  map for sand or snow stops at a visible line there. Better leave ground textures without maps.
+- **A file that cannot be used** is as good as none, and `log.txt` says why.
 
 ## Sound
 
@@ -201,6 +225,7 @@ CaptureFrames=1
 | `SoftParticles` | 0 / 1 | For `SDLGPU` and `OpenGL`: smoke, dust, fire and sparks fade out where they meet the ground or a wall, instead of ending in a hard straight line where the flat sprite cuts into it. Away from any surface they are drawn as the game drew them. The particles in the weapon's own view and in mirrors are left as they were. Direct3D 8 ignores it. Missing: off. |
 | `SoftParticlesDistance` | centimetres | The most a particle fades over before the surface behind it; a small particle fades over at most half its size. Missing: 100. |
 | `PerPixelLighting` | 0 / 1 | For `SDLGPU` and `OpenGL`: what the game lights with its lights rather than with lightmaps (soldiers, vehicles, weapons, and some terrain, rocks and trees) is lit for each pixel instead of at each corner of its triangles. The lights, materials and rules are the game's, so the look is the same, but a lamp's pool of light or a highlight no longer follows the triangles: no bands across a lamp-lit door, smoother shading over a soldier's legs. Lightmapped walls and ground are not changed. Direct3D 8 ignores it. Missing: off. |
+| `SurfaceMaps` | 0 / 1 | For `SDLGPU` and `OpenGL`, for mods: what the game lights with its lights (soldiers, vehicles, weapons, props) is lit by the normal and specular maps beside its textures, for each pixel, `PerPixelLighting` or not. The game has none, so without a mod nothing changes: [below](#surfacemaps). Lightmapped walls and ground are not changed. Direct3D 8 ignores it. Missing: off. |
 | `SunShadows` | 0 / 1 | For `SDLGPU` and `OpenGL`: the shadows soldiers and vehicles cast in the sun are drawn from a shadow map on the GPU instead of being projected by the CPU. They are the game's own shadows, from the same simplified shapes (the `.6ds` files), as dark and fading out the same way, on the same surfaces, but sharper (each caster has a 256 x 256 tile, the game's map is 64 x 64) and only on what is behind the caster as the sun sees it, so they no longer show on a surface between the caster and the sun. Shadows of lamps and other lights, and any beyond the nearest 64 in the sun, are drawn as before. Needs the game's shadows option on. Direct3D 8 ignores it. Missing: off. |
 | `DetailedShadows` | 0 / 1 | With `SunShadows`: the shadows soldiers and vehicles cast in the sun take the shapes of their own models, as they are drawn, instead of the game's simplified shadow shapes (the `.6ds` files): every part of a vehicle, the soldiers' bodies bending as they move, their weapons and gear, so a driver's hands meet the steering wheel and a gunner's the gun in the shadows too. What the game cuts out of a surface by its texture (a wheel's spokes, a grille) is cut out of the shadow, and glass and lights cast none. Only models the game gives a shadow cast one: a vehicle still needs its `.6ds` file (the companion mod adds those the game lacks). Costs some CPU time for each shadow near the camera (up to 64). Direct3D 8 ignores it. Missing: off. |
 | `WaterReflections` | 0 / 1 | For `SDLGPU` and `OpenGL`: rivers, lakes and the sea reflect the scene around them (the banks, trees, buildings, the sky), more the lower the angle they are seen at, as real water does (Fresnel): looking straight down there is hardly any reflection and the water looks as the game drew it; towards the horizon it is mostly reflection. The reflection is rippled by the water's own animated texture. The scene is drawn a second time, mirrored, at half the resolution, so it costs some speed where water is in view. Only flat water reflects, in one plane a frame (the largest in view); the weapon in the hand and the HUD are not reflected. Water drawn as a plain mesh (the sea of the Arctic missions and of Normandy3) is found from the game's water surfaces, which the port's own `OpenHD2.exe` hands over; with the original executable only the animated water (rivers, some seas) is found. Direct3D 8 ignores it. Missing: off. |
@@ -263,6 +288,7 @@ AmbientOcclusion=1
 BicubicLightmaps=1
 SoftParticles=1
 PerPixelLighting=1
+SurfaceMaps=1
 SunShadows=1
 DetailedShadows=1
 WaterReflections=1

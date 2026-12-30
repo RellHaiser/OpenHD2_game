@@ -289,6 +289,7 @@ E_gpuFormat GpuFormat(D3DFORMAT format, bool *convert)
     case D3DFMT_DXT4:
     case D3DFMT_DXT5: return GF_BC3;
     case D3DFMT_V8U8: return GF_RG8_SNORM;
+    case D3DFMT_ATI2: return GF_BC5;
     case D3DFMT_X8R8G8B8:
     case D3DFMT_R5G6B5:
     case D3DFMT_X1R5G5B5:
@@ -1058,6 +1059,24 @@ public:
         Guard g(m);
         if (texture)
             reinterpret_cast<S_texture *>(texture)->lightmap = true;
+    }
+    bool SurfaceMaps() override { return Enhancements().surfaceMaps; }
+    void SetSurfaceMaps(Texture *texture, Texture *normals, Texture *specular, bool gloss) override
+    {
+        Guard g(m);
+        auto *t = reinterpret_cast<S_texture *>(texture);
+        if (!t || normals == texture || specular == texture)
+            return;
+        S_texture *const old[2] = {t->normalMap, t->specularMap};
+        t->normalMap = reinterpret_cast<S_texture *>(normals);
+        t->specularMap = reinterpret_cast<S_texture *>(specular);
+        t->gloss = gloss;
+        for (S_texture *map : {t->normalMap, t->specularMap})
+            if (map)
+                ++map->refs;
+        for (S_texture *map : old)
+            if (map)
+                Release(reinterpret_cast<Texture *>(map));
     }
     bool SunShadows() override { return Enhancements().sunShadows && renderer->sunMap; }
     // The casters' volumes into the slices the shader looks a point up in: along x and y what of light space a caster's tile
@@ -1881,7 +1900,11 @@ public:
             if (t->gpu)
                 deadTextures.push_back(t->gpu);
             liveTextures.erase(std::remove(liveTextures.begin(), liveTextures.end(), t), liveTextures.end());
+            S_texture *const maps[2] = {t->normalMap, t->specularMap};
             delete t;
+            for (S_texture *map : maps)
+                if (map)
+                    Release(reinterpret_cast<Texture *>(map));
         }
         return left;
     }
@@ -2420,11 +2443,22 @@ private:
 
     // LS3DF.ini PerPixelLighting: a draw Direct3D would light per vertex is lit for each pixel instead, by the
     // same rules (characters, vehicles, weapons: what the engine lights with lights; lightmapped scenery is not
-    // lit this way and stays as it is).
+    // lit this way and stays as it is). With LS3DF.ini SurfaceMaps so is one whose texture has maps.
     bool PerPixelLit(const S_layout &layout) const
     {
-        return Enhancements().perPixelLighting && rs[D3DRS_LIGHTING] && (layout.flags & F_NORMAL) && !layout.pretransformed &&
-               !layout.programmable;
+        return (Enhancements().perPixelLighting || MappedTexture()) && rs[D3DRS_LIGHTING] && (layout.flags & F_NORMAL) &&
+               !layout.pretransformed && !layout.programmable;
+    }
+
+    // (LS3DF.ini SurfaceMaps.) The texture whose normal and specular maps a lit draw takes: stage 0's, read by the vertices'
+    // own coordinates (a lightmapped mesh has its lightmap there, an environment map its generated coordinates). Null: none.
+    const S_texture *MappedTexture() const
+    {
+        const S_texture *t = textures[0];
+        if (!Enhancements().surfaceMaps || !t || !t->refs || (!t->normalMap && !t->specularMap) || t->lightmap ||
+            (tss[0][D3DTSS_TEXCOORDINDEX] >> 16) != 0 || tss[0][D3DTSS_COLOROP] == D3DTOP_DISABLE)
+            return nullptr;
+        return t;
     }
 
     // (LS3DF.ini SoftParticles.) A particle draw's fade where it nears the scene behind it: the scene's depth is
@@ -2999,6 +3033,16 @@ private:
             }
         }
         u.coverage = {c.key.alphaToCoverage, cubic, 0, PerPixelLit(*c.layout) ? 1 : 0};
+        if (const S_texture *t = u.coverage.w ? MappedTexture() : nullptr) {
+            c.maps[0] = t->normalMap;
+            c.maps[1] = t->specularMap;
+            for (S_texture *map : c.maps)
+                if (map)
+                    ++map->refs;            // (held until the frame runs)
+            u.surfaceMaps = {t->normalMap ? 1 : 0, !t->specularMap ? 0 : t->gloss ? 2 : 1, 0, 0};
+            if (t->specularMap)
+                u.pixelFlags.y = 1;         // (its highlight is added, whatever the material's settings)
+        }
         // (LS3DF.ini LodFades.) A level of detail's share of the pixels, while it cross-fades with the next.
         if (ditherFrom > 0.0f || ditherTo < 1.0f) {
             u.dither = {ditherFrom, ditherTo, 1.0f, 0.0f};
@@ -3100,11 +3144,12 @@ private:
                         t->dirty = false;
                         ++uploaded;
                     }
-                if (S_texture *t = c.nextFrame; t && (t->dirty || !t->gpu)) {
-                    renderer->UploadTexture(t);
-                    t->dirty = false;
-                    ++uploaded;
-                }
+                for (S_texture *t : {c.nextFrame, c.maps[0], c.maps[1]})
+                    if (t && (t->dirty || !t->gpu)) {
+                        renderer->UploadTexture(t);
+                        t->dirty = false;
+                        ++uploaded;
+                    }
             }
         diag::Mark(diag::EV_TEXTURE_UPLOAD_END, job, uploaded);
         if (g_frameObserver)
@@ -3123,8 +3168,9 @@ private:
             for (S_texture *t : c.textures)
                 if (t)
                     Release(reinterpret_cast<Texture *>(t));
-            if (c.nextFrame)
-                Release(reinterpret_cast<Texture *>(c.nextFrame));
+            for (S_texture *t : {c.nextFrame, c.maps[0], c.maps[1]})
+                if (t)
+                    Release(reinterpret_cast<Texture *>(t));
         }
         for (S_command &c : frame.sun.commands)
             for (S_texture *t : c.textures)

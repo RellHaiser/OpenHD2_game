@@ -84,6 +84,9 @@ enum E_op : uint32_t {
     // (gfx::Device::MarkWaterFrame; LS3DF.ini WaterFrameBlend): u32 current texture id, u32 next texture id, float
     // fraction
     OP_WATER_FRAME = 39,
+    // A texture's normal and specular maps (gfx::Device::SetSurfaceMaps; LS3DF.ini SurfaceMaps): u32 texture id, normal
+    // map id, specular map id (0: none), u32 1: the specular map's alpha is its gloss
+    OP_SURFACE_MAPS = 40,
 };
 
 // The bytes of a row and the number of rows of a `width` x `height` image in `format` (block rows for
@@ -134,6 +137,7 @@ inline bool FormatRows(D3DFORMAT format, uint32_t width, uint32_t height, uint32
     case D3DFMT_DXT3:
     case D3DFMT_DXT4:
     case D3DFMT_DXT5:
+    case D3DFMT_ATI2:
         bpp = 16;
         block = true;
         break;

@@ -130,6 +130,8 @@ const char *ReadHeader(const uint8_t *header, int64_t fileSize, bool replacement
             f.pixels = PIXELS_BC2;
         else if (fourCC == FourCC('D', 'X', 'T', '5'))
             f.pixels = PIXELS_BC3;
+        else if (replacement && (fourCC == FourCC('A', 'T', 'I', '2') || fourCC == FourCC('B', 'C', '5', 'U')))
+            f.pixels = PIXELS_BC5;
         else
             return fourCC == FourCC('D', 'X', '1', '0') ? kDx10 : kUnknownPixels;
     } else {
@@ -141,7 +143,7 @@ const char *ReadHeader(const uint8_t *header, int64_t fileSize, bool replacement
             return kUnknownPixels;
         // (Direct3D 12 takes no other sizes of level 0; the smaller levels are what they are.)
         if (IsBlockCompressed(f.pixels) && ((f.width | f.height) & 3))
-            return "its width and height have to be multiples of 4 with BC1, BC2 and BC3";
+            return "its width and height have to be multiples of 4 with BC1, BC2, BC3 and BC5";
         int64_t need = kHeaderSize;
         for (uint32_t level = 0; level < f.levels; ++level)
             need += static_cast<int64_t>(LevelSize(f, level));
@@ -186,6 +188,35 @@ bool ReplacementName(const char *picture, const char *opacity, char *out, size_t
         end += mapStem;
     }
     std::memcpy(end, extension, sizeof extension);
+    return true;
+}
+
+bool SurfaceMapName(const char *picture, const char *map, char *out, size_t size)
+{
+    if (!picture || (!HasExtension(picture, "bmp") && !HasExtension(picture, "tga") && !HasExtension(picture, "dds")))
+        return false;
+    const size_t stem = StemLength(picture);
+    const char *const suffixes[] = {kNormalMap, kSpecularMap};
+    for (const char *suffix : suffixes) {
+        // (A map has no maps.)
+        const size_t length = std::strlen(suffix);
+        size_t same = 0;
+        while (same < length && same < stem) {
+            const char c = picture[stem - 1 - same];
+            if ((c >= 'A' && c <= 'Z' ? static_cast<char>(c + 0x20) : c) != suffix[length - 1 - same])
+                break;
+            ++same;
+        }
+        if (same == length)
+            return false;
+    }
+    const char extension[] = ".dds";
+    const size_t length = std::strlen(map);
+    if (stem + length + sizeof extension > size)
+        return false;
+    std::memcpy(out, picture, stem);
+    std::memcpy(out + stem, map, length);
+    std::memcpy(out + stem + length, extension, sizeof extension);
     return true;
 }
 
