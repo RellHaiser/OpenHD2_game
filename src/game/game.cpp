@@ -144,6 +144,7 @@ bool C_game::Start(void *arg)                       // 0x00698c80 (DS 0x006d99e0
     C_MissionDef *mission = static_cast<C_MissionDef *>(arg);
     if (m_state == GAME_STATE_STARTING)
         return false;
+    g_netGame.m_leavingMap = false;
     const int campaign = g_campaign->GetCurrentIndex();
     m_campaignMissionNumber = g_campaign->GetFirstMissionIndex(campaign) + g_campaign->GetMissionNumber(campaign);
     m_uniformDisguise = true;
