@@ -108,6 +108,7 @@ void ChangeMap(const char *name)                    // 0x0069bcc0
     C_game::SendToPlayers(GAME_MSG_SETTINGS);
     GetGameApp()->SendGameMessage(GAME_MSG_SESSION, 0, 0, 0, true);
     g_netGame.Process(1000, false);
+    g_netGame.m_leavingMap = true;
     TeamWins(0) = 0;
     TeamWins(1) = 0;
     TeamWins(2) = 0;
