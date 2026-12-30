@@ -64,6 +64,10 @@ port_test(test_direction_store)
 target_sources(test_direction_store PRIVATE "${PROJECT_SOURCE_DIR}/ls3df/src/i3d/direction_store.cpp")
 target_include_directories(test_direction_store PRIVATE "${PROJECT_SOURCE_DIR}/ls3df/src")
 
+# The levels of detail that cast in the detailed sun shadows.
+port_test(test_shadow_levels)
+target_include_directories(test_shadow_levels PRIVATE "${PROJECT_SOURCE_DIR}/ls3df/src")
+
 # An option that is as another when it is not set.
 port_test(test_improved_options SOURCES game/improved_options.cpp)
 
