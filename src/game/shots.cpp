@@ -24,6 +24,7 @@
 #include "game/pending.h"
 #include "game/physics.h"
 #include "game/resource_cache.h"
+#include "game/smoke.h"
 #include "game/sound_table.h"
 #include "game/versions.h"
 #include "game/world.h"
@@ -1091,6 +1092,7 @@ bool C_ProjectileShot::Tick(int timeDelta)
     m_pos = end;
     m_step = m_pos - m_prevPos;
     if (explode) {
+        smoke::Start(weapon->GetExplosionEffect(), m_pos);
         if (IsServer())
             g_shotManager.Explode(m_shooter, m_pos + endNormal * 0.2f, weapon->GetExplosionRadius(),
                                   damageScale * weapon->GetExplosionDamage(), weapon->GetExplosionSound());
@@ -1180,6 +1182,7 @@ void C_ThrownShot::Simulate(int timeDelta)
     auto *weapon = static_cast<C_ProjectileWeaponComp *>(m_weapon);
     if (m_state == STATE_IMPACT) {
         m_body.Stop();
+        smoke::Start(weapon->GetExplosionEffect(), m_visual->GetWorldPos());
         if (IsServer())
             g_shotManager.Explode(m_shooter, m_normal * 0.2f + m_visual->GetWorldPos(), weapon->GetExplosionRadius(),
                                   weapon->GetExplosionDamage(), weapon->GetExplosionSound());
@@ -1193,6 +1196,7 @@ void C_ThrownShot::Simulate(int timeDelta)
         m_time += timeDelta;
         if (m_fuseTime > 0 && m_time > m_fuseTime) {
             m_body.Stop();
+            smoke::Start(weapon->GetExplosionEffect(), m_visual->GetWorldPos());
             if (IsServer())
                 g_shotManager.Explode(m_shooter, m_visual->GetWorldPos(), weapon->GetExplosionRadius(),
                                       weapon->GetExplosionDamage(), weapon->GetExplosionSound());

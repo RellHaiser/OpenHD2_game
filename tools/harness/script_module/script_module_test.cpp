@@ -28,6 +28,7 @@
 #include "game/human_movement.h"
 #include "game/lightmap_groups.h"
 #include "game/particles.h"
+#include "game/smoke.h"
 #include "game/pending.h"
 #include "game/resource_cache.h"
 #include "game/team.h"
@@ -370,6 +371,8 @@ int C_ParticlesModule::Create(int effect, const S_matrix &, I3D_frame *parent, b
     Log("particle %d %s %d %d", effect, NameOf(parent), faceCamera, transient);
     return 0;
 }
+
+void smoke::Start(int effect, I3D_frame *frame) { Log("smoke %d %s", effect, NameOf(frame)); }
 
 // (The globals by raw storage: script_module_globals.cpp.)
 void I3D_frame::UpdateWMatrixProc() { m_frameFlags |= FRMFLAGS_WMATRIX_VALID; }

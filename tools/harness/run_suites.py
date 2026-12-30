@@ -116,6 +116,8 @@ SUITES = [
     T("train_net", "actor_sync/build_train_net.bat", TMP + r"\train_net_test.exe"),
     T("air_attack_net", "actor_sync/build_air_attack_net.bat", TMP + r"\air_attack_net_test.exe"),
     T("net_compass", "net_compass/build.bat", TMP + r"\net_compass_test.exe"),
+    T("smoke", "smoke/build.bat", TMP + r"\smoke_test.exe"),
+    T("smoke_ds", "smoke/build_ds.bat", TMP + r"\smoke_ds_test.exe"),
     T("physics", "physics/build.bat", TMP + r"\physics_test.exe", needs=("mingw",)),
     T("prisoners", "prisoners/build.bat", TMP + r"\prisoners_test.exe"),
     suite("net_quantization", "net_quantization/build.bat", "net_quantization/quant_test.exe", "run",

@@ -255,6 +255,16 @@ void TestEffects()
     CHECK(effects.flare == 23 && effects.whilePaused == (std::vector<int>{0x2C, 0x2D}));
     Use("effects", "[effects]\nwhile_paused = []\nsplash = -1\n");
     CHECK(Effects().whilePaused.empty() && Effects().splash == -1 && Effects().flare == 23);
+    // The original's soldiers see through every effect.
+    Use();
+    for (int effect = -1; effect < 1000; ++effect)
+        CHECK(!Smoke(effect));
+    Use("effects", "[smoke.110]\n[smoke.0]\nradius = 8\nheight = 1.5\ngrow = 500\nhold = -1\nfade = 0\nsee_through = 0.5\n");
+    const S_Smoke *plain = Smoke(110), *own = Smoke(0);
+    CHECK(plain && plain->radius == 5.0f && plain->height == 0.0f && plain->grow == 3000 && plain->hold == 20000 && plain->fade == 5000 &&
+          plain->seeThrough == 2.0f);
+    CHECK(own && own->radius == 8.0f && own->height == 1.5f && own->grow == 500 && own->hold == -1 && own->fade == 0 && own->seeThrough == 0.5f);
+    CHECK(!Smoke(1) && !Smoke(-1) && Effects().flare == 23);
     Use();
 }
 
@@ -300,7 +310,7 @@ void TestChecksum()
         CHECK(differs("fire_support", rule));
     for (const char *look : {"[planes.default]\nmodel = \"la_P38\"", "[planes.2]\nsound = 3", "[planes.2]\nbombs = 9"})
         CHECK(!differs("fire_support", look));
-    CHECK(!differs("effects", "[effects]\nflare = 1\n") && !differs("cameras", "[camera]\nshake_time = 1\n"));
+    CHECK(!differs("effects", "[effects]\nflare = 1\n[smoke.5]\nradius = 3\n") && !differs("cameras", "[camera]\nshake_time = 1\n"));
     Use();
 }
 
@@ -329,6 +339,8 @@ void TestProblems()
         {"fire_support", "[artillery]\nshells = 0\n", "test.toml, line 2: artillery.shells has to be a whole number from 1 to 200"},
         {"effects", "[effects]\nexplosions = [1, 2]\n",
          "test.toml, line 2: effects.explosions has to be three whole numbers from -1 to 60000, as [1, 2, 3]"},
+        {"effects", "[smoke.1000]\n", "test.toml, line 1: smoke.1000 is not known"},
+        {"effects", "[smoke.5]\nsee_through = 0\n", "test.toml, line 2: smoke.5.see_through has to be a number from 0.1 to 200"},
         {"cameras", "[camera]\nvehicle_yaw = \"far\"\n", "test.toml, line 2: camera.vehicle_yaw has to be a number from 0 to 180"},
     };
     for (const auto &one : wrong) {

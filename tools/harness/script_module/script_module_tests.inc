@@ -566,7 +566,11 @@ void TestMessages()
     CHECK_CLIENT(Send([](C_BitStream &o) { o.WriteString("driverv"); o.WriteBits(4, 8); }, SCRIPT_MSG_SET_LIGHTMAP) == "frame lightmap driverv 4\n");
     g_visualType = 0;
     CHECK(Send([](C_BitStream &o) { o.WriteString("visual"); o.WriteBits(3, 8); }, SCRIPT_MSG_SET_LIGHTMAP).empty());
+    CHECK_CLIENT(Send([](C_BitStream &o) { o.WriteBits(9, 8); o.WriteString("plain"); }, SCRIPT_MSG_CREATE_PARTICLE) == "particle 9 plain 1 0\nsmoke 9 plain\n");
+    // (Where the server runs too, the script's command has made the smoke.)
+    g_gameRole = GAME_ROLE_LOCAL;
     CHECK_CLIENT(Send([](C_BitStream &o) { o.WriteBits(9, 8); o.WriteString("plain"); }, SCRIPT_MSG_CREATE_PARTICLE) == "particle 9 plain 1 0\n");
+    g_gameRole = GAME_ROLE_CLIENT;
     CHECK(Send([](C_BitStream &o) { o.WriteBits(9, 8); o.WriteString("nosuch"); }, SCRIPT_MSG_CREATE_PARTICLE).empty());
     g_groupFound = true;
     CHECK_CLIENT(Send([](C_BitStream &o) { o.WriteString("group"); o.WriteBits(2, 8); }, SCRIPT_MSG_SET_GROUP_LIGHTMAP) == "group lightmap 2\n");

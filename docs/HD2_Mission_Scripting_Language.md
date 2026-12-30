@@ -903,8 +903,8 @@ they must be written with `%%` ([P1](#p1)). Names starting with `#` are also com
 |---|---|---|---|
 | 126 | `FRM_SetLightMap(F visual, I level)` | Selects light map level of a lit object. A non-visual frame **stops the script** ([R7](#r7)). | 381 |
 | 131 | `FRM_SetGroupLightMap(S group, I level)` | Same for a light map group. | 190 |
-| 127 | `FRM_CreateParticle(I id, F at)` | One-shot effect on the clients (id 0–255). | 323 |
-| 128 | `FRM_CreateIndexedParticle(I id, F at, I out)` | Server-side effect; writes its handle into the Integer variable `out`. | 106 |
+| 127 | `FRM_CreateParticle(I id, F at)` | One-shot effect on the clients (id 0–255). OpenHD2: it can [block sight](Data_Tables.md#smoke-that-cannot-be-seen-through), as can the next. | 323 |
+| 128 | `FRM_CreateIndexedParticle(I id, F at, I out)` | Server-side effect; writes its handle into the Integer variable `out` (-1 on the dedicated server; OpenHD2: below -1 for smoke that blocks sight). | 106 |
 | 129 | `FRM_DestroyIndexedParticle(I handle)` | Removes it at once (-1 ignored). | 91 |
 | 130 | `FRM_FinishIndexedParticle(I handle)` | Lets it run out (-1 ignored). | 11 |
 | 146 | `MakeExplosion(F at, I damage, I range)` | Damage in thousandths (1000 = 1.0), range in millimetres. | 273 |

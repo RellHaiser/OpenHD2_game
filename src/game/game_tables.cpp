@@ -163,6 +163,20 @@ const Fields<S_Effects> &EffectFields()
     return fields;
 }
 
+const Fields<S_Smoke> &SmokeFields()
+{
+    using T = S_Smoke;
+    static const Fields<T> fields = {
+        Field("radius", &T::radius, 0.1f, 200.0f),
+        Field("height", &T::height, -200.0f, 200.0f),
+        Field("grow", &T::grow, 0.0f, 3600000.0f),
+        Field("hold", &T::hold, ALWAYS, 3600000.0f),
+        Field("fade", &T::fade, 0.0f, 3600000.0f),
+        Field("see_through", &T::seeThrough, 0.1f, 200.0f),
+    };
+    return fields;
+}
+
 const Fields<S_Camera> &CameraFields()
 {
     using T = S_Camera;
@@ -199,7 +213,7 @@ const Fields<S_CameraSettings> &CameraViewFields()
 
 // --- the files' checks -----------------------------------------------------------------------------
 
-constexpr int LEVELS = 4, CAMPAIGNS = 100, CAMPAIGN_ENTRIES = 1000;
+constexpr int LEVELS = 4, CAMPAIGNS = 100, CAMPAIGN_ENTRIES = 1000, SMOKE_EFFECTS = CAMPAIGN_ENTRIES;
 const char *const EVERY_KIND = "default";
 
 void CheckDifficulty(S_Value &layer, Problems &problems)
@@ -300,7 +314,13 @@ void CheckFireSupport(S_Value &layer, Problems &problems)
 void CheckEffects(S_Value &layer, Problems &problems)
 {
     CheckTables(layer, problems, [&](const std::string &key, S_Value &table) {
-        return key == "effects" && (Check(table, key, EffectFields(), problems), true);
+        if (key == "effects")
+            Check(table, key, EffectFields(), problems);
+        else if (key == "smoke")
+            CheckNumbered(table, key, 0, SMOKE_EFFECTS, SmokeFields(), problems);
+        else
+            return false;
+        return true;
     });
 }
 
@@ -441,10 +461,16 @@ void ReadFireSupport(S_FireSupport &support, Problems &problems)
     }
 }
 
-void ReadEffects(S_Effects &effects, Problems &problems)
+struct S_EffectTable {
+    S_Effects effects;
+    std::map<int, S_Smoke> smoke;
+};
+
+void ReadEffects(S_EffectTable &table, Problems &problems)
 {
     const S_Value values = data_tables::Read("effects", &CheckEffects, problems);
-    Apply(effects, values.Find("effects"), EffectFields());
+    Apply(table.effects, values.Find("effects"), EffectFields());
+    table.smoke = ReadNumbered(values, "smoke", SmokeFields());
 }
 
 struct S_CameraTable {
@@ -471,7 +497,7 @@ using DifficultyTable = C_Table<std::map<int, S_Difficulty>, &ReadDifficulty>;
 using MissionTable = C_Table<std::vector<S_MissionPattern>, &ReadMissions>;
 using CampaignTable = C_Table<std::map<int, S_CampaignTable>, &ReadCampaigns>;
 using FireSupportTable = C_Table<S_FireSupport, &ReadFireSupport>;
-using EffectTable = C_Table<S_Effects, &ReadEffects>;
+using EffectTable = C_Table<S_EffectTable, &ReadEffects>;
 using CameraTable = C_Table<S_CameraTable, &ReadCameras>;
 
 template <class T> const T &Entry(const std::map<int, T> &objects, int number)
@@ -515,7 +541,15 @@ const S_CampaignOperation &OperationEnd(int campaign, int operation)
 }
 
 const S_FireSupport &FireSupport() { return FireSupportTable::Get(); }
-const S_Effects &Effects() { return EffectTable::Get(); }
+const S_Effects &Effects() { return EffectTable::Get().effects; }
+
+const S_Smoke *Smoke(int effect)
+{
+    const std::map<int, S_Smoke> &smoke = EffectTable::Get().smoke;
+    const auto entry = smoke.find(effect);
+    return entry == smoke.end() ? nullptr : &entry->second;
+}
+
 const S_Camera &Camera() { return CameraTable::Get().camera; }
 
 void ChangeCameraViews(S_CameraSettings *views, int count)
