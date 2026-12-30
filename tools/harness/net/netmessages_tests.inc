@@ -333,7 +333,10 @@ void TestBeginGameMessage()
     g_gameRole = GAME_ROLE_SERVER;
     s = net.BeginGameMessage(0, 4, false);
     CHECK(s == &net.m_unreliable && net.m_unreliable.m_unreliable && net.m_unreliable.m_pending == 1);
+    // (They go on while a map is left, as the message of the change itself does.)
+    net.m_leavingMap = true;
     s = net.BeginGameMessage(5, 4, true);
+    net.m_leavingMap = false;
     CHECK(s == &net.m_direct && net.m_direct.m_target == 5 && !net.m_direct.m_unreliable);
     g_gameRole = GAME_ROLE_CLIENT;
     net.m_direct.ResetPosition();
