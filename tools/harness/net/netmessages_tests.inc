@@ -969,12 +969,14 @@ S_JoinRequest JoinRequest(const char *password, const char *name)
     request.versionMinor = g_versionMinor;
     return request;
 }
-// The reply's byte (freed), -1: none.
+// The reply's byte (freed), -1: none. (Port: the download port behind it.)
+int g_replyPort;
 int Reply(T_Connect &c)
 {
-    if (!c.reply || c.replySize != 1)
+    if (!c.reply || c.replySize != 3)
         return -1;
     const int value = *c.reply;
+    g_replyPort = c.reply[1] | c.reply[2] << 8;
     operator delete(c.reply);
     c.reply = nullptr;
     return value;
@@ -1097,9 +1099,14 @@ void TestTableChecks()
     c.player = address;
     CHECK(Server(0xFFFF000E, &c) == 0 && Reply(c) == 1);
     net.m_players.resize(1);
+    CHECK(g_replyPort == 0);
     join.tables.sums[CHECKED_ITEMS] = 1;
     join.tables.sums[CHECKED_TYRES] = 0;
+    // (With the port where the server tells of its mods.)
+    C_NetGame::m_ownDownloadPort = 31571;
     CHECK(Server(0xFFFF000E, &c) == -1 && Reply(c) == (NET_JOIN_OTHER_TABLES | 5) && net.m_players.size() == 1);
+    CHECK(g_replyPort == 31571);
+    C_NetGame::m_ownDownloadPort = 0;
     g_log.clear();
     net.UpdateTableCheck();
     CHECK(g_log.size() == 1 && Logged("app print Moe refused: other game data than the server's (items, tyres). "

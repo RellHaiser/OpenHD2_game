@@ -329,6 +329,24 @@ bool CheckTables()
     return Cached(on, seen, [] { return ReadOption("Game", "CheckTables", 1) != 0; });
 }
 
+bool ModDownloads()
+{
+    static bool on;
+    static unsigned seen;
+    return Cached(on, seen, [] { return ReadOption("Game", "ModDownloads", 0) != 0; });
+}
+
+int DownloadPort()
+{
+    const auto port = static_cast<int>(ReadOption("Game", "DownloadPort", -1));
+    return port < -1 || port > 0xFFFF ? -1 : port;
+}
+
+int DownloadSpeed()
+{
+    return std::clamp(static_cast<int>(ReadOption("Game", "DownloadSpeed", 0)), 0, DOWNLOAD_SPEED_MOST);
+}
+
 bool SkipIntro()
 {
     return ReadOption("Game", "SkipIntro", 0) != 0;

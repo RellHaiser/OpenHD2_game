@@ -546,6 +546,7 @@ void TestReport()
 // --- the game's files, and the engine's log
 
 std::vector<S_ModFile> FindModFiles() { return g_mods; }
+std::string ModPath(const std::string &file) { return "Mods/" + file; }
 
 std::vector<S_FileCopy> ReadFileCopies(const char *path, int)
 {

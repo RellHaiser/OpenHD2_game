@@ -501,7 +501,7 @@ void TestKeyTable()
         }
         if (key.kind == KIND_NUMBER) {
             const long last = Positions(key) - 1;
-            Check(last >= 1 && last < kMaxPositions, "Keys: slider positions", name);
+            Check(last >= 1 && (last < kMaxPositions || key.page == PAGE_HIDDEN), "Keys: slider positions", name);
             Check(ValueAt(key, 0) == key.min && ValueAt(key, last) == key.max && ValueAt(key, last + 1) == key.max &&
                       ValueAt(key, -1) == key.min,
                   "Keys: the slider's ends", name);
@@ -537,7 +537,7 @@ void TestKeyTable()
         }
     }
     Check(setupKeys == 18, "Keys: 18 set-up keys");
-    Check(std::size(kKeys) == 117, "Keys: 117 rows", std::to_string(std::size(kKeys)));
+    Check(std::size(kKeys) == 120, "Keys: 120 rows", std::to_string(std::size(kKeys)));
     // The defaults that are not the original's.
     const struct { const char *section, *name; long value; } defaults[] = {
         {"Fixes", "Simulation", 1},       {"Game", "KnifeTakedown", 1},          {"Graphics", "HorPlus", 1},

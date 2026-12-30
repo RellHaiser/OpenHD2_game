@@ -115,11 +115,11 @@ long __stdcall net::DirectPlay8ServerMessage(C_NetGame *net, void *, uint32_t ty
         return hr;
     }
     case DPN_MSGID_INDICATE_CONNECT: {
-        // The reply's byte (DirectPlay hands the buffer back with RETURN_BUFFER): the refusal, or the slot.
+        // The reply (DirectPlay hands the buffer back with RETURN_BUFFER): the refusal, or the slot.
         auto *connect = static_cast<S_IndicateConnect *>(message);
-        auto *reply = static_cast<uint8_t *>(operator new(1));
+        auto *reply = static_cast<uint8_t *>(operator new(NET_JOIN_REPLY_SIZE));
         connect->reply = reply;
-        connect->replySize = 1;
+        connect->replySize = NET_JOIN_REPLY_SIZE;
         void *context = nullptr;
         const long hr = net->OnConnectRequest(connect->request, connect->requestSize, {connect->player, ReadPeerAddress},
                                               reply, &context);

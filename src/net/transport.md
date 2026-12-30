@@ -14,6 +14,7 @@ DirectPlay 8 carries only the **session**. It does not carry the game's data.
 | `p + 1` | the game's own UDP transport (`C_NetTransport`, `net_transport.cpp`): every game packet, its own pings and acknowledgements |
 | `p + 2` | the CD-key check socket (`C_NetGame::ProcessKeyQueries`) |
 | `p + 3` | GameSpy's query and reporting (qr2) |
+| TCP `p + 4`, or `downloadport` | (Port) the server's mods: the list, and the archives with `moddownloads 1` (`mod_share.h`, HTTP; its own thread) |
 
 The game never sends a message through DirectPlay. There is no `SendTo` or `Send` in the original. It still handles
 `DPN_MSGID_RECEIVE`, so that path is kept.
@@ -56,7 +57,7 @@ hosting) run on DirectPlay's worker threads.
 
 | Message | Side | What the game reads | Event |
 |---|---|---|---|
-| `CONNECT_COMPLETE` 0xFFFF0005 | client | `hResultCode`; the reply's first byte (accepted: the slot, `& 0x7F`; refused: the join status) | `OnConnectComplete` |
+| `CONNECT_COMPLETE` 0xFFFF0005 | client | `hResultCode`; the reply's first byte (accepted: the slot, `& 0x7F`; refused: the join status); (port) the download port in the two after it | `OnConnectComplete` |
 | `ENUM_HOSTS_RESPONSE` 0xFFFF000B | client | the sender's address, `pApplicationDescription->pwszSessionName`, the response data (a bit stream: map, version, game type, players, port, voice; a status query's: the status), `dwRoundTripLatencyMS`, the user context (the entry pinged) | `WantsHostAnswers`, `OnHostAnswer` (returns 1 for a status query) |
 | `RECEIVE` 0xFFFF0011 | both | the data, the size; server: the player context (the slot) | `OnServerData`, `OnPlayerData` |
 | `RETURN_BUFFER` 0xFFFF0013 | both | the buffer the game handed out (an enumeration answer, a connect reply): freed | (in the implementation) |

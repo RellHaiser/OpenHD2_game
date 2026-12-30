@@ -83,18 +83,21 @@ The `bans` capability is not offered.
 `fallingdmg`, `floodprotect`, `allowvehicles`, `coopdifficulty`, `cooplives`, `allowcrosshair`, `spawnonstart`,
 `teamlives`; and `maxping`, `maxfreq`, `maxinactivity`, `dedicated`, `password`, `adminpass`, `voicechat`, `domain`,
 `compass`, `climbvehicles`, `checktables`, and before the session starts `autorestart`, `port`, `sessionname`, `style`, `knifetakedowns`,
-`carrybodies`, `coopdisguise`, `simulationfixes`. Any other name is `-32013`.
+`carrybodies`, `coopdisguise`, `simulationfixes`, `moddownloads`, `downloadport`, `downloadspeed`. Any other name is `-32013`.
 
 - A number may be sent as a JSON number or as a string of digits.
 - `-32014` for a value the console would not keep as given: a rule outside its limits (the console itself changes
   such a value without a word: `maxclients 99` becomes 32; here it is refused and nothing changes. The limits are those of
   [`multiplayer.toml`](../../docs/Data_Tables.md#multiplayertoml), which an operator can change), a switch (`compass`, `climbvehicles`, `checktables`,
-  the three co-op ones and `simulationfixes`) that is not 0 or 1, a word `voicechat`
+  the three co-op ones, `simulationfixes` and `moddownloads`) that is not 0 or 1, a word `voicechat`
   or `style` does not know, an empty `adminpass`.
+- `moddownloads` 1: players can download the server's mods. `downloadport`: the TCP port for them and for the list of the mods, 0 (none) to 65535, or -1 for
+  the game's port + 4, the default. `downloadspeed`: the most KB a second for all of them, 0 (no limit, the default) to 1000000. More in
+  [Mods](../../docs/Mods.md#mods-of-a-server).
 - A `password`, `adminpass` or `sessionname` cannot start with a digit or `-` and cannot hold `"`: the console's
   reader takes such a word for a number. `-32014`. An empty `password` takes the password away.
-- `-32012` for `autorestart`, `port`, `sessionname`, `style`, `knifetakedowns`, `carrybodies`, `coopdisguise` and
-  `simulationfixes` once the session is hosted, and for `rpctoken`.
+- `-32012` for `autorestart`, `port`, `sessionname`, `style`, `knifetakedowns`, `carrybodies`, `coopdisguise`,
+  `simulationfixes`, `moddownloads`, `downloadport` and `downloadspeed` once the session is hosted, and for `rpctoken`.
 
 **Events**: `player_joined`, `player_in_game`, `player_left`, `chat`, `map_changed`, `round_ended`, `shutdown`.
 

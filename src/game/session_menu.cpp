@@ -7,8 +7,10 @@
 #include "game/controls.h"
 #include "game/menu_tables.h"
 #include "game/pending.h"
+#include "game/port_texts.h"
 #include "game/profile.h"
 #include "game/screen.h"
+#include "game/server_mods.h"
 #include "game/text_style.h"
 #include "ls3d/i3d.h"
 
@@ -37,6 +39,8 @@ constexpr uint32_t TEXT_CREATING_SERVER = 0x91B, TEXT_CREATING_CLIENT = 0x91C, T
                    TEXT_REFUSED_ESCAPE = 0x928, TEXT_BAD_CD_KEY = 0x929, TEXT_BAD_VERSION = 0x92A;
 // The password's texts: "ENTER PASSWORD", blank, "YES" / "NO" (the OK and Cancel buttons').
 constexpr uint32_t TEXT_ENTER_PASSWORD = 0x7D3, TEXT_BLANK = 0x7D2, TEXT_YES = 0x7D1, TEXT_NO = 0x7D0;
+// (Port) "Missing mods of the server:"
+constexpr uint32_t TEXT_MODS_MISSING = 24173;
 constexpr uint32_t PASSWORD_TITLE_STYLE = 0xC, INPUT_STYLE = 0xE, BUTTON_STYLE = 0xD;
 // The waits (ms).
 constexpr int WAIT_STEP = 300, WAIT_ERROR = 1000, WAIT_PASSWORD = 500, WAIT_HOST_FAILED = 2500;
@@ -253,6 +257,7 @@ bool C_SessionMenu::OnConsoleTick(void *menu, void *, C_Control *control, uint32
                     PostControlMessage(line);
                 }
                 self->AddLine(TEXT_REFUSED_ESCAPE);
+                g_netGame.AskServersMods();
                 break;
             }
             return true;
@@ -289,6 +294,36 @@ bool C_SessionMenu::OnConsoleTick(void *menu, void *, C_Control *control, uint32
         self->m_wait = 0;
         self->m_step = SESSION_STEP_WAIT;
         return true;
+    case SESSION_STEP_FAILED: {
+        // (Port) Refused for other tables, and the server says which mods it has: those that are missing. (The main menu
+        // can fetch them: here the game ends.)
+        mod_comparison::S_Comparison mods;
+        if (!server_mods::TakeComparison(mods))
+            return true;
+        constexpr int MOST_LINES = 3;
+        std::vector<std::string> names;
+        for (const mod_comparison::S_Line &line : mods.lines) {
+            if (line.state != mod_comparison::SAME && line.state != mod_comparison::NOT_THERE)
+                names.push_back(line.mod.name.empty() ? line.mod.file : line.mod.name);
+        }
+        if (names.empty())
+            return true;
+        if (names.size() > MOST_LINES) {
+            names.resize(MOST_LINES);
+            names.back() = "...";
+        }
+        Post(CONSOLE_TEXT, CONTROL_MSG_CLEAR, 0);
+        self->AddLine(TEXT_MODS_MISSING);
+        for (const std::string &name : names) {
+            S_ControlMessage line;
+            line.target = CONSOLE_TEXT;
+            line.id = CONTROL_MSG_ADD_TEXT;
+            line.value = static_cast<uint32_t>(self->m_style);
+            line.text = port_texts::ToGameText(name.substr(0, 30), g_gameProfile.GetLanguage().c_str(), g_gameProfile.UsesUnicodeFont()).c_str();
+            PostControlMessage(line);
+        }
+        return true;
+    }
     default:
         return true;
     }

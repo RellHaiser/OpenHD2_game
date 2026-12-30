@@ -16,7 +16,7 @@ constexpr int RULE_MARK = 0x4B00;
 constexpr int RULE_BITS = 0xFF;
 
 // Every network game's; the others are co-op's.
-constexpr int EVERY_GAMES = COMPASS | SIMULATION_FIXES | CLIMB_VEHICLES | CHECK_TABLES;
+constexpr int EVERY_GAMES = COMPASS | SIMULATION_FIXES | CLIMB_VEHICLES | CHECK_TABLES | GIVE_MODS;
 
 int g_hosts = 0;                    // the options in the last rules read
 int g_set = 0, g_setOn = 0;         // the options the console has set, and those it has set on
@@ -39,6 +39,8 @@ int Settings()
         options |= CLIMB_VEHICLES;
     if (improved::CheckTables())
         options |= CHECK_TABLES;
+    if (improved::ModDownloads())
+        options |= GIVE_MODS;
     return options;
 }
 
@@ -94,7 +96,7 @@ bool GetOwn(E_HostOption option)
 
 int WriteRule(int value, bool cooperative)
 {
-    const int options = cooperative ? Own() : Own() & EVERY_GAMES;
+    const int options = (cooperative ? Own() : Own() & EVERY_GAMES) & RULE_BITS;
     return options ? RULE_MARK | options : value;
 }
 

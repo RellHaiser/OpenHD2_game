@@ -28,6 +28,13 @@ if(WIN32)
   target_link_libraries(test_rpc PRIVATE ws2_32.lib)
 endif()
 
+# A server's mods for its players: the list, the comparison, and the downloads over the loopback.
+port_test(test_mod_downloads SOURCES common/toml_file.cpp game/mod_comparison.cpp net/mod_client.cpp net/mod_server.cpp
+          net/mod_share.cpp)
+if(WIN32)
+  target_link_libraries(test_mod_downloads PRIVATE ws2_32.lib)
+endif()
+
 # The main loop's clock and frame limit.
 port_test(test_frame_clock)
 # What is done once a frame, at more than 100 frames a second.

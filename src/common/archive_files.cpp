@@ -2,8 +2,10 @@
 #include "common/archive_files.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <utility>
 
+#include "common/ci_path.h"
 #include "common/crt.h"
 #include "common/os_files.h"
 #include "common/win_shim.h"
@@ -47,6 +49,7 @@ void RW_DATA_CDECL AddMod(const S_DtaMod *mod, void *context)
     file.enabled = (mod->flags & DTA_MOD_ENABLED) != 0;
     file.mounted = (mod->flags & DTA_MOD_MOUNTED) != 0;
     file.failed = (mod->flags & DTA_MOD_FAILED) != 0;
+    file.folder = (mod->flags & DTA_MOD_FOLDER) != 0;
     if (mod->description)
         file.description.assign(mod->description, static_cast<size_t>(mod->descriptionSize));
     static_cast<std::vector<S_ModFile> *>(context)->push_back(std::move(file));
@@ -131,6 +134,18 @@ bool SaveModOrder(const std::vector<S_ModFile> &mods)
         enabled.push_back(mod.enabled);
     }
     return save && save(files.data(), enabled.data(), static_cast<int>(mods.size()));
+}
+
+std::string ModPath(const std::string &file)
+{
+    const char *const folder = std::getenv("RW_DATA_MODS_DIR");
+    return folder && *folder ? std::string(folder) + "/" + file : ci_path::Resolve(("Mods\\" + file).c_str());
+}
+
+void MakeModsFolder()
+{
+    if (!std::getenv("RW_DATA_MODS_DIR"))
+        MakeDirectory("Mods");
 }
 
 bool CopyFromGame(const char *path, const char *to)

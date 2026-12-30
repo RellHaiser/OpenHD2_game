@@ -20,6 +20,7 @@
 #include "game/game.h"
 #include "game/game_app.h"
 #include "game/game_state.h"
+#include "game/improved_options.h"
 #include "game/mp_game_setup.h"
 #include "game/pending.h"
 #include "game/profile.h"
@@ -193,6 +194,8 @@ enum E_Setting {
     SETTING_DOMAIN,
     SETTING_VOICE,
     SETTING_TOKEN,
+    SETTING_DOWNLOAD_PORT,
+    SETTING_DOWNLOAD_SPEED,
 };
 
 const struct {
@@ -213,6 +216,7 @@ const struct {
     {"compass", SETTING_SWITCH},       {"knifetakedowns", SETTING_LAUNCH_SWITCH}, {"carrybodies", SETTING_LAUNCH_SWITCH},
     {"coopdisguise", SETTING_LAUNCH_SWITCH}, {"simulationfixes", SETTING_LAUNCH_SWITCH},
     {"climbvehicles", SETTING_SWITCH}, {"checktables", SETTING_SWITCH},
+    {"moddownloads", SETTING_LAUNCH_SWITCH}, {"downloadport", SETTING_DOWNLOAD_PORT}, {"downloadspeed", SETTING_DOWNLOAD_SPEED},
 };
 
 // A whole number that fits an int: a JSON number, or a string that is one.
@@ -542,6 +546,18 @@ Failure GameHost::SetSetting(const std::string &name, const json::Value &value)
         if (number < 1 || number > 0xFFFF)
             return Fail(kInvalidValue, "port is 1 to 65535");
         break;
+    case SETTING_DOWNLOAD_PORT:
+    case SETTING_DOWNLOAD_SPEED: {
+        if (hosted)
+            return beforeSession;
+        if (!WholeNumber(value, &number))
+            return notWhole;
+        const bool port = *kind == SETTING_DOWNLOAD_PORT;
+        if (port ? number < -1 || number > 0xFFFF : number < 0 || number > improved::DOWNLOAD_SPEED_MOST)
+            return Fail(kInvalidValue, port ? "downloadport is 0 (none) to 65535, or -1 (the game's port + 4)"
+                                            : "downloadspeed is 0 (no limit) to " + std::to_string(improved::DOWNLOAD_SPEED_MOST));
+        break;
+    }
     case SETTING_SESSION_NAME:
         if (hosted)
             return beforeSession;

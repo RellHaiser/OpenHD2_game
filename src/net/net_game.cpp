@@ -24,6 +24,7 @@
 #include "game/pending.h"
 #include "game/perf_timer.h"
 #include "game/profile.h"
+#include "game/server_mods.h"
 #include "ls3d/i3d.h"
 #include "ls3d/igraph.h"
 #include "net/net_autorestart.h"
@@ -271,6 +272,8 @@ void C_NetGame::Close(bool now)
         UnwatchSession(g_gameProfile.m_mpSettings->sessionName);
 #endif
     ConfigureFirewall(0, false);
+    server_mods::Close();
+    m_ownDownloadPort = 0;
     GetIGraph()->SetFlags(g_graphFlags);
     Process(1000, false);
     m_closePending = false;
@@ -554,8 +557,10 @@ void C_NetGame::Process(int timeDelta, bool replicate)
             m_joinStatus = NET_JOIN_TIMED_OUT;
         m_transport->FlushAll(true);
     }
-    if (g_gameRole & GAME_ROLE_SERVER)
+    if (g_gameRole & GAME_ROLE_SERVER) {
         UpdateTableCheck();
+        server_mods::Update();
+    }
     UpdateLags(timeDelta);
     for (C_NetMessage &msg : m_messages) {
         if (msg.BitPosition() == 0)

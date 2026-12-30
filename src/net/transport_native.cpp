@@ -309,7 +309,7 @@ private:
     void ServerCore(Link &link, const uint8_t *data, size_t size);
     void ConnectInfo(Link &link, const uint8_t *body, size_t size);
     void Refuse(Link &link, long result, const uint8_t *reply, uint32_t replySize);
-    void Answered(uint32_t generation, uint32_t linkId, long hr, uint8_t reply, void *context);
+    void Answered(uint32_t generation, uint32_t linkId, long hr, const uint8_t *reply, void *context);   // (NET_JOIN_REPLY_SIZE)
     void Terminate(Link &link);
     uint32_t NewDpnid();
     Client *FindClient(uint32_t linkId);
@@ -681,10 +681,10 @@ void Engine::ConnectInfo(Link &link, const uint8_t *body, size_t size)
     const uint32_t address = client.address;
     const uint32_t generation = m_serverGeneration;
     Queue(Side::Server, [this, request, linkId, address, generation](C_NetGame &net) {
-        uint8_t reply = 0;
+        uint8_t reply[NET_JOIN_REPLY_SIZE] = {};
         void *context = nullptr;
         const long hr = net.OnConnectRequest(request.empty() ? nullptr : request.data(),
-                                             static_cast<uint32_t>(request.size()), {&address, ReadAddress}, &reply,
+                                             static_cast<uint32_t>(request.size()), {&address, ReadAddress}, reply,
                                              &context);
         Answered(generation, linkId, hr, reply, context);
         // (Still a slot of the game's if the client went meanwhile: freed.)
@@ -699,7 +699,7 @@ void Engine::ConnectInfo(Link &link, const uint8_t *body, size_t size)
     });
 }
 
-void Engine::Answered(uint32_t generation, uint32_t linkId, long hr, uint8_t reply, void *context)
+void Engine::Answered(uint32_t generation, uint32_t linkId, long hr, const uint8_t *reply, void *context)
 {
     std::lock_guard<std::recursive_mutex> hold(lock);
     if (generation != m_serverGeneration)
@@ -712,7 +712,7 @@ void Engine::Answered(uint32_t generation, uint32_t linkId, long hr, uint8_t rep
     }
     if (hr < 0) {
         m_clients.erase(linkId);
-        Refuse(*link, DPNERR_HOSTREJECTEDCONNECTION, &reply, 1);
+        Refuse(*link, DPNERR_HOSTREJECTEDCONNECTION, reply, NET_JOIN_REPLY_SIZE);
         return;
     }
     client->state = Client::State::Accepted;
@@ -777,7 +777,7 @@ void Engine::Answered(uint32_t generation, uint32_t linkId, long hr, uint8_t rep
         Put32(b, 0);
     b.insert(b.end(), name.begin(), name.end());
     b.insert(b.end(), m_sessionName.begin(), m_sessionName.end());
-    b.push_back(reply);
+    b.insert(b.end(), reply, reply + NET_JOIN_REPLY_SIZE);
     m_host.Send(*link, b.data(), b.size(), dp8::PACKET_COMMAND_RELIABLE | dp8::PACKET_COMMAND_USER_1);
 }
 

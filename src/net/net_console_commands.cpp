@@ -27,6 +27,7 @@
 #include "game/mp_table.h"
 #include "game/pending.h"
 #include "game/profile.h"
+#include "game/server_mods.h"
 #include "ls3d/igraph.h"
 #ifdef HD2_DEDICATED
 #include "net/rpc_game.h"
@@ -80,15 +81,18 @@ enum E_Keyword : int {
     KEY_LIST_OBJECTIVES = 0x38,
     KEY_VR12 = 0x39,
     KEY_NONE = 0x40,
-    KEY_COMPASS = 0x42,                         // (Port) .. 0x48: the host's options (game/host_options.h)
+    KEY_COMPASS = 0x42,                         // (Port) .. 0x49: the host's options (game/host_options.h)
     KEY_KNIFE_TAKEDOWNS = 0x43,
     KEY_CARRY_BODIES = 0x44,
     KEY_COOP_DISGUISE = 0x45,
     KEY_SIMULATION_FIXES = 0x46,
     KEY_CLIMB_VEHICLES = 0x47,
     KEY_CHECK_TABLES = 0x48,
+    KEY_MOD_DOWNLOADS = 0x49,
+    KEY_DOWNLOAD_PORT = 0x4A,                   // (Port) where the players get the mods (game/server_mods.h)
+    KEY_DOWNLOAD_SPEED = 0x4B,
 #ifdef HD2_DEDICATED
-    KEY_RPC_TOKEN = 0x49,                       // (the port's: the management protocol's token, net/rpc_game.h)
+    KEY_RPC_TOKEN = 0x4C,                       // (the port's: the management protocol's token, net/rpc_game.h)
 #endif
 };
 
@@ -112,7 +116,7 @@ const char *const KEYWORDS[] = {
     "kickplayer", "nextmap", "restart", "port", "password", "quit", "voicechat", "listmaps", "adminpass", "adminlogin",
     "svcmd", "maxping", "maxfreq", "asay", "maxinactivity", "listobjectives", "vr12", "sc03", "sc06", "truespeech",
     "gsm", "adpcm", "pcm", "none", "dumpentity", "compass", "knifetakedowns", "carrybodies", "coopdisguise",
-    "simulationfixes", "climbvehicles", "checktables",
+    "simulationfixes", "climbvehicles", "checktables", "moddownloads", "downloadport", "downloadspeed",
 #ifdef HD2_DEDICATED
     "rpctoken",
 #endif
@@ -121,7 +125,7 @@ constexpr int KEYWORD_COUNT = sizeof KEYWORDS / sizeof KEYWORDS[0];
 #ifdef HD2_DEDICATED
 static_assert(KEYWORD_COUNT == KEY_RPC_TOKEN + 1, "rpctoken is the table's last keyword");
 #endif
-static_assert(KEY_NONE == 0x40 && KEY_CHECK_TABLES == 0x48, "the port's keywords follow the original's 0x42");
+static_assert(KEY_NONE == 0x40 && KEY_DOWNLOAD_SPEED == 0x4B, "the port's keywords follow the original's 0x42");
 constexpr int EMPTY_KEYWORD = 14;                       // (its id 0)
 
 // Commands and files read (the rest of the line, words).
@@ -197,6 +201,7 @@ host_options::E_HostOption HostOption(int keyword)
     case KEY_SIMULATION_FIXES: return host_options::SIMULATION_FIXES;
     case KEY_CLIMB_VEHICLES: return host_options::CLIMB_VEHICLES;
     case KEY_CHECK_TABLES: return host_options::CHECK_TABLES;
+    case KEY_MOD_DOWNLOADS: return host_options::GIVE_MODS;
     default: return host_options::COMPASS;
     }
 }
@@ -662,7 +667,8 @@ bool C_CommandProcessor::Execute(const char *command)
         case KEY_COOP_DISGUISE:
         case KEY_SIMULATION_FIXES:
         case KEY_CLIMB_VEHICLES:
-        case KEY_CHECK_TABLES: {
+        case KEY_CHECK_TABLES:
+        case KEY_MOD_DOWNLOADS: {
             // (Port) A host's: the compass, climbing and the tables' check (of who joins from then on) at any time,
             // the others only before a session. Else what the game has is shown, a value or not.
             const host_options::E_HostOption option = HostOption(keyword);
@@ -673,6 +679,17 @@ bool C_CommandProcessor::Execute(const char *command)
             } else {
                 Print(C_fstr("%s  %d", g_votableCommands[keyword], host_options::Get(option) ? 1 : 0).c_str());
             }
+            break;
+        }
+        case KEY_DOWNLOAD_PORT:
+        case KEY_DOWNLOAD_SPEED: {
+            // (Port) A host's, before a session: the port is opened with it. Else what is set is shown (-1: the game's
+            // port + 4).
+            const bool port = keyword == KEY_DOWNLOAD_PORT;
+            if (ReadConsoleToken(&command, word, &value, nullptr) == TOKEN_NUMBER && server && local)
+                port ? server_mods::SetDownloadPort(value) : server_mods::SetDownloadSpeed(value);
+            else
+                Print(C_fstr("%s  %d", g_votableCommands[keyword], port ? server_mods::DownloadPort() : server_mods::DownloadSpeed()).c_str());
             break;
         }
         default:

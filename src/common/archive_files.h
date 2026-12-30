@@ -36,6 +36,7 @@ struct S_ModFile {
     bool enabled = false;  // Mods\load_order.txt does not turn it off
     bool mounted = false;  // it is used now
     bool failed = false;   // it is not, as it could not be read
+    bool folder = false;   // a folder, not an archive
     std::string description;   // its mod.toml, empty when it has none
 };
 // False with the original rw_data.dll, which knows no mods: then there are none, and nothing can be saved.
@@ -44,6 +45,9 @@ bool CanListMods();
 std::vector<S_ModFile> FindModFiles();
 // Writes their order, and which are on, into load_order.txt, for the next start. False when it could not.
 bool SaveModOrder(const std::vector<S_ModFile> &mods);
+// Where a file of the Mods folder is on the disk, and the folder itself made if there is none.
+std::string ModPath(const std::string &file);
+void MakeModsFolder();
 
 // Copies a file out of an archive (or on the disk): for what opens files by itself. False when it could not.
 bool CopyFromGame(const char *path, const char *to);

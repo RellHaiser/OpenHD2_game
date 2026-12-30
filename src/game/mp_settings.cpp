@@ -14,6 +14,7 @@
 #include "game/mp_game_setup.h"
 #include "game/mp_table.h"
 #include "game/profile.h"
+#include "game/server_mods.h"
 #include "net/bitstream.h"
 
 namespace {
@@ -308,9 +309,13 @@ void S_MultiplayerSettings::WriteDescription(const char *fileName)
         {"coopdisguise", host_options::DISGUISE},
         {"simulationfixes", host_options::SIMULATION_FIXES},
         {"climbvehicles", host_options::CLIMB_VEHICLES},
-        {"checktables", host_options::CHECK_TABLES}};
+        {"checktables", host_options::CHECK_TABLES},
+        {"moddownloads", host_options::GIVE_MODS}};
     for (const auto &option : options)
         std::fprintf(file, "%s %d\n", option.first, host_options::GetOwn(option.second) ? 1 : 0);
+    if (server_mods::DownloadPort() != server_mods::PORT_BY_SESSION)
+        std::fprintf(file, "downloadport %d\n", server_mods::DownloadPort());
+    std::fprintf(file, "downloadspeed %d\n", server_mods::DownloadSpeed());
     // The voice chat's codec (the game's session's, not this one's; 0: none written).
     // Fix: its name written (the original passed the keyword's table entry by value to %s).
     const int codec = g_mpSettings->unknown178;

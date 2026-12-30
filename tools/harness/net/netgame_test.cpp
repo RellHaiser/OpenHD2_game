@@ -31,6 +31,7 @@ typedef int socklen_t;
 #include "game/data_tables.h"
 #include "game/material_table.h"
 #include "game/host_options.h"
+#include "game/server_mods.h"
 #include "game/items_module.h"
 #include "game/shots.h"
 #include "game/controls.h"
@@ -327,6 +328,15 @@ uint32_t MaterialTableChecksum(const S_MaterialTable &) { return g_materialsSum;
 bool host_options::GetOwn(E_HostOption option) { return option == CHECK_TABLES && g_checkTables; }
 #ifndef NET_MESSAGES_TEST
 void C_NetGame::UpdateTableCheck() {}
+#endif
+// A server's mods.
+int g_downloadPort;
+int server_mods::Open(int port) { return g_downloadPort ? g_downloadPort + port : 0; }
+void server_mods::Close() {}
+void server_mods::Update() {}
+void server_mods::Ask(uint32_t address, int port) { Log("ask mods %08x %d", static_cast<unsigned>(address), port); }
+#ifndef NET_SESSION_TEST
+void C_NetGame::AskServersMods() { Log("ask mods"); }
 #endif
 
 // The other sub-parts' C_NetGame members.

@@ -24,6 +24,7 @@
 #include "game/game_state.h"
 #include "game/game_texts.h"
 #include "game/host_options.h"
+#include "game/server_mods.h"
 #include "game/human.h"
 #include "game/improved_options.h"
 #include "game/item_defs.h"
@@ -134,6 +135,14 @@ char *C_Console::PopCommand()
 // The settings.
 alignas(16) static unsigned char g_mpStorage[sizeof(S_MultiplayerSettings)];
 S_MultiplayerSettings &g_mp = *reinterpret_cast<S_MultiplayerSettings *>(g_mpStorage);
+// A server's mods.
+int g_modPort = -1, g_modSpeed;
+namespace server_mods {
+int DownloadPort() { return g_modPort; }
+void SetDownloadPort(int port) { g_modPort = port; }
+int DownloadSpeed() { return g_modSpeed; }
+void SetDownloadSpeed(int speed) { g_modSpeed = speed; }
+}   // namespace server_mods
 // The rules' limits (multiplayer.toml's: the original's).
 mp_table::S_Multiplayer g_mpTable = [] {
     mp_table::S_Multiplayer table;
@@ -265,6 +274,7 @@ bool Compass() { return g_iniOption; }
 bool SimulationFixes() { return g_iniOption; }
 bool ClimbVehicles() { return g_iniOption; }
 bool CheckTables() { return g_iniOption; }
+bool ModDownloads() { return g_iniOption; }
 }
 #ifdef HD2_DEDICATED
 namespace rpc {
@@ -371,9 +381,9 @@ void TestTokens()
     CHECK(std::strcmp(g_votableCommands[41], "kickplayer") == 0 && *reinterpret_cast<int *>(g_votableCommands[41] + 0x200) == 41);
     CHECK(*reinterpret_cast<int *>(g_votableCommands[14] + 0x200) == 0 && g_votableCommands[14][0] == 0);
 #ifdef HD2_DEDICATED   // (rpctoken too)
-    CHECK(*reinterpret_cast<int *>(g_votableCommands[74] + 0x200) == -1);
+    CHECK(*reinterpret_cast<int *>(g_votableCommands[77] + 0x200) == -1);
 #else
-    CHECK(*reinterpret_cast<int *>(g_votableCommands[73] + 0x200) == -1);
+    CHECK(*reinterpret_cast<int *>(g_votableCommands[76] + 0x200) == -1);
 #endif
     const char *empty = "\"\"";
     CHECK(ReadConsoleToken(&empty, word, &value, g_votableCommands[0]) == 2 && value == 0);   // (the empty entry: id 0)
@@ -481,13 +491,15 @@ void TestHostOptions()
                    {"simulationfixes", host_options::SIMULATION_FIXES},
                    {"climbvehicles", host_options::CLIMB_VEHICLES},
                    {"checktables", host_options::CHECK_TABLES},
+                   {"moddownloads", host_options::GIVE_MODS},
                    {"compass", host_options::COMPASS}};
     for (const auto &o : options) {
         const std::string word = o.word;
         const std::string off = "print " + word + "  0|", on = "print " + word + "  1|";
         const bool live = o.option == host_options::COMPASS || o.option == host_options::CLIMB_VEHICLES ||
                           o.option == host_options::CHECK_TABLES;
-        const bool every = live || o.option == host_options::SIMULATION_FIXES;
+        const bool every = live || o.option == host_options::SIMULATION_FIXES || o.option == host_options::GIVE_MODS;
+        const bool sentOn = o.option != host_options::GIVE_MODS;    // (the clients are not told of it)
         // Before the session: the setting shown, then the console's before it.
         Reset(GAME_ROLE_LOCAL);
         g_mp.gameType = MP_GAME_COOPERATIVE;
@@ -510,9 +522,11 @@ void TestHostOptions()
         g_gameRole = GAME_ROLE_SERVER;
         g_mp.gameType = MP_GAME_DEATHMATCH;
         CHECK(host_options::IsOn(o.option) == every);
-        CHECK(host_options::WriteRule(1, false) == (every ? 0x4B00 | o.option : 1));
+        CHECK(host_options::WriteRule(1, false) == (every && sentOn ? 0x4B00 | o.option : 1));
         const int sent = host_options::WriteRule(1, true);
-        CHECK(sent == (0x4B00 | o.option));
+        CHECK(sent == (sentOn ? 0x4B00 | o.option : 1));
+        if (!sentOn)
+            continue;
         // A client has the host's, and changes nothing.
         g_gameRole = GAME_ROLE_CLIENT;
         CHECK(host_options::ReadRule(sent) == 1);
@@ -646,6 +660,21 @@ void TestStyleDomain()
     CHECK(Run("sessionname Other") && std::strcmp(g_mp.sessionName, "My game") == 0);
 }
 
+// Where the players get the server's mods: set before the session, else shown.
+void TestDownloadSettings()
+{
+    Reset(GAME_ROLE_LOCAL);
+    g_modPort = -1;
+    g_modSpeed = 0;
+    CHECK(Run("downloadport 31600 downloadspeed 250") && g_log.empty() && g_modPort == 31600 && g_modSpeed == 250);
+    CHECK(Run("downloadport") && All() == "print downloadport  31600|");
+    g_gameRole = GAME_ROLE_SERVER;
+    CHECK(Run("downloadport 1") && All() == "print downloadport  31600|" && g_modPort == 31600);
+    CHECK(Run("downloadspeed 1") && All() == "print downloadspeed  250|" && g_modSpeed == 250);
+    g_gameRole = GAME_ROLE_CLIENT;
+    CHECK(Run("downloadport 1") && g_modPort == 31600);
+}
+
 void TestHelp()
 {
     // Four keywords a line after the first five, then the rest.
@@ -654,16 +683,16 @@ void TestHelp()
 #ifdef HD2_DEDICATED
     CHECK(g_log.size() == 20 && g_log[0] == "print Console keywords:");
 #else
-    CHECK(g_log.size() == 19 && g_log[0] == "print Console keywords:");
+    CHECK(g_log.size() == 20 && g_log[0] == "print Console keywords:");
 #endif
     CHECK(g_log[1] == "print maxclients pointlimit roundlimit roundcount warmup ");
     CHECK(g_log[2] == "print respawntime allowrespawn friendlyfire autoteambalance ");
     CHECK(g_log[16] == "print gsm adpcm pcm none ");
     CHECK(g_log[17] == "print dumpentity compass knifetakedowns carrybodies ");
 #ifdef HD2_DEDICATED
-    CHECK(g_log.back() == "print rpctoken ");
+    CHECK(g_log.back() == "print moddownloads downloadport downloadspeed rpctoken ");
 #else
-    CHECK(g_log.back() == "print coopdisguise simulationfixes climbvehicles checktables ");
+    CHECK(g_log.back() == "print moddownloads downloadport downloadspeed ");
 #endif
 }
 
@@ -1108,6 +1137,7 @@ int main()
     TestSimulationFixes();
     TestMaps();
     TestStyleDomain();
+    TestDownloadSettings();
     TestHelp();
     TestExec();
     TestServerJoin();

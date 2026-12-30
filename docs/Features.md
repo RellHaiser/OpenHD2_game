@@ -38,6 +38,8 @@ Most settings are off by default, and off is how the original does it; the table
 - **Mods:** every `.dta` archive in the `Mods` folder is loaded ahead of the game's files, in an order you can set
   ([how](Mods.md)). No game file is overwritten. A mod can also be a folder there, not packed: so its maker can try changes at once.
 - **Mods screen:** MODS in the main menu lists the mods, says what each is and what it misses, moves them up and down and turns them on and off.
+- **Mods of a server:** if you cannot join because your mods are not the server's, or its map is missing, the game shows which mods you lack, and
+  downloads them from the server if its host allows it and you agree ([how](Mods.md#mods-of-a-server)).
 - **Mods together:** each mod's tables need only the values that it changes, and those of several mods come together. The game says what is
   in their way, such as two new items of one number, and what a mod's `mod.toml` finds missing.
 - **Names in the place of numbers:** new items, sounds, effects and materials of a mod can be called `my_mod:rifle` in all these tables. So two mods do not
@@ -171,14 +173,15 @@ The reverb that some missions of Sabre Squadron have can be heard again too.
 | Vehicle headlights | `[Game] Headlights` | On by default. The driver of a vehicle switches its headlights with a key of his own, L at first (the options' keys page has it). The original's vehicles have the lamps, the glow and the beams, but nothing ever switched them on. They light the ground and walls ahead, and soldiers and vehicles in the beam. In multiplayer everybody sees them. The AI does not react to them. In the 1.12-compatible version in single player only |
 | Fire modes | `[Game] FireModes` | On by default. A key, H at first (the options' keys page has it), switches the weapon in the hands between automatic fire and single shots: the Thompson, both Stens, the PPSh, the MP 44, the Bren and the ZB 26. The BAR switches to a slow rate of 350 rounds a minute instead. The mode is shown over the rounds, stays with the weapon and is saved. It works in multiplayer on every server. Mods can give other weapons modes ([more](Data_Tables.md#itemstoml)) |
 | Matching mods only | `[Game] CheckTables` | On by default, on the Create Server screen. The games you host refuse players whose items, materials, tyres or rules (difficulty, fire support, soldiers, AI, vehicles, shots, planes and the files of animations) are not yours, and tell them which differ ([more](Data_Tables.md#network-games)). Not in the 1.12-compatible version |
+| Give out mods | `[Game] ModDownloads`, `DownloadPort`, `DownloadSpeed` | Off by default, on the Create Server screen. Players can download the mods of the games you host. It has a TCP port of its own, by default the game's port + 4, where players are told which mods they lack also when this is off ([more](Mods.md#mods-of-a-server)). Not in the 1.12-compatible version |
 | Skip intro movies | `[Game] SkipIntro` | The game starts in the main menu, without the logos and the intro. The intro can still be watched from the menu's FILMS |
 | Look for updates | `[Game] UpdateCheck` | On by default, not in the 32-bit Windows version. When the game starts it asks GitHub for the newest version's number. If yours is older, the main menu offers to open the download page. "No" passes that version over. Nothing else is sent, and nothing is downloaded or installed |
 | Simulation fixes | `[Fixes] Simulation` | On by default. Fixes to AI, vehicles, physics and timing ([list](HD2_1.12_Improved_Fixes.md#the-simulation-fixes)). In multiplayer the host's setting counts for every player |
 | Language | `[Game] Language` | The language of the texts, of those installed. English if none is set. If the game does not have that language's texts, an installed one is used. OpenHD2's own menus and messages are in English, Czech, French, German, Italian and Spanish, and in English in any other language |
 
-The host's five are the last of the server rules on the Create Server screen, not in the options: they count for the games you
+The host's seven are the last of the server rules on the Create Server screen, not in the options: they count for the games you
 host, and in somebody else's game the host's count. A server's config can set them with the console commands `knifetakedowns`,
-`carrybodies`, `coopdisguise`, `compass`, `climbvehicles` and `checktables`, each with 0 or 1 ([details](HD2_1.12_Improved_Fixes.md#game-options)), and the
+`carrybodies`, `coopdisguise`, `compass`, `climbvehicles`, `checktables` and `moddownloads`, each with 0 or 1 ([details](HD2_1.12_Improved_Fixes.md#game-options)), and the
 simulation fixes with `simulationfixes`. The original's server answers each with "Unrecognised command" and runs on
 without them. The [server launcher](../tools/server_launcher/README.md) has boxes for the first four.
 
