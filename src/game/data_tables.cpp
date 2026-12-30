@@ -65,6 +65,43 @@ std::string KeysText(const std::vector<std::string> &keys)
     return text;
 }
 
+// Says which files' entries, by their keys, are not used for those of `file` in the section.
+using ReplacedEntries = std::vector<std::pair<std::string, std::vector<std::string>>>;
+
+void AddReplaced(ReplacedEntries &replaced, const toml_file::S_Value &from, const std::string &key)
+{
+    const std::string file = from.file ? *from.file : std::string();
+    auto known = std::find_if(replaced.begin(), replaced.end(), [&file](const auto &r) { return r.first == file; });
+    if (known == replaced.end())
+        known = replaced.insert(replaced.end(), {file, {}});
+    known->second.push_back(key);
+}
+
+void SayReplaced(const ReplacedEntries &replaced, const std::string &file, const char *section, std::vector<std::string> &problems)
+{
+    for (const auto &entries : replaced) {
+        const bool numbers = std::all_of(entries.second.begin(), entries.second.end(), IsNumber);
+        problems.push_back(file + ": " + section + " " + KeysText(entries.second) + ": " + entries.first +
+                           " has others of the same " + (numbers ? "number" : "name") + ", which are not used");
+    }
+}
+
+// Says which new single values of the lower layers `layer` has others for.
+void CheckNewValues(const toml_file::S_Value &below, const toml_file::S_Value &layer, const std::string &file, const char *section,
+                    const S_NewEntries &newEntries, std::vector<std::string> &problems)
+{
+    const toml_file::S_Value *lower = below.Find(section), *upper = layer.Find(section);
+    if (!lower || !upper)
+        return;
+    ReplacedEntries replaced;
+    for (const toml_file::S_Entry &entry : lower->entries) {
+        const toml_file::S_Value *other = upper->Find(entry.key);
+        if (other && !toml_file::Same(entry.value, *other) && newEntries.isNew(entry.key))
+            AddReplaced(replaced, entry.value, entry.key);
+    }
+    SayReplaced(replaced, file, section, problems);
+}
+
 // Takes the new entries of the lower layers (`below`) out of a section that `layer` has as new ones too.
 void ReplaceNewEntries(toml_file::S_Value &below, const toml_file::S_Value &layer, const std::string &file, const char *section,
                        const char *key, std::vector<std::string> &problems)
@@ -73,7 +110,7 @@ void ReplaceNewEntries(toml_file::S_Value &below, const toml_file::S_Value &laye
     const toml_file::S_Value *upper = layer.Find(section);
     if (!lower || !upper)
         return;
-    std::vector<std::pair<std::string, std::vector<std::string>>> replaced;     // the lower files and their entries' keys
+    ReplacedEntries replaced;
     std::vector<toml_file::S_Entry> left;
     for (toml_file::S_Entry &entry : lower->entries) {
         const toml_file::S_Value *other = upper->Find(entry.key);
@@ -87,18 +124,10 @@ void ReplaceNewEntries(toml_file::S_Value &below, const toml_file::S_Value &laye
         // had taken out.)
         if (gone || toml_file::Same(entry.value, *other))
             continue;
-        const std::string from = made->file ? *made->file : std::string();
-        auto known = std::find_if(replaced.begin(), replaced.end(), [&from](const auto &r) { return r.first == from; });
-        if (known == replaced.end())
-            known = replaced.insert(replaced.end(), {from, {}});
-        known->second.push_back(entry.key);
+        AddReplaced(replaced, *made, entry.key);
     }
     lower->entries.swap(left);
-    for (const auto &entries : replaced) {
-        const bool numbers = std::all_of(entries.second.begin(), entries.second.end(), IsNumber);
-        problems.push_back(file + ": " + section + " " + KeysText(entries.second) + ": " + entries.first +
-                           " has others of the same " + (numbers ? "number" : "name") + ", which are not used");
-    }
+    SayReplaced(replaced, file, section, problems);
 }
 
 }  // namespace
@@ -139,8 +168,12 @@ toml_file::S_Value Read(const char *name, CheckFunction check, std::vector<std::
         const std::string file = FileText(path, *copy);
         toml_file::S_Value layer = ReadLayer(copy->content, file, check, problems);
         toml_file::RemoveSame(layer, table);
-        for (const char *section : newEntries.sections)
-            ReplaceNewEntries(changes, layer, file, section, newEntries.key, problems);
+        for (const char *section : newEntries.sections) {
+            if (newEntries.key)
+                ReplaceNewEntries(changes, layer, file, section, newEntries.key, problems);
+            else if (copy->source != FILE_ON_DISK)
+                CheckNewValues(changes, layer, file, section, newEntries, problems);
+        }
         toml_file::Merge(changes, std::move(layer));
     }
     toml_file::Merge(table, std::move(changes));

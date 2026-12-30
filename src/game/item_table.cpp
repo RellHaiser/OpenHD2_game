@@ -80,6 +80,7 @@ const S_Name NAMES[] = {
     {NAMES_FIRE_MODES, "single", FIRE_MODE_SINGLE},
 };
 
+const char *const ITEM_TEXT = "text";                   // the key of an item's name
 const char *const RECORD_TYPES[] = {"ammo", "animated", "static"};   // E_ItemRecordType
 
 // --- the port's own values ------------------------------------------------------------------------
@@ -360,6 +361,18 @@ bool CheckRule(const S_Rule &rule, const S_Value &value, std::string &wanted)
     return (!rule.integer || value.kind == toml_file::INTEGER) && IsNumberIn(value, rule.smallest, rule.largest);
 }
 
+// An item's `text`: the number of its name in the text files (items.sav's), or the name itself, or that by language.
+bool IsItemText(const S_Value &value)
+{
+    if (value.kind != toml_file::TABLE)
+        return IsInt32(value) || IsShownText(value);
+    return !value.entries.empty() &&
+           std::all_of(value.entries.begin(), value.entries.end(), [](const toml_file::S_Entry &entry) {
+               return IsShownText(entry.value) && !entry.key.empty() &&
+                      std::all_of(entry.key.begin(), entry.key.end(), [](char c) { return c >= 'a' && c <= 'z'; });
+           });
+}
+
 // The port's values alone: those of a behaviour, or of a component.
 void CheckRules(S_Value &table, const std::string &name, E_Place place, E_Part part, Problems &problems)
 {
@@ -417,6 +430,10 @@ void CheckItem(S_Value &item, const std::string &name, Problems &problems)
                            "one of: ammo, animated, static", problems);
         if (key == "components")
             return IsRight(AreComponents(value), value, full, "at most two different components, as [\"firearm\", \"scope\"]",
+                           problems);
+        if (key == ITEM_TEXT)
+            return IsRight(IsItemText(value), value, full,
+                           "a text's number, a name, or names by language, as { english = \"Pistol\", german = \"Pistole\" }",
                            problems);
         const int component = FindComponent(key);
         if (component >= 0) {
@@ -664,7 +681,18 @@ bool ApplyKind(S_ItemRecord &record, const S_Value &item, const std::string &nam
     return true;
 }
 
-void ApplyValues(S_ItemRecord &record, const S_Value &item, const std::string &name, Problems &problems)
+void SetText(int id, S_ItemRecord &record, const S_Value &value)
+{
+    record.names.clear();
+    if (value.kind == toml_file::TEXT)
+        record.names[""] = value.text;
+    for (const toml_file::S_Entry &entry : value.entries)
+        record.names[entry.key] = entry.value.text;
+    WriteAt<int32_t>(record.stream, FindField(PART_HEAD, ITEM_TEXT)->offset,
+                     record.names.empty() ? static_cast<int32_t>(value.integer) : FIRST_ITEM_TEXT + id);
+}
+
+void ApplyValues(int id, S_ItemRecord &record, const S_Value &item, const std::string &name, Problems &problems)
 {
     const S_Layout layout = LayoutOf(record.stream);
     const E_Part own = OwnPart(record.type);
@@ -684,6 +712,8 @@ void ApplyValues(S_ItemRecord &record, const S_Value &item, const std::string &n
                     break;
                 }
             }
+        } else if (key == ITEM_TEXT) {
+            SetText(id, record, entry.value);
         } else if (const S_Field *field = FindField(PART_HEAD, key)) {
             WriteField(record.stream, 0, *field, entry.value);
         } else if (const S_Field *ownField = FindField(own, key)) {
@@ -830,13 +860,26 @@ void ApplyItemLayers(ItemTable &table, const S_Value &values, Problems &problems
             S_ItemRecord &record = table[static_cast<size_t>(id)];
             own[static_cast<size_t>(id)] = &entry.value;
             if (ApplyKind(record, entry.value, name, problems))
-                ApplyValues(record, entry.value, name, problems);
+                ApplyValues(id, record, entry.value, name, problems);
         }
     }
     for (size_t id = 0; id < table.size(); ++id) {
         if (table[id].present)
             ApplyRules(static_cast<int>(id), table[id], values, own[id]);
     }
+}
+
+std::string ItemName(const S_ItemRecord &record, const std::string &language)
+{
+    std::string name = language;
+    std::transform(name.begin(), name.end(), name.begin(),
+                   [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; });
+    for (const std::string &key : {name, std::string(), std::string("english")}) {
+        const auto found = record.names.find(key);
+        if (found != record.names.end())
+            return found->second;
+    }
+    return record.names.empty() ? std::string() : record.names.begin()->second;
 }
 
 uint32_t ItemTableChecksum(const ItemTable &table)

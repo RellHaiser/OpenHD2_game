@@ -12,6 +12,7 @@
 // The 1.12-compatible build has only the first: it plays with machines that have nothing but the original's values.
 #pragma once
 
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -32,10 +33,12 @@ bool ReadGameFile(const std::string &path, std::string &content);
 
 // The tables `sections` of a file have entries that can be new, the number or name of the mod's choice, and `key` is what a new one
 // has to have ({"items"}, "record"). Two mods can have chosen the same: the higher one's is used whole, since values of both
-// together would be neither, and it is said.
+// together would be neither, and it is said. Entries that are single values (the texts) have no such key: `isNew` tells which
+// numbers are new. The game folder's file may change those of a mod without a word.
 struct S_NewEntries {
     std::vector<const char *> sections;
     const char *key = nullptr;
+    std::function<bool(const std::string &entry)> isNew;
 };
 
 // The table `name` ("items"): its layers, each checked, together. What is wrong is added to `problems`.

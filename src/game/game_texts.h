@@ -36,6 +36,8 @@ public:
     bool Has(int id) const { return Find(id) != -1 || (m_more && m_more->Has(id)); }   // 0x006e53e0
     // A text added in its id's place (-1, one already there: false, nothing added).
     bool Add(int id, const char *text, bool unknown8);  // 0x006e5430
+    // (Port) The text of an id, in the place of the one it has.
+    void Set(int id, const char *text);
     const std::vector<S_GameText> &GetTexts() const { return m_texts; }
     // Where Get and Has look for an id this table has not: the campaign played's own texts (null: nowhere; not the
     // original's).

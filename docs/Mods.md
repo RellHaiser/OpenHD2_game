@@ -50,10 +50,13 @@ item 2 has both. If both mods had its `weight`, it would be the higher one's.
 - **What is the same as in the built-in table is no change.** The packages have copies of the built-in tables in the game's folder, and those do not undo
   what a mod changes. A mod's file can be such a copy too, with a few lines changed. So a mod cannot set a value back to the built-in one over a
   lower mod.
+- **Texts are such tables too:** `Tables\OpenHD2\texts\english.toml` and those of the other languages ([Texts](Data_Tables.md#texts)). They can also change
+  the game's own texts, which a mod's `Text\english\*.txt` cannot.
 - **New items have to have numbers of their own.** If two mods have a new item (one with a `record`) of the same number, the higher mod's is used
   whole and the lower one's not at all. The same goes for new materials, sounds, effects, tyres, kits, voices and soldiers, those with a `name`, and for new maps with the same name. The numbers
   up to 499 are those of `items.sav`; from 500 to 32767
-  there is room, so take some hundreds in a row away from other mods'. **Do not change the numbers later:** saved games, missions and other
+  there is room, so take some hundreds in a row away from other mods'. New texts need such numbers too, from 30000 on; the name
+  of an item [needs none](Data_Tables.md#an-items-name). **Do not change the numbers later:** saved games, missions and other
   players' games go by them.
 
 ## Making one
@@ -121,6 +124,7 @@ when both are converted. To make them fit, give the sounds of one of them other 
 | `Tables\items.sav: the one in A.dta is used, and not that of B.dta` | Both have the whole file. Convert one of them, or leave one out |
 | `mpmaplist.txt: the one in the game's folder is used, and not that of A.dta` | The mod's maps are not in the list. Convert its `mpmaplist.txt` into a `maps.toml` |
 | `Tables\OpenHD2\items.toml in A.dta: items 600 to 612: Tables\OpenHD2\items.toml in B.dta has others of the same number, which are not used` | One of the mods needs other numbers |
+| `Tables\OpenHD2\texts\english.toml in A.dta: texts 30000, 30001: Tables\OpenHD2\texts\english.toml in B.dta has others of the same number, which are not used` | The same for texts. If one mod is to change the other's texts, this is as it should be |
 | `Tables\OpenHD2\sounds.toml in A.dta, line 4: weapon_shooting.55 "Welrod" takes the place of "Walther P38"` | A's sound has the number of one in the whole `IngameSounds.def` that is used. One of them needs another number |
 | `Pistol aiming (A.dta) needs the mod "new_weapon_mod", which is not in the Mods folder` | Install it. An older version may have no `mod.toml` and work all the same |
 | `Pistol aiming (A.dta) has to be above New Weapon Mod (B.dta): put it on an earlier line of Mods\load_order.txt` | Do so |

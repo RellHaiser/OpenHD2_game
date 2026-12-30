@@ -112,7 +112,8 @@ uses (also in ctest).
 - **Take the next free key from 24000 to 24999:** `port_texts.py --next` prints it. The original has none there, in any language (checked in
   December 2026).
 - **A key must not be one of the original game's.** The game keeps the first text it has for a key, and ours are added after the loaded text files.
-  So a text file in the game's `Text/<language>`, a player's or a mod's, can also change one of ours.
+  So a text file in the game's `Text/<language>`, a player's or a mod's, can also change one of ours. After all of them come the mods' tables
+  `Tables\OpenHD2\texts\<language>.toml`, which can change any text (`src/game/text_table.h`, `docs/Data_Tables.md`).
 - The code shows a text with `g_texts.Get(id)`, as the original's. The words are only in the files, the English ones too. A language that has no file
   shows them in English.
 - A text can have the characters of the language's Windows code page (Czech 1250, the others 1252), without typographic quotes and dashes: the game's
