@@ -96,7 +96,7 @@ def make_mods_fixture(work):
         f.write(b"nope")
     # Mods that are folders, beside archives.
     folders = os.path.join(fixture, "FolderMods")
-    pack(os.path.join(folders, "Arch.dta"), "blank", {"readme.txt": b"arch", "arch.txt": b"arch"})
+    pack(os.path.join(folders, "Arch.dta"), "blank", {"readme.txt": b"arch", "arch.txt": b"arch", "mod.toml": b"name = 'Arch'"})
     pack(os.path.join(folders, "MyMod.dta"), "blank", {"readme.txt": b"packed", "packed_only.txt": b"packed"})
     for name, data in {
             "MyMod/readme.txt": b"folder", "MyMod/Models/Deep/Big.bin": mods_pattern(13), "MyMod/Models/empty.txt": b"",

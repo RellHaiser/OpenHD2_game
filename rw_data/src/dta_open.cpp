@@ -415,6 +415,29 @@ int OpenFromArchives(const char *fileName, E_DtaSearch which)   // 0x1000c110
     return -1;
 }
 
+bool ReadFromArchive(const C_DtaRead *archive, const char *fileName, int largest, std::string &content)
+{
+    std::string upperName = fileName;
+    UpperCase(upperName);
+    for (uint32_t slot = 0; slot < static_cast<uint32_t>(g_searchOrder.size()); ++slot) {
+        if (g_searchOrder[slot].archive != archive)
+            continue;
+        const int handle = OpenFromSlot(slot, upperName, NameHash(upperName), false);
+        if (handle < 0)
+            return false;
+        const int size = dtaSeek(handle, 0, 2);
+        dtaSeek(handle, 0, 0);
+        bool read = size >= 0 && size <= largest;
+        if (read) {
+            content.resize(static_cast<size_t>(size));
+            read = size == 0 || dtaRead(handle, &content[0], size) == size;
+        }
+        dtaClose(handle);
+        return read;
+    }
+    return false;
+}
+
 int OpenFromDisk(const char *fileName)   // 0x1000dea0
 {
     const HANDLE file = CreateFileA(fileName, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,

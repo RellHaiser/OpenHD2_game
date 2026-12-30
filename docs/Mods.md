@@ -8,7 +8,13 @@ how to make one that does. What the files of a mod look like is in [Data tables]
 ## Playing with mods
 
 Put the archives or folders into `Mods`; taking one out again undoes it. When two mods are in each other's way, the **higher** one has its way.
-`Mods\load_order.txt` has the order, one mod a line, the highest first:
+
+**MODS in the main menu** shows them in their order, the highest first. Pick one to see what it says of itself, to move it up or down, or to turn it on or
+off. A `(!)` behind a mod says that it could not be loaded, or that it [needs](#modtoml) another mod or another place: pick it to read which. When you go back
+the order is saved, and the game asks whether to start again: the mods are loaded when it starts. Only the main menu has the screen, and only
+with OpenHD2's `rw_data.dll`.
+
+The screen writes `Mods\load_order.txt`, which can be changed by hand as well, and is the way for the dedicated server. It has one mod a line:
 
 ```
 PistolAiming.dta
@@ -16,7 +22,8 @@ NewWeaponMod.dta
 ```
 
 Mods that it does not name come after those, by name. `.dta` can be left out, and a folder has the same name as its archive: `NewWeaponMod.dta` also means
-the folder `NewWeaponMod`. A `-` before the name turns a mod off. The rest of what it can say is in [rw_data's documentation](../rw_data/README.md#mods).
+the folder `NewWeaponMod`. A `-` before the name turns a mod off. The screen names
+every mod in the file, and leaves your comments and the rest as they are. The rest of what it can say is in [rw_data's documentation](../rw_data/README.md#mods).
 
 | File | Says |
 |---|---|
@@ -109,6 +116,8 @@ needs = ["new_weapon_mod"]          # mods that have to be there too, by their i
 above = ["new_weapon_mod"]          # mods that have to be lower, if they are there
 ```
 
+The Mods screen shows the name, the version, the author and the description, of which about 400 characters fit.
+
 The game says when a mod in `needs` is missing or one in `above` is higher. It loads the mods all the same, and does not change their order: that is
 `load_order.txt`'s, for the tables and all other files alike.
 
@@ -143,7 +152,7 @@ when both are converted. To make them fit, give the sounds of one of them other 
 | `Tables\OpenHD2\texts\english.toml in A.dta: texts 30000, 30001: Tables\OpenHD2\texts\english.toml in B.dta has others of the same number, which are not used` | The same for texts. If one mod is to change the other's texts, this is as it should be |
 | `Tables\OpenHD2\sounds.toml in A.dta, line 4: weapon_shooting.55 "Welrod" takes the place of "Walther P38"` | A's sound has the number of one in the whole `IngameSounds.def` that is used. One of them needs another number |
 | `Pistol aiming (A.dta) needs the mod "new_weapon_mod", which is not in the Mods folder` | Install it. An older version may have no `mod.toml` and work all the same |
-| `Pistol aiming (A.dta) has to be above New Weapon Mod (B.dta): put it on an earlier line of Mods\load_order.txt` | Do so |
+| `Pistol aiming (A.dta) has to be above New Weapon Mod (B.dta): put it on an earlier line of Mods\load_order.txt` | Do so, or move it up in the Mods screen |
 | `Tables\OpenHD2\items.toml in A.dta, line 12: ...` | A [mistake in the file](Data_Tables.md#mistakes-in-a-file); the rest of it counts |
 
 ## Network games and servers

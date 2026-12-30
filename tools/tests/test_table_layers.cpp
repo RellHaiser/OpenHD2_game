@@ -26,6 +26,7 @@ using toml_file::S_Value;
 
 int g_failed;
 std::map<std::string, std::vector<S_FileCopy>> g_files;     // by name, the one searched first first
+std::vector<S_ModFile> g_mods;                         // those in the Mods folder
 std::string g_log;
 
 #define CHECK(condition) Check((condition), #condition, __LINE__)
@@ -326,6 +327,37 @@ void TestTexts()
     CHECK(problems.size() == 1 && text(5) == "Thompson" && text(7) == "50 % wood");
 }
 
+// The Mods screen's list: what does not suit a mod among those that are on.
+void TestModList()
+{
+    const auto file = [](const char *name, bool enabled, const char *description) {
+        S_ModFile mod;
+        mod.file = name;
+        mod.enabled = enabled;
+        mod.description = description;
+        return mod;
+    };
+    g_mods = {file("Off.dta", false, "id = 'off'\nname = 'Turned off'"), file("Sounds", true, "id = 'sounds'"),
+              file("P.dta", true, "id = 'p'\nname = 'Pistols'\nauthor = 'A'\ndescription = 'Two'\n"
+                                  "needs = ['off', 'gone', 'sounds']\nabove = ['sounds', 'off', 'z']"),
+              file("Broken.dta", true, "id = "), file("Z.dta", true, "id = 'z'")};
+    std::vector<mods::S_Listed> list = mods::List();
+    CHECK(list.size() == 5 && list[2].file.file == "P.dta" && list[2].about.name == "Pistols" && list[2].about.author == "A" &&
+          list[2].about.description == "Two");
+    CHECK(list[3].about.archive == "Broken.dta" && list[3].about.id.empty());
+    mods::S_Unsuited unsuited = mods::FindUnsuited(list, 2);
+    CHECK(unsuited.missing == std::vector<std::string>({"off", "gone"}));
+    CHECK(unsuited.above.size() == 1 && unsuited.above[0] == &list[1].about);
+    // On, it is no longer missing, but it is higher.
+    list[0].file.enabled = true;
+    unsuited = mods::FindUnsuited(list, 2);
+    CHECK(unsuited.missing == std::vector<std::string>({"gone"}));
+    CHECK(unsuited.above.size() == 2 && unsuited.above[1] == &list[0].about);
+    // One that is off is looked at as if it were on.
+    list[2].file.enabled = false;
+    CHECK(mods::FindUnsuited(list, 2).above.size() == 2 && mods::FindUnsuited(list, 1).missing.empty());
+}
+
 void TestReport()
 {
     g_files = {{"mod.toml", {Mod("P.dta", "id = 'p'\nname = 'Pistols'\nversion = '2'\nneeds = ['nwm']")}},
@@ -350,6 +382,8 @@ void TestReport()
 }  // namespace
 
 // --- the game's files, and the engine's log
+
+std::vector<S_ModFile> FindModFiles() { return g_mods; }
 
 std::vector<S_FileCopy> ReadFileCopies(const char *path, int)
 {
@@ -382,6 +416,7 @@ int main()
     TestDescriptions();
     TestWholeFiles();
     TestTexts();
+    TestModList();
     TestReport();
     if (g_failed)
         std::printf("%d failed\n", g_failed);

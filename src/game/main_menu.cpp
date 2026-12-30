@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "common/os_files.h"
+#include "game/app.h"
 #include "game/campaign.h"
 #include "game/campaign_pack.h"
 #include "game/control.h"
@@ -27,6 +28,7 @@
 #include "game/mp_table.h"
 #include "game/options_handler.h"
 #include "game/pending.h"
+#include "game/port_texts.h"
 #include "game/profile.h"
 #include "game/screen.h"
 #include "game/session_menu.h"
@@ -174,6 +176,8 @@ void C_MainMenu::OnMessage(S_ControlMessage *message)
         } else if (top == MAIN_SCREEN_QUIT) {
             Post(QUIT_DROP, 1);
             Post(QUIT_CLOSE, 0);
+        } else if (top == MAIN_SCREEN_MODS) {
+            LeaveMods();
         } else {
             Post(MENU_MSG_BACK, 0);
         }
@@ -193,6 +197,13 @@ void C_MainMenu::OnMessage(S_ControlMessage *message)
         GetGameApp()->RequestLoad(path);
         return;
     }
+    case MAIN_MSG_PICK_MOD:
+        PickMod(static_cast<int>(message->value));
+        return;
+    case MAIN_MSG_RESTART:
+        g_restartRequested = true;
+        Post(MENU_MSG_QUIT, 0);
+        return;
 #if LS3D_PORTABLE && !defined(HD2_DEDICATED)
     case MAIN_MSG_UPDATE_PAGE:
         if (!update_check::OpenPage(s_update))
@@ -229,6 +240,7 @@ bool C_MainMenu::BuildScreens()
         if (!model)
             continue;
         switch ((desc->id & SCREEN_KIND_MASK) >> SCREEN_INDEX_SHIFT) {
+        case MAIN_SCREEN_MAIN: DescribeMainScreen(desc, model); break;
         case MAIN_SCREEN_PROFILE: DescribeProfileScreen(desc, model); break;
         case MAIN_SCREEN_QUIT: model->SetPos(QUIT_MODEL_POS); break;
         case MAIN_SCREEN_MISSIONS: DescribeMissionsScreen(desc, model); break;
@@ -244,6 +256,7 @@ bool C_MainMenu::BuildScreens()
         case MAIN_SCREEN_SINGLEPLAYER: DescribeSingleplayerScreen(desc, model); break;
         case MAIN_SCREEN_CUSTOM_CAMPAIGNS:
         case MAIN_SCREEN_CUSTOM_MISSIONS: DescribeCustomScreen(desc, model); break;
+        case MAIN_SCREEN_MODS: DescribeModsScreen(desc, model); break;
         default: break;
         }
         auto *screen = new C_Screen(m_scene, model);
@@ -412,6 +425,7 @@ S_MenuDesc *C_MainMenu::Describe()
     menu->AddScreen("ADD SERVER", "password");
     menu->AddScreen("CUSTOM CAMPAIGNS", "single mission 2");
     menu->AddScreen("CUSTOM MISSIONS", "single mission 2");
+    menu->AddScreen("MODS", "single mission 2");
     return menu;
 }
 
@@ -1487,9 +1501,8 @@ C_str SingleMissionSave(int campaign, int missionNumber)
 
 } // namespace
 
-bool C_MainMenu::DescribeCustomScreen(S_ScreenDesc *desc, I3D_frame *model)
+bool C_MainMenu::PrepareListModel(I3D_frame *model, I3D_frame *&lineTemplate, I3D_frame *&group)
 {
-    const bool missions = desc->id >> SCREEN_INDEX_SHIFT == MAIN_SCREEN_CUSTOM_MISSIONS;
     for (const char *name : {"video", "bexit", "bexit01", "bshort"}) {
         if (I3D_frame *frame = model->FindChildFrame(name, FRAME_MASK_VISUAL | FRAME_MASK_DUMMY))
             frame->SetOn(false);
@@ -1498,11 +1511,11 @@ bool C_MainMenu::DescribeCustomScreen(S_ScreenDesc *desc, I3D_frame *model)
         shot->DuplicateMesh();
         shot->GetVisualMesh()->DuplicateMaterials();
     }
-    I3D_frame *lineTemplate = model->FindChildFrame("blong", FRAME_MASK_DUMMY);
+    lineTemplate = model->FindChildFrame("blong", FRAME_MASK_DUMMY);
     I3D_frame *left = model->FindChildFrame("bload mission", FRAME_MASK_DUMMY);
     I3D_frame *right = model->FindChildFrame("bload lastsave", FRAME_MASK_DUMMY);
     I3D_frame *back = model->FindChildFrame("bexit", FRAME_MASK_DUMMY);
-    I3D_frame *group = AddFrame(C_str(CUSTOM_LIST_NAME), FRAME_DUMMY, model, S_vector(0.0f, 0.0f, 0.0f));
+    group = AddFrame(C_str(CUSTOM_LIST_NAME), FRAME_DUMMY, model, S_vector(0.0f, 0.0f, 0.0f));
     if (!lineTemplate || !Face(left) || !Face(right) || !Face(back) || !group)
         return false;
     lineTemplate->Update();
@@ -1514,7 +1527,15 @@ bool C_MainMenu::DescribeCustomScreen(S_ScreenDesc *desc, I3D_frame *model)
     const S_vector down(0.0f, Face(back)->GetWorldPos().y - Face(left)->GetWorldPos().y, 0.0f);
     MoveFrame(CloneFrame(C_str("bcustom left"), model, left), down);
     MoveFrame(CloneFrame(C_str("bcustom right"), model, right), down);
+    return true;
+}
 
+bool C_MainMenu::DescribeCustomScreen(S_ScreenDesc *desc, I3D_frame *model)
+{
+    const bool missions = desc->id >> SCREEN_INDEX_SHIFT == MAIN_SCREEN_CUSTOM_MISSIONS;
+    I3D_frame *lineTemplate, *group;
+    if (!PrepareListModel(model, lineTemplate, group))
+        return false;
     const auto self = reinterpret_cast<uintptr_t>(this);
     AddScreenMessage(desc, 0, CONTROL_MSG_ADD_CALLBACK, CONTROL_NOTIFY_SHOWN, self, Callback(&OnCustomShown));
     AddDescMessage(desc->AddControl(CONTROL_TEXT, "text_screen"), 0, CONTROL_MSG_SET_TEXT, STYLE_TITLE, CustomTitle(missions));
@@ -1670,6 +1691,259 @@ bool C_MainMenu::OnCustomButton(void *menu, void *, C_Control *control, uint32_t
     self->m_mission = self->m_customPick;
     Post(FROM_SCREEN | MAIN_MSG_START_MISSION, 0);
     return true;
+}
+
+// ---- the mods screen (port; not the original's) ---------------------------------------------------------------
+
+namespace {
+
+constexpr int TEXT_MODS = 24134, TEXT_MOD_LIST = 24135, TEXT_MOVE_UP = 24136, TEXT_MOVE_DOWN = 24137, TEXT_TURN_ON = 24138,
+              TEXT_TURN_OFF = 24139, TEXT_MODS_HELP = 24140, TEXT_NO_MODS = 24141, TEXT_MOD_VERSION = 24142,
+              TEXT_MOD_AUTHOR = 24143, TEXT_MOD_WAITS = 24144, TEXT_MOD_FAILED = 24145, TEXT_MOD_NEEDS = 24146,
+              TEXT_MOD_ABOVE = 24147, TEXT_MODS_NOT_SAVED = 24148;
+constexpr int TEXT_OFF = 24009, TEXT_RESTART_QUESTION = 24068;   // (the options')
+constexpr uint32_t MODS_SCREEN = static_cast<uint32_t>(MAIN_SCREEN_MODS) << SCREEN_INDEX_SHIFT;
+// The buttons, by their order in the description.
+enum { MOD_UP, MOD_SWITCH, MOD_DOWN, MOD_BUTTONS };
+// Lines for mods that are put into the folder while the game runs.
+constexpr int SPARE_MOD_LINES = 20;
+constexpr size_t MAX_DESCRIPTION_LENGTH = 400;          // (what the page has room for)
+
+uint32_t ModButton(int button) { return MODS_SCREEN | (CUSTOM_BUTTON + static_cast<uint32_t>(button) * CUSTOM_BUTTON_STEP); }
+
+// A text of a mod.toml, UTF-8, for the game's fonts, on one line.
+C_str ModText(std::string text)
+{
+    for (char &c : text)
+        c = static_cast<unsigned char>(c) < ' ' ? ' ' : c;
+    return port_texts::ToGameText(text, g_gameProfile.GetLanguage().c_str(), g_gameProfile.UsesUnicodeFont()).c_str();
+}
+
+C_str ModName(const mods::S_Mod &mod)
+{
+    return mod.name.empty() ? C_str(mod.archive.c_str()) : ModText(mod.name);
+}
+
+bool SameOrder(const std::vector<mods::S_Listed> &mods, const std::vector<S_ModFile> &saved)
+{
+    return mods.size() == saved.size() &&
+           std::equal(mods.begin(), mods.end(), saved.begin(), [](const mods::S_Listed &mod, const S_ModFile &file) {
+               return mod.file.file == file.file && mod.file.enabled == file.enabled;
+           });
+}
+
+} // namespace
+
+void C_MainMenu::DescribeMainScreen(S_ScreenDesc *desc, I3D_frame *model)
+{
+    I3D_frame *options = model->FindChildFrame("boptions", FRAME_MASK_DUMMY);
+    I3D_frame *credits = model->FindChildFrame("bcredits", FRAME_MASK_DUMMY);
+    if (!CanListMods() || !Face(options) || !Face(credits))
+        return;
+    options->Update();
+    credits->Update();
+    const S_vector up = Face(options)->GetWorldPos() - Face(credits)->GetWorldPos();
+    CloneFrame(C_str("bmods"), model, options)->Update();
+    for (const char *name : {"bresume game", "bchange profile", "bsingleplayer", "bmultiplayerlan", "bmultiplayernet",
+                             "bcinematics", "boptions"}) {
+        if (I3D_frame *button = model->FindChildFrame(name, FRAME_MASK_DUMMY)) {
+            button->Update();
+            MoveFrame(button, up);
+        }
+    }
+    // The texts above are the first button's: they go half as far, so that there is room on both sides of them.
+    for (const char *name : {"text_date00", "text_date01", "text_profile00", "text_profile01", "text_last save00", "text_last save01"}) {
+        if (I3D_frame *text = model->FindChildFrame(name, FRAME_MASK_VISUAL)) {
+            text->Update();
+            MoveFrame(text, up * -0.5f);
+        }
+    }
+    S_ControlDesc *control = desc->AddControl(CONTROL_BUTTON, "bmods");
+    AddDescMessage(control, 0, CONTROL_MSG_SET_TEXT, STYLE_BUTTON, g_texts.Get(TEXT_MODS));
+    AddDescMessage(control, 0, FROM_SCREEN | MENU_MSG_OPEN_SCREEN, MAIN_SCREEN_MODS);
+}
+
+bool C_MainMenu::DescribeModsScreen(S_ScreenDesc *desc, I3D_frame *model)
+{
+    I3D_frame *lineTemplate, *group;
+    if (!CanListMods() || !PrepareListModel(model, lineTemplate, group))
+        return false;
+    const auto self = reinterpret_cast<uintptr_t>(this);
+    AddScreenMessage(desc, 0, CONTROL_MSG_ADD_CALLBACK, CONTROL_NOTIFY_SHOWN, self, Callback(&OnModsShown));
+    AddDescMessage(desc->AddControl(CONTROL_TEXT, "text_screen"), 0, CONTROL_MSG_SET_TEXT, STYLE_TITLE, g_texts.Get(TEXT_MODS));
+    desc->AddControl(CONTROL_PICTURE, "screen_shot");
+    AddDescMessage(desc->AddControl(CONTROL_LABEL, "text00"), 0, CONTROL_MSG_SET_MARGIN, 0);
+    const char *const names[MOD_BUTTONS] = {"bload mission", "bload lastsave", "bcustom left"};
+    const int texts[MOD_BUTTONS] = {TEXT_MOVE_UP, TEXT_TURN_OFF, TEXT_MOVE_DOWN};
+    for (int i = 0; i < MOD_BUTTONS; ++i) {
+        S_ControlDesc *button = desc->AddControl(CONTROL_BUTTON, names[i]);
+        AddDescMessage(button, 0, CONTROL_MSG_SET_TEXT, STYLE_BUTTON, g_texts.Get(texts[i]));
+        AddDescMessage(button, 0, CONTROL_MSG_DEACTIVATE, 0);
+        AddDescMessage(button, 0, CONTROL_MSG_ADD_CALLBACK, CONTROL_NOTIFY_CLICK, self, Callback(&OnModButton));
+    }
+    AddDescMessage(AddButton(desc, "bcustom right", TEXT_BACK), 0, CONTROL_MSG_ADD_CALLBACK, CONTROL_NOTIFY_CLICK, self,
+                   Callback(&OnModButton));
+    AddDescMessage(desc->AddControl(CONTROL_SCROLL_BAR, "scroll00"), 0, CONTROL_MSG_SET_VALUE, desc->id | CUSTOM_LIST);
+    m_modLines = std::min(static_cast<int>(FindModFiles().size()) + SPARE_MOD_LINES, MAX_LIST_LINES);
+    DescribeLines(desc, CUSTOM_LIST_NAME, desc->id | CUSTOM_SCROLL, group, lineTemplate, m_modLines, &OnModPick);
+    AddDescMessage(desc->AddControl(CONTROL_TEXT, "text_list of profiles"), 0, CONTROL_MSG_SET_TEXT, STYLE_LABEL,
+                   g_texts.Get(TEXT_MOD_LIST));
+    AddText(desc, "text_h&dversion", STYLE_VERSION, TEXT_VERSION);
+    return true;
+}
+
+std::vector<C_str> C_MainMenu::ModLines() const
+{
+    std::vector<C_str> lines;
+    int number = 0;
+    for (size_t i = 0; i < m_mods.size() && static_cast<int>(i) < m_modLines; ++i) {
+        const mods::S_Listed &mod = m_mods[i];
+        const mods::S_Unsuited unsuited = mods::FindUnsuited(m_mods, i);
+        const C_str name = ModName(mod.about);
+        const bool wrong = mod.file.failed || !unsuited.missing.empty() || !unsuited.above.empty();
+        lines.push_back(mod.file.enabled ? C_fstr("%d. %s%s", ++number, name.c_str(), wrong ? " (!)" : "")
+                                         : C_fstr("%s: %s", g_texts.Get(TEXT_OFF).c_str(), name.c_str()));
+    }
+    return lines;
+}
+
+bool C_MainMenu::OnModsShown(void *menu, void *, C_Control *, uint32_t, uintptr_t)
+{
+    auto *self = static_cast<C_MainMenu *>(menu);
+    self->m_mods = mods::List();
+    self->m_savedMods.clear();
+    for (const mods::S_Listed &mod : self->m_mods)
+        self->m_savedMods.push_back(mod.file);
+    self->m_modPick = -1;
+    std::vector<S_Line> lines;
+    for (const C_str &text : self->ModLines())
+        lines.push_back({text, static_cast<int>(lines.size())});
+    FillLines(MODS_SCREEN | CUSTOM_LIST, lines);
+    PostTo(MODS_SCREEN | MISSIONS_PICTURE, CONTROL_MSG_RESTORE_TEXTURE, 0);
+    self->ShowMod();
+    return true;
+}
+
+void C_MainMenu::ShowMod()
+{
+    constexpr uint32_t page = MODS_SCREEN | MISSIONS_TEXT;
+    const auto add = [](uint32_t style, const C_str &text) { PostText(page, CONTROL_MSG_ADD_TEXT, style, text); };
+    PostTo(page, CONTROL_MSG_CLEAR, 0);
+    const bool picked = m_modPick >= 0 && m_modPick < static_cast<int>(m_mods.size());
+    const bool active[MOD_BUTTONS] = {picked && m_modPick > 0, picked,
+                                      picked && m_modPick + 1 < std::min(static_cast<int>(m_mods.size()), m_modLines)};
+    for (int i = 0; i < MOD_BUTTONS; ++i)
+        PostTo(ModButton(i), active[i] ? CONTROL_MSG_ACTIVATE : CONTROL_MSG_DEACTIVATE, 0);
+    if (!picked) {
+        add(STYLE_MODE_TEXT, g_texts.Get(m_mods.empty() ? TEXT_NO_MODS : TEXT_MODS_HELP));
+        return;
+    }
+    const mods::S_Listed &mod = m_mods[static_cast<size_t>(m_modPick)];
+    PostText(ModButton(MOD_SWITCH), CONTROL_MSG_SET_TEXT, STYLE_BUTTON,
+             g_texts.Get(mod.file.enabled ? TEXT_TURN_OFF : TEXT_TURN_ON));
+    add(STYLE_BUTTON, ModName(mod.about));
+    if (!mod.about.version.empty())
+        add(STYLE_MODE_HEADING, C_fstr(g_texts.Get(TEXT_MOD_VERSION).c_str(), ModText(mod.about.version).c_str()));
+    if (!mod.about.author.empty())
+        add(STYLE_MODE_HEADING, C_fstr(g_texts.Get(TEXT_MOD_AUTHOR).c_str(), ModText(mod.about.author).c_str()));
+    if (!mod.about.name.empty())
+        add(STYLE_MODE_HEADING, C_str(mod.file.file.c_str()));
+
+    // What is to be done, then what it is.
+    const mods::S_Unsuited unsuited = mods::FindUnsuited(m_mods, static_cast<size_t>(m_modPick));
+    if (mod.file.enabled && mod.file.failed)
+        add(STYLE_MODE_TEXT, g_texts.Get(TEXT_MOD_FAILED));
+    else if (mod.file.enabled != mod.file.mounted)
+        add(STYLE_MODE_TEXT, g_texts.Get(TEXT_MOD_WAITS));
+    for (const std::string &id : unsuited.missing) {
+        // (By its name, when it is there but off.)
+        const auto off = std::find_if(m_mods.begin(), m_mods.end(), [&id](const mods::S_Listed &m) { return m.about.id == id; });
+        add(STYLE_MODE_TEXT, C_fstr(g_texts.Get(TEXT_MOD_NEEDS).c_str(),
+                                    (off == m_mods.end() ? ModText(id) : ModName(off->about)).c_str()));
+    }
+    for (const mods::S_Mod *other : unsuited.above)
+        add(STYLE_MODE_TEXT, C_fstr(g_texts.Get(TEXT_MOD_ABOVE).c_str(), ModName(*other).c_str()));
+    if (!mod.about.description.empty()) {
+        std::string text = mod.about.description;
+        if (text.size() > MAX_DESCRIPTION_LENGTH) {
+            size_t end = MAX_DESCRIPTION_LENGTH;
+            while (end > 0 && (static_cast<unsigned char>(text[end]) & 0xC0) == 0x80)   // (not inside a character)
+                --end;
+            text = text.substr(0, end) + "...";
+        }
+        PostTo(page, CONTROL_MSG_ADD_TEXT_ID, STYLE_MODE_HEADING, TEXT_EMPTY);
+        add(STYLE_MODE_TEXT, ModText(text));
+    }
+}
+
+bool C_MainMenu::OnModPick(void *menu, void *, C_Control *control, uint32_t, uintptr_t)
+{
+    auto *self = static_cast<C_MainMenu *>(menu);
+    if (!control || control->GetIndex() < 0)
+        return false;
+    self->m_modPick = control->GetIndex();
+    self->ShowMod();
+    return true;
+}
+
+void C_MainMenu::PickMod(int place)
+{
+    constexpr uint32_t LIST = MODS_SCREEN | CUSTOM_LIST;
+    S_ControlMessage select;
+    select.id = CONTROL_MSG_SELECT_INDEX;
+    select.value = static_cast<uint32_t>(place);
+    SendToControl(LIST, select);
+    if (C_Control *line = FindControl(LineId(LIST, place + 1))) {
+        line->OnEnter(0);
+        line->OnClick(0);
+    }
+}
+
+bool C_MainMenu::OnModButton(void *menu, void *, C_Control *control, uint32_t, uintptr_t)
+{
+    auto *self = static_cast<C_MainMenu *>(menu);
+    if (!control)
+        return false;
+    const int button = static_cast<int>(((control->GetId() & CONTROL_ID_CHILD_MASK & ~SCREEN_KIND_MASK) - CUSTOM_BUTTON) /
+                                        CUSTOM_BUTTON_STEP);
+    if (button == MOD_BUTTONS) {
+        self->LeaveMods();
+        return true;
+    }
+    const int place = self->m_modPick;
+    const int count = std::min(static_cast<int>(self->m_mods.size()), self->m_modLines);
+    if (button < 0 || button > MOD_BUTTONS || place < 0 || place >= count)
+        return false;
+    int to = place;
+    if (button == MOD_SWITCH) {
+        self->m_mods[static_cast<size_t>(place)].file.enabled ^= true;
+    } else {
+        to += button == MOD_UP ? -1 : 1;
+        if (to < 0 || to >= count)
+            return false;
+        std::swap(self->m_mods[static_cast<size_t>(place)], self->m_mods[static_cast<size_t>(to)]);
+    }
+    const std::vector<C_str> lines = self->ModLines();
+    for (size_t i = 0; i < lines.size(); ++i)
+        PostText(LineId(MODS_SCREEN | CUSTOM_LIST, static_cast<int>(i) + 1), CONTROL_MSG_SET_TEXT, STYLE_MISSION, lines[i]);
+    Post(MAIN_MSG_PICK_MOD, static_cast<uint32_t>(to));
+    return true;
+}
+
+void C_MainMenu::LeaveMods()
+{
+    // (Before the message box, which would be what is closed.)
+    Post(MENU_MSG_BACK, 0);
+    if (!SameOrder(m_mods, m_savedMods)) {
+        std::vector<S_ModFile> files;
+        for (const mods::S_Listed &mod : m_mods)
+            files.push_back(mod.file);
+        if (SaveModOrder(files))
+            ShowMessage(MESSAGE_BOX_YES_NO, g_texts.Get(TEXT_RESTART_QUESTION), MAIN_MSG_RESTART, 0);
+        else
+            ShowMessage(MESSAGE_BOX_OK, g_texts.Get(TEXT_MODS_NOT_SAVED), 0, 0);
+        m_savedMods = std::move(files);
+    }
 }
 
 // ---- the cinematics screen (part 9h-ix) ---------------------------------------------------------------------

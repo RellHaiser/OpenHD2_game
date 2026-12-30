@@ -106,6 +106,9 @@ like an archive, by the same name (`MyMod` or `MyMod.dta` in `load_order.txt`), 
 * `dtaModsMounted()` returns how many mod archives and folders are mounted now. A host that mounts mods
   itself (for use with the original DLL) can look the export up and skip its own mounting
   when it exists.
+* `dtaListMods(callback, context)` gives every mod in the folder, those that are off too, in the order of the next start, with its `mod.toml`.
+  `dtaSaveMods(files, enabled, count)` writes another order into `load_order.txt`: comments, settings, `+` and the names of mods that are not there stay.
+  Neither changes what is mounted.
 * `dtaOpen` gives one file, the first in the order above. `dtaOpenCopy(name, copy, &from)` gives the others too: copy 0 is
   `dtaOpen`'s, then the next, down to the game's own, and `from` says which archive it is from. With it a host can put
   together what several mods have in files of the same name, as OpenHD2 does with its data tables.

@@ -58,6 +58,8 @@ struct S_Api {
     decltype(&dtaFindFiles) findFiles;
     decltype(&dtaOpenCopy) openCopy;
     decltype(&dtaSeek) seek;
+    decltype(&dtaListMods) listMods;
+    decltype(&dtaSaveMods) saveMods;
     decltype(&dtaGetPackDirectAccess) directAccess;
 };
 
@@ -99,6 +101,8 @@ bool LoadApi(const char *path)
     ok &= Load(dll, "_dtaFindFiles@16", g_api.findFiles);
     ok &= Load(dll, "_dtaOpenCopy@12", g_api.openCopy);
     ok &= Load(dll, "_dtaSeek@12", g_api.seek);
+    ok &= Load(dll, "_dtaListMods@8", g_api.listMods);
+    ok &= Load(dll, "_dtaSaveMods@12", g_api.saveMods);
     ok &= Load(dll, "_dtaGetPackDirectAccess@8", g_api.directAccess);
     return ok;
 }
@@ -116,7 +120,7 @@ bool ChangeDir(const std::string &dir)
 bool LoadApi(const char *)
 {
     g_api = {dtaCreate, dtaOpen, dtaRead, dtaClose, dtaSetCallbackERR, dtaModsMounted, dtaFindFiles, dtaOpenCopy,
-             dtaSeek, dtaGetPackDirectAccess};
+             dtaSeek, dtaListMods, dtaSaveMods, dtaGetPackDirectAccess};
     return true;
 }
 
@@ -273,7 +277,7 @@ void TestFolders(const std::string &dir)
           "folders: in one order with the archives, and not MyMod.dta");
     Check(Read("packed_only.txt", false) == "<none>", "folders: the archive of the same name is not used");
     Check(Read("models\\deep\\BIG.bin", false) == Pattern(13), "folders: a file below others, in any case");
-    Check(Read("top.txt", false) == "top" && Read("mod.toml", false).empty(), "folders: one with a mod.toml alone");
+    Check(Read("top.txt", false) == "top", "folders: one with a mod.toml alone");
     Check(Read("Models\\empty.txt", false).empty(), "folders: an empty file");
     Check(Read("notes.txt", false) == "<none>" && Read("Old.dta", false) == "<none>" &&
               Read("Tables\\hidden.txt", false) == "<none>" && Read(".git\\config", false) == "<none>",
@@ -338,6 +342,94 @@ void TestFolders(const std::string &dir)
     game = MountGame(dir);
     Check(Read(loose, true) == "game" && Read("packed_only.txt", false) == "<none>", "folders: off, with its archive");
     game->Release();
+}
+
+void RW_DATA_CDECL AddMod(const S_DtaMod *mod, void *context)
+{
+    std::string &text = *static_cast<std::string *>(context);
+    text += mod->file;
+    text += mod->flags & DTA_MOD_FOLDER ? "/" : "";
+    text += mod->flags & DTA_MOD_ENABLED ? " on" : " off";
+    text += mod->flags & DTA_MOD_MOUNTED ? " mounted" : "";
+    text += mod->flags & DTA_MOD_FAILED ? " failed" : "";
+    if (mod->description)
+        text += " <" + std::string(mod->description, static_cast<size_t>(mod->descriptionSize)) + ">";
+    text += "|";
+}
+
+std::string Mods()
+{
+    std::string text;
+    g_api.listMods(AddMod, &text);
+    return text;
+}
+
+bool Save(const std::vector<std::pair<const char *, int>> &mods)
+{
+    std::vector<const char *> files;
+    std::vector<int> enabled;
+    for (const auto &mod : mods) {
+        files.push_back(mod.first);
+        enabled.push_back(mod.second);
+    }
+    return g_api.saveMods(files.data(), enabled.data(), static_cast<int>(mods.size()));
+}
+
+// The list of the mods, and another order for the next start.
+void TestList(const std::string &dir)
+{
+    const std::string mods = Join(dir, "FolderMods"), file = Join(mods, "load_order.txt"), bad = Join(mods, "Bad.dta");
+    std::remove(file.c_str());
+    Check(WriteText(bad, "no archive, but text that is long enough"), "list: a file that is no archive");
+    C_DtaArchive *game = MountGame(dir);
+    const int errors = g_errors;
+    Check(Mods() == "Arch.dta on mounted <name = 'Arch'>|Bad.dta on failed|MyMod/ on mounted|OnlyToml/ on mounted <>|ZMod/ on mounted|",
+          "list: without a load_order.txt");
+    const std::string start = "# the first line\r\nprefer_archives = no\r\nzmod   # the best\r\n\r\nGone.dta # not here\r\n+MyMod.dta\r\n"
+                              "-Arch\r\nzmod\r\n# the end";
+    Check(WriteText(file, start.c_str()), "list: load_order.txt");
+    Check(Mods() == "ZMod/ on mounted|MyMod/ on mounted|Arch.dta off mounted <name = 'Arch'>|Bad.dta on failed|OnlyToml/ on mounted <>|",
+          "list: as the file is now");
+    Check(Save({{"Arch.dta", 1}, {"MyMod", 0}, {"ZMod", 1}, {"OnlyToml", 1}, {"Bad.dta", 0}}), "list: saved");
+    Check(ReadText(file) == "# the first line\r\nprefer_archives = no\r\nArch.dta\r\n\r\nGone.dta # not here\r\n+MyMod\r\n-MyMod\r\n"
+                            "ZMod  # the best\r\nOnlyToml\r\n-Bad.dta\r\n# the end\r\n",
+          "list: the rest of the file stays");
+    const char *const saved = "Arch.dta on mounted <name = 'Arch'>|MyMod/ off mounted|ZMod/ on mounted|OnlyToml/ on mounted <>|Bad.dta off failed|";
+    Check(Mods() == saved, "list: the new order");
+    Check(g_api.modsMounted() == 4, "list: what is mounted stays");
+    game->Release();
+    game = MountGame(dir);
+    Check(g_api.modsMounted() == 3 &&
+              Mods() == "Arch.dta on mounted <name = 'Arch'>|MyMod/ off|ZMod/ on mounted|OnlyToml/ on mounted <>|Bad.dta off|",
+          "list: after the next start");
+    // Turned on again it has its '+' as before, and nothing is doubled.
+    Check(Save({{"MyMod", 1}, {"Arch.dta", 0}, {"ZMod", 1}, {"OnlyToml", 1}, {"Bad.dta", 0}}) &&
+              Contains(ReadText(file), "\r\n+MyMod\r\n\r\nGone.dta # not here\r\n-Arch.dta\r\nZMod  # the best\r\nOnlyToml\r\n"),
+          "list: on again");
+    Check(Mods() == "MyMod/ on|Arch.dta off mounted <name = 'Arch'>|ZMod/ on mounted|OnlyToml/ on mounted <>|Bad.dta off|",
+          "list: an archive that is off");
+    game->Release();
+
+    // An archive that is not mounted is read all the same; and a file of our own.
+    std::remove(file.c_str());
+    std::remove(bad.c_str());
+    Check(Save({{"ZMod", 1}, {"Arch.dta", 0}, {"MyMod", 1}, {"OnlyToml", 1}, {"not#possible.dta", 1}}) &&
+              ReadText(file).substr(0, 2) == "# " &&
+              Contains(ReadText(file), ".\r\nZMod\r\n-Arch.dta\r\nMyMod\r\nOnlyToml\r\n") && !Contains(ReadText(file), "possible"),
+          "list: a new load_order.txt");
+    game = MountGame(dir);
+    const int before = g_api.open("top.txt", false);
+    g_api.close(before);
+    Check(Mods() == "ZMod/ on mounted|Arch.dta off <name = 'Arch'>|MyMod/ on mounted|OnlyToml/ on mounted <>|",
+          "list: the description of an archive that is not mounted");
+    const int after = g_api.open("top.txt", false);
+    Check(before == after && Read("arch.txt", false) == "<none>" && g_api.modsMounted() == 3, "list: nothing of it stays open");
+    g_api.close(after);
+    game->Release();
+    Check(g_errors == errors, "list: no errors");
+
+    SetModsDir(Join(dir, "NoMods"));
+    Check(Mods().empty() && !Save({{"A.dta", 1}}), "list: no Mods folder");
 }
 
 } // namespace
@@ -479,6 +571,7 @@ int main(int argc, char **argv)
     Check(g_api.modsMounted() == 0, "a failed dtaCreate mounts nothing");
 
     TestFolders(dir);
+    TestList(dir);
 
     g_api.setCallback(previous);
     std::printf("test_mods: %d failure(s)\n", g_failures);

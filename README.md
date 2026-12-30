@@ -158,7 +158,7 @@ xattr -dr com.apple.quarantine .
 ## Mods
 
 Put a mod's `.dta` archive in a `Mods` folder beside the executable. Its files go before the game's, and taking it out again
-undoes it. `Mods/load_order.txt` sets the order of several mods, and `Mods/mods.log` says what was loaded. Several mods can change the
+undoes it. **MODS** in the main menu shows them, turns them on and off and sets their order (`Mods/load_order.txt`), and `Mods/mods.log` says what was loaded. Several mods can change the
 same [data table](docs/Data_Tables.md), each its own values: [how mods work together](docs/Mods.md).
 
 A folder in `Mods` that is laid out like the game's is a mod too. To make one file of it, pack it:

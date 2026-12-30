@@ -37,6 +37,7 @@ Most settings are off by default, and off is how the original does it; the table
 - **In one file:** a campaign also works from a `.dta` archive in `Mods`.
 - **Mods:** every `.dta` archive in the `Mods` folder is loaded ahead of the game's files, in an order you can set
   ([how](Mods.md)). No game file is overwritten. A mod can also be a folder there, not packed: so its maker can try changes at once.
+- **Mods screen:** MODS in the main menu lists the mods, says what each is and what it misses, moves them up and down and turns them on and off.
 - **Mods together:** each mod's tables need only the values that it changes, and those of several mods come together. The game says what is
   in their way, such as two new items of one number, and what a mod's `mod.toml` finds missing.
 - **Tables to change:** text files in `Tables\OpenHD2` have what the original had fixed in its code: how weapons are handled and how the
