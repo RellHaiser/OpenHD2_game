@@ -78,18 +78,18 @@ Knowing what is already loaded shows where new fields fit most naturally.
 | `Tables\items.sav` | `src/game/items_module.cpp`, `src/game/item_defs.cpp` | Item definitions: 500 slots (the item types after them, up to 32767, are only in `items.toml`), components for weapon, scope, uniform, medkit, backpack and headgear. Also behaviour, carry mode, attachment, team. |
 | `Tables\anim.sav` | `src/game/human_anim_tables.cpp:255` | Animation slots (name, flags, time). **The meaning of each slot ID is still in code** (§11). |
 | `Tables\FpvAnims.sav` | `src/game/fpv_anim_table.cpp` | First-person animations (`fpv_animations.toml` changes them) |
-| `Tables\morph.sav`, `manmorph.def`, `Vertanim.def` | `src/game/human_morph.cpp:118`, … | Facial and vertex animation |
+| `Tables\morph.sav`, `Vertanim.def` | `src/game/morph_table.cpp`, … | Facial (`morphs.toml` changes it) and vertex animation |
 | `Tables\dog_anim.sav` | `src/game/melee_tracker.cpp:1038` | Dog animations (the dog's tuning is not in it) |
-| `Tables\speech.set`, `dabing\*.dat` | `src/game/human_speech.cpp:23`, `src/game/speech_slots.cpp:130-142` | Speech sets: sentence to samples |
+| `Tables\speech.set`, `dabing\*.dat` | `src/game/speech_table.cpp`, `src/game/speech_slots.cpp:130-142` | Speech sets: sentence to samples (`speech.toml` changes them) |
 | `Tables\IngameSounds.def` | `src/game/sound_table.cpp` | Sound groups by chapter, and the lengths of the spoken lines (`sounds.toml` changes them) |
 | `Tables\hdmaterials.def` | `src/game/material_table.cpp` | Materials, including car-surface fields |
-| `Tables\effects.def`, `effects_car.def` | `src/game/particles.cpp:1116`, `src/game/speech_slots.cpp:522` | Particle effects (referenced from code by index, §15) |
-| `Tables\tyres.bin` | `src/game/car_tables.cpp:83` | Tyres |
+| `Tables\effects.def`, `effects_car.def` | `src/game/particle_table.cpp`, `src/game/car_effect_table.cpp` | Particle effects (referenced from code by index, §15; `particles.toml` and `car_effects.toml` change them) |
+| `Tables\tyres.bin` | `src/game/tyre_table.cpp` | Tyres (`tyres.toml` changes them) |
 | `Tables\gamecam.set` | `src/game/camera_module.cpp:40` | Camera settings (a subset, §13) |
 | `tables\airsupport.tbl` | `src/game/heavy_fire_support.cpp:451` | Air-support kinds. Not in the unpacked `Tables` folder; the built-in defaults run if it is missing. |
-| `tables\HumanStore.def` | `src/game/profile_roster.cpp:52` (the path is written out in 6 files) | Soldier roster |
-| `GameData\Gamedata%02d.gdt` | `src/game/campaign.cpp:78` | Campaigns and missions |
-| `GameData\presets.def`, `miss_itm.def`, `user_presets.def` | `src/game/loadout_presets.cpp:14-16` | Loadout presets |
+| `tables\HumanStore.def` | `src/game/profile_roster.cpp:52` (the path is written out in 6 files) | Soldier roster (`roster.toml` changes it) |
+| `GameData\Gamedata%02d.gdt` | `src/game/campaign.cpp:78` | Campaigns and missions (`campaigns.toml` changes the missions) |
+| `GameData\presets.def`, `miss_itm.def`, `user_presets.def` | `src/game/loadout_presets.cpp:14-16` | Loadout presets (`loadouts.toml` and `campaigns.toml` change the first two) |
 | `mpmaplist.txt`, `mpdesc.txt` | `src/game/mp_map_list.cpp`, `src/game/mp_settings.cpp:261` | MP map list (`maps.toml` changes it), rule descriptions |
 | Mission `actors.bin`, `scene2.bin`, … | `src/game/mission_loader.cpp` | Per-actor properties: human stats, sight and hearing range, speech set, car parameter block, barrel, aircraft and Ju88 health |
 | Text `text\<lang>\*.txt`, `FontConfig.hxml` | `src/game/game_texts.cpp`, `src/game/font.cpp:403-445` | Strings (referenced by raw hex IDs, §17), fonts |

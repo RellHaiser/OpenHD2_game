@@ -5,23 +5,12 @@
 #include <cstdlib>
 #include <new>
 
-#include "common/chunk.h"
+#include "game/data_tables.h"
 #include "game/game.h"
+#include "game/speech_table.h"
 #include "common/ms_rand.h"
 
 namespace {
-
-// Chunks of Tables\speech.set: CHUNK_SPEECH_SETS holds one chunk per set (any id; the n-th is
-// set n), each with the name and the sentences; a sentence chunk's id is the sentence, with one
-// chunk per sample.
-enum : uint16_t {
-    CHUNK_SPEECH_SETS = 1000,
-    CHUNK_SET_NAME_SIZE = 0,
-    CHUNK_SET_NAME = 1,
-    CHUNK_SET_SENTENCES = 2,
-};
-
-const char *const SPEECH_SET_FILE = "Tables\\speech.set";
 
 // Speech sound codes start at 90 00 0000.
 constexpr uint32_t SPEECH_CODE_BASE = 90000000;
@@ -132,74 +121,26 @@ C_SpeechSet *C_SpeechSets::Acquire(int id)
         }
     }
 
-    C_chunk file;
-    if (!file.Open(SPEECH_SET_FILE, false))
+    // (Port) With speech.toml's changes; read once.
+    static const std::vector<speech_table::S_Set> TABLE = [] {
+        std::vector<speech_table::S_Set> sets;
+        std::vector<std::string> problems;
+        speech_table::Read(sets, problems);
+        data_tables::Report(problems);
+        return sets;
+    }();
+    if (id < 0 || static_cast<size_t>(id) >= TABLE.size() || !TABLE[static_cast<size_t>(id)].present)
         return nullptr;
-    uint16_t chunkId = 0;
-    file.Descend(chunkId);
-    if (chunkId != CHUNK_SPEECH_SETS) {
-        file.Close();
-        return nullptr;
+    auto *set = new C_SpeechSet();
+    set->m_id = id;
+    for (const auto &sentence : TABLE[static_cast<size_t>(id)].sentences) {
+        S_SpeechSentence &entry = set->m_sentences[sentence.first];
+        entry.enabled = true;
+        for (const int sample : sentence.second)
+            entry.AddSample(sample);
     }
-
-    C_SpeechSet *set = nullptr;
-    int index = -1;
-    // (One for the whole file, as the original's: a sample chunk short of its 4 bytes gives the last sample read
-    // again. The original's starts undefined.)
-    int sample = 0;
-    do {
-        // Skip to the id-th set.
-        bool found = false;
-        while (!file.AtEnd() && file.Descend(chunkId)) {
-            if (++index == id) {
-                found = true;
-                break;
-            }
-            file.Ascend();
-        }
-        if (!found)
-            break;
-        while (!file.AtEnd() && file.Descend(chunkId)) {
-            if (chunkId == CHUNK_SET_NAME_SIZE) {
-                int nameSize = 0;
-                file.Read(nameSize);
-                file.Ascend();
-            } else if (chunkId == CHUNK_SET_NAME) {
-                // Fix: the original reads the name (nameSize bytes, unchecked) into a stack buffer
-                // it never uses; it is skipped here.
-                file.Ascend();
-            } else if (chunkId == CHUNK_SET_SENTENCES) {
-                set = new C_SpeechSet();
-                set->m_id = index;
-                while (!file.AtEnd()) {
-                    uint16_t sentence = 0;
-                    file.Descend(sentence);
-                    if (sentence < C_SpeechSet::SENTENCE_COUNT) {
-                        S_SpeechSentence &entry = set->m_sentences[sentence];
-                        while (!file.AtEnd()) {
-                            uint16_t sampleChunk;
-                            file.Descend(sampleChunk);
-                            entry.enabled = true;
-                            file.Read(sample);
-                            file.Ascend();
-                            entry.AddSample(sample);
-                        }
-                    }
-                    file.Ascend();
-                }
-                file.Ascend();
-            }
-            // (Other chunks are not ascended: their content is read as the next chunks.)
-        }
-        file.Ascend();
-    } while (!set);
-
-    if (set) {
-        m_sets.push_back(set);
-        ++set->m_refCount;
-    }
-    file.Ascend();
-    file.Close();
+    m_sets.push_back(set);
+    ++set->m_refCount;
     return set;
 }
 

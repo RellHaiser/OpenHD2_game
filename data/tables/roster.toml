@@ -1,0 +1,14 @@
+# OpenHD2: changes of the soldiers to choose from, Tables\HumanStore.def.
+#
+# The game reads that table, and then every Tables\OpenHD2\roster.toml, of the mods and of the game's folder. A later one counts,
+# value by value. What is wrong in a file is in Tables\OpenHD2\errors.log. docs/Data_Tables.md describes every value.
+#
+# This one changes nothing. A soldier has a number there, the first is 0. A saved game has its own soldiers: what is here is for
+# the campaigns begun after it.
+#
+#   [soldiers.2]
+#   first_name = "John"
+#   last_name = "Smith"             # a new one has to have it
+#   nickname = "Smithy"
+#   face = "x_f_003.bmp"
+#   shooting = 90                   # and health, strength, endurance, morale, stealth, first_aid, lockpicking

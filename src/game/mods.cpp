@@ -26,8 +26,9 @@ constexpr int MAX_TABLE_SIZE = 16 * 1024 * 1024;
 const char *const WHOLE_FILES[] = {
     "Tables\\items.sav", "Tables\\FpvAnims.sav", "Tables\\IngameSounds.def", "Tables\\hdmaterials.def", "Tables\\anim.sav",
     "Tables\\dog_anim.sav", "Tables\\effects.def", "Tables\\effects_car.def", "Tables\\gamecam.set", "Tables\\airsupport.tbl",
-    "Tables\\HumanStore.def", "Tables\\speech.set", "Tables\\tyres.bin", "GameData\\Gamedata00.gdt", "GameData\\Gamedata01.gdt",
-    "GameData\\presets.def", "GameData\\miss_itm.def", "GameData\\mpmaplist.txt", "mpmaplist.txt",
+    "Tables\\HumanStore.def", "Tables\\speech.set", "Tables\\morph.sav", "Tables\\tyres.bin",
+    "GameData\\Gamedata00.gdt", "GameData\\Gamedata01.gdt", "GameData\\presets.def", "GameData\\miss_itm.def",
+    "GameData\\mpmaplist.txt", "mpmaplist.txt",
 };
 
 bool IsId(const S_Value &value)

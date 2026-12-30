@@ -1,0 +1,28 @@
+# OpenHD2: changes of the game's particle effects, Tables\effects.def.
+#
+# The game reads that table, and then every Tables\OpenHD2\particles.toml, of the mods and of the game's folder. A later one counts,
+# value by value. What is wrong in a file is in Tables\OpenHD2\errors.log. docs/Data_Tables.md describes every value.
+#
+# This one changes nothing. An effect has a number there, by which items.toml (explosion_effect), effects.toml and the missions call
+# it. It has kinds of particles, and each kind has phases, which its particles go through one after the other:
+#
+#   [effects.400]
+#   name = "My smoke"               # a new one has to have it. (With another name than the one of that number has, it takes its
+#                                   # place, and nothing of the old one stays.)
+#   like = 12                       # what it does not say, it has from this one
+#   texture = "mysmoke.tga"
+#   blend = "normal"                # opaque, normal, add (fire, light) or custom
+#
+#   [effects.400.kinds.0]
+#   rate = 40                       # particles a second
+#   repeat = -1                     # again and again
+#   speed = 1.5                     # metres a second
+#   size = 0.5
+#
+#   [effects.400.kinds.0.phases.0]
+#   duration = 2000                 # ms
+#   end_size = 3.0
+#   color = [0.6, 0.6, 0.6]
+#   end_opacity = 0.0
+#
+# present = false takes a kind or a phase out.

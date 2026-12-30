@@ -1,0 +1,11 @@
+# OpenHD2: changes of the faces and hands of the soldiers' models, Tables\morph.sav.
+#
+# The game reads that table, and then every Tables\OpenHD2\morphs.toml, of the mods and of the game's folder. A later one counts,
+# value by value. What is wrong in a file is in Tables\OpenHD2\errors.log. docs/Data_Tables.md describes every value.
+#
+# This one changes nothing. A state says how far each shape of the model is there, for the face, the eyes and the hands. The groups are
+# the kinds of models, 1 the soldiers', the states 0 to 18, of which 15 to 18 are dead faces:
+#
+#   [groups.1.states.7]
+#   eyes = [0.99, 0.01]             # one weight for each shape; what is left out is 0
+#   face = false                    # the state leaves the face as it is

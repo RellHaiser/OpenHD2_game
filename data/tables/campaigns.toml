@@ -21,6 +21,25 @@
 # without_medals    nobody gets these in it, whatever he has done
 # end_screen        the model of the screen after its last mission; without it there is none
 # end_text          the text on it, by its number in the text files
+#
+# It can also change what Gamedata00.gdt and GameData\miss_itm.def say of them. This file changes nothing there:
+#
+#   [campaigns.0.missions.2]
+#   folder = "Arctic2_new"          # the folder in Missions
+#   image = "e_i_ar2.bmp"           # its picture in the menus
+#   briefing = "BriefArctic2.bik"   # the film before the equipment, "" for none; movie: the one before the mission
+#   objectives = [2020, 2021]       # their texts, in the order that the mission's scripts count them
+#   bonus_objectives = [1]          # their places in that list, the first is 0
+#   kits = [[14, 80, 118]]          # the automatic equipping, for one soldier each: a kit of loadouts.toml, a head gear, a uniform
+#
+#   [campaigns.0.missions.2.items]  # the equipment screen's store
+#   600 = [2, 40]                   # two of the item, and 40 rounds for it
+#   28 = false                      # none any more
+#
+#   [campaigns.0.missions.2.required]
+#   229 = 1                         # what the squad has to take along
+#
+# Others are name_text, title_text, loading_text and tutorial, for operations name_text and intro, for a campaign outro.
 
 # --- Hidden & Dangerous 2
 

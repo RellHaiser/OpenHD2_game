@@ -51,7 +51,7 @@ item 2 has both. If both mods had its `weight`, it would be the higher one's.
   what a mod changes. A mod's file can be such a copy too, with a few lines changed. So a mod cannot set a value back to the built-in one over a
   lower mod.
 - **New items have to have numbers of their own.** If two mods have a new item (one with a `record`) of the same number, the higher mod's is used
-  whole and the lower one's not at all. The same goes for new materials and sounds, those with a `name`, and for new maps with the same name. The numbers
+  whole and the lower one's not at all. The same goes for new materials, sounds, effects, tyres, kits, voices and soldiers, those with a `name`, and for new maps with the same name. The numbers
   up to 499 are those of `items.sav`; from 500 to 32767
   there is room, so take some hundreds in a row away from other mods'. **Do not change the numbers later:** saved games, missions and other
   players' games go by them.
@@ -95,8 +95,7 @@ The game says when a mod in `needs` is missing or one in `above` is higher. It l
 
 ### From a whole table to a small one
 
-A mod that has a whole `items.sav`, `FpvAnims.sav`, `IngameSounds.def`, `hdmaterials.def`, `anim.sav`, `dog_anim.sav`, `gamecam.set` or
-`airsupport.tbl` works as ever, but not together with another that has the same one. A whole `mpmaplist.txt` does nothing in an archive. The [converters](Data_Tables.md#converting-an-original-table)
+A mod that has a whole table of the original's, such as `items.sav`, `IngameSounds.def`, `effects.def`, `presets.def` or `Gamedata00.gdt`, works as ever, but not together with another that has the same one. A whole `mpmaplist.txt` does nothing in an archive. The [converters](Data_Tables.md#converting-an-original-table)
 write what is different between two tables:
 
 ```bash
@@ -109,6 +108,8 @@ original's, or the mod's that it is for, which then belongs into `needs` and `ab
 
 A weapon mod usually has three: `items.sav`, `FpvAnims.sav` (`convert_fpv_animations.py`) and `IngameSounds.def` (`convert_sounds.py`), and often a list of
 maps that allow its weapons, `mpmaplist.txt` (`convert_maps.py`). **Convert all of them:** one that stays whole still goes before a lower mod's.
+New weapons that the campaigns have too are in `Gamedata00.gdt`, `Gamedata01.gdt` and `miss_itm.def` (`convert_campaigns.py`, for all of them at once) and in `presets.def`
+(`convert_loadouts.py`), and their explosions in `effects.def` (`convert_particles.py`).
 
 **Sounds keep their numbers when they are converted**, and nearly all weapon mods number theirs right after the original's. Two such mods clash even
 when both are converted. To make them fit, give the sounds of one of them other numbers, in `sounds.toml` and where `items.toml` calls them.

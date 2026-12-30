@@ -7,7 +7,12 @@
 #include "common/c_str.h"
 #include "game/campaign.h"
 #include "game/campaign_pack.h"
+#include "game/campaign_table.h"
+#include "game/data_tables.h"
+#include "game/game_tables.h"
+#include "game/loadout_table.h"
 #include "game/profile.h"
+#include "game/table_records.h"
 #include "ls3d/rw_data.h"
 
 namespace {
@@ -139,6 +144,10 @@ bool C_LoadoutPresets::Load()
     for (int i = 0; i < count; ++i)
         dtaRead(file, AddPreset(), PresetSize(version));
     dtaClose(file);
+    // (Port) loadouts.toml's changes.
+    std::vector<std::string> problems;
+    loadout_table::Change(m_presets, problems);
+    data_tables::Report(problems);
 
     // The user's: up to 24, the rows of the file's count / 4 into rows of six.
     const C_str path = UserPresetsPath();
@@ -281,6 +290,12 @@ void C_MissionItems::Setup()
     }
     setFirst(operation, index);
     Load();
+    // (Port) What campaigns.toml says of the missions' items.
+    const toml_file::S_Value *values = game_tables::CampaignValues(m_campaign);
+    for (const auto &mission : table_records::ByNumber(values ? values->Find("missions") : nullptr, end - first)) {
+        if (mission.first >= 0 && m_records[first + mission.first])
+            campaign_table::ChangeMissionItems(*m_records[first + mission.first], *mission.second);
+    }
 }
 
 bool C_MissionItems::Load()

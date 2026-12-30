@@ -11,6 +11,7 @@
 #include "game/actors_module.h"
 #include "game/anim_table.h"
 #include "game/camera_module.h"
+#include "game/campaign_table.h"
 #include "game/combat_tables.h"
 #include "game/mp_table.h"
 #include "game/data_tables.h"
@@ -275,9 +276,13 @@ void CheckCampaigns(S_Value &layer, Problems &problems)
                 return false;
             Keep(campaign, [&](const std::string &part, S_Value &value) {
                 if (part == "missions")
-                    CheckNumbered(value, name + "." + part, 0, CAMPAIGN_ENTRIES, CampaignMissionFields(), problems);
+                    CheckNumbered(value, name + "." + part, 0, CAMPAIGN_ENTRIES, CampaignMissionFields(), problems,
+                                  campaign_table::MissionCheck(problems));
                 else if (part == "operations")
-                    CheckNumbered(value, name + "." + part, 0, CAMPAIGN_ENTRIES, CampaignOperationFields(), problems);
+                    CheckNumbered(value, name + "." + part, 0, CAMPAIGN_ENTRIES, CampaignOperationFields(), problems,
+                                  campaign_table::OperationCheck(problems));
+                else if (part == "outro")
+                    return campaign_table::CheckOutro(value, name + "." + part, problems);
                 else
                     Say(problems, value, name + "." + part, "is not known");
                 return value.kind == toml_file::TABLE && (part == "missions" || part == "operations");
@@ -353,6 +358,7 @@ template <class T> std::map<int, T> ReadNumbered(const S_Value &values, const ch
 struct S_CampaignTable {
     std::map<int, S_CampaignMission> missions;
     std::map<int, S_CampaignOperation> operations;
+    S_Value values;                                     // all that the files say
 };
 
 struct S_MissionPattern {
@@ -389,6 +395,7 @@ void ReadCampaigns(std::map<int, S_CampaignTable> &campaigns, Problems &problems
             S_CampaignTable &campaign = campaigns[EntryNumber(entry.key, CAMPAIGNS)];
             campaign.missions = ReadNumbered(entry.value, "missions", CampaignMissionFields());
             campaign.operations = ReadNumbered(entry.value, "operations", CampaignOperationFields());
+            campaign.values = entry.value;
         }
     }
 }
@@ -530,6 +537,13 @@ const S_CampaignMission &CampaignMission(int campaign, int mission)
 const S_CampaignOperation &CampaignOperation(int campaign, int operation)
 {
     return Entry(Entry(CampaignTable::Get(), campaign).operations, operation);
+}
+
+const toml_file::S_Value *CampaignValues(int campaign)
+{
+    const std::map<int, S_CampaignTable> &campaigns = CampaignTable::Get();
+    const auto entry = campaigns.find(campaign);
+    return entry == campaigns.end() ? nullptr : &entry->second.values;
 }
 
 const S_CampaignOperation &OperationEnd(int campaign, int operation)

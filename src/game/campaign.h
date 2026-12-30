@@ -20,6 +20,9 @@
 #include "game/game_tables.h"
 
 class C_chunk;
+namespace toml_file {
+struct S_Value;
+}
 
 enum E_CampaignNodeType : int {
     CAMPAIGN_NODE_END = 0,                              // the plain node a single mission ends with
@@ -492,6 +495,12 @@ private:
     // A campaign for each folder's (its steps those the .gdt files' campaigns have).
     void AddPacks();
     static C_CampaignRoot *MakePackCampaign(const S_CampaignPack &pack);
+    // (Port) campaigns.toml's changes of the .gdt file number `campaign` (campaign_changes.cpp).
+    static void ChangeCampaign(C_CampaignRoot &root, int campaign);
+    static void ChangeMission(C_MissionDef &mission, const toml_file::S_Value &values, const std::string &name,
+                              std::vector<std::string> &problems);
+    static void ChangeItems(std::vector<S_CampaignItem> &items, const toml_file::S_Value &changes);
+    static void ChangeVideo(C_CampaignContainer &parent, const toml_file::S_Value *file, bool briefing, int before);
     // Mission number `missionNumber` of campaign `campaign` <-> operation / mission index.
     bool FindMission(int campaign, int missionNumber, int *operation, int *mission);   // 0x006b8980
     bool GetMissionNumberOf(int campaign, int *number, int operation, int mission);   // 0x006b88f0

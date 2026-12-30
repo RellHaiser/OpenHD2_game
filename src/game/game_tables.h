@@ -12,6 +12,8 @@
 #include <string>
 #include <vector>
 
+#include "common/toml_file.h"
+
 struct S_CameraSettings;
 
 namespace game_tables {
@@ -70,6 +72,8 @@ struct S_CampaignOperation {
     int endText = -1;                                   // and its text, the operation's history (-1: none)
 };
 const S_CampaignOperation &CampaignOperation(int campaign, int operation);
+// All that the files say of a campaign, for what changes the original's (campaign_table.h); null: nothing.
+const toml_file::S_Value *CampaignValues(int campaign);
 // The operation whose end screen is shown at the end of this one: itself, but the first campaign's first for one that the
 // original's table (0x00841670) has no place for and that has no screen here either: a campaign after the game's two (-1 for a
 // custom one) or an operation after the eighth.

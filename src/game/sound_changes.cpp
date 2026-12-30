@@ -120,16 +120,6 @@ void CheckSounds(S_Value &layer, Problems &problems)
 
 // --- taking over
 
-// The names in the game's table are in a code page, ours in UTF-8: what is no plain character in either does not count.
-bool SameName(const std::string &name, const std::string &other)
-{
-    const auto plain = [](std::string text) {
-        text.erase(std::remove_if(text.begin(), text.end(), [](char c) { return static_cast<unsigned char>(c) >= 0x80; }), text.end());
-        return text;
-    };
-    return plain(name) == plain(other);
-}
-
 void SetFiles(S_SoundGroup &group, const std::vector<S_Value> &files)
 {
     // (Each has the numbers of the one that was in its place, and those past the last one the last one's.)

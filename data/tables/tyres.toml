@@ -1,0 +1,21 @@
+# OpenHD2: changes of the vehicles' tyres, Tables\tyres.bin.
+#
+# The game reads that table, and then every Tables\OpenHD2\tyres.toml, of the mods and of the game's folder. A later one counts,
+# value by value. What is wrong in a file is in Tables\OpenHD2\errors.log. docs/Data_Tables.md describes every value.
+#
+# This one changes nothing. A type of tyre has a number of its own there, by which the vehicles' axles call it, and how it holds on the
+# ground of each material:
+#
+#   [types.100]
+#   name = "My tyre"                # a new one has to have it. (With another name than the one of that number has, it takes its
+#                                   # place, and nothing of the old one stays.)
+#   like = 42                       # what it does not say, it has from this one
+#
+#   [types.100.every_surface]
+#   grip_along = 1.4                # for each unit of its load
+#
+#   [types.100.surfaces.21]         # the material 21 alone (materials.toml)
+#   grip_along = 0.7
+#   grip_across = 0.6
+#
+# All machines of a network game have to have the same.

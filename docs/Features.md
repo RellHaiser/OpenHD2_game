@@ -43,6 +43,8 @@ Most settings are off by default, and off is how the original does it; the table
   computer's soldiers fight with them, surfaces, the difficulty levels, the campaigns' special missions, fire support, effects and cameras,
   what soldiers can do, how the enemies and your squad see, aim and behave, ranks and medals, animations, sounds, supply boxes, the maps, rules, points
   and ranks of network games, music and films, the text styles, and a new player's keys and options ([reference](Data_Tables.md)).
+- **The original's own tables value by value:** mods can change single values of its items, materials, sounds, animations, particle effects, tyres,
+  soldiers, kits, voices, faces, maps and campaign missions in the same way, without a copy of the whole table.
 
 ## Display
 
