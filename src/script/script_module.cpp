@@ -301,7 +301,10 @@ void C_ScriptModule::LoadScriptList(bool multiplayer)
         return;
     uint16_t id;
     chunk.Descend(id);
-    while (chunk.IsOpen() && chunk.RemainingSize() > 0) {
+    // To the end of the file, not of the outer chunk: many maps had scripts added without its size being changed. (The
+    // original stops only with exactly 0 bytes left (DS 0x0044c1fd), so past that end it reads on.)
+    while (chunk.HasMore()) {
+        const int entry = chunk.GetPosition();
         // Each entry: a chunk with the frame name, then one with the script name.
         if (!chunk.Descend(id))
             break;
@@ -319,6 +322,9 @@ void C_ScriptModule::LoadScriptList(bool multiplayer)
         // Entries for frames that are not in the scene are dropped.
         if (!I3DGetDriver()->FindFrame(GetGame()->GetScene(), m_assignments.back().frameName))
             m_assignments.pop_back();
+        // Fix: a chunk with a size of 0 does not keep it here for ever.
+        if (chunk.GetPosition() <= entry)
+            break;
     }
     chunk.Ascend();
     chunk.Close();

@@ -427,6 +427,10 @@ void C_ActorsModule::ReadState(C_BitStream *msg)
 bool C_ActorsModule::OnMessage(C_BitStream *msg)
 {
     const int index = static_cast<int>(msg->ReadBits(ACTOR_ID_BITS));
+    // Fix: an object this map does not have. (A server without the fix in C_NetGame::BeginMessage sends such messages after
+    // a change of map.) How long the message is cannot be known, so the rest of the packet is left out.
+    if (!HasActor(index))
+        return false;
     if (index >= PLAYER_SLOTS)
         m_actors[index]->OnMessage(msg);
     else
@@ -437,6 +441,9 @@ bool C_ActorsModule::OnMessage(C_BitStream *msg)
 bool C_ActorsModule::Unknown28(C_BitStream *msg)
 {
     const int index = static_cast<int>(msg->ReadBits(ACTOR_ID_BITS));
+    // Fix: as in OnMessage (the number is a client's).
+    if (!HasActor(index))
+        return false;
     if (index >= PLAYER_SLOTS)
         m_actors[index]->Unknown20(msg);
     else

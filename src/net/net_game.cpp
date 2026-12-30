@@ -350,6 +350,15 @@ C_BitStream *C_NetGame::BeginMessage(int target, int type, bool reliable, int ch
 {
     if (channel > 2)
         channel = 2;
+    if (m_leavingMap && (g_gameRole & GAME_ROLE_SERVER)) {
+        // Fix: the clients have been told of the next map, so what the old one's objects still have to say (its last tick,
+        // and the soldiers' controllers as it is taken down) goes nowhere. (The original sends it with the new map's first
+        // messages, where the objects' numbers are other objects', or nobody's: then the client crashes.)
+        static C_NetMessage discarded;
+        discarded.ResetPosition();
+        discarded.m_target = 0;                         // (SendNetMessage sends nothing)
+        return &discarded;
+    }
     C_NetMessage *msg;
     if (!reliable && (g_gameRole & GAME_ROLE_SERVER))
         msg = &m_unreliable;
