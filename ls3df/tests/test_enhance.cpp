@@ -132,6 +132,7 @@ void TestIni()
     Check(e.bloom && e.bloomStrength == 25 && e.bloomThreshold == 95, "Bloom: the missing strength 25, the threshold capped at 95");
     Check(!e.toneCurve && e.toneCurveStrength == 0, "ToneCurve: missing off, a negative strength 0");
     Check(e.surfaceMaps && !e.perPixelLighting, "SurfaceMaps: on by its key, PerPixelLighting: missing off");
+    Check(!e.lightmapDirections, "LightmapDirections: missing off, SurfaceMaps or not");
     Check(e.pillarbox == 2, "Pillarbox=7 taken as 2, as the menu does");
     ls3d::S_enhancements off = {};
     off.anisotropy = 1;

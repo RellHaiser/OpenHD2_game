@@ -1,4 +1,4 @@
-// (Port enhancement, LS3DF.ini LightmapDirections; a prototype.) Where the light of the lightmaps comes from, so that walls
+// (Port enhancement, LS3DF.ini LightmapDirections) Where the light of the lightmaps comes from, so that walls
 // and ground with a normal or a specular map (SurfaceMaps) can be lit by it. The lightmaps have only the light's colour. The
 // lamps they were baked from are still in the missions, so the light at each texel is computed again (LightmapLightAt, with
 // its shadows), and its direction kept in a texture laid out as the lightmap atlas:

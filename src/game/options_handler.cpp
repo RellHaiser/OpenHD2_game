@@ -778,6 +778,7 @@ const S_PortLabel PORT_LABELS[] = {
     {"Render", "SoftParticles", 24031},
     {"Render", "PerPixelLighting", 24032},
     {"Render", "SurfaceMaps", 24127},
+    {"Render", "LightmapDirections", 24128},
     {"Render", "SunShadows", 24033},
     {"Render", "DetailedShadows", 24034},
     {"Render", "WaterReflections", 24035},
