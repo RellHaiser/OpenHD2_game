@@ -114,6 +114,7 @@ void C_MainMenu::OnUpdate(int)
     if (GetDateString(&date, false))
         PostDate(date);
     OfferUpdate();
+    UpdateServerMods();
 }
 
 #if LS3D_PORTABLE && !defined(HD2_DEDICATED)
@@ -178,6 +179,8 @@ void C_MainMenu::OnMessage(S_ControlMessage *message)
             Post(QUIT_CLOSE, 0);
         } else if (top == MAIN_SCREEN_MODS) {
             LeaveMods();
+        } else if (top == MAIN_SCREEN_SERVER_MODS) {
+            LeaveServerMods();
         } else {
             Post(MENU_MSG_BACK, 0);
         }
@@ -257,6 +260,7 @@ bool C_MainMenu::BuildScreens()
         case MAIN_SCREEN_CUSTOM_CAMPAIGNS:
         case MAIN_SCREEN_CUSTOM_MISSIONS: DescribeCustomScreen(desc, model); break;
         case MAIN_SCREEN_MODS: DescribeModsScreen(desc, model); break;
+        case MAIN_SCREEN_SERVER_MODS: DescribeServerModsScreen(desc, model); break;
         default: break;
         }
         auto *screen = new C_Screen(m_scene, model);
@@ -426,6 +430,7 @@ S_MenuDesc *C_MainMenu::Describe()
     menu->AddScreen("CUSTOM CAMPAIGNS", "single mission 2");
     menu->AddScreen("CUSTOM MISSIONS", "single mission 2");
     menu->AddScreen("MODS", "single mission 2");
+    menu->AddScreen("SERVER MODS", "single mission 2");
     return menu;
 }
 
@@ -1946,6 +1951,181 @@ void C_MainMenu::LeaveMods()
     }
 }
 
+// ---- a server's mods (port; game/server_mods.h) ---------------------------------------------------------------
+
+namespace {
+
+constexpr int TEXT_SERVER_MODS = 24150, TEXT_DOWNLOAD = 24151, TEXT_APPLY = 24152, TEXT_LEAVE_OUT = 24153, TEXT_INCLUDE = 24154,
+              TEXT_CANCEL_DOWNLOAD = 24155, TEXT_SERVER_MODS_HELP = 24156, TEXT_DOWNLOAD_SIZE = 24157, TEXT_TRUST = 24158,
+              TEXT_MOD_LACKING = 24163, TEXT_MOD_IS_OFF = 24164, TEXT_MOD_OTHER_VERSION = 24165, TEXT_MOD_NOT_THERE = 24166,
+              TEXT_MOD_SIZE = 24167, TEXT_MOD_NOT_GIVEN = 24168, TEXT_MOD_LEFT_OUT = 24169, TEXT_MOD_ORDER = 24170,
+              TEXT_DOWNLOADING = 24171, TEXT_DOWNLOAD_FAILED = 24172;
+// Behind a mod's name, by its state (mod_comparison::E_State).
+constexpr int TEXT_STATES[] = {0, 24160, 24161, 24159, 24162};
+constexpr uint32_t SERVER_MODS_SCREEN = static_cast<uint32_t>(MAIN_SCREEN_SERVER_MODS) << SCREEN_INDEX_SHIFT;
+constexpr int SERVER_MOD_LINES = 60;
+constexpr double MEGABYTE = 1024.0 * 1024.0;
+enum { SERVER_MOD_GET, SERVER_MOD_CHOOSE, SERVER_MOD_BUTTONS };
+
+uint32_t ServerModButton(int button)
+{
+    return SERVER_MODS_SCREEN | (CUSTOM_BUTTON + static_cast<uint32_t>(button) * CUSTOM_BUTTON_STEP);
+}
+
+C_str Megabytes(uint64_t size) { return C_fstr("%.1f", static_cast<double>(size) / MEGABYTE); }
+
+C_str ServerModName(const mod_share::S_Mod &mod) { return ModText(mod.name.empty() ? mod.file : mod.name); }
+
+} // namespace
+
+bool C_MainMenu::DescribeServerModsScreen(S_ScreenDesc *desc, I3D_frame *model)
+{
+    I3D_frame *lineTemplate, *group;
+    if (!CanListMods() || !PrepareListModel(model, lineTemplate, group))
+        return false;
+    const auto self = reinterpret_cast<uintptr_t>(this);
+    AddScreenMessage(desc, 0, CONTROL_MSG_ADD_CALLBACK, CONTROL_NOTIFY_SHOWN, self, Callback(&OnServerModsShown));
+    AddDescMessage(desc->AddControl(CONTROL_TEXT, "text_screen"), 0, CONTROL_MSG_SET_TEXT, STYLE_TITLE, g_texts.Get(TEXT_SERVER_MODS));
+    desc->AddControl(CONTROL_PICTURE, "screen_shot");
+    AddDescMessage(desc->AddControl(CONTROL_LABEL, "text00"), 0, CONTROL_MSG_SET_MARGIN, 0);
+    const char *const names[SERVER_MOD_BUTTONS] = {"bload mission", "bload lastsave"};
+    const int texts[SERVER_MOD_BUTTONS] = {TEXT_DOWNLOAD, TEXT_LEAVE_OUT};
+    for (int i = 0; i < SERVER_MOD_BUTTONS; ++i) {
+        S_ControlDesc *button = desc->AddControl(CONTROL_BUTTON, names[i]);
+        AddDescMessage(button, 0, CONTROL_MSG_SET_TEXT, STYLE_BUTTON, g_texts.Get(texts[i]));
+        AddDescMessage(button, 0, CONTROL_MSG_DEACTIVATE, 0);
+        AddDescMessage(button, 0, CONTROL_MSG_ADD_CALLBACK, CONTROL_NOTIFY_CLICK, self, Callback(&OnServerModButton));
+    }
+    AddDescMessage(desc->AddControl(CONTROL_BUTTON, "bcustom left"), 0, CONTROL_MSG_HIDE, 0);
+    AddDescMessage(AddButton(desc, "bcustom right", TEXT_BACK), 0, CONTROL_MSG_ADD_CALLBACK, CONTROL_NOTIFY_CLICK, self,
+                   Callback(&OnServerModButton));
+    AddDescMessage(desc->AddControl(CONTROL_SCROLL_BAR, "scroll00"), 0, CONTROL_MSG_SET_VALUE, desc->id | CUSTOM_LIST);
+    DescribeLines(desc, CUSTOM_LIST_NAME, desc->id | CUSTOM_SCROLL, group, lineTemplate, SERVER_MOD_LINES, &OnServerModPick);
+    AddDescMessage(desc->AddControl(CONTROL_TEXT, "text_list of profiles"), 0, CONTROL_MSG_SET_TEXT, STYLE_LABEL,
+                   g_texts.Get(TEXT_MOD_LIST));
+    AddText(desc, "text_h&dversion", STYLE_VERSION, TEXT_VERSION);
+    return true;
+}
+
+bool C_MainMenu::OnServerModsShown(void *menu, void *, C_Control *, uint32_t, uintptr_t)
+{
+    auto *self = static_cast<C_MainMenu *>(menu);
+    self->m_serverModPick = -1;
+    self->m_serverModLines.clear();
+    std::vector<S_Line> lines;
+    for (size_t i = 0; i < self->m_serverMods.lines.size() && lines.size() < static_cast<size_t>(SERVER_MOD_LINES); ++i) {
+        const mod_comparison::S_Line &line = self->m_serverMods.lines[i];
+        if (line.state == mod_comparison::SAME)
+            continue;
+        self->m_serverModLines.push_back(i);
+        lines.push_back({C_fstr("%s: %s", ServerModName(line.mod).c_str(), g_texts.Get(TEXT_STATES[line.state]).c_str()),
+                         static_cast<int>(lines.size())});
+    }
+    FillLines(SERVER_MODS_SCREEN | CUSTOM_LIST, lines);
+    PostTo(SERVER_MODS_SCREEN | MISSIONS_PICTURE, CONTROL_MSG_RESTORE_TEXTURE, 0);
+    self->ShowServerMods();
+    return true;
+}
+
+void C_MainMenu::ShowServerMods()
+{
+    constexpr uint32_t page = SERVER_MODS_SCREEN | MISSIONS_TEXT;
+    const auto add = [](uint32_t style, const C_str &text) { PostText(page, CONTROL_MSG_ADD_TEXT, style, text); };
+    // (With a line between: the last line of a justified text is stretched when another follows it.)
+    const auto addNext = [&add](const C_str &text) {
+        PostTo(page, CONTROL_MSG_ADD_TEXT_ID, STYLE_MODE_HEADING, TEXT_EMPTY);
+        add(STYLE_MODE_TEXT, text);
+    };
+    const std::vector<mod_comparison::S_Line> &lines = m_serverMods.lines;
+    const bool anyChosen = m_serverMods.otherOrder ||
+                           std::any_of(lines.begin(), lines.end(), [](const mod_comparison::S_Line &line) { return line.chosen; });
+    const mod_comparison::S_Line *const picked =
+        m_serverModPick >= 0 && m_serverModPick < static_cast<int>(m_serverModLines.size())
+            ? &lines[m_serverModLines[static_cast<size_t>(m_serverModPick)]] : nullptr;
+    const uint64_t size = server_mods::SizeOf(m_serverMods);
+    PostTo(page, CONTROL_MSG_CLEAR, 0);
+    PostText(ServerModButton(SERVER_MOD_GET), CONTROL_MSG_SET_TEXT, STYLE_BUTTON,
+             g_texts.Get(m_fetching ? TEXT_CANCEL_DOWNLOAD : size > 0 ? TEXT_DOWNLOAD : TEXT_APPLY));
+    PostTo(ServerModButton(SERVER_MOD_GET), m_fetching || anyChosen ? CONTROL_MSG_ACTIVATE : CONTROL_MSG_DEACTIVATE, 0);
+    PostText(ServerModButton(SERVER_MOD_CHOOSE), CONTROL_MSG_SET_TEXT, STYLE_BUTTON,
+             g_texts.Get(picked && !picked->chosen ? TEXT_INCLUDE : TEXT_LEAVE_OUT));
+    PostTo(ServerModButton(SERVER_MOD_CHOOSE), !m_fetching && picked && picked->CanChoose() ? CONTROL_MSG_ACTIVATE : CONTROL_MSG_DEACTIVATE, 0);
+    if (m_fetching) {
+        const server_mods::S_Progress progress = {server_mods::FETCHING, static_cast<uint64_t>(std::max(m_fetchShown, 0)), size};
+        add(STYLE_MODE_TEXT, C_fstr(g_texts.Get(TEXT_DOWNLOADING).c_str(), C_fstr("%.1f", static_cast<double>(progress.done) / 10.0).c_str(),
+                                    Megabytes(progress.total).c_str()));
+        return;
+    }
+    if (!picked) {
+        add(STYLE_MODE_TEXT, g_texts.Get(TEXT_SERVER_MODS_HELP));
+        if (m_serverMods.otherOrder)
+            addNext(g_texts.Get(TEXT_MOD_ORDER));
+        if (size > 0) {
+            PostTo(page, CONTROL_MSG_ADD_TEXT_ID, STYLE_MODE_HEADING, TEXT_EMPTY);
+            add(STYLE_MODE_HEADING, C_fstr(g_texts.Get(TEXT_DOWNLOAD_SIZE).c_str(), Megabytes(size).c_str()));
+            add(STYLE_MODE_TEXT, g_texts.Get(TEXT_TRUST));
+        }
+        return;
+    }
+    add(STYLE_BUTTON, ServerModName(picked->mod));
+    if (!picked->mod.version.empty())
+        add(STYLE_MODE_HEADING, C_fstr(g_texts.Get(TEXT_MOD_VERSION).c_str(), ModText(picked->mod.version).c_str()));
+    if (!picked->mod.name.empty())
+        add(STYLE_MODE_HEADING, ModText(picked->mod.file));
+    constexpr int TEXT_ABOUT[] = {0, TEXT_MOD_IS_OFF, TEXT_MOD_OTHER_VERSION, TEXT_MOD_LACKING, TEXT_MOD_NOT_THERE};
+    add(STYLE_MODE_TEXT, g_texts.Get(TEXT_ABOUT[picked->state]));
+    if (!picked->CanChoose())
+        addNext(g_texts.Get(TEXT_MOD_NOT_GIVEN));
+    else if (picked->IsFetched())
+        addNext(C_fstr(g_texts.Get(TEXT_MOD_SIZE).c_str(), Megabytes(picked->mod.size).c_str()));
+    else if (!picked->chosen)
+        addNext(g_texts.Get(TEXT_MOD_LEFT_OUT));
+}
+
+bool C_MainMenu::OnServerModPick(void *menu, void *, C_Control *control, uint32_t, uintptr_t)
+{
+    auto *self = static_cast<C_MainMenu *>(menu);
+    if (!control || control->GetIndex() < 0 || self->m_fetching)
+        return false;
+    self->m_serverModPick = control->GetIndex();
+    self->ShowServerMods();
+    return true;
+}
+
+bool C_MainMenu::OnServerModButton(void *menu, void *, C_Control *control, uint32_t, uintptr_t)
+{
+    auto *self = static_cast<C_MainMenu *>(menu);
+    if (!control)
+        return false;
+    if (control->GetId() == ServerModButton(SERVER_MOD_GET)) {
+        if (self->m_fetching) {
+            server_mods::Forget();
+            self->m_fetching = false;
+            self->LeaveServerMods();
+            return true;
+        }
+        self->m_fetching = true;
+        self->m_fetchShown = 0;
+        server_mods::Apply(self->m_serverMods);
+        self->ShowServerMods();
+    } else if (control->GetId() == ServerModButton(SERVER_MOD_CHOOSE)) {
+        if (self->m_serverModPick < 0 || self->m_serverModPick >= static_cast<int>(self->m_serverModLines.size()))
+            return false;
+        self->m_serverMods.lines[self->m_serverModLines[static_cast<size_t>(self->m_serverModPick)]].chosen ^= true;
+        self->ShowServerMods();
+    } else {
+        self->LeaveServerMods();
+    }
+    return true;
+}
+
+void C_MainMenu::LeaveServerMods()
+{
+    server_mods::Forget();
+    m_fetching = false;
+    Post(MENU_MSG_BACK, 0);
+}
+
 // ---- the cinematics screen (part 9h-ix) ---------------------------------------------------------------------
 
 namespace {
@@ -2614,6 +2794,7 @@ const S_HostRow HOST_ROWS[] = {
     {0x24717000, host_options::CLIMB_VEHICLES, "ClimbVehicles", "yn_climb", 24113},
 #if !HD2_COMPAT_112
     {0x24718000, host_options::CHECK_TABLES, "CheckTables", "yn_tables", 24122},
+    {0x24719000, host_options::GIVE_MODS, "ModDownloads", "yn_downloads", 24149},
 #endif
 };
 
@@ -3451,6 +3632,7 @@ bool C_MainMenu::OnConnectTick(void *menu, void *, C_Control *control, uint32_t,
                 AddConnectLine(TEXT_REFUSED_ESCAPE);
                 self->m_connectWait = CONNECT_WAIT_FAILED;
                 self->m_connectState = CONNECT_STATE_FAILED;
+                g_netGame.AskServersMods();             // (UpdateServerMods shows them)
             }
             return true;
         }
@@ -3495,10 +3677,47 @@ bool C_MainMenu::OnConnectMessage(S_ControlMessage *message)
     // (Cancelled on the connect screen: closed, the network handler told, the create server screen's start.)
     if ((g_menuScreens.back()->GetId() >> SCREEN_INDEX_SHIFT & SCREEN_INDEX_MASK) != MAIN_SCREEN_CONNECT)
         return false;
+    server_mods::Forget();
     Post(MENU_MSG_CLOSE_POPUP, 0);
     Post(MAIN_MSG_28, 0);
     RefreshStartButton();
     return true;
+}
+
+// (Port) See DescribeServerModsScreen.
+void C_MainMenu::UpdateServerMods()
+{
+    const uint32_t top = g_menuScreens.empty() ? 0 : g_menuScreens.back()->GetId() >> SCREEN_INDEX_SHIFT & SCREEN_INDEX_MASK;
+    if (m_fetching) {
+        const server_mods::S_Progress progress = server_mods::GetProgress();
+        if (progress.state == server_mods::FETCHING) {
+            const int tenths = static_cast<int>(static_cast<double>(progress.done) / MEGABYTE * 10.0);
+            if (tenths != m_fetchShown) {
+                m_fetchShown = tenths;
+                ShowServerMods();
+            }
+            return;
+        }
+        // (Left before the message box opens, which would be what is closed.)
+        LeaveServerMods();
+        if (progress.state == server_mods::DONE)
+            ShowMessage(MESSAGE_BOX_YES_NO, g_texts.Get(TEXT_RESTART_QUESTION), MAIN_MSG_RESTART, 0);
+        else
+            ShowMessage(MESSAGE_BOX_OK, g_texts.Get(TEXT_DOWNLOAD_FAILED), 0, 0);
+        return;
+    }
+    // (Over the connect screen, or the main one after a map that is not here: not over another one's work, or a message.)
+    if ((top != MAIN_SCREEN_CONNECT && top != MAIN_SCREEN_MAIN) || !m_messageBox || m_messageBox->GetKind() != MESSAGE_BOX_NONE ||
+        !FindControl(ServerModButton(SERVER_MOD_GET)))
+        return;
+    if (!server_mods::TakeComparison(m_serverMods))
+        return;
+    if (top == MAIN_SCREEN_CONNECT) {
+        Post(MENU_MSG_CLOSE_POPUP, 0);
+        Post(MAIN_MSG_28, 0);
+        RefreshStartButton();
+    }
+    Post(MENU_MSG_OPEN_SCREEN, MAIN_SCREEN_SERVER_MODS);
 }
 
 // ---- the browser's description, list and sorting (part 9h-xix) --------------------------------------------

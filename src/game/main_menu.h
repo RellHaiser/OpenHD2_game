@@ -13,6 +13,7 @@
 #include "common/c_str.h"
 #include "game/menu_state.h"
 #include "game/mods.h"
+#include "game/server_mods.h"
 
 class C_Control;
 class C_MpMenuSettings;
@@ -44,6 +45,7 @@ enum : uint32_t {
     MAIN_SCREEN_CUSTOM_CAMPAIGNS = 15,              // "CUSTOM CAMPAIGNS"
     MAIN_SCREEN_CUSTOM_MISSIONS = 16,               // "CUSTOM MISSIONS"
     MAIN_SCREEN_MODS = 17,                          // "MODS" (game/mods.h), on that model too
+    MAIN_SCREEN_SERVER_MODS = 18,                   // "SERVER MODS" (game/server_mods.h), on that model too
 };
 // The menu's messages of its own (target 0).
 enum : uint32_t {
@@ -183,6 +185,19 @@ protected:
     void PickMod(int place);
     // A changed order saved, with the question whether to start the game again; back.
     void LeaveMods();
+
+    // ---- a server's mods (port; game/server_mods.h) ----
+    // Those that are not the player's as they are the server's; download, leave out, back.
+    bool DescribeServerModsScreen(S_ScreenDesc *desc, I3D_frame *model);
+    static bool OnServerModsShown(void *menu, void *argument, C_Control *control, uint32_t notification, uintptr_t value);
+    static bool OnServerModPick(void *menu, void *argument, C_Control *control, uint32_t notification, uintptr_t value);
+    static bool OnServerModButton(void *menu, void *argument, C_Control *control, uint32_t notification, uintptr_t value);
+    // Each frame: the screen opened once a server that did not let the player in has said which mods it has; the download's
+    // progress, and at its end the question whether to start the game again.
+    void UpdateServerMods();
+    // The lines and the page (the one picked, or what there is to do in all; while it downloads: how far it is).
+    void ShowServerMods();
+    void LeaveServerMods();
 
     // ---- the screens' further descriptions (by kind; later sub-parts) ----
     // The profile screen: the profiles found (ScanProfiles) as the list's lines (its second control). True.
@@ -507,6 +522,11 @@ protected:
     std::vector<mods::S_Listed> m_mods;                 // (port) the mods screen's, in the order chosen
     std::vector<S_ModFile> m_savedMods;                 // (port) the order it began with
     int m_modLines = 0;                                 // (port) the lines its list has
+    mod_comparison::S_Comparison m_serverMods;          // (port) the last server's, beside the player's
+    std::vector<size_t> m_serverModLines;               // (port) which of them the screen's lines show
+    int m_serverModPick = -1;                           // (port) the line picked
+    bool m_fetching = false;                            // (port) what was chosen is being done
+    int m_fetchShown = -1;                              // (port) the progress on the page (tenths of MB)
     int m_modPick = -1;                                 // (port) the place of the one picked
     int m_customPick = -1;                              // (port) the custom screens' pick: a campaign / a mission's index
     bool m_operationPicked = false;                     // +0x210 an operation's line picked (a mission's clears it)

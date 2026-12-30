@@ -95,6 +95,10 @@
 //   CheckTables=0        ; the multiplayer games this machine hosts let players in whose tables (items, materials, tyres,
 //                        ; rules) are not the server's: a mod's, or without the server's mod (default 1: they are
 //                        ; refused, and told which differ). Not in the 1.12-compatible build, where nobody is refused
+//   ModDownloads=1       ; the games this machine hosts give their mods to players who do not have them (default 0: they
+//                        ; are only told which they lack). server_mods.h; not in the 1.12-compatible build
+//   DownloadPort=31600   ; the TCP port for both (default: the game's port + 4; 0: none, and nobody is told)
+//   DownloadSpeed=500    ; the most KB a second that all downloads together take (default 0: no limit)
 //   SkipIntro=1          ; this machine's: the game starts in the main menu, without the three logos and the intro film
 //                        ; (default 0: played; the menu's FILMS has the intro either way)
 //   UpdateCheck=0        ; this machine's, not in the 32-bit build: the game does not ask the Internet for a newer version
@@ -144,6 +148,12 @@ bool Headlights();
 bool FireModes();
 // This machine's CheckTables (for the games it hosts: host_options::CHECK_TABLES).
 bool CheckTables();
+// This machine's ModDownloads (host_options::GIVE_MODS), DownloadPort (-1: by the game's port) and DownloadSpeed, for the
+// games it hosts (server_mods.h). The last two asked when one begins: not cached.
+bool ModDownloads();
+int DownloadPort();
+constexpr int DOWNLOAD_SPEED_MOST = 1000000;
+int DownloadSpeed();
 // The game starts in the main menu, without the logos and the intro (SkipIntro). Asked once, at the start: not cached.
 bool SkipIntro();
 // The game looks for a newer version when it starts (UpdateCheck). Asked once, at the start: not cached.

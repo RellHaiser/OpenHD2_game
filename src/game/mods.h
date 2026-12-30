@@ -17,6 +17,7 @@ struct S_Mod {
     std::string id;                                     // what other mods call it; empty: it has none
     std::string name, version, author, description;
     std::vector<std::string> needs, above;              // ids
+    bool download = true;                               // a server may give it to its players (server_mods.h)
 };
 
 // The mods of these mod.toml files, in their order, the one that is searched first first. What is wrong is said.

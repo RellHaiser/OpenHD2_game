@@ -31,6 +31,7 @@ extern char **environ;
 #include "game/pending.h"
 #include "game/profile.h"
 #include "game/seat_weapon.h"
+#include "game/server_mods.h"
 #include "game/sound_module.h"
 #include "game/text_box.h"
 #include "ls3d/igraph.h"
@@ -238,6 +239,7 @@ int C_NetGame::Host(const S_NetSessionDesc &desc, bool firewall)
         g_gameRole = GAME_ROLE_LOCAL;
         return Fail(*this, hr, error);
     }
+    m_ownDownloadPort = server_mods::Open(port);
     if (firewall)
         ConfigureFirewall(port, true);
     m_string501C.assign(desc.password);
@@ -376,6 +378,7 @@ int C_NetGame::Connect(S_ServerEntry *server)
     if (hr < 0)
         return Fail(*this, hr, "SetClientInfo failed");
     g_gameRole = GAME_ROLE_CLIENT;
+    m_serversDownloadPort = 0;
     S_JoinRequest request;
     std::strncpy(request.password, g_gameProfile.m_mpSettings->password.c_str(), sizeof request.password);
     request.versionMajor = g_versionMajor;
@@ -395,6 +398,11 @@ int C_NetGame::Connect(S_ServerEntry *server)
         Fail(*this, hr, "Connect failed");
     }
     return hr;
+}
+
+void C_NetGame::AskServersMods()
+{
+    server_mods::Ask(Entry(m_serverEntry).address, m_serversDownloadPort);
 }
 
 void C_NetGame::OnConnected()
@@ -420,7 +428,9 @@ long __stdcall VoiceServerHandler(void *, unsigned long, void *)
 
 void C_NetGame::OnConnectComplete(long result, const uint8_t *reply, uint32_t replySize)
 {
-    // Accepted: the slot the server gave in the reply; refused: the reason (its join status).
+    // Accepted: the slot the server gave in the reply; refused: the reason (its join status). (Port: with its download port,
+    // known before the status is.)
+    m_serversDownloadPort = replySize >= 3 ? reply[1] | reply[2] << 8 : 0;
     if (result == 0) {
         g_localPlayerSlot = reply[0] & 0x7F;
         m_serverLink->m_id = g_localPlayerSlot;

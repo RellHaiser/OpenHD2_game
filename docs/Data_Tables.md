@@ -1312,6 +1312,7 @@ each of these when it joins, and the server refuses a player with others and say
 - It is the host's to decide: `[Game] CheckTables=0`, **MATCHING MODS ONLY** on the Create Server screen, or the server command `checktables 0`
   lets everybody in. It is on by default.
 - The server's console names the players it refused, and the tables.
+- The refused player is shown which of the server's mods they lack, and can download them if the server allows it ([Mods of a server](Mods.md#mods-of-a-server)).
 - It helps players who forgot a mod. It is no protection against cheating: a changed game can send any checksum.
 - The 1.12-compatible build neither sends nor checks them, because original clients could not join.
 

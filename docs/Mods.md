@@ -114,6 +114,7 @@ version = "2.1"
 author = "Somebody"
 description = "Pistols are aimed over their sights."
 homepage = "https://example.com"
+download = true                     # false: no server gives it to its players (see "Mods of a server")
 needs = ["new_weapon_mod"]          # mods that have to be there too, by their ids
 above = ["new_weapon_mod"]          # mods that have to be lower, if they are there
 ```
@@ -160,8 +161,48 @@ them. Items can keep their numbers and have a name as well: with `number = 296` 
 | `Pistol aiming (A.dta) has to be above New Weapon Mod (B.dta): put it on an earlier line of Mods\load_order.txt` | Do so, or move it up in the Mods screen |
 | `Tables\OpenHD2\items.toml in A.dta, line 12: ...` | A [mistake in the file](Data_Tables.md#mistakes-in-a-file); the rest of it counts |
 
+## Mods of a server
+
+**For players.** When a server refuses you because your mods are not its own, or you do not have the map that it plays, the game asks it which mods it uses,
+and shows those that are not the same with you:
+
+| Behind the mod | Means | What the button does |
+|---|---|---|
+| missing | You do not have it | Downloads it, if the server gives it out |
+| turned off | You have the same one, but `load_order.txt` turns it off | Turns it on |
+| other version | You have another version | Downloads the server's and turns yours off. Yours stays in `Mods` |
+| not on the server | You use it, and the server does not. This can be why you cannot join | Nothing, unless you include it: then it turns it off |
+
+Pick a mod to read more, or to leave it out. **Nothing is downloaded before you press DOWNLOAD**, which also shows how much it is. The server's mods are put into its
+order, above your others. Then the game asks to start again, and you join as before.
+
+- Mods can change the whole game: download them only from servers that you trust. The game takes nothing but `.dta` archives, puts them only into `Mods`, never writes over a file that is
+  there, and checks that what came is what the server's list said. That does not say that a mod is a good one.
+- When something goes wrong nothing is kept and nothing is changed. It is not continued where it stopped.
+- A server whose mods only look or sound different lets you in, and says nothing.
+- Joining from the command line (`-cmd join`) only names what is missing.
+
+**For servers.** A server with mods says which they are on a TCP port, and gives them out if you allow it. It is a port of its own and no other of the game's, so you can limit, move or
+close it without touching the game:
+
+| `[Game]` | Server command | |
+|---|---|---|
+| `ModDownloads=1` | `moddownloads 1` | Players can download the mods. Off by default. **GIVE OUT MODS** on the Create Server screen, except in the 32-bit Windows version |
+| `DownloadPort=31600` | `downloadport 31600` | The TCP port. By default the game's port + 4: 31571 for a game on the LAN (31567), 11005 for one listed on the internet with port 11001. 0: none, and the players are not told what they lack |
+| `DownloadSpeed=500` | `downloadspeed 500` | The most KB a second that all downloads together may take. By default no limit |
+
+The commands go before the settings, and are taken only before the session starts. The console says on which port it is and how many mods there are, and then who gets which.
+
+- **Open the TCP port** in the firewall and the router, as the game's UDP ports. When it is closed players join as before, but are not told what they lack.
+- **Only give out what you may.** A mod belongs to its author. One with `download = false` in its [mod.toml](#modtoml) is never given out, only named.
+- A mod that is a [folder](#a-mod-as-a-folder) is only named as well: pack it into an archive. So is one whose file name has other characters than letters without accents, digits, spaces and `_-+.()`.
+- The players are told of the mods in use, not of those that are off, and of nothing else on the computer.
+- An address can have 4 connections at once, the server 32. It is plain HTTP: `http://<address>:31571/mods.toml` in a browser shows the list.
+- Without mods, in the 1.12-compatible build and with the original's `rw_data.dll` there is no such port.
+
 ## Network games and servers
 
+- What a player sees who does not have the server's mods, and how they get them, is under [Mods of a server](#mods-of-a-server).
 - The dedicated server reads mods in the same way, from its own `Mods` folder. A player can have a mod as a folder and the server as an archive.
 - Only the server needs a mod's `maps.toml`. The players need the maps themselves.
 - The players need the same values as the server, not the same files: what counts is compared after all the tables have come together

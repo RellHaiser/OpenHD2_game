@@ -83,6 +83,10 @@ constexpr S_SettingKey kKeys[] = {
     {"Game", "Headlights", KIND_BOOL, 0, 1, 1, 1, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_GAME, nullptr, NO_FIELD},
     {"Game", "FireModes", KIND_BOOL, 0, 1, 1, 1, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_GAME, nullptr, NO_FIELD},
     {"Game", "CheckTables", KIND_BOOL, 0, 1, 1, 1, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_HOST, nullptr, NO_FIELD},
+    {"Game", "ModDownloads", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_HOST, nullptr, NO_FIELD},
+    // (-1: the game's port + 4. The two are for hand editing: game/server_mods.h.)
+    {"Game", "DownloadPort", KIND_NUMBER, -1, 65535, 1, -1, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_HIDDEN, "Game/ModDownloads", NO_FIELD},
+    {"Game", "DownloadSpeed", KIND_NUMBER, 0, 1000000, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_HIDDEN, "Game/ModDownloads", NO_FIELD},
     // (Missing: as KnifeTakedown, whatever that is: improved::CoopKnifeTakedown. Nothing takes this row's default for it.)
     {"Game", "CoopKnifeTakedown", KIND_BOOL, 0, 1, 1, 1, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_HOST, nullptr, NO_FIELD},
     // (Read when the game starts, but no reason to ask for a restart.)

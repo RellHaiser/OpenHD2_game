@@ -348,6 +348,10 @@ long C_NetGame::OnConnectRequest(const void *data, uint32_t size, const net::Pee
     C_NetGame *net = this;
     const auto *request = static_cast<const S_JoinRequest *>(data);
     const S_MultiplayerSettings &settings = *g_gameProfile.m_mpSettings;
+    if (NET_JOIN_REPLY_SIZE > 1) {
+        reply[1] = static_cast<uint8_t>(m_ownDownloadPort);
+        reply[2] = static_cast<uint8_t>(m_ownDownloadPort >> 8);
+    }
     if (!request || size != sizeof(S_JoinRequest) || request->versionMajor != g_versionMajor ||
         request->versionMinor != g_versionMinor || request->unknown1C == 1) {
         *reply = NET_JOIN_BAD_VERSION;

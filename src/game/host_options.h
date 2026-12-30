@@ -6,7 +6,7 @@
 // The host's own come from its [Game] settings (game/improved_options.h), which the create server screen sets; a console
 // command of the same meaning
 // ("compass", "knifetakedowns", "carrybodies", "coopdisguise", "simulationfixes", "climbvehicles",
-// "checktables": net/net_console_commands.cpp) goes before the setting. The simulation fixes are not on that screen: [Fixes] Simulation.
+// "checktables", "moddownloads": net/net_console_commands.cpp) goes before the setting. The simulation fixes are not on that screen: [Fixes] Simulation.
 #pragma once
 
 namespace host_options {
@@ -20,6 +20,8 @@ enum E_HostOption {
     CLIMB_VEHICLES = 0x20,      // [Game] ClimbVehicles (C_HumanSpecialMoves::TryClimbOver); in every network game
     CHECK_TABLES = 0x40,        // [Game] CheckTables: only players with the server's tables are let in (table_checksums.h);
                                 // in every network game, but not in the 1.12-compatible build, whose clients send nothing
+    GIVE_MODS = 0x100,          // [Game] ModDownloads: players can download the server's mods (server_mods.h); in every
+                                // network game. The clients are not told of it with the rules: it is not in RULE_BITS
 };
 
 // Whether the option is on in the game that runs: single player's own, on a server its own (the dedicated one's too), on

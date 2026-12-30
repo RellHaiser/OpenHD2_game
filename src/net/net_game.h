@@ -488,6 +488,7 @@ public:
     long OnHostsQuery(const void *request, uint32_t size, void **response, uint32_t *responseSize);
     // The server: a connection asked for with `request` (S_JoinRequest) from `address`: a slot (`*context`, which the
     // transport hands back with the player's events) or the refusal; `*reply` the byte the client gets. < 0: refused.
+    // (`reply`: NET_JOIN_REPLY_SIZE bytes.)
     long OnConnectRequest(const void *request, uint32_t size, const net::PeerAddress &address, uint8_t *reply,
                           void **context);
     // The server: an accepted connection that never became a player (its slot freed).
@@ -616,6 +617,12 @@ public:
     inline static S_TableChecksums m_ownTables = {};
     inline static bool m_checkTables = false;
     inline static std::vector<S_RefusedJoin> m_refusedJoins;
+    // (Port) The TCP port where this session's players are told of its mods, and that of the server joined (its answer
+    // says it); 0: none (game/server_mods.h).
+    inline static int m_ownDownloadPort = 0;
+    inline static int m_serversDownloadPort = 0;
+    // Asks the server joined last which mods it has.
+    void AskServersMods();
     void UpdateTableCheck();
 
     // (Port) The server has told the clients of the next map, and the old one is still here: BeginMessage's fix. Set by
@@ -656,6 +663,9 @@ enum : int {
     // (Port) Refused for other tables than the server's: this, and which (CompareTables) in the bits below.
     NET_JOIN_OTHER_TABLES = 0x10,
 };
+// The server's answer to a join: one byte, the refusal or the slot. (Port) Then its download port, 16 bits, the lower byte
+// first: others read the first byte alone. The 1.12-compatible build keeps to the one.
+constexpr uint32_t NET_JOIN_REPLY_SIZE = HD2_COMPAT_112 ? 1 : 3;
 // (Port) The tables a join was refused for; 0: it was not.
 inline int OtherTablesOf(int joinStatus)
 {

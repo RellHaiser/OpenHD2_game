@@ -3,10 +3,8 @@
 
 #include <algorithm>
 #include <cstdio>
-#include <cstdlib>
 #include <utility>
 
-#include "common/ci_path.h"
 #include "common/toml_file.h"
 #include "game/data_tables.h"
 #include "game/table_check.h"
@@ -90,6 +88,8 @@ S_Mod ReadDescription(const S_FileCopy &file, Problems &problems)
             mod.needs = IdTexts(entry.value, key, problems);
         else if (key == "above")
             mod.above = IdTexts(entry.value, key, problems);
+        else if (key == "download")
+            mod.download = IsRight(entry.value.kind == toml_file::FLAG, entry.value, key, "true or false", problems) && entry.value.flag;
         else
             Say(problems, entry.value, key, "is not known");
     }
@@ -106,9 +106,7 @@ std::string NameOf(const S_Mod &mod)
 // then. Without rw_data's file there is none to add to.)
 void AddToLog(const std::vector<S_Mod> &mods)
 {
-    const char *const folder = std::getenv("RW_DATA_MODS_DIR");
-    const std::string path = folder && *folder ? std::string(folder) + "/mods.log" : ci_path::Resolve("Mods\\mods.log");
-    FILE *const file = mods.empty() ? nullptr : std::fopen(path.c_str(), "r+");
+    FILE *const file = mods.empty() ? nullptr : std::fopen(ModPath("mods.log").c_str(), "r+");
     if (!file)
         return;
     std::fseek(file, 0, SEEK_END);

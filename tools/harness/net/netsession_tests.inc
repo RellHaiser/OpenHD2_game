@@ -988,11 +988,17 @@ void TestClientMessages()
     const uint8_t accept[1] = {0x83};
     DPNMSG_CONNECT_COMPLETE complete = {sizeof complete, 0, nullptr, 0, accept, 1};
     CHECK(net::DirectPlay8ClientMessage(&net, nullptr, DPN_MSGID_CONNECT_COMPLETE, &complete) == 0 &&
-          g_localPlayerSlot == 3 && link.m_id == 3);
+          g_localPlayerSlot == 3 && link.m_id == 3 && net.m_serversDownloadPort == 0);
     const uint8_t refuse[1] = {4};
     complete.result = -1;
     complete.replyData = refuse;
     CHECK(net::DirectPlay8ClientMessage(&net, nullptr, DPN_MSGID_CONNECT_COMPLETE, &complete) == 0 && net.m_joinStatus == 4);
+    // (Port) The server's download port behind it.
+    const uint8_t withPort[3] = {0x11, 0x53, 0x7B};
+    complete.replyData = withPort;
+    complete.replySize = 3;
+    CHECK(net::DirectPlay8ClientMessage(&net, nullptr, DPN_MSGID_CONNECT_COMPLETE, &complete) == 0 && net.m_joinStatus == 0x11 &&
+          net.m_serversDownloadPort == 31571);
     net.m_joinStatus = 9;
     complete.replySize = 0;
     net::DirectPlay8ClientMessage(&net, nullptr, DPN_MSGID_CONNECT_COMPLETE, &complete);

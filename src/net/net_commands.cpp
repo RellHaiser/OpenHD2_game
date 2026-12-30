@@ -414,6 +414,8 @@ void C_GameApp::HandleClientCommand(int id, C_BitStream *stream)
             return;
         }
         delete m_state;
+        // (Port) Most likely its map is not here: the menu shows which of the server's mods are not, once it has answered.
+        g_netGame.AskServersMods();
         auto *menu = new C_MainMenu();
         m_state = menu;
         menu->Start(nullptr);
