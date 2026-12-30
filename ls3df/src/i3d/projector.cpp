@@ -360,7 +360,10 @@ void I3D_projector::QueueItems()
     };
     if (numOpaque)
         push(0xbfffffffu);
-    if (numBlended) {
+    // Fix: the second item draws the opaque materials' faces again, not the blended ones' (see Draw). A vehicle's beam (mode
+    // 4) adds its light, so it would be twice as bright with such a surface in it: it has no second item. (No campaign
+    // mission of the original has one, a mod's may. The marks and blood keep theirs.)
+    if (numBlended && !(mode == 4 && numOpaque)) {
         const I3D_camera *cam = g_renderCamera;
         const S_vector &n = cam->frustum[0].normal;
         const float z =

@@ -170,7 +170,8 @@ I3D_projector_visual *__stdcall CreateLamp(I3D_frame *frame, I3D_light **light) 
         spot->SetWorldDir(frame->GetMatrix()(2).NormalizedGame(), 0.0f);   // (the game's inline: summed y, z, x)
         spot->SetLightType(I3DLIGHT_SPOT);
         spot->SetMode(0x11);
-        spot->SetPower(2.0f);
+        spot->SetPower(LAMP_SPOT_POWER);
+        spot->SetAttenuation(LAMP_SPOT_ATTENUATION[0], LAMP_SPOT_ATTENUATION[1], LAMP_SPOT_ATTENUATION[2]);
         spot->SetRange(60.0f);
         spot->SetCone(0.52f, 1.22f);
         spot->SetColorRGB(0.769f, 0.675f, 0.541f);
@@ -436,7 +437,8 @@ I3D_projector_visual *C_Vehicle::CreateProjector(I3D_frame *frame, I3D_light **l
         spot->SetWorldDir(S_vector(m_modelAxisZ.x, m_modelAxisZ.y, m_modelAxisZ.z), 0.0f);
         spot->SetLightType(I3DLIGHT_SPOT);
         spot->SetMode(0x11);
-        spot->SetPower(2.0f);
+        spot->SetPower(LAMP_SPOT_POWER);
+        spot->SetAttenuation(LAMP_SPOT_ATTENUATION[0], LAMP_SPOT_ATTENUATION[1], LAMP_SPOT_ATTENUATION[2]);
         spot->SetRange(60.0f);
         spot->SetCone(0.52f, 1.22f);
         spot->SetColorRGB(0.769f, 0.675f, 0.541f);
