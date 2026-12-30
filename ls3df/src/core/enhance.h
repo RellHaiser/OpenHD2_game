@@ -65,6 +65,9 @@
 //   SoftParticlesDistance=100  ; the most a particle fades over, in centimetres (default 100)
 //   PerPixelLighting=1         ; SDL_GPU and OpenGL: what Direct3D lights per vertex (characters,
 //                              ; vehicles, weapons) lit for each pixel instead, by the same rules
+//   SurfaceMaps=1              ; SDL_GPU and OpenGL: what the game lights with lights (soldiers, vehicles, weapons, props)
+//                              ; is lit by the normal and specular maps beside its textures (wall_normal.dds,
+//                              ; wall_specular.dds for wall.bmp; for mods: the game has none), for each pixel
 //   SunShadows=1               ; SDL_GPU and OpenGL: the shadows characters and vehicles cast in the sun
 //                              ; drawn from a GPU shadow map instead of projected by the CPU: sharper, and
 //                              ; only on what is behind the caster (the same shadows, darkness and fade)
@@ -150,6 +153,7 @@ struct S_enhancements {
     bool softParticles;                     // [Render] SoftParticles
     int softParticlesDistance;              // [Render] SoftParticlesDistance (centimetres)
     bool perPixelLighting;                  // [Render] PerPixelLighting
+    bool surfaceMaps;                       // [Render] SurfaceMaps
     bool sunShadows;                        // [Render] SunShadows
     bool detailedShadows;                   // [Render] DetailedShadows
     bool waterReflections;                  // [Render] WaterReflections

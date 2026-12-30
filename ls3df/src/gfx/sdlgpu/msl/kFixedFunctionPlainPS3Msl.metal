@@ -55,6 +55,7 @@ struct type_PixelUniforms
     float4 dither;
     float4 waterFrame;
     float4 waterDrift;
+    int4 surfaceMaps;
 };
 
 struct PSMain_out

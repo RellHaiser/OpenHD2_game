@@ -756,6 +756,14 @@ private:
                                    g_waterFrameFraction >= 0.0f ? g_waterFrameFraction : fraction);
             return true;
         }
+        case OP_SURFACE_MAPS: {
+            const uint32_t texture = in.U(), normals = in.U(), specular = in.U();
+            const bool gloss = in.U() != 0;
+            if (texture)
+                device->SetSurfaceMaps(TextureOf(texture), normals ? TextureOf(normals) : nullptr,
+                                       specular ? TextureOf(specular) : nullptr, gloss);
+            return true;
+        }
         case OP_FRAME_IMAGE: {
             const uint32_t width = in.U(), height = in.U(), format = in.U();
             uint32_t rowBytes, rows;

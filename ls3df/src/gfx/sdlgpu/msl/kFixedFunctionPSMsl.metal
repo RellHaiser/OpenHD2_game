@@ -103,6 +103,7 @@ struct type_PixelUniforms
     float4 dither;
     float4 waterFrame;
     float4 waterDrift;
+    int4 surfaceMaps;
 };
 
 struct type_ShadowUniforms
@@ -117,8 +118,8 @@ struct type_ShadowUniforms
     int4 slicesZ[24];
 };
 
-constant float _134 = {};
-constant float _136 = {};
+constant float _138 = {};
+constant float _140 = {};
 
 struct PSMain_out
 {
@@ -136,2525 +137,2629 @@ struct PSMain_in
     float4 in_var_TEXCOORD6 [[user(locn6)]];
 };
 
-fragment PSMain_out PSMain(PSMain_in in [[stage_in]], constant type_PixelUniforms& PixelUniforms [[buffer(0)]], constant type_LightingUniforms& LightingUniforms [[buffer(1)]], constant type_ShadowUniforms& ShadowUniforms [[buffer(2)]], texture2d<float> texture0 [[texture(0)]], texture2d<float> texture1 [[texture(1)]], texture2d<float> texture2 [[texture(2)]], texture2d<float> texture3 [[texture(3)]], texture2d<float> texture4 [[texture(4)]], sampler texture0Smplr [[sampler(0)]], sampler texture1Smplr [[sampler(1)]], sampler texture2Smplr [[sampler(2)]], sampler texture3Smplr [[sampler(3)]], sampler texture4Smplr [[sampler(4)]], float4 gl_FragCoord [[position]])
+fragment PSMain_out PSMain(PSMain_in in [[stage_in]], constant type_PixelUniforms& PixelUniforms [[buffer(0)]], constant type_LightingUniforms& LightingUniforms [[buffer(1)]], constant type_ShadowUniforms& ShadowUniforms [[buffer(2)]], texture2d<float> texture0 [[texture(0)]], texture2d<float> texture1 [[texture(1)]], texture2d<float> texture2 [[texture(2)]], texture2d<float> texture3 [[texture(3)]], texture2d<float> texture4 [[texture(4)]], texture2d<float> texture5 [[texture(5)]], texture2d<float> texture6 [[texture(6)]], sampler texture0Smplr [[sampler(0)]], sampler texture1Smplr [[sampler(1)]], sampler texture2Smplr [[sampler(2)]], sampler texture3Smplr [[sampler(3)]], sampler texture4Smplr [[sampler(4)]], sampler texture5Smplr [[sampler(5)]], sampler texture6Smplr [[sampler(6)]], float4 gl_FragCoord [[position]])
 {
     PSMain_out out = {};
-    float3 _149 = dfdx(in.in_var_TEXCOORD5.xyz);
-    float3 _150 = dfdy(in.in_var_TEXCOORD5.xyz);
-    float4 _427;
-    float3 _428;
+    float3 _153 = dfdx(in.in_var_TEXCOORD5.xyz);
+    float3 _154 = dfdy(in.in_var_TEXCOORD5.xyz);
+    float4 _571;
+    float3 _572;
     if (PixelUniforms.coverage.w != 0)
     {
-        float3 _167;
+        float3 _171;
         if (dot(in.in_var_TEXCOORD6.xyz, in.in_var_TEXCOORD6.xyz) > 0.0)
         {
-            _167 = fast::normalize(in.in_var_TEXCOORD6.xyz) * in.in_var_TEXCOORD6.w;
+            _171 = fast::normalize(in.in_var_TEXCOORD6.xyz) * in.in_var_TEXCOORD6.w;
         }
         else
         {
-            _167 = float3(0.0);
+            _171 = float3(0.0);
         }
-        float4 _173 = float4(in.in_var_TEXCOORD1.xyz, in.in_var_TEXCOORD5.w);
-        float4 _198;
-        do
+        float4 _269;
+        float3 _270;
+        if ((PixelUniforms.surfaceMaps.x | PixelUniforms.surfaceMaps.y) != 0)
         {
-            bool _187;
-            if (LightingUniforms.lighting.materialSource.x == 1)
+            float2 _186 = in.in_var_TEXCOORD2.xy / float2((in.in_var_TEXCOORD2.w != 0.0) ? in.in_var_TEXCOORD2.w : 1.0);
+            bool _192;
+            if (PixelUniforms.surfaceMaps.x != 0)
             {
-                _187 = (LightingUniforms.lighting.lightCount.y & 2) != 0;
+                _192 = dot(_171, _171) > 0.0;
             }
             else
             {
-                _187 = false;
+                _192 = false;
             }
-            if (_187)
+            float3 _247;
+            if (_192)
             {
-                _198 = in.in_var_TEXCOORD0;
-                break;
-            }
-            bool _195;
-            if (LightingUniforms.lighting.materialSource.x == 2)
-            {
-                _195 = (LightingUniforms.lighting.lightCount.y & 4) != 0;
-            }
-            else
-            {
-                _195 = false;
-            }
-            if (_195)
-            {
-                _198 = _173;
-                break;
-            }
-            _198 = LightingUniforms.lighting.materialDiffuse;
-            break;
-        } while(false);
-        float4 _221;
-        do
-        {
-            bool _210;
-            if (LightingUniforms.lighting.materialSource.y == 1)
-            {
-                _210 = (LightingUniforms.lighting.lightCount.y & 2) != 0;
-            }
-            else
-            {
-                _210 = false;
-            }
-            if (_210)
-            {
-                _221 = in.in_var_TEXCOORD0;
-                break;
-            }
-            bool _218;
-            if (LightingUniforms.lighting.materialSource.y == 2)
-            {
-                _218 = (LightingUniforms.lighting.lightCount.y & 4) != 0;
-            }
-            else
-            {
-                _218 = false;
-            }
-            if (_218)
-            {
-                _221 = _173;
-                break;
-            }
-            _221 = LightingUniforms.lighting.materialSpecular;
-            break;
-        } while(false);
-        float4 _244;
-        do
-        {
-            bool _233;
-            if (LightingUniforms.lighting.materialSource.z == 1)
-            {
-                _233 = (LightingUniforms.lighting.lightCount.y & 2) != 0;
-            }
-            else
-            {
-                _233 = false;
-            }
-            if (_233)
-            {
-                _244 = in.in_var_TEXCOORD0;
-                break;
-            }
-            bool _241;
-            if (LightingUniforms.lighting.materialSource.z == 2)
-            {
-                _241 = (LightingUniforms.lighting.lightCount.y & 4) != 0;
-            }
-            else
-            {
-                _241 = false;
-            }
-            if (_241)
-            {
-                _244 = _173;
-                break;
-            }
-            _244 = LightingUniforms.lighting.materialAmbient;
-            break;
-        } while(false);
-        float4 _267;
-        do
-        {
-            bool _256;
-            if (LightingUniforms.lighting.materialSource.w == 1)
-            {
-                _256 = (LightingUniforms.lighting.lightCount.y & 2) != 0;
-            }
-            else
-            {
-                _256 = false;
-            }
-            if (_256)
-            {
-                _267 = in.in_var_TEXCOORD0;
-                break;
-            }
-            bool _264;
-            if (LightingUniforms.lighting.materialSource.w == 2)
-            {
-                _264 = (LightingUniforms.lighting.lightCount.y & 4) != 0;
-            }
-            else
-            {
-                _264 = false;
-            }
-            if (_264)
-            {
-                _267 = _173;
-                break;
-            }
-            _267 = LightingUniforms.lighting.materialEmissive;
-            break;
-        } while(false);
-        float3 _272;
-        float3 _275;
-        float3 _277;
-        _272 = float3(0.0);
-        _275 = float3(0.0);
-        _277 = LightingUniforms.lighting.globalAmbient.xyz;
-        float3 _278;
-        float3 _273;
-        float3 _276;
-        for (int _279 = 0; _279 < LightingUniforms.lighting.lightCount.x; _272 = _273, _275 = _276, _277 = _278, _279++)
-        {
-            int _301 = int(LightingUniforms.lighting.lights[_279].att2_cosTheta_cosPhi_type.w);
-            float3 _360;
-            float _361;
-            if (_301 == 3)
-            {
-                _360 = -LightingUniforms.lighting.lights[_279].direction.xyz;
-                _361 = 1.0;
-            }
-            else
-            {
-                float3 _307 = LightingUniforms.lighting.lights[_279].position.xyz - in.in_var_TEXCOORD5.xyz;
-                float _308 = length(_307);
-                float3 _311 = _307 / float3(precise::max(_308, 9.9999996826552253889678874634872e-21));
-                float _331;
-                if (_308 > LightingUniforms.lighting.lights[_279].range_falloff_att0_att1.x)
+                float3 _195 = fast::normalize(in.in_var_TEXCOORD6.xyz);
+                float3 _243;
+                do
                 {
-                    _331 = 0.0;
+                    float2 _198 = dfdx(_186);
+                    float2 _199 = dfdy(_186);
+                    float4 _201 = texture5.sample(texture5Smplr, _186);
+                    float2 _204 = (_201.xy * 2.0) - float2(1.0);
+                    float3 _205 = cross(_154, _195);
+                    float3 _206 = cross(_195, _153);
+                    float _209 = (dot(_153, _205) < 0.0) ? (-1.0) : 1.0;
+                    float3 _215 = ((_205 * _198.x) + (_206 * _199.x)) * _209;
+                    float3 _221 = ((_205 * _198.y) + (_206 * _199.y)) * _209;
+                    float _224 = precise::max(dot(_215, _215), dot(_221, _221));
+                    if (_224 <= 0.0)
+                    {
+                        _243 = _195;
+                        break;
+                    }
+                    _243 = fast::normalize((((_215 * _204.x) + (_221 * _204.y)) * (1.0 / sqrt(_224))) + (_195 * sqrt(fast::clamp(1.0 - dot(_204, _204), 0.0, 1.0))));
+                    break;
+                } while(false);
+                _247 = _243 * in.in_var_TEXCOORD6.w;
+            }
+            else
+            {
+                _247 = _171;
+            }
+            float4 _268;
+            if (PixelUniforms.surfaceMaps.y != 0)
+            {
+                float4 _252 = texture6.sample(texture6Smplr, _186);
+                float4 _267;
+                if (PixelUniforms.surfaceMaps.y == 2)
+                {
+                    float4 _266 = _252;
+                    _266.w = exp2(1.0 + (10.0 * _252.w));
+                    _267 = _266;
                 }
                 else
                 {
-                    float _324 = (LightingUniforms.lighting.lights[_279].range_falloff_att0_att1.z + (LightingUniforms.lighting.lights[_279].range_falloff_att0_att1.w * _308)) + ((LightingUniforms.lighting.lights[_279].att2_cosTheta_cosPhi_type.x * _308) * _308);
-                    float _330;
-                    if (_324 > 0.0)
-                    {
-                        _330 = 1.0 / _324;
-                    }
-                    else
-                    {
-                        _330 = 1.0;
-                    }
-                    _331 = _330;
+                    float4 _261 = _252;
+                    _261.w = (LightingUniforms.lighting.materialPower.x > 1.0) ? LightingUniforms.lighting.materialPower.x : 32.0;
+                    _267 = _261;
                 }
-                float _357;
-                if (_301 == 2)
+                _268 = _267;
+            }
+            else
+            {
+                _268 = float4(0.0);
+            }
+            _269 = _268;
+            _270 = _247;
+        }
+        else
+        {
+            _269 = float4(0.0);
+            _270 = _171;
+        }
+        float4 _276 = float4(in.in_var_TEXCOORD1.xyz, in.in_var_TEXCOORD5.w);
+        float4 _301;
+        do
+        {
+            bool _290;
+            if (LightingUniforms.lighting.materialSource.x == 1)
+            {
+                _290 = (LightingUniforms.lighting.lightCount.y & 2) != 0;
+            }
+            else
+            {
+                _290 = false;
+            }
+            if (_290)
+            {
+                _301 = in.in_var_TEXCOORD0;
+                break;
+            }
+            bool _298;
+            if (LightingUniforms.lighting.materialSource.x == 2)
+            {
+                _298 = (LightingUniforms.lighting.lightCount.y & 4) != 0;
+            }
+            else
+            {
+                _298 = false;
+            }
+            if (_298)
+            {
+                _301 = _276;
+                break;
+            }
+            _301 = LightingUniforms.lighting.materialDiffuse;
+            break;
+        } while(false);
+        float4 _324;
+        do
+        {
+            bool _313;
+            if (LightingUniforms.lighting.materialSource.y == 1)
+            {
+                _313 = (LightingUniforms.lighting.lightCount.y & 2) != 0;
+            }
+            else
+            {
+                _313 = false;
+            }
+            if (_313)
+            {
+                _324 = in.in_var_TEXCOORD0;
+                break;
+            }
+            bool _321;
+            if (LightingUniforms.lighting.materialSource.y == 2)
+            {
+                _321 = (LightingUniforms.lighting.lightCount.y & 4) != 0;
+            }
+            else
+            {
+                _321 = false;
+            }
+            if (_321)
+            {
+                _324 = _276;
+                break;
+            }
+            _324 = LightingUniforms.lighting.materialSpecular;
+            break;
+        } while(false);
+        float4 _347;
+        do
+        {
+            bool _336;
+            if (LightingUniforms.lighting.materialSource.z == 1)
+            {
+                _336 = (LightingUniforms.lighting.lightCount.y & 2) != 0;
+            }
+            else
+            {
+                _336 = false;
+            }
+            if (_336)
+            {
+                _347 = in.in_var_TEXCOORD0;
+                break;
+            }
+            bool _344;
+            if (LightingUniforms.lighting.materialSource.z == 2)
+            {
+                _344 = (LightingUniforms.lighting.lightCount.y & 4) != 0;
+            }
+            else
+            {
+                _344 = false;
+            }
+            if (_344)
+            {
+                _347 = _276;
+                break;
+            }
+            _347 = LightingUniforms.lighting.materialAmbient;
+            break;
+        } while(false);
+        float4 _370;
+        do
+        {
+            bool _359;
+            if (LightingUniforms.lighting.materialSource.w == 1)
+            {
+                _359 = (LightingUniforms.lighting.lightCount.y & 2) != 0;
+            }
+            else
+            {
+                _359 = false;
+            }
+            if (_359)
+            {
+                _370 = in.in_var_TEXCOORD0;
+                break;
+            }
+            bool _367;
+            if (LightingUniforms.lighting.materialSource.w == 2)
+            {
+                _367 = (LightingUniforms.lighting.lightCount.y & 4) != 0;
+            }
+            else
+            {
+                _367 = false;
+            }
+            if (_367)
+            {
+                _370 = _276;
+                break;
+            }
+            _370 = LightingUniforms.lighting.materialEmissive;
+            break;
+        } while(false);
+        float3 _375;
+        float3 _378;
+        float3 _380;
+        _375 = float3(0.0);
+        _378 = float3(0.0);
+        _380 = LightingUniforms.lighting.globalAmbient.xyz;
+        float3 _381;
+        float3 _376;
+        float3 _379;
+        for (int _382 = 0; _382 < LightingUniforms.lighting.lightCount.x; _375 = _376, _378 = _379, _380 = _381, _382++)
+        {
+            int _404 = int(LightingUniforms.lighting.lights[_382].att2_cosTheta_cosPhi_type.w);
+            float3 _463;
+            float _464;
+            if (_404 == 3)
+            {
+                _463 = -LightingUniforms.lighting.lights[_382].direction.xyz;
+                _464 = 1.0;
+            }
+            else
+            {
+                float3 _410 = LightingUniforms.lighting.lights[_382].position.xyz - in.in_var_TEXCOORD5.xyz;
+                float _411 = length(_410);
+                float3 _414 = _410 / float3(precise::max(_411, 9.9999996826552253889678874634872e-21));
+                float _434;
+                if (_411 > LightingUniforms.lighting.lights[_382].range_falloff_att0_att1.x)
                 {
-                    float _337 = dot(-_311, LightingUniforms.lighting.lights[_279].direction.xyz);
-                    float _355;
-                    if (_337 > LightingUniforms.lighting.lights[_279].att2_cosTheta_cosPhi_type.y)
+                    _434 = 0.0;
+                }
+                else
+                {
+                    float _427 = (LightingUniforms.lighting.lights[_382].range_falloff_att0_att1.z + (LightingUniforms.lighting.lights[_382].range_falloff_att0_att1.w * _411)) + ((LightingUniforms.lighting.lights[_382].att2_cosTheta_cosPhi_type.x * _411) * _411);
+                    float _433;
+                    if (_427 > 0.0)
                     {
-                        _355 = 1.0;
+                        _433 = 1.0 / _427;
                     }
                     else
                     {
-                        float _354;
-                        if (_337 <= LightingUniforms.lighting.lights[_279].att2_cosTheta_cosPhi_type.z)
+                        _433 = 1.0;
+                    }
+                    _434 = _433;
+                }
+                float _460;
+                if (_404 == 2)
+                {
+                    float _440 = dot(-_414, LightingUniforms.lighting.lights[_382].direction.xyz);
+                    float _458;
+                    if (_440 > LightingUniforms.lighting.lights[_382].att2_cosTheta_cosPhi_type.y)
+                    {
+                        _458 = 1.0;
+                    }
+                    else
+                    {
+                        float _457;
+                        if (_440 <= LightingUniforms.lighting.lights[_382].att2_cosTheta_cosPhi_type.z)
                         {
-                            _354 = 0.0;
+                            _457 = 0.0;
                         }
                         else
                         {
-                            _354 = powr(fast::clamp((_337 - LightingUniforms.lighting.lights[_279].att2_cosTheta_cosPhi_type.z) / (LightingUniforms.lighting.lights[_279].att2_cosTheta_cosPhi_type.y - LightingUniforms.lighting.lights[_279].att2_cosTheta_cosPhi_type.z), 0.0, 1.0), LightingUniforms.lighting.lights[_279].range_falloff_att0_att1.y);
+                            _457 = powr(fast::clamp((_440 - LightingUniforms.lighting.lights[_382].att2_cosTheta_cosPhi_type.z) / (LightingUniforms.lighting.lights[_382].att2_cosTheta_cosPhi_type.y - LightingUniforms.lighting.lights[_382].att2_cosTheta_cosPhi_type.z), 0.0, 1.0), LightingUniforms.lighting.lights[_382].range_falloff_att0_att1.y);
                         }
-                        _355 = _354;
+                        _458 = _457;
                     }
-                    _357 = _331 * _355;
+                    _460 = _434 * _458;
                 }
                 else
                 {
-                    _357 = _331;
+                    _460 = _434;
                 }
-                _360 = _311;
-                _361 = _357;
+                _463 = _414;
+                _464 = _460;
             }
-            _278 = _277 + (LightingUniforms.lighting.lights[_279].ambient.xyz * _361);
-            float _364 = dot(_167, _360);
-            if (_364 > 0.0)
+            _381 = _380 + (LightingUniforms.lighting.lights[_382].ambient.xyz * _464);
+            float _467 = dot(_270, _463);
+            if (_467 > 0.0)
             {
-                float3 _404;
-                if ((LightingUniforms.lighting.lightCount.y & 32) != 0)
+                float3 _527;
+                if (_269.w > 0.0)
                 {
-                    float3 _383;
-                    if ((LightingUniforms.lighting.lightCount.y & 16) != 0)
+                    float _518 = dot(fast::normalize(_270), fast::normalize(fast::normalize(-in.in_var_TEXCOORD5.xyz) + _463));
+                    float3 _526;
+                    if (_518 > 0.0)
                     {
-                        _383 = fast::normalize(-in.in_var_TEXCOORD5.xyz);
+                        _526 = _375 + (LightingUniforms.lighting.lights[_382].diffuse.xyz * (powr(_518, _269.w) * _464));
                     }
                     else
                     {
-                        _383 = float3(0.0, 0.0, -1.0);
+                        _526 = _375;
                     }
-                    float _386 = dot(_167, fast::normalize(_383 + _360));
-                    bool _393;
-                    if (_386 > 0.0)
-                    {
-                        _393 = LightingUniforms.lighting.materialPower.x > 0.0;
-                    }
-                    else
-                    {
-                        _393 = false;
-                    }
-                    float3 _403;
-                    if (_393)
-                    {
-                        _403 = _272 + (LightingUniforms.lighting.lights[_279].specular.xyz * (powr(_386, LightingUniforms.lighting.materialPower.x) * _361));
-                    }
-                    else
-                    {
-                        _403 = _272;
-                    }
-                    _404 = _403;
+                    _527 = _526;
                 }
                 else
                 {
-                    _404 = _272;
+                    float3 _512;
+                    if ((LightingUniforms.lighting.lightCount.y & 32) != 0)
+                    {
+                        float3 _491;
+                        if ((LightingUniforms.lighting.lightCount.y & 16) != 0)
+                        {
+                            _491 = fast::normalize(-in.in_var_TEXCOORD5.xyz);
+                        }
+                        else
+                        {
+                            _491 = float3(0.0, 0.0, -1.0);
+                        }
+                        float _494 = dot(_270, fast::normalize(_491 + _463));
+                        bool _501;
+                        if (_494 > 0.0)
+                        {
+                            _501 = LightingUniforms.lighting.materialPower.x > 0.0;
+                        }
+                        else
+                        {
+                            _501 = false;
+                        }
+                        float3 _511;
+                        if (_501)
+                        {
+                            _511 = _375 + (LightingUniforms.lighting.lights[_382].specular.xyz * (powr(_494, LightingUniforms.lighting.materialPower.x) * _464));
+                        }
+                        else
+                        {
+                            _511 = _375;
+                        }
+                        _512 = _511;
+                    }
+                    else
+                    {
+                        _512 = _375;
+                    }
+                    _527 = _512;
                 }
-                _273 = _404;
-                _276 = _275 + (LightingUniforms.lighting.lights[_279].diffuse.xyz * (_364 * _361));
+                _376 = _527;
+                _379 = _378 + (LightingUniforms.lighting.lights[_382].diffuse.xyz * (_467 * _464));
             }
             else
             {
-                _273 = _272;
-                _276 = _275;
+                _376 = _375;
+                _379 = _378;
             }
         }
-        _427 = float4(fast::clamp(((_244.xyz * _277) + (_198.xyz * _275)) + _267.xyz, float3(0.0), float3(1.0)), fast::clamp(_198.w, 0.0, 1.0));
-        _428 = float4(fast::clamp(_221.xyz * _272, float3(0.0), float3(1.0)), 0.0).xyz;
+        float4 _569;
+        if (_269.w > 0.0)
+        {
+            _569 = float4(fast::clamp((_269.xyz * _375) * (2.0 * fast::clamp(precise::max(_301.x, precise::max(_301.y, _301.z)), 0.0, 1.0)), float3(0.0), float3(1.0)), 0.0);
+        }
+        else
+        {
+            _569 = float4(fast::clamp(_324.xyz * _375, float3(0.0), float3(1.0)), 0.0);
+        }
+        _571 = float4(fast::clamp(((_347.xyz * _380) + (_301.xyz * _378)) + _370.xyz, float3(0.0), float3(1.0)), fast::clamp(_301.w, 0.0, 1.0));
+        _572 = _569.xyz;
     }
     else
     {
-        _427 = in.in_var_TEXCOORD0;
-        _428 = in.in_var_TEXCOORD1.xyz;
+        _571 = in.in_var_TEXCOORD0;
+        _572 = in.in_var_TEXCOORD1.xyz;
     }
-    float4 _432 = float4(_428, 1.0);
-    spvUnsafeArray<float4, 3> _139;
-    _139[0] = in.in_var_TEXCOORD2;
-    _139[1] = in.in_var_TEXCOORD3;
-    _139[2] = in.in_var_TEXCOORD4;
-    float2 _554;
+    float4 _576 = float4(_572, 1.0);
+    spvUnsafeArray<float4, 3> _143;
+    _143[0] = in.in_var_TEXCOORD2;
+    _143[1] = in.in_var_TEXCOORD3;
+    _143[2] = in.in_var_TEXCOORD4;
+    float2 _698;
     if (PixelUniforms.waterFlags.z != 0)
     {
-        bool _443 = PixelUniforms.waterFlags.x == 0;
-        uint _468;
-        uint _469;
-        if (_443)
+        bool _587 = PixelUniforms.waterFlags.x == 0;
+        uint _612;
+        uint _613;
+        if (_587)
         {
-            uint2 _465 = uint2(texture0.get_width(), texture0.get_height());
-            _468 = _465.y;
-            _469 = _465.x;
+            uint2 _609 = uint2(texture0.get_width(), texture0.get_height());
+            _612 = _609.y;
+            _613 = _609.x;
         }
         else
         {
-            uint _461;
-            uint _462;
+            uint _605;
+            uint _606;
             if (PixelUniforms.waterFlags.x == 1)
             {
-                uint2 _458 = uint2(texture1.get_width(), texture1.get_height());
-                _461 = _458.y;
-                _462 = _458.x;
+                uint2 _602 = uint2(texture1.get_width(), texture1.get_height());
+                _605 = _602.y;
+                _606 = _602.x;
             }
             else
             {
-                uint2 _453 = uint2(texture2.get_width(), texture2.get_height());
-                _461 = _453.y;
-                _462 = _453.x;
+                uint2 _597 = uint2(texture2.get_width(), texture2.get_height());
+                _605 = _597.y;
+                _606 = _597.x;
             }
-            _468 = _461;
-            _469 = _462;
+            _612 = _605;
+            _613 = _606;
         }
-        float2 _474 = float2(1.0) / precise::max(float2(float(_469), float(_468)), float2(1.0));
-        float2 _489 = ((_139[PixelUniforms.waterFlags.x].xy / float2((_139[PixelUniforms.waterFlags.x].w != 0.0) ? _139[PixelUniforms.waterFlags.x].w : 1.0)) * PixelUniforms.waterWave.x) + PixelUniforms.waterMotion.zw;
-        float4 _503;
+        float2 _618 = float2(1.0) / precise::max(float2(float(_613), float(_612)), float2(1.0));
+        float2 _633 = ((_143[PixelUniforms.waterFlags.x].xy / float2((_143[PixelUniforms.waterFlags.x].w != 0.0) ? _143[PixelUniforms.waterFlags.x].w : 1.0)) * PixelUniforms.waterWave.x) + PixelUniforms.waterMotion.zw;
+        float4 _647;
         do
         {
-            if (_443)
+            if (_587)
             {
-                _503 = texture0.sample(texture0Smplr, _489);
+                _647 = texture0.sample(texture0Smplr, _633);
                 break;
             }
             if (PixelUniforms.waterFlags.x == 1)
             {
-                _503 = texture1.sample(texture1Smplr, _489);
+                _647 = texture1.sample(texture1Smplr, _633);
                 break;
             }
-            _503 = texture2.sample(texture2Smplr, _489);
+            _647 = texture2.sample(texture2Smplr, _633);
             break;
         } while(false);
-        float _505 = dot(_503.xyz, float3(0.2989999949932098388671875, 0.58700001239776611328125, 0.114000000059604644775390625));
-        float2 _509 = _489 + float2(2.0 * _474.x, 0.0);
-        float4 _523;
+        float _649 = dot(_647.xyz, float3(0.2989999949932098388671875, 0.58700001239776611328125, 0.114000000059604644775390625));
+        float2 _653 = _633 + float2(2.0 * _618.x, 0.0);
+        float4 _667;
         do
         {
-            if (_443)
+            if (_587)
             {
-                _523 = texture0.sample(texture0Smplr, _509);
+                _667 = texture0.sample(texture0Smplr, _653);
                 break;
             }
             if (PixelUniforms.waterFlags.x == 1)
             {
-                _523 = texture1.sample(texture1Smplr, _509);
+                _667 = texture1.sample(texture1Smplr, _653);
                 break;
             }
-            _523 = texture2.sample(texture2Smplr, _509);
+            _667 = texture2.sample(texture2Smplr, _653);
             break;
         } while(false);
-        float2 _529 = _489 + float2(0.0, 2.0 * _474.y);
-        float4 _543;
+        float2 _673 = _633 + float2(0.0, 2.0 * _618.y);
+        float4 _687;
         do
         {
-            if (_443)
+            if (_587)
             {
-                _543 = texture0.sample(texture0Smplr, _529);
+                _687 = texture0.sample(texture0Smplr, _673);
                 break;
             }
             if (PixelUniforms.waterFlags.x == 1)
             {
-                _543 = texture1.sample(texture1Smplr, _529);
+                _687 = texture1.sample(texture1Smplr, _673);
                 break;
             }
-            _543 = texture2.sample(texture2Smplr, _529);
+            _687 = texture2.sample(texture2Smplr, _673);
             break;
         } while(false);
-        _554 = PixelUniforms.waterMotion.xy + (float2(dot(_523.xyz, float3(0.2989999949932098388671875, 0.58700001239776611328125, 0.114000000059604644775390625)) - _505, dot(_543.xyz, float3(0.2989999949932098388671875, 0.58700001239776611328125, 0.114000000059604644775390625)) - _505) * PixelUniforms.waterWave.y);
+        _698 = PixelUniforms.waterMotion.xy + (float2(dot(_667.xyz, float3(0.2989999949932098388671875, 0.58700001239776611328125, 0.114000000059604644775390625)) - _649, dot(_687.xyz, float3(0.2989999949932098388671875, 0.58700001239776611328125, 0.114000000059604644775390625)) - _649) * PixelUniforms.waterWave.y);
     }
     else
     {
-        _554 = float2(0.0);
+        _698 = float2(0.0);
     }
-    int _557 = int(PixelUniforms.waterFrame.y);
-    bool _560 = PixelUniforms.waterFrame.z != 0.0;
-    float4 _585;
-    if (_560)
+    int _701 = int(PixelUniforms.waterFrame.y);
+    bool _704 = PixelUniforms.waterFrame.z != 0.0;
+    float4 _729;
+    if (_704)
     {
-        _585 = texture4.sample(texture4Smplr, (((_139[_557].xy / float2((_139[_557].w != 0.0) ? _139[_557].w : 1.0)) + select(float2(0.0), _554, bool2(_557 == PixelUniforms.waterFlags.x))) + (PixelUniforms.waterDrift.xy * (1.0 - PixelUniforms.waterFrame.x))));
-    }
-    else
-    {
-        _585 = float4(0.0);
-    }
-    bool _591 = 0 == PixelUniforms.waterFlags.x;
-    bool _597;
-    if (_560)
-    {
-        _597 = _557 == 0;
+        _729 = texture4.sample(texture4Smplr, (((_143[_701].xy / float2((_143[_701].w != 0.0) ? _143[_701].w : 1.0)) + select(float2(0.0), _698, bool2(_701 == PixelUniforms.waterFlags.x))) + (PixelUniforms.waterDrift.xy * (1.0 - PixelUniforms.waterFrame.x))));
     }
     else
     {
-        _597 = false;
+        _729 = float4(0.0);
     }
-    float2 _608;
-    if (_597)
-    {
-        _608 = PixelUniforms.waterDrift.xy * (-PixelUniforms.waterFrame.x);
-    }
-    else
-    {
-        _608 = float2(0.0);
-    }
-    int _620;
-    float4 _694;
-    do
-    {
-        float2 _618 = (_139[0].xy / float2((_139[0].w != 0.0) ? _139[0].w : 1.0)) + (select(float2(0.0), _554, bool2(_591)) + _608);
-        _620 = PixelUniforms.coverage.y;
-        if ((_620 & 1) != 0)
-        {
-            uint2 _627 = uint2(texture0.get_width(), texture0.get_height());
-            float2 _632 = float2(float(_627.x), float(_627.y));
-            float2 _634 = (_618 * _632) - float2(0.5);
-            float2 _635 = fract(_634);
-            float2 _636 = _634 - _635;
-            float2 _637 = _635 * _635;
-            float2 _638 = _637 * _635;
-            float2 _639 = _635 * 3.0;
-            float2 _641 = _637 * 3.0;
-            float2 _647 = _638 * 3.0;
-            float2 _649 = ((float2(4.0) - (_637 * 6.0)) + _647) * float2(0.16666667163372039794921875);
-            float2 _654 = _638 * float2(0.16666667163372039794921875);
-            float2 _655 = ((((float2(1.0) - _639) + _641) - _638) * float2(0.16666667163372039794921875)) + _649;
-            float2 _656 = ((((float2(1.0) + _639) + _641) - _647) * float2(0.16666667163372039794921875)) + _654;
-            float2 _660 = ((_636 - float2(0.5)) + (_649 / _655)) / _632;
-            float2 _664 = ((_636 + float2(1.5)) + (_654 / _656)) / _632;
-            float _669 = _655.x;
-            float _675 = _656.x;
-            _694 = (((texture0.sample(texture0Smplr, _660) * _669) + (texture0.sample(texture0Smplr, float2(_664.x, _660.y)) * _675)) * _655.y) + (((texture0.sample(texture0Smplr, float2(_660.x, _664.y)) * _669) + (texture0.sample(texture0Smplr, _664) * _675)) * _656.y);
-            break;
-        }
-        _694 = texture0.sample(texture0Smplr, _618);
-        break;
-    } while(false);
-    bool _698;
-    if (_560)
-    {
-        _698 = 0 == _557;
-    }
-    else
-    {
-        _698 = false;
-    }
-    float4 _705;
-    if (_698)
-    {
-        _705 = mix(_694, _585, float4(PixelUniforms.waterFrame.x));
-    }
-    else
-    {
-        _705 = _694;
-    }
-    int _707 = PixelUniforms.colorStage[0].y & 15;
-    bool _714;
-    if (_707 != 2)
-    {
-        _714 = (PixelUniforms.colorStage[0].z & 15) == 2;
-    }
-    else
-    {
-        _714 = true;
-    }
-    bool _732;
-    if (!_714)
-    {
-        bool _731;
-        if (PixelUniforms.alphaStage[0].x != 1)
-        {
-            bool _730;
-            if ((PixelUniforms.alphaStage[0].y & 15) != 2)
-            {
-                _730 = (PixelUniforms.alphaStage[0].z & 15) == 2;
-            }
-            else
-            {
-                _730 = true;
-            }
-            _731 = _730;
-        }
-        else
-        {
-            _731 = false;
-        }
-        _732 = _731;
-    }
-    else
-    {
-        _732 = true;
-    }
+    bool _735 = 0 == PixelUniforms.waterFlags.x;
     bool _741;
-    if (PixelUniforms.colorStage[0].x != 1)
+    if (_704)
     {
-        _741 = !((PixelUniforms.colorStage[0].w == 0) ? _732 : false);
+        _741 = _701 == 0;
     }
     else
     {
         _741 = false;
     }
-    bool _749;
+    float2 _752;
     if (_741)
     {
-        bool _748;
-        if (PixelUniforms.colorStage[0].x != 22)
+        _752 = PixelUniforms.waterDrift.xy * (-PixelUniforms.waterFrame.x);
+    }
+    else
+    {
+        _752 = float2(0.0);
+    }
+    int _764;
+    float4 _838;
+    do
+    {
+        float2 _762 = (_143[0].xy / float2((_143[0].w != 0.0) ? _143[0].w : 1.0)) + (select(float2(0.0), _698, bool2(_735)) + _752);
+        _764 = PixelUniforms.coverage.y;
+        if ((_764 & 1) != 0)
         {
-            _748 = PixelUniforms.colorStage[0].x == 23;
+            uint2 _771 = uint2(texture0.get_width(), texture0.get_height());
+            float2 _776 = float2(float(_771.x), float(_771.y));
+            float2 _778 = (_762 * _776) - float2(0.5);
+            float2 _779 = fract(_778);
+            float2 _780 = _778 - _779;
+            float2 _781 = _779 * _779;
+            float2 _782 = _781 * _779;
+            float2 _783 = _779 * 3.0;
+            float2 _785 = _781 * 3.0;
+            float2 _791 = _782 * 3.0;
+            float2 _793 = ((float2(4.0) - (_781 * 6.0)) + _791) * float2(0.16666667163372039794921875);
+            float2 _798 = _782 * float2(0.16666667163372039794921875);
+            float2 _799 = ((((float2(1.0) - _783) + _785) - _782) * float2(0.16666667163372039794921875)) + _793;
+            float2 _800 = ((((float2(1.0) + _783) + _785) - _791) * float2(0.16666667163372039794921875)) + _798;
+            float2 _804 = ((_780 - float2(0.5)) + (_793 / _799)) / _776;
+            float2 _808 = ((_780 + float2(1.5)) + (_798 / _800)) / _776;
+            float _813 = _799.x;
+            float _819 = _800.x;
+            _838 = (((texture0.sample(texture0Smplr, _804) * _813) + (texture0.sample(texture0Smplr, float2(_808.x, _804.y)) * _819)) * _799.y) + (((texture0.sample(texture0Smplr, float2(_804.x, _808.y)) * _813) + (texture0.sample(texture0Smplr, _808) * _819)) * _800.y);
+            break;
+        }
+        _838 = texture0.sample(texture0Smplr, _762);
+        break;
+    } while(false);
+    bool _842;
+    if (_704)
+    {
+        _842 = 0 == _701;
+    }
+    else
+    {
+        _842 = false;
+    }
+    float4 _849;
+    if (_842)
+    {
+        _849 = mix(_838, _729, float4(PixelUniforms.waterFrame.x));
+    }
+    else
+    {
+        _849 = _838;
+    }
+    int _851 = PixelUniforms.colorStage[0].y & 15;
+    bool _858;
+    if (_851 != 2)
+    {
+        _858 = (PixelUniforms.colorStage[0].z & 15) == 2;
+    }
+    else
+    {
+        _858 = true;
+    }
+    bool _876;
+    if (!_858)
+    {
+        bool _875;
+        if (PixelUniforms.alphaStage[0].x != 1)
+        {
+            bool _874;
+            if ((PixelUniforms.alphaStage[0].y & 15) != 2)
+            {
+                _874 = (PixelUniforms.alphaStage[0].z & 15) == 2;
+            }
+            else
+            {
+                _874 = true;
+            }
+            _875 = _874;
         }
         else
         {
-            _748 = true;
+            _875 = false;
         }
-        _749 = _748;
+        _876 = _875;
     }
     else
     {
-        _749 = false;
+        _876 = true;
     }
-    bool _753;
-    if (_741)
+    bool _885;
+    if (PixelUniforms.colorStage[0].x != 1)
     {
-        _753 = !_749;
+        _885 = !((PixelUniforms.colorStage[0].w == 0) ? _876 : false);
     }
     else
     {
-        _753 = false;
+        _885 = false;
     }
-    float4 _1034;
-    if (_753)
+    bool _893;
+    if (_885)
     {
-        float4 _765;
-        switch (_707)
+        bool _892;
+        if (PixelUniforms.colorStage[0].x != 22)
+        {
+            _892 = PixelUniforms.colorStage[0].x == 23;
+        }
+        else
+        {
+            _892 = true;
+        }
+        _893 = _892;
+    }
+    else
+    {
+        _893 = false;
+    }
+    bool _897;
+    if (_885)
+    {
+        _897 = !_893;
+    }
+    else
+    {
+        _897 = false;
+    }
+    float4 _1178;
+    if (_897)
+    {
+        float4 _909;
+        switch (_851)
         {
             case 0:
             {
-                _765 = _427;
+                _909 = _571;
                 break;
             }
             case 1:
             {
-                _765 = _427;
+                _909 = _571;
                 break;
             }
             case 2:
             {
-                _765 = _705;
+                _909 = _849;
                 break;
             }
             case 3:
             {
-                _765 = PixelUniforms.textureFactor;
+                _909 = PixelUniforms.textureFactor;
                 break;
             }
             case 4:
             {
-                _765 = _432;
+                _909 = _576;
                 break;
             }
             default:
             {
-                _765 = float4(0.0);
+                _909 = float4(0.0);
                 break;
             }
         }
-        float4 _771;
+        float4 _915;
         if ((PixelUniforms.colorStage[0].y & 32) != 0)
         {
-            _771 = _765.wwww;
+            _915 = _909.wwww;
         }
         else
         {
-            _771 = _765;
+            _915 = _909;
         }
-        float4 _777;
+        float4 _921;
         if ((PixelUniforms.colorStage[0].y & 16) != 0)
         {
-            _777 = float4(1.0) - _771;
+            _921 = float4(1.0) - _915;
         }
         else
         {
-            _777 = _771;
+            _921 = _915;
         }
-        float4 _789;
+        float4 _933;
         switch (PixelUniforms.colorStage[0].z & 15)
         {
             case 0:
             {
-                _789 = _427;
+                _933 = _571;
                 break;
             }
             case 1:
             {
-                _789 = _427;
+                _933 = _571;
                 break;
             }
             case 2:
             {
-                _789 = _705;
+                _933 = _849;
                 break;
             }
             case 3:
             {
-                _789 = PixelUniforms.textureFactor;
+                _933 = PixelUniforms.textureFactor;
                 break;
             }
             case 4:
             {
-                _789 = _432;
+                _933 = _576;
                 break;
             }
             default:
             {
-                _789 = float4(0.0);
+                _933 = float4(0.0);
                 break;
             }
         }
-        float4 _795;
+        float4 _939;
         if ((PixelUniforms.colorStage[0].z & 32) != 0)
         {
-            _795 = _789.wwww;
+            _939 = _933.wwww;
         }
         else
         {
-            _795 = _789;
+            _939 = _933;
         }
-        float4 _801;
+        float4 _945;
         if ((PixelUniforms.colorStage[0].z & 16) != 0)
         {
-            _801 = float4(1.0) - _795;
+            _945 = float4(1.0) - _939;
         }
         else
         {
-            _801 = _795;
+            _945 = _939;
         }
-        float4 _904;
+        float4 _1048;
         switch (PixelUniforms.colorStage[0].x)
         {
             case 2:
             {
-                _904 = _777;
+                _1048 = _921;
                 break;
             }
             case 3:
             {
-                _904 = _801;
+                _1048 = _945;
                 break;
             }
             case 4:
             {
-                _904 = _777 * _801;
+                _1048 = _921 * _945;
                 break;
             }
             case 5:
             {
-                _904 = (_777 * _801) * 2.0;
+                _1048 = (_921 * _945) * 2.0;
                 break;
             }
             case 6:
             {
-                _904 = (_777 * _801) * 4.0;
+                _1048 = (_921 * _945) * 4.0;
                 break;
             }
             case 7:
             {
-                _904 = _777 + _801;
+                _1048 = _921 + _945;
                 break;
             }
             case 8:
             {
-                _904 = (_777 + _801) - float4(0.5);
+                _1048 = (_921 + _945) - float4(0.5);
                 break;
             }
             case 9:
             {
-                _904 = ((_777 + _801) - float4(0.5)) * 2.0;
+                _1048 = ((_921 + _945) - float4(0.5)) * 2.0;
                 break;
             }
             case 10:
             {
-                _904 = _777 - _801;
+                _1048 = _921 - _945;
                 break;
             }
             case 11:
             {
-                _904 = (_777 + _801) - (_777 * _801);
+                _1048 = (_921 + _945) - (_921 * _945);
                 break;
             }
             case 12:
             {
-                _904 = mix(_801, _777, float4(_427.w));
+                _1048 = mix(_945, _921, float4(_571.w));
                 break;
             }
             case 13:
             {
-                _904 = mix(_801, _777, float4(_705.w));
+                _1048 = mix(_945, _921, float4(_849.w));
                 break;
             }
             case 14:
             {
-                _904 = mix(_801, _777, float4(PixelUniforms.textureFactor.w));
+                _1048 = mix(_945, _921, float4(PixelUniforms.textureFactor.w));
                 break;
             }
             case 15:
             {
-                _904 = _777 + (_801 * (1.0 - _705.w));
+                _1048 = _921 + (_945 * (1.0 - _849.w));
                 break;
             }
             case 16:
             {
-                _904 = mix(_801, _777, float4(_427.w));
+                _1048 = mix(_945, _921, float4(_571.w));
                 break;
             }
             case 18:
             {
-                _904 = float4(_777.xyz + (_801.xyz * _777.w), _134);
+                _1048 = float4(_921.xyz + (_945.xyz * _921.w), _138);
                 break;
             }
             case 19:
             {
-                _904 = float4((_777.xyz * _801.xyz) + float3(_777.w), _134);
+                _1048 = float4((_921.xyz * _945.xyz) + float3(_921.w), _138);
                 break;
             }
             case 20:
             {
-                _904 = float4((_801.xyz * (1.0 - _777.w)) + _777.xyz, _134);
+                _1048 = float4((_945.xyz * (1.0 - _921.w)) + _921.xyz, _138);
                 break;
             }
             case 21:
             {
-                _904 = float4(((float3(1.0) - _777.xyz) * _801.xyz) + float3(_777.w), _134);
+                _1048 = float4(((float3(1.0) - _921.xyz) * _945.xyz) + float3(_921.w), _138);
                 break;
             }
             case 24:
             {
-                _904 = float4(fast::clamp(dot(_777.xyz - float3(0.5), _801.xyz - float3(0.5)) * 4.0, 0.0, 1.0));
+                _1048 = float4(fast::clamp(dot(_921.xyz - float3(0.5), _945.xyz - float3(0.5)) * 4.0, 0.0, 1.0));
                 break;
             }
             default:
             {
-                _904 = _427;
+                _1048 = _571;
                 break;
             }
         }
-        float _1028;
+        float _1172;
         if (PixelUniforms.alphaStage[0].x != 1)
         {
-            float4 _921;
+            float4 _1065;
             switch (PixelUniforms.alphaStage[0].y & 15)
             {
                 case 0:
                 {
-                    _921 = _427;
+                    _1065 = _571;
                     break;
                 }
                 case 1:
                 {
-                    _921 = _427;
+                    _1065 = _571;
                     break;
                 }
                 case 2:
                 {
-                    _921 = _705;
+                    _1065 = _849;
                     break;
                 }
                 case 3:
                 {
-                    _921 = PixelUniforms.textureFactor;
+                    _1065 = PixelUniforms.textureFactor;
                     break;
                 }
                 case 4:
                 {
-                    _921 = _432;
+                    _1065 = _576;
                     break;
                 }
                 default:
                 {
-                    _921 = float4(0.0);
+                    _1065 = float4(0.0);
                     break;
                 }
             }
-            float4 _927;
+            float4 _1071;
             if ((PixelUniforms.alphaStage[0].y & 32) != 0)
             {
-                _927 = _921.wwww;
+                _1071 = _1065.wwww;
             }
             else
             {
-                _927 = _921;
+                _1071 = _1065;
             }
-            float4 _933;
+            float4 _1077;
             if ((PixelUniforms.alphaStage[0].y & 16) != 0)
             {
-                _933 = float4(1.0) - _927;
+                _1077 = float4(1.0) - _1071;
             }
             else
             {
-                _933 = _927;
+                _1077 = _1071;
             }
-            float4 _945;
+            float4 _1089;
             switch (PixelUniforms.alphaStage[0].z & 15)
             {
                 case 0:
                 {
-                    _945 = _427;
+                    _1089 = _571;
                     break;
                 }
                 case 1:
                 {
-                    _945 = _427;
+                    _1089 = _571;
                     break;
                 }
                 case 2:
                 {
-                    _945 = _705;
+                    _1089 = _849;
                     break;
                 }
                 case 3:
                 {
-                    _945 = PixelUniforms.textureFactor;
+                    _1089 = PixelUniforms.textureFactor;
                     break;
                 }
                 case 4:
                 {
-                    _945 = _432;
+                    _1089 = _576;
                     break;
                 }
                 default:
                 {
-                    _945 = float4(0.0);
+                    _1089 = float4(0.0);
                     break;
                 }
             }
-            float4 _951;
+            float4 _1095;
             if ((PixelUniforms.alphaStage[0].z & 32) != 0)
             {
-                _951 = _945.wwww;
+                _1095 = _1089.wwww;
             }
             else
             {
-                _951 = _945;
+                _1095 = _1089;
             }
-            float4 _957;
+            float4 _1101;
             if ((PixelUniforms.alphaStage[0].z & 16) != 0)
             {
-                _957 = float4(1.0) - _951;
+                _1101 = float4(1.0) - _1095;
             }
             else
             {
-                _957 = _951;
+                _1101 = _1095;
             }
-            float4 _1026;
+            float4 _1170;
             switch (PixelUniforms.alphaStage[0].x)
             {
                 case 2:
                 {
-                    _1026 = _933;
+                    _1170 = _1077;
                     break;
                 }
                 case 3:
                 {
-                    _1026 = _957;
+                    _1170 = _1101;
                     break;
                 }
                 case 4:
                 {
-                    _1026 = _933 * _957;
+                    _1170 = _1077 * _1101;
                     break;
                 }
                 case 5:
                 {
-                    _1026 = (_933 * _957) * 2.0;
+                    _1170 = (_1077 * _1101) * 2.0;
                     break;
                 }
                 case 6:
                 {
-                    _1026 = (_933 * _957) * 4.0;
+                    _1170 = (_1077 * _1101) * 4.0;
                     break;
                 }
                 case 7:
                 {
-                    _1026 = _933 + _957;
+                    _1170 = _1077 + _1101;
                     break;
                 }
                 case 8:
                 {
-                    _1026 = (_933 + _957) - float4(0.5);
+                    _1170 = (_1077 + _1101) - float4(0.5);
                     break;
                 }
                 case 9:
                 {
-                    _1026 = ((_933 + _957) - float4(0.5)) * 2.0;
+                    _1170 = ((_1077 + _1101) - float4(0.5)) * 2.0;
                     break;
                 }
                 case 10:
                 {
-                    _1026 = _933 - _957;
+                    _1170 = _1077 - _1101;
                     break;
                 }
                 case 11:
                 {
-                    _1026 = (_933 + _957) - (_933 * _957);
+                    _1170 = (_1077 + _1101) - (_1077 * _1101);
                     break;
                 }
                 case 12:
                 {
-                    _1026 = mix(_957, _933, float4(_427.w));
+                    _1170 = mix(_1101, _1077, float4(_571.w));
                     break;
                 }
                 case 13:
                 {
-                    _1026 = mix(_957, _933, float4(_705.w));
+                    _1170 = mix(_1101, _1077, float4(_849.w));
                     break;
                 }
                 case 14:
                 {
-                    _1026 = mix(_957, _933, float4(PixelUniforms.textureFactor.w));
+                    _1170 = mix(_1101, _1077, float4(PixelUniforms.textureFactor.w));
                     break;
                 }
                 case 15:
                 {
-                    _1026 = _933 + (_957 * (1.0 - _705.w));
+                    _1170 = _1077 + (_1101 * (1.0 - _849.w));
                     break;
                 }
                 case 16:
                 {
-                    _1026 = mix(_957, _933, float4(_427.w));
+                    _1170 = mix(_1101, _1077, float4(_571.w));
                     break;
                 }
                 case 18:
                 {
-                    _1026 = float4(_136, _136, _136, _933.w);
+                    _1170 = float4(_140, _140, _140, _1077.w);
                     break;
                 }
                 case 19:
                 {
-                    _1026 = float4(_136, _136, _136, _933.w);
+                    _1170 = float4(_140, _140, _140, _1077.w);
                     break;
                 }
                 case 20:
                 {
-                    _1026 = float4(_136, _136, _136, _933.w);
+                    _1170 = float4(_140, _140, _140, _1077.w);
                     break;
                 }
                 case 21:
                 {
-                    _1026 = float4(_136, _136, _136, _933.w);
+                    _1170 = float4(_140, _140, _140, _1077.w);
                     break;
                 }
                 case 24:
                 {
-                    _1026 = float4(fast::clamp(dot(_933.xyz - float3(0.5), _957.xyz - float3(0.5)) * 4.0, 0.0, 1.0));
+                    _1170 = float4(fast::clamp(dot(_1077.xyz - float3(0.5), _1101.xyz - float3(0.5)) * 4.0, 0.0, 1.0));
                     break;
                 }
                 default:
                 {
-                    _1026 = _427;
+                    _1170 = _571;
                     break;
                 }
             }
-            _1028 = _1026.w;
+            _1172 = _1170.w;
         }
         else
         {
-            _1028 = _427.w;
+            _1172 = _571.w;
         }
-        _1034 = fast::clamp(float4(_904.xyz, _1028), float4(0.0), float4(1.0));
+        _1178 = fast::clamp(float4(_1048.xyz, _1172), float4(0.0), float4(1.0));
     }
     else
     {
-        _1034 = _427;
+        _1178 = _571;
     }
-    float2 _1053;
-    if (_749)
+    float2 _1197;
+    if (_893)
     {
-        _1053 = float2((PixelUniforms.bumpMatrix[0].x * _705.x) + (PixelUniforms.bumpMatrix[0].z * _705.y), (PixelUniforms.bumpMatrix[0].y * _705.x) + (PixelUniforms.bumpMatrix[0].w * _705.y));
+        _1197 = float2((PixelUniforms.bumpMatrix[0].x * _849.x) + (PixelUniforms.bumpMatrix[0].z * _849.y), (PixelUniforms.bumpMatrix[0].y * _849.x) + (PixelUniforms.bumpMatrix[0].w * _849.y));
     }
     else
     {
-        _1053 = float2(0.0);
+        _1197 = float2(0.0);
     }
-    bool _1059 = 1 == PixelUniforms.waterFlags.x;
-    bool _1066;
-    if (_560)
+    bool _1203 = 1 == PixelUniforms.waterFlags.x;
+    bool _1210;
+    if (_704)
     {
-        _1066 = _557 == 1;
+        _1210 = _701 == 1;
     }
     else
     {
-        _1066 = false;
+        _1210 = false;
     }
-    float2 _1077;
-    if (_1066)
+    float2 _1221;
+    if (_1210)
     {
-        _1077 = PixelUniforms.waterDrift.xy * (-PixelUniforms.waterFrame.x);
+        _1221 = PixelUniforms.waterDrift.xy * (-PixelUniforms.waterFrame.x);
     }
     else
     {
-        _1077 = float2(0.0);
+        _1221 = float2(0.0);
     }
-    float4 _1161;
+    float4 _1305;
     do
     {
-        float2 _1087 = (_139[1].xy / float2((_139[1].w != 0.0) ? _139[1].w : 1.0)) + ((_1053 + select(float2(0.0), _554, bool2(_1059))) + _1077);
-        if ((_620 & 2) != 0)
+        float2 _1231 = (_143[1].xy / float2((_143[1].w != 0.0) ? _143[1].w : 1.0)) + ((_1197 + select(float2(0.0), _698, bool2(_1203))) + _1221);
+        if ((_764 & 2) != 0)
         {
-            uint2 _1094 = uint2(texture1.get_width(), texture1.get_height());
-            float2 _1099 = float2(float(_1094.x), float(_1094.y));
-            float2 _1101 = (_1087 * _1099) - float2(0.5);
-            float2 _1102 = fract(_1101);
-            float2 _1103 = _1101 - _1102;
-            float2 _1104 = _1102 * _1102;
-            float2 _1105 = _1104 * _1102;
-            float2 _1106 = _1102 * 3.0;
-            float2 _1108 = _1104 * 3.0;
-            float2 _1114 = _1105 * 3.0;
-            float2 _1116 = ((float2(4.0) - (_1104 * 6.0)) + _1114) * float2(0.16666667163372039794921875);
-            float2 _1121 = _1105 * float2(0.16666667163372039794921875);
-            float2 _1122 = ((((float2(1.0) - _1106) + _1108) - _1105) * float2(0.16666667163372039794921875)) + _1116;
-            float2 _1123 = ((((float2(1.0) + _1106) + _1108) - _1114) * float2(0.16666667163372039794921875)) + _1121;
-            float2 _1127 = ((_1103 - float2(0.5)) + (_1116 / _1122)) / _1099;
-            float2 _1131 = ((_1103 + float2(1.5)) + (_1121 / _1123)) / _1099;
-            float _1136 = _1122.x;
-            float _1142 = _1123.x;
-            _1161 = (((texture1.sample(texture1Smplr, _1127) * _1136) + (texture1.sample(texture1Smplr, float2(_1131.x, _1127.y)) * _1142)) * _1122.y) + (((texture1.sample(texture1Smplr, float2(_1127.x, _1131.y)) * _1136) + (texture1.sample(texture1Smplr, _1131) * _1142)) * _1123.y);
+            uint2 _1238 = uint2(texture1.get_width(), texture1.get_height());
+            float2 _1243 = float2(float(_1238.x), float(_1238.y));
+            float2 _1245 = (_1231 * _1243) - float2(0.5);
+            float2 _1246 = fract(_1245);
+            float2 _1247 = _1245 - _1246;
+            float2 _1248 = _1246 * _1246;
+            float2 _1249 = _1248 * _1246;
+            float2 _1250 = _1246 * 3.0;
+            float2 _1252 = _1248 * 3.0;
+            float2 _1258 = _1249 * 3.0;
+            float2 _1260 = ((float2(4.0) - (_1248 * 6.0)) + _1258) * float2(0.16666667163372039794921875);
+            float2 _1265 = _1249 * float2(0.16666667163372039794921875);
+            float2 _1266 = ((((float2(1.0) - _1250) + _1252) - _1249) * float2(0.16666667163372039794921875)) + _1260;
+            float2 _1267 = ((((float2(1.0) + _1250) + _1252) - _1258) * float2(0.16666667163372039794921875)) + _1265;
+            float2 _1271 = ((_1247 - float2(0.5)) + (_1260 / _1266)) / _1243;
+            float2 _1275 = ((_1247 + float2(1.5)) + (_1265 / _1267)) / _1243;
+            float _1280 = _1266.x;
+            float _1286 = _1267.x;
+            _1305 = (((texture1.sample(texture1Smplr, _1271) * _1280) + (texture1.sample(texture1Smplr, float2(_1275.x, _1271.y)) * _1286)) * _1266.y) + (((texture1.sample(texture1Smplr, float2(_1271.x, _1275.y)) * _1280) + (texture1.sample(texture1Smplr, _1275) * _1286)) * _1267.y);
             break;
         }
-        _1161 = texture1.sample(texture1Smplr, _1087);
+        _1305 = texture1.sample(texture1Smplr, _1231);
         break;
     } while(false);
-    bool _1165;
-    if (_560)
+    bool _1309;
+    if (_704)
     {
-        _1165 = 1 == _557;
+        _1309 = 1 == _701;
     }
     else
     {
-        _1165 = false;
+        _1309 = false;
     }
-    float4 _1172;
-    if (_1165)
+    float4 _1316;
+    if (_1309)
     {
-        _1172 = mix(_1161, _585, float4(PixelUniforms.waterFrame.x));
-    }
-    else
-    {
-        _1172 = _1161;
-    }
-    int _1174 = PixelUniforms.colorStage[1].y & 15;
-    bool _1181;
-    if (_1174 != 2)
-    {
-        _1181 = (PixelUniforms.colorStage[1].z & 15) == 2;
+        _1316 = mix(_1305, _729, float4(PixelUniforms.waterFrame.x));
     }
     else
     {
-        _1181 = true;
+        _1316 = _1305;
     }
-    bool _1199;
-    if (!_1181)
+    int _1318 = PixelUniforms.colorStage[1].y & 15;
+    bool _1325;
+    if (_1318 != 2)
     {
-        bool _1198;
+        _1325 = (PixelUniforms.colorStage[1].z & 15) == 2;
+    }
+    else
+    {
+        _1325 = true;
+    }
+    bool _1343;
+    if (!_1325)
+    {
+        bool _1342;
         if (PixelUniforms.alphaStage[1].x != 1)
         {
-            bool _1197;
+            bool _1341;
             if ((PixelUniforms.alphaStage[1].y & 15) != 2)
             {
-                _1197 = (PixelUniforms.alphaStage[1].z & 15) == 2;
+                _1341 = (PixelUniforms.alphaStage[1].z & 15) == 2;
             }
             else
             {
-                _1197 = true;
+                _1341 = true;
             }
-            _1198 = _1197;
+            _1342 = _1341;
         }
         else
         {
-            _1198 = false;
+            _1342 = false;
         }
-        _1199 = _1198;
+        _1343 = _1342;
     }
     else
     {
-        _1199 = true;
+        _1343 = true;
     }
-    bool _1204;
-    if (_741)
+    bool _1348;
+    if (_885)
     {
-        _1204 = PixelUniforms.colorStage[1].x != 1;
-    }
-    else
-    {
-        _1204 = false;
-    }
-    bool _1211;
-    if (_1204)
-    {
-        _1211 = !((PixelUniforms.colorStage[1].w == 0) ? _1199 : false);
+        _1348 = PixelUniforms.colorStage[1].x != 1;
     }
     else
     {
-        _1211 = false;
+        _1348 = false;
     }
-    bool _1220;
-    if (_1211)
+    bool _1355;
+    if (_1348)
     {
-        bool _1219;
+        _1355 = !((PixelUniforms.colorStage[1].w == 0) ? _1343 : false);
+    }
+    else
+    {
+        _1355 = false;
+    }
+    bool _1364;
+    if (_1355)
+    {
+        bool _1363;
         if (PixelUniforms.colorStage[1].x != 22)
         {
-            _1219 = PixelUniforms.colorStage[1].x == 23;
+            _1363 = PixelUniforms.colorStage[1].x == 23;
         }
         else
         {
-            _1219 = true;
+            _1363 = true;
         }
-        _1220 = _1219;
+        _1364 = _1363;
     }
     else
     {
-        _1220 = false;
+        _1364 = false;
     }
-    bool _1224;
-    if (_1211)
+    bool _1368;
+    if (_1355)
     {
-        _1224 = !_1220;
+        _1368 = !_1364;
     }
     else
     {
-        _1224 = false;
+        _1368 = false;
     }
-    float4 _1507;
-    if (_1224)
+    float4 _1651;
+    if (_1368)
     {
-        float4 _1237;
-        switch (_1174)
+        float4 _1381;
+        switch (_1318)
         {
             case 0:
             {
-                _1237 = _427;
+                _1381 = _571;
                 break;
             }
             case 1:
             {
-                _1237 = _1034;
+                _1381 = _1178;
                 break;
             }
             case 2:
             {
-                _1237 = _1172;
+                _1381 = _1316;
                 break;
             }
             case 3:
             {
-                _1237 = PixelUniforms.textureFactor;
+                _1381 = PixelUniforms.textureFactor;
                 break;
             }
             case 4:
             {
-                _1237 = _432;
+                _1381 = _576;
                 break;
             }
             default:
             {
-                _1237 = float4(0.0);
+                _1381 = float4(0.0);
                 break;
             }
         }
-        float4 _1243;
+        float4 _1387;
         if ((PixelUniforms.colorStage[1].y & 32) != 0)
         {
-            _1243 = _1237.wwww;
+            _1387 = _1381.wwww;
         }
         else
         {
-            _1243 = _1237;
+            _1387 = _1381;
         }
-        float4 _1249;
+        float4 _1393;
         if ((PixelUniforms.colorStage[1].y & 16) != 0)
         {
-            _1249 = float4(1.0) - _1243;
+            _1393 = float4(1.0) - _1387;
         }
         else
         {
-            _1249 = _1243;
+            _1393 = _1387;
         }
-        float4 _1261;
+        float4 _1405;
         switch (PixelUniforms.colorStage[1].z & 15)
         {
             case 0:
             {
-                _1261 = _427;
+                _1405 = _571;
                 break;
             }
             case 1:
             {
-                _1261 = _1034;
+                _1405 = _1178;
                 break;
             }
             case 2:
             {
-                _1261 = _1172;
+                _1405 = _1316;
                 break;
             }
             case 3:
             {
-                _1261 = PixelUniforms.textureFactor;
+                _1405 = PixelUniforms.textureFactor;
                 break;
             }
             case 4:
             {
-                _1261 = _432;
+                _1405 = _576;
                 break;
             }
             default:
             {
-                _1261 = float4(0.0);
+                _1405 = float4(0.0);
                 break;
             }
         }
-        float4 _1267;
+        float4 _1411;
         if ((PixelUniforms.colorStage[1].z & 32) != 0)
         {
-            _1267 = _1261.wwww;
+            _1411 = _1405.wwww;
         }
         else
         {
-            _1267 = _1261;
+            _1411 = _1405;
         }
-        float4 _1273;
+        float4 _1417;
         if ((PixelUniforms.colorStage[1].z & 16) != 0)
         {
-            _1273 = float4(1.0) - _1267;
+            _1417 = float4(1.0) - _1411;
         }
         else
         {
-            _1273 = _1267;
+            _1417 = _1411;
         }
-        float4 _1376;
+        float4 _1520;
         switch (PixelUniforms.colorStage[1].x)
         {
             case 2:
             {
-                _1376 = _1249;
+                _1520 = _1393;
                 break;
             }
             case 3:
             {
-                _1376 = _1273;
+                _1520 = _1417;
                 break;
             }
             case 4:
             {
-                _1376 = _1249 * _1273;
+                _1520 = _1393 * _1417;
                 break;
             }
             case 5:
             {
-                _1376 = (_1249 * _1273) * 2.0;
+                _1520 = (_1393 * _1417) * 2.0;
                 break;
             }
             case 6:
             {
-                _1376 = (_1249 * _1273) * 4.0;
+                _1520 = (_1393 * _1417) * 4.0;
                 break;
             }
             case 7:
             {
-                _1376 = _1249 + _1273;
+                _1520 = _1393 + _1417;
                 break;
             }
             case 8:
             {
-                _1376 = (_1249 + _1273) - float4(0.5);
+                _1520 = (_1393 + _1417) - float4(0.5);
                 break;
             }
             case 9:
             {
-                _1376 = ((_1249 + _1273) - float4(0.5)) * 2.0;
+                _1520 = ((_1393 + _1417) - float4(0.5)) * 2.0;
                 break;
             }
             case 10:
             {
-                _1376 = _1249 - _1273;
+                _1520 = _1393 - _1417;
                 break;
             }
             case 11:
             {
-                _1376 = (_1249 + _1273) - (_1249 * _1273);
+                _1520 = (_1393 + _1417) - (_1393 * _1417);
                 break;
             }
             case 12:
             {
-                _1376 = mix(_1273, _1249, float4(_427.w));
+                _1520 = mix(_1417, _1393, float4(_571.w));
                 break;
             }
             case 13:
             {
-                _1376 = mix(_1273, _1249, float4(_1172.w));
+                _1520 = mix(_1417, _1393, float4(_1316.w));
                 break;
             }
             case 14:
             {
-                _1376 = mix(_1273, _1249, float4(PixelUniforms.textureFactor.w));
+                _1520 = mix(_1417, _1393, float4(PixelUniforms.textureFactor.w));
                 break;
             }
             case 15:
             {
-                _1376 = _1249 + (_1273 * (1.0 - _1172.w));
+                _1520 = _1393 + (_1417 * (1.0 - _1316.w));
                 break;
             }
             case 16:
             {
-                _1376 = mix(_1273, _1249, float4(_1034.w));
+                _1520 = mix(_1417, _1393, float4(_1178.w));
                 break;
             }
             case 18:
             {
-                _1376 = float4(_1249.xyz + (_1273.xyz * _1249.w), _134);
+                _1520 = float4(_1393.xyz + (_1417.xyz * _1393.w), _138);
                 break;
             }
             case 19:
             {
-                _1376 = float4((_1249.xyz * _1273.xyz) + float3(_1249.w), _134);
+                _1520 = float4((_1393.xyz * _1417.xyz) + float3(_1393.w), _138);
                 break;
             }
             case 20:
             {
-                _1376 = float4((_1273.xyz * (1.0 - _1249.w)) + _1249.xyz, _134);
+                _1520 = float4((_1417.xyz * (1.0 - _1393.w)) + _1393.xyz, _138);
                 break;
             }
             case 21:
             {
-                _1376 = float4(((float3(1.0) - _1249.xyz) * _1273.xyz) + float3(_1249.w), _134);
+                _1520 = float4(((float3(1.0) - _1393.xyz) * _1417.xyz) + float3(_1393.w), _138);
                 break;
             }
             case 24:
             {
-                _1376 = float4(fast::clamp(dot(_1249.xyz - float3(0.5), _1273.xyz - float3(0.5)) * 4.0, 0.0, 1.0));
+                _1520 = float4(fast::clamp(dot(_1393.xyz - float3(0.5), _1417.xyz - float3(0.5)) * 4.0, 0.0, 1.0));
                 break;
             }
             default:
             {
-                _1376 = _1034;
+                _1520 = _1178;
                 break;
             }
         }
-        float _1501;
+        float _1645;
         if (PixelUniforms.alphaStage[1].x != 1)
         {
-            float4 _1393;
+            float4 _1537;
             switch (PixelUniforms.alphaStage[1].y & 15)
             {
                 case 0:
                 {
-                    _1393 = _427;
+                    _1537 = _571;
                     break;
                 }
                 case 1:
                 {
-                    _1393 = _1034;
+                    _1537 = _1178;
                     break;
                 }
                 case 2:
                 {
-                    _1393 = _1172;
+                    _1537 = _1316;
                     break;
                 }
                 case 3:
                 {
-                    _1393 = PixelUniforms.textureFactor;
+                    _1537 = PixelUniforms.textureFactor;
                     break;
                 }
                 case 4:
                 {
-                    _1393 = _432;
+                    _1537 = _576;
                     break;
                 }
                 default:
                 {
-                    _1393 = float4(0.0);
+                    _1537 = float4(0.0);
                     break;
                 }
             }
-            float4 _1399;
+            float4 _1543;
             if ((PixelUniforms.alphaStage[1].y & 32) != 0)
             {
-                _1399 = _1393.wwww;
+                _1543 = _1537.wwww;
             }
             else
             {
-                _1399 = _1393;
+                _1543 = _1537;
             }
-            float4 _1405;
+            float4 _1549;
             if ((PixelUniforms.alphaStage[1].y & 16) != 0)
             {
-                _1405 = float4(1.0) - _1399;
+                _1549 = float4(1.0) - _1543;
             }
             else
             {
-                _1405 = _1399;
+                _1549 = _1543;
             }
-            float4 _1417;
+            float4 _1561;
             switch (PixelUniforms.alphaStage[1].z & 15)
             {
                 case 0:
                 {
-                    _1417 = _427;
+                    _1561 = _571;
                     break;
                 }
                 case 1:
                 {
-                    _1417 = _1034;
+                    _1561 = _1178;
                     break;
                 }
                 case 2:
                 {
-                    _1417 = _1172;
+                    _1561 = _1316;
                     break;
                 }
                 case 3:
                 {
-                    _1417 = PixelUniforms.textureFactor;
+                    _1561 = PixelUniforms.textureFactor;
                     break;
                 }
                 case 4:
                 {
-                    _1417 = _432;
+                    _1561 = _576;
                     break;
                 }
                 default:
                 {
-                    _1417 = float4(0.0);
+                    _1561 = float4(0.0);
                     break;
                 }
             }
-            float4 _1423;
+            float4 _1567;
             if ((PixelUniforms.alphaStage[1].z & 32) != 0)
             {
-                _1423 = _1417.wwww;
+                _1567 = _1561.wwww;
             }
             else
             {
-                _1423 = _1417;
+                _1567 = _1561;
             }
-            float4 _1429;
+            float4 _1573;
             if ((PixelUniforms.alphaStage[1].z & 16) != 0)
             {
-                _1429 = float4(1.0) - _1423;
+                _1573 = float4(1.0) - _1567;
             }
             else
             {
-                _1429 = _1423;
+                _1573 = _1567;
             }
-            float4 _1499;
+            float4 _1643;
             switch (PixelUniforms.alphaStage[1].x)
             {
                 case 2:
                 {
-                    _1499 = _1405;
+                    _1643 = _1549;
                     break;
                 }
                 case 3:
                 {
-                    _1499 = _1429;
+                    _1643 = _1573;
                     break;
                 }
                 case 4:
                 {
-                    _1499 = _1405 * _1429;
+                    _1643 = _1549 * _1573;
                     break;
                 }
                 case 5:
                 {
-                    _1499 = (_1405 * _1429) * 2.0;
+                    _1643 = (_1549 * _1573) * 2.0;
                     break;
                 }
                 case 6:
                 {
-                    _1499 = (_1405 * _1429) * 4.0;
+                    _1643 = (_1549 * _1573) * 4.0;
                     break;
                 }
                 case 7:
                 {
-                    _1499 = _1405 + _1429;
+                    _1643 = _1549 + _1573;
                     break;
                 }
                 case 8:
                 {
-                    _1499 = (_1405 + _1429) - float4(0.5);
+                    _1643 = (_1549 + _1573) - float4(0.5);
                     break;
                 }
                 case 9:
                 {
-                    _1499 = ((_1405 + _1429) - float4(0.5)) * 2.0;
+                    _1643 = ((_1549 + _1573) - float4(0.5)) * 2.0;
                     break;
                 }
                 case 10:
                 {
-                    _1499 = _1405 - _1429;
+                    _1643 = _1549 - _1573;
                     break;
                 }
                 case 11:
                 {
-                    _1499 = (_1405 + _1429) - (_1405 * _1429);
+                    _1643 = (_1549 + _1573) - (_1549 * _1573);
                     break;
                 }
                 case 12:
                 {
-                    _1499 = mix(_1429, _1405, float4(_427.w));
+                    _1643 = mix(_1573, _1549, float4(_571.w));
                     break;
                 }
                 case 13:
                 {
-                    _1499 = mix(_1429, _1405, float4(_1172.w));
+                    _1643 = mix(_1573, _1549, float4(_1316.w));
                     break;
                 }
                 case 14:
                 {
-                    _1499 = mix(_1429, _1405, float4(PixelUniforms.textureFactor.w));
+                    _1643 = mix(_1573, _1549, float4(PixelUniforms.textureFactor.w));
                     break;
                 }
                 case 15:
                 {
-                    _1499 = _1405 + (_1429 * (1.0 - _1172.w));
+                    _1643 = _1549 + (_1573 * (1.0 - _1316.w));
                     break;
                 }
                 case 16:
                 {
-                    _1499 = mix(_1429, _1405, float4(_1034.w));
+                    _1643 = mix(_1573, _1549, float4(_1178.w));
                     break;
                 }
                 case 18:
                 {
-                    _1499 = float4(_136, _136, _136, _1405.w);
+                    _1643 = float4(_140, _140, _140, _1549.w);
                     break;
                 }
                 case 19:
                 {
-                    _1499 = float4(_136, _136, _136, _1405.w);
+                    _1643 = float4(_140, _140, _140, _1549.w);
                     break;
                 }
                 case 20:
                 {
-                    _1499 = float4(_136, _136, _136, _1405.w);
+                    _1643 = float4(_140, _140, _140, _1549.w);
                     break;
                 }
                 case 21:
                 {
-                    _1499 = float4(_136, _136, _136, _1405.w);
+                    _1643 = float4(_140, _140, _140, _1549.w);
                     break;
                 }
                 case 24:
                 {
-                    _1499 = float4(fast::clamp(dot(_1405.xyz - float3(0.5), _1429.xyz - float3(0.5)) * 4.0, 0.0, 1.0));
+                    _1643 = float4(fast::clamp(dot(_1549.xyz - float3(0.5), _1573.xyz - float3(0.5)) * 4.0, 0.0, 1.0));
                     break;
                 }
                 default:
                 {
-                    _1499 = _1034;
+                    _1643 = _1178;
                     break;
                 }
             }
-            _1501 = _1499.w;
+            _1645 = _1643.w;
         }
         else
         {
-            _1501 = _1034.w;
+            _1645 = _1178.w;
         }
-        _1507 = fast::clamp(float4(_1376.xyz, _1501), float4(0.0), float4(1.0));
+        _1651 = fast::clamp(float4(_1520.xyz, _1645), float4(0.0), float4(1.0));
     }
     else
     {
-        _1507 = _1034;
+        _1651 = _1178;
     }
-    float2 _1526;
-    if (_1220)
+    float2 _1670;
+    if (_1364)
     {
-        _1526 = float2((PixelUniforms.bumpMatrix[1].x * _1172.x) + (PixelUniforms.bumpMatrix[1].z * _1172.y), (PixelUniforms.bumpMatrix[1].y * _1172.x) + (PixelUniforms.bumpMatrix[1].w * _1172.y));
+        _1670 = float2((PixelUniforms.bumpMatrix[1].x * _1316.x) + (PixelUniforms.bumpMatrix[1].z * _1316.y), (PixelUniforms.bumpMatrix[1].y * _1316.x) + (PixelUniforms.bumpMatrix[1].w * _1316.y));
     }
     else
     {
-        _1526 = float2(0.0);
+        _1670 = float2(0.0);
     }
-    bool _1539;
-    if (_560)
+    bool _1683;
+    if (_704)
     {
-        _1539 = _557 == 2;
+        _1683 = _701 == 2;
     }
     else
     {
-        _1539 = false;
+        _1683 = false;
     }
-    float2 _1550;
-    if (_1539)
+    float2 _1694;
+    if (_1683)
     {
-        _1550 = PixelUniforms.waterDrift.xy * (-PixelUniforms.waterFrame.x);
+        _1694 = PixelUniforms.waterDrift.xy * (-PixelUniforms.waterFrame.x);
     }
     else
     {
-        _1550 = float2(0.0);
+        _1694 = float2(0.0);
     }
-    float4 _1634;
+    float4 _1778;
     do
     {
-        float2 _1560 = (_139[2].xy / float2((_139[2].w != 0.0) ? _139[2].w : 1.0)) + ((_1526 + select(float2(0.0), _554, bool2(2 == PixelUniforms.waterFlags.x))) + _1550);
-        if ((_620 & 4) != 0)
+        float2 _1704 = (_143[2].xy / float2((_143[2].w != 0.0) ? _143[2].w : 1.0)) + ((_1670 + select(float2(0.0), _698, bool2(2 == PixelUniforms.waterFlags.x))) + _1694);
+        if ((_764 & 4) != 0)
         {
-            uint2 _1567 = uint2(texture2.get_width(), texture2.get_height());
-            float2 _1572 = float2(float(_1567.x), float(_1567.y));
-            float2 _1574 = (_1560 * _1572) - float2(0.5);
-            float2 _1575 = fract(_1574);
-            float2 _1576 = _1574 - _1575;
-            float2 _1577 = _1575 * _1575;
-            float2 _1578 = _1577 * _1575;
-            float2 _1579 = _1575 * 3.0;
-            float2 _1581 = _1577 * 3.0;
-            float2 _1587 = _1578 * 3.0;
-            float2 _1589 = ((float2(4.0) - (_1577 * 6.0)) + _1587) * float2(0.16666667163372039794921875);
-            float2 _1594 = _1578 * float2(0.16666667163372039794921875);
-            float2 _1595 = ((((float2(1.0) - _1579) + _1581) - _1578) * float2(0.16666667163372039794921875)) + _1589;
-            float2 _1596 = ((((float2(1.0) + _1579) + _1581) - _1587) * float2(0.16666667163372039794921875)) + _1594;
-            float2 _1600 = ((_1576 - float2(0.5)) + (_1589 / _1595)) / _1572;
-            float2 _1604 = ((_1576 + float2(1.5)) + (_1594 / _1596)) / _1572;
-            float _1609 = _1595.x;
-            float _1615 = _1596.x;
-            _1634 = (((texture2.sample(texture2Smplr, _1600) * _1609) + (texture2.sample(texture2Smplr, float2(_1604.x, _1600.y)) * _1615)) * _1595.y) + (((texture2.sample(texture2Smplr, float2(_1600.x, _1604.y)) * _1609) + (texture2.sample(texture2Smplr, _1604) * _1615)) * _1596.y);
+            uint2 _1711 = uint2(texture2.get_width(), texture2.get_height());
+            float2 _1716 = float2(float(_1711.x), float(_1711.y));
+            float2 _1718 = (_1704 * _1716) - float2(0.5);
+            float2 _1719 = fract(_1718);
+            float2 _1720 = _1718 - _1719;
+            float2 _1721 = _1719 * _1719;
+            float2 _1722 = _1721 * _1719;
+            float2 _1723 = _1719 * 3.0;
+            float2 _1725 = _1721 * 3.0;
+            float2 _1731 = _1722 * 3.0;
+            float2 _1733 = ((float2(4.0) - (_1721 * 6.0)) + _1731) * float2(0.16666667163372039794921875);
+            float2 _1738 = _1722 * float2(0.16666667163372039794921875);
+            float2 _1739 = ((((float2(1.0) - _1723) + _1725) - _1722) * float2(0.16666667163372039794921875)) + _1733;
+            float2 _1740 = ((((float2(1.0) + _1723) + _1725) - _1731) * float2(0.16666667163372039794921875)) + _1738;
+            float2 _1744 = ((_1720 - float2(0.5)) + (_1733 / _1739)) / _1716;
+            float2 _1748 = ((_1720 + float2(1.5)) + (_1738 / _1740)) / _1716;
+            float _1753 = _1739.x;
+            float _1759 = _1740.x;
+            _1778 = (((texture2.sample(texture2Smplr, _1744) * _1753) + (texture2.sample(texture2Smplr, float2(_1748.x, _1744.y)) * _1759)) * _1739.y) + (((texture2.sample(texture2Smplr, float2(_1744.x, _1748.y)) * _1753) + (texture2.sample(texture2Smplr, _1748) * _1759)) * _1740.y);
             break;
         }
-        _1634 = texture2.sample(texture2Smplr, _1560);
+        _1778 = texture2.sample(texture2Smplr, _1704);
         break;
     } while(false);
-    bool _1638;
-    if (_560)
+    bool _1782;
+    if (_704)
     {
-        _1638 = 2 == _557;
+        _1782 = 2 == _701;
     }
     else
     {
-        _1638 = false;
+        _1782 = false;
     }
-    float4 _1645;
-    if (_1638)
+    float4 _1789;
+    if (_1782)
     {
-        _1645 = mix(_1634, _585, float4(PixelUniforms.waterFrame.x));
-    }
-    else
-    {
-        _1645 = _1634;
-    }
-    int _1647 = PixelUniforms.colorStage[2].y & 15;
-    bool _1654;
-    if (_1647 != 2)
-    {
-        _1654 = (PixelUniforms.colorStage[2].z & 15) == 2;
+        _1789 = mix(_1778, _729, float4(PixelUniforms.waterFrame.x));
     }
     else
     {
-        _1654 = true;
+        _1789 = _1778;
     }
-    bool _1672;
-    if (!_1654)
+    int _1791 = PixelUniforms.colorStage[2].y & 15;
+    bool _1798;
+    if (_1791 != 2)
     {
-        bool _1671;
+        _1798 = (PixelUniforms.colorStage[2].z & 15) == 2;
+    }
+    else
+    {
+        _1798 = true;
+    }
+    bool _1816;
+    if (!_1798)
+    {
+        bool _1815;
         if (PixelUniforms.alphaStage[2].x != 1)
         {
-            bool _1670;
+            bool _1814;
             if ((PixelUniforms.alphaStage[2].y & 15) != 2)
             {
-                _1670 = (PixelUniforms.alphaStage[2].z & 15) == 2;
+                _1814 = (PixelUniforms.alphaStage[2].z & 15) == 2;
             }
             else
             {
-                _1670 = true;
+                _1814 = true;
             }
-            _1671 = _1670;
+            _1815 = _1814;
         }
         else
         {
-            _1671 = false;
+            _1815 = false;
         }
-        _1672 = _1671;
+        _1816 = _1815;
     }
     else
     {
-        _1672 = true;
+        _1816 = true;
     }
-    bool _1677;
-    if (_1211)
+    bool _1821;
+    if (_1355)
     {
-        _1677 = PixelUniforms.colorStage[2].x != 1;
-    }
-    else
-    {
-        _1677 = false;
-    }
-    bool _1684;
-    if (_1677)
-    {
-        _1684 = !((PixelUniforms.colorStage[2].w == 0) ? _1672 : false);
+        _1821 = PixelUniforms.colorStage[2].x != 1;
     }
     else
     {
-        _1684 = false;
+        _1821 = false;
     }
-    bool _1693;
-    if (_1684)
+    bool _1828;
+    if (_1821)
     {
-        bool _1692;
+        _1828 = !((PixelUniforms.colorStage[2].w == 0) ? _1816 : false);
+    }
+    else
+    {
+        _1828 = false;
+    }
+    bool _1837;
+    if (_1828)
+    {
+        bool _1836;
         if (PixelUniforms.colorStage[2].x != 22)
         {
-            _1692 = PixelUniforms.colorStage[2].x == 23;
+            _1836 = PixelUniforms.colorStage[2].x == 23;
         }
         else
         {
-            _1692 = true;
+            _1836 = true;
         }
-        _1693 = _1692;
+        _1837 = _1836;
     }
     else
     {
-        _1693 = false;
+        _1837 = false;
     }
-    bool _1697;
-    if (_1684)
+    bool _1841;
+    if (_1828)
     {
-        _1697 = !_1693;
+        _1841 = !_1837;
     }
     else
     {
-        _1697 = false;
+        _1841 = false;
     }
-    float4 _1980;
-    if (_1697)
+    float4 _2124;
+    if (_1841)
     {
-        float4 _1710;
-        switch (_1647)
+        float4 _1854;
+        switch (_1791)
         {
             case 0:
             {
-                _1710 = _427;
+                _1854 = _571;
                 break;
             }
             case 1:
             {
-                _1710 = _1507;
+                _1854 = _1651;
                 break;
             }
             case 2:
             {
-                _1710 = _1645;
+                _1854 = _1789;
                 break;
             }
             case 3:
             {
-                _1710 = PixelUniforms.textureFactor;
+                _1854 = PixelUniforms.textureFactor;
                 break;
             }
             case 4:
             {
-                _1710 = _432;
+                _1854 = _576;
                 break;
             }
             default:
             {
-                _1710 = float4(0.0);
+                _1854 = float4(0.0);
                 break;
             }
         }
-        float4 _1716;
+        float4 _1860;
         if ((PixelUniforms.colorStage[2].y & 32) != 0)
         {
-            _1716 = _1710.wwww;
+            _1860 = _1854.wwww;
         }
         else
         {
-            _1716 = _1710;
+            _1860 = _1854;
         }
-        float4 _1722;
+        float4 _1866;
         if ((PixelUniforms.colorStage[2].y & 16) != 0)
         {
-            _1722 = float4(1.0) - _1716;
+            _1866 = float4(1.0) - _1860;
         }
         else
         {
-            _1722 = _1716;
+            _1866 = _1860;
         }
-        float4 _1734;
+        float4 _1878;
         switch (PixelUniforms.colorStage[2].z & 15)
         {
             case 0:
             {
-                _1734 = _427;
+                _1878 = _571;
                 break;
             }
             case 1:
             {
-                _1734 = _1507;
+                _1878 = _1651;
                 break;
             }
             case 2:
             {
-                _1734 = _1645;
+                _1878 = _1789;
                 break;
             }
             case 3:
             {
-                _1734 = PixelUniforms.textureFactor;
+                _1878 = PixelUniforms.textureFactor;
                 break;
             }
             case 4:
             {
-                _1734 = _432;
+                _1878 = _576;
                 break;
             }
             default:
             {
-                _1734 = float4(0.0);
+                _1878 = float4(0.0);
                 break;
             }
         }
-        float4 _1740;
+        float4 _1884;
         if ((PixelUniforms.colorStage[2].z & 32) != 0)
         {
-            _1740 = _1734.wwww;
+            _1884 = _1878.wwww;
         }
         else
         {
-            _1740 = _1734;
+            _1884 = _1878;
         }
-        float4 _1746;
+        float4 _1890;
         if ((PixelUniforms.colorStage[2].z & 16) != 0)
         {
-            _1746 = float4(1.0) - _1740;
+            _1890 = float4(1.0) - _1884;
         }
         else
         {
-            _1746 = _1740;
+            _1890 = _1884;
         }
-        float4 _1849;
+        float4 _1993;
         switch (PixelUniforms.colorStage[2].x)
         {
             case 2:
             {
-                _1849 = _1722;
+                _1993 = _1866;
                 break;
             }
             case 3:
             {
-                _1849 = _1746;
+                _1993 = _1890;
                 break;
             }
             case 4:
             {
-                _1849 = _1722 * _1746;
+                _1993 = _1866 * _1890;
                 break;
             }
             case 5:
             {
-                _1849 = (_1722 * _1746) * 2.0;
+                _1993 = (_1866 * _1890) * 2.0;
                 break;
             }
             case 6:
             {
-                _1849 = (_1722 * _1746) * 4.0;
+                _1993 = (_1866 * _1890) * 4.0;
                 break;
             }
             case 7:
             {
-                _1849 = _1722 + _1746;
+                _1993 = _1866 + _1890;
                 break;
             }
             case 8:
             {
-                _1849 = (_1722 + _1746) - float4(0.5);
+                _1993 = (_1866 + _1890) - float4(0.5);
                 break;
             }
             case 9:
             {
-                _1849 = ((_1722 + _1746) - float4(0.5)) * 2.0;
+                _1993 = ((_1866 + _1890) - float4(0.5)) * 2.0;
                 break;
             }
             case 10:
             {
-                _1849 = _1722 - _1746;
+                _1993 = _1866 - _1890;
                 break;
             }
             case 11:
             {
-                _1849 = (_1722 + _1746) - (_1722 * _1746);
+                _1993 = (_1866 + _1890) - (_1866 * _1890);
                 break;
             }
             case 12:
             {
-                _1849 = mix(_1746, _1722, float4(_427.w));
+                _1993 = mix(_1890, _1866, float4(_571.w));
                 break;
             }
             case 13:
             {
-                _1849 = mix(_1746, _1722, float4(_1645.w));
+                _1993 = mix(_1890, _1866, float4(_1789.w));
                 break;
             }
             case 14:
             {
-                _1849 = mix(_1746, _1722, float4(PixelUniforms.textureFactor.w));
+                _1993 = mix(_1890, _1866, float4(PixelUniforms.textureFactor.w));
                 break;
             }
             case 15:
             {
-                _1849 = _1722 + (_1746 * (1.0 - _1645.w));
+                _1993 = _1866 + (_1890 * (1.0 - _1789.w));
                 break;
             }
             case 16:
             {
-                _1849 = mix(_1746, _1722, float4(_1507.w));
+                _1993 = mix(_1890, _1866, float4(_1651.w));
                 break;
             }
             case 18:
             {
-                _1849 = float4(_1722.xyz + (_1746.xyz * _1722.w), _134);
+                _1993 = float4(_1866.xyz + (_1890.xyz * _1866.w), _138);
                 break;
             }
             case 19:
             {
-                _1849 = float4((_1722.xyz * _1746.xyz) + float3(_1722.w), _134);
+                _1993 = float4((_1866.xyz * _1890.xyz) + float3(_1866.w), _138);
                 break;
             }
             case 20:
             {
-                _1849 = float4((_1746.xyz * (1.0 - _1722.w)) + _1722.xyz, _134);
+                _1993 = float4((_1890.xyz * (1.0 - _1866.w)) + _1866.xyz, _138);
                 break;
             }
             case 21:
             {
-                _1849 = float4(((float3(1.0) - _1722.xyz) * _1746.xyz) + float3(_1722.w), _134);
+                _1993 = float4(((float3(1.0) - _1866.xyz) * _1890.xyz) + float3(_1866.w), _138);
                 break;
             }
             case 24:
             {
-                _1849 = float4(fast::clamp(dot(_1722.xyz - float3(0.5), _1746.xyz - float3(0.5)) * 4.0, 0.0, 1.0));
+                _1993 = float4(fast::clamp(dot(_1866.xyz - float3(0.5), _1890.xyz - float3(0.5)) * 4.0, 0.0, 1.0));
                 break;
             }
             default:
             {
-                _1849 = _1507;
+                _1993 = _1651;
                 break;
             }
         }
-        float _1974;
+        float _2118;
         if (PixelUniforms.alphaStage[2].x != 1)
         {
-            float4 _1866;
+            float4 _2010;
             switch (PixelUniforms.alphaStage[2].y & 15)
             {
                 case 0:
                 {
-                    _1866 = _427;
+                    _2010 = _571;
                     break;
                 }
                 case 1:
                 {
-                    _1866 = _1507;
+                    _2010 = _1651;
                     break;
                 }
                 case 2:
                 {
-                    _1866 = _1645;
+                    _2010 = _1789;
                     break;
                 }
                 case 3:
                 {
-                    _1866 = PixelUniforms.textureFactor;
+                    _2010 = PixelUniforms.textureFactor;
                     break;
                 }
                 case 4:
                 {
-                    _1866 = _432;
+                    _2010 = _576;
                     break;
                 }
                 default:
                 {
-                    _1866 = float4(0.0);
+                    _2010 = float4(0.0);
                     break;
                 }
             }
-            float4 _1872;
+            float4 _2016;
             if ((PixelUniforms.alphaStage[2].y & 32) != 0)
             {
-                _1872 = _1866.wwww;
+                _2016 = _2010.wwww;
             }
             else
             {
-                _1872 = _1866;
+                _2016 = _2010;
             }
-            float4 _1878;
+            float4 _2022;
             if ((PixelUniforms.alphaStage[2].y & 16) != 0)
             {
-                _1878 = float4(1.0) - _1872;
+                _2022 = float4(1.0) - _2016;
             }
             else
             {
-                _1878 = _1872;
+                _2022 = _2016;
             }
-            float4 _1890;
+            float4 _2034;
             switch (PixelUniforms.alphaStage[2].z & 15)
             {
                 case 0:
                 {
-                    _1890 = _427;
+                    _2034 = _571;
                     break;
                 }
                 case 1:
                 {
-                    _1890 = _1507;
+                    _2034 = _1651;
                     break;
                 }
                 case 2:
                 {
-                    _1890 = _1645;
+                    _2034 = _1789;
                     break;
                 }
                 case 3:
                 {
-                    _1890 = PixelUniforms.textureFactor;
+                    _2034 = PixelUniforms.textureFactor;
                     break;
                 }
                 case 4:
                 {
-                    _1890 = _432;
+                    _2034 = _576;
                     break;
                 }
                 default:
                 {
-                    _1890 = float4(0.0);
+                    _2034 = float4(0.0);
                     break;
                 }
             }
-            float4 _1896;
+            float4 _2040;
             if ((PixelUniforms.alphaStage[2].z & 32) != 0)
             {
-                _1896 = _1890.wwww;
+                _2040 = _2034.wwww;
             }
             else
             {
-                _1896 = _1890;
+                _2040 = _2034;
             }
-            float4 _1902;
+            float4 _2046;
             if ((PixelUniforms.alphaStage[2].z & 16) != 0)
             {
-                _1902 = float4(1.0) - _1896;
+                _2046 = float4(1.0) - _2040;
             }
             else
             {
-                _1902 = _1896;
+                _2046 = _2040;
             }
-            float4 _1972;
+            float4 _2116;
             switch (PixelUniforms.alphaStage[2].x)
             {
                 case 2:
                 {
-                    _1972 = _1878;
+                    _2116 = _2022;
                     break;
                 }
                 case 3:
                 {
-                    _1972 = _1902;
+                    _2116 = _2046;
                     break;
                 }
                 case 4:
                 {
-                    _1972 = _1878 * _1902;
+                    _2116 = _2022 * _2046;
                     break;
                 }
                 case 5:
                 {
-                    _1972 = (_1878 * _1902) * 2.0;
+                    _2116 = (_2022 * _2046) * 2.0;
                     break;
                 }
                 case 6:
                 {
-                    _1972 = (_1878 * _1902) * 4.0;
+                    _2116 = (_2022 * _2046) * 4.0;
                     break;
                 }
                 case 7:
                 {
-                    _1972 = _1878 + _1902;
+                    _2116 = _2022 + _2046;
                     break;
                 }
                 case 8:
                 {
-                    _1972 = (_1878 + _1902) - float4(0.5);
+                    _2116 = (_2022 + _2046) - float4(0.5);
                     break;
                 }
                 case 9:
                 {
-                    _1972 = ((_1878 + _1902) - float4(0.5)) * 2.0;
+                    _2116 = ((_2022 + _2046) - float4(0.5)) * 2.0;
                     break;
                 }
                 case 10:
                 {
-                    _1972 = _1878 - _1902;
+                    _2116 = _2022 - _2046;
                     break;
                 }
                 case 11:
                 {
-                    _1972 = (_1878 + _1902) - (_1878 * _1902);
+                    _2116 = (_2022 + _2046) - (_2022 * _2046);
                     break;
                 }
                 case 12:
                 {
-                    _1972 = mix(_1902, _1878, float4(_427.w));
+                    _2116 = mix(_2046, _2022, float4(_571.w));
                     break;
                 }
                 case 13:
                 {
-                    _1972 = mix(_1902, _1878, float4(_1645.w));
+                    _2116 = mix(_2046, _2022, float4(_1789.w));
                     break;
                 }
                 case 14:
                 {
-                    _1972 = mix(_1902, _1878, float4(PixelUniforms.textureFactor.w));
+                    _2116 = mix(_2046, _2022, float4(PixelUniforms.textureFactor.w));
                     break;
                 }
                 case 15:
                 {
-                    _1972 = _1878 + (_1902 * (1.0 - _1645.w));
+                    _2116 = _2022 + (_2046 * (1.0 - _1789.w));
                     break;
                 }
                 case 16:
                 {
-                    _1972 = mix(_1902, _1878, float4(_1507.w));
+                    _2116 = mix(_2046, _2022, float4(_1651.w));
                     break;
                 }
                 case 18:
                 {
-                    _1972 = float4(_136, _136, _136, _1878.w);
+                    _2116 = float4(_140, _140, _140, _2022.w);
                     break;
                 }
                 case 19:
                 {
-                    _1972 = float4(_136, _136, _136, _1878.w);
+                    _2116 = float4(_140, _140, _140, _2022.w);
                     break;
                 }
                 case 20:
                 {
-                    _1972 = float4(_136, _136, _136, _1878.w);
+                    _2116 = float4(_140, _140, _140, _2022.w);
                     break;
                 }
                 case 21:
                 {
-                    _1972 = float4(_136, _136, _136, _1878.w);
+                    _2116 = float4(_140, _140, _140, _2022.w);
                     break;
                 }
                 case 24:
                 {
-                    _1972 = float4(fast::clamp(dot(_1878.xyz - float3(0.5), _1902.xyz - float3(0.5)) * 4.0, 0.0, 1.0));
+                    _2116 = float4(fast::clamp(dot(_2022.xyz - float3(0.5), _2046.xyz - float3(0.5)) * 4.0, 0.0, 1.0));
                     break;
                 }
                 default:
                 {
-                    _1972 = _1507;
+                    _2116 = _1651;
                     break;
                 }
             }
-            _1974 = _1972.w;
+            _2118 = _2116.w;
         }
         else
         {
-            _1974 = _1507.w;
+            _2118 = _1651.w;
         }
-        _1980 = fast::clamp(float4(_1849.xyz, _1974), float4(0.0), float4(1.0));
+        _2124 = fast::clamp(float4(_1993.xyz, _2118), float4(0.0), float4(1.0));
     }
     else
     {
-        _1980 = _1507;
+        _2124 = _1651;
     }
-    float4 _1990;
+    float4 _2134;
     if (PixelUniforms.pixelFlags.y != 0)
     {
-        float3 _1988 = fast::clamp(_1980.xyz + _428, float3(0.0), float3(1.0));
-        _1990 = float4(_1988.x, _1988.y, _1988.z, _1980.w);
+        float3 _2132 = fast::clamp(_2124.xyz + _572, float3(0.0), float3(1.0));
+        _2134 = float4(_2132.x, _2132.y, _2132.z, _2124.w);
     }
     else
     {
-        _1990 = _1980;
+        _2134 = _2124;
     }
-    float _1992 = fwidth(_1990.w);
-    float4 _2044;
+    float _2136 = fwidth(_2134.w);
+    float4 _2188;
     if (PixelUniforms.coverage.x != 0)
     {
-        float _2039 = fast::clamp(((_1990.w - (float(PixelUniforms.pixelFlags.w) * 0.0039215688593685626983642578125)) / precise::max(_1992, 9.9999997473787516355514526367188e-05)) + 0.5, 0.0, 1.0);
-        float4 _2040 = _1990;
-        _2040.w = _2039;
-        if (_2039 <= 0.0)
+        float _2183 = fast::clamp(((_2134.w - (float(PixelUniforms.pixelFlags.w) * 0.0039215688593685626983642578125)) / precise::max(_2136, 9.9999997473787516355514526367188e-05)) + 0.5, 0.0, 1.0);
+        float4 _2184 = _2134;
+        _2184.w = _2183;
+        if (_2183 <= 0.0)
         {
             discard_fragment();
         }
-        _2044 = _2040;
+        _2188 = _2184;
     }
     else
     {
-        bool _2028;
+        bool _2172;
         if (PixelUniforms.pixelFlags.z != 0)
         {
-            int _2010 = int(floor((fast::clamp(_1990.w, 0.0, 1.0) * 255.0) + 0.5));
-            bool _2026;
+            int _2154 = int(floor((fast::clamp(_2134.w, 0.0, 1.0) * 255.0) + 0.5));
+            bool _2170;
             switch (PixelUniforms.pixelFlags.z)
             {
                 case 1:
                 {
-                    _2026 = false;
+                    _2170 = false;
                     break;
                 }
                 case 2:
                 {
-                    _2026 = _2010 < PixelUniforms.pixelFlags.w;
+                    _2170 = _2154 < PixelUniforms.pixelFlags.w;
                     break;
                 }
                 case 3:
                 {
-                    _2026 = _2010 == PixelUniforms.pixelFlags.w;
+                    _2170 = _2154 == PixelUniforms.pixelFlags.w;
                     break;
                 }
                 case 4:
                 {
-                    _2026 = _2010 <= PixelUniforms.pixelFlags.w;
+                    _2170 = _2154 <= PixelUniforms.pixelFlags.w;
                     break;
                 }
                 case 5:
                 {
-                    _2026 = _2010 > PixelUniforms.pixelFlags.w;
+                    _2170 = _2154 > PixelUniforms.pixelFlags.w;
                     break;
                 }
                 case 6:
                 {
-                    _2026 = _2010 != PixelUniforms.pixelFlags.w;
+                    _2170 = _2154 != PixelUniforms.pixelFlags.w;
                     break;
                 }
                 case 7:
                 {
-                    _2026 = _2010 >= PixelUniforms.pixelFlags.w;
+                    _2170 = _2154 >= PixelUniforms.pixelFlags.w;
                     break;
                 }
                 default:
                 {
-                    _2026 = true;
+                    _2170 = true;
                     break;
                 }
             }
-            _2028 = !_2026;
+            _2172 = !_2170;
         }
         else
         {
-            _2028 = false;
+            _2172 = false;
         }
-        if (_2028)
+        if (_2172)
         {
             discard_fragment();
         }
-        _2044 = _1990;
+        _2188 = _2134;
     }
     if (PixelUniforms.dither.z != 0.0)
     {
-        int _2054 = int(gl_FragCoord.y);
-        int _2056 = (int(gl_FragCoord.x) & 7) ^ (_2054 & 7);
-        float _2076 = (float(((((((_2056 & 1) << 5) | ((_2054 & 1) << 4)) | ((_2056 & 2) << 2)) | ((_2054 & 2) << 1)) | ((_2056 & 4) >> 1)) | ((_2054 & 4) >> 2)) + 0.5) * 0.015625;
-        bool _2085;
-        if ((isunordered(_2076, PixelUniforms.dither.x) || _2076 >= PixelUniforms.dither.x))
+        int _2198 = int(gl_FragCoord.y);
+        int _2200 = (int(gl_FragCoord.x) & 7) ^ (_2198 & 7);
+        float _2220 = (float(((((((_2200 & 1) << 5) | ((_2198 & 1) << 4)) | ((_2200 & 2) << 2)) | ((_2198 & 2) << 1)) | ((_2200 & 4) >> 1)) | ((_2198 & 4) >> 2)) + 0.5) * 0.015625;
+        bool _2229;
+        if ((isunordered(_2220, PixelUniforms.dither.x) || _2220 >= PixelUniforms.dither.x))
         {
-            _2085 = _2076 >= PixelUniforms.dither.y;
+            _2229 = _2220 >= PixelUniforms.dither.y;
         }
         else
         {
-            _2085 = true;
+            _2229 = true;
         }
-        if (_2085)
+        if (_2229)
         {
             discard_fragment();
         }
     }
-    float4 _2361;
-    float _2362;
+    float4 _2505;
+    float _2506;
     if (PixelUniforms.shadow.x != 0)
     {
-        float _2357;
+        float _2501;
         do
         {
-            float4 _2098 = float4(in.in_var_TEXCOORD5.xyz, 1.0);
-            float _2107 = dot(_2098, PixelUniforms.shadowRows[2]);
-            float3 _2108 = float3(dot(_2098, PixelUniforms.shadowRows[0]), dot(_2098, PixelUniforms.shadowRows[1]), _2107);
-            float3 _2117 = floor((_2108 * ShadowUniforms.sliceScale.xyz) + ShadowUniforms.sliceOffset.xyz);
-            float _2118 = _2117.x;
-            bool _2124;
-            if ((isunordered(_2118, 0.0) || _2118 >= 0.0))
+            float4 _2242 = float4(in.in_var_TEXCOORD5.xyz, 1.0);
+            float _2251 = dot(_2242, PixelUniforms.shadowRows[2]);
+            float3 _2252 = float3(dot(_2242, PixelUniforms.shadowRows[0]), dot(_2242, PixelUniforms.shadowRows[1]), _2251);
+            float3 _2261 = floor((_2252 * ShadowUniforms.sliceScale.xyz) + ShadowUniforms.sliceOffset.xyz);
+            float _2262 = _2261.x;
+            bool _2268;
+            if ((isunordered(_2262, 0.0) || _2262 >= 0.0))
             {
-                _2124 = _2117.y < 0.0;
+                _2268 = _2261.y < 0.0;
             }
             else
             {
-                _2124 = true;
+                _2268 = true;
             }
-            bool _2130;
-            if (!_2124)
+            bool _2274;
+            if (!_2268)
             {
-                _2130 = _2117.z < 0.0;
-            }
-            else
-            {
-                _2130 = true;
-            }
-            bool _2135;
-            if (!_2130)
-            {
-                _2135 = _2118 > 23.0;
+                _2274 = _2261.z < 0.0;
             }
             else
             {
-                _2135 = true;
+                _2274 = true;
             }
-            bool _2141;
-            if (!_2135)
+            bool _2279;
+            if (!_2274)
             {
-                _2141 = _2117.y > 23.0;
-            }
-            else
-            {
-                _2141 = true;
-            }
-            bool _2147;
-            if (!_2141)
-            {
-                _2147 = _2117.z > 23.0;
+                _2279 = _2262 > 23.0;
             }
             else
             {
-                _2147 = true;
+                _2279 = true;
             }
-            if (_2147)
+            bool _2285;
+            if (!_2279)
             {
-                _2357 = 1.0;
+                _2285 = _2261.y > 23.0;
+            }
+            else
+            {
+                _2285 = true;
+            }
+            bool _2291;
+            if (!_2285)
+            {
+                _2291 = _2261.z > 23.0;
+            }
+            else
+            {
+                _2291 = true;
+            }
+            if (_2291)
+            {
+                _2501 = 1.0;
                 break;
             }
-            int _2150 = int(_2118);
-            int _2154 = int(_2117.y);
-            int _2158 = int(_2117.z);
-            int _2168 = ((PixelUniforms.shadow.y & ShadowUniforms.slicesXY[_2150].x) & ShadowUniforms.slicesXY[_2154].z) & ShadowUniforms.slicesZ[_2158].x;
-            int _2176 = ((PixelUniforms.shadow.z & ShadowUniforms.slicesXY[_2150].y) & ShadowUniforms.slicesXY[_2154].w) & ShadowUniforms.slicesZ[_2158].y;
-            float3 _2177 = cross(_149, _150);
-            float _2178 = dot(_2177, _2177);
-            float3 _2186;
-            if (_2178 > 0.0)
+            int _2294 = int(_2262);
+            int _2298 = int(_2261.y);
+            int _2302 = int(_2261.z);
+            int _2312 = ((PixelUniforms.shadow.y & ShadowUniforms.slicesXY[_2294].x) & ShadowUniforms.slicesXY[_2298].z) & ShadowUniforms.slicesZ[_2302].x;
+            int _2320 = ((PixelUniforms.shadow.z & ShadowUniforms.slicesXY[_2294].y) & ShadowUniforms.slicesXY[_2298].w) & ShadowUniforms.slicesZ[_2302].y;
+            float3 _2321 = cross(_153, _154);
+            float _2322 = dot(_2321, _2321);
+            float3 _2330;
+            if (_2322 > 0.0)
             {
-                _2186 = _2177 * (1.0 / sqrt(_2178));
+                _2330 = _2321 * (1.0 / sqrt(_2322));
             }
             else
             {
-                _2186 = float3(0.0);
+                _2330 = float3(0.0);
             }
-            float3 _2192;
-            if (dot(_2186, in.in_var_TEXCOORD5.xyz) > 0.0)
+            float3 _2336;
+            if (dot(_2330, in.in_var_TEXCOORD5.xyz) > 0.0)
             {
-                _2192 = -_2186;
+                _2336 = -_2330;
             }
             else
             {
-                _2192 = _2186;
+                _2336 = _2330;
             }
-            float _2194 = dot(_2192, PixelUniforms.shadowRows[2].xyz);
-            float _2203 = ((_2107 - ShadowUniforms.sun.y) * ShadowUniforms.sun.z) - ShadowUniforms.sun.w;
-            float _2205;
-            _2205 = 1.0;
-            float _2206;
-            int _2209;
-            int _2211;
-            int _2208 = _2176;
-            int _2210 = _2168;
+            float _2338 = dot(_2336, PixelUniforms.shadowRows[2].xyz);
+            float _2347 = ((_2251 - ShadowUniforms.sun.y) * ShadowUniforms.sun.z) - ShadowUniforms.sun.w;
+            float _2349;
+            _2349 = 1.0;
+            float _2350;
+            int _2353;
+            int _2355;
+            int _2352 = _2320;
+            int _2354 = _2312;
             for (;;)
             {
-                bool _2218;
-                if (_2210 == 0)
+                bool _2362;
+                if (_2354 == 0)
                 {
-                    _2218 = _2208 != 0;
+                    _2362 = _2352 != 0;
                 }
                 else
                 {
-                    _2218 = true;
+                    _2362 = true;
                 }
-                if (_2218)
+                if (_2362)
                 {
-                    int _2235;
-                    if (_2210 != 0)
+                    int _2379;
+                    if (_2354 != 0)
                     {
-                        _2209 = _2208;
-                        _2211 = _2210 & (_2210 - 1);
-                        _2235 = int(spvFindLSB(uint(_2210)));
+                        _2353 = _2352;
+                        _2355 = _2354 & (_2354 - 1);
+                        _2379 = int(spvFindLSB(uint(_2354)));
                     }
                     else
                     {
-                        _2209 = _2208 & (_2208 - 1);
-                        _2211 = _2210;
-                        _2235 = 32 + int(spvFindLSB(uint(_2208)));
+                        _2353 = _2352 & (_2352 - 1);
+                        _2355 = _2354;
+                        _2379 = 32 + int(spvFindLSB(uint(_2352)));
                     }
-                    float2 _2244 = (_2108.xy * ShadowUniforms.casterMap[_2235].xy) + ShadowUniforms.casterMap[_2235].zw;
-                    float _2245 = _2244.x;
-                    bool _2253;
-                    if ((isunordered(_2245, ShadowUniforms.casterTile[_2235].x) || _2245 >= ShadowUniforms.casterTile[_2235].x))
+                    float2 _2388 = (_2252.xy * ShadowUniforms.casterMap[_2379].xy) + ShadowUniforms.casterMap[_2379].zw;
+                    float _2389 = _2388.x;
+                    bool _2397;
+                    if ((isunordered(_2389, ShadowUniforms.casterTile[_2379].x) || _2389 >= ShadowUniforms.casterTile[_2379].x))
                     {
-                        _2253 = _2244.y < ShadowUniforms.casterTile[_2235].y;
-                    }
-                    else
-                    {
-                        _2253 = true;
-                    }
-                    bool _2259;
-                    if (!_2253)
-                    {
-                        _2259 = _2245 > ShadowUniforms.casterTile[_2235].z;
+                        _2397 = _2388.y < ShadowUniforms.casterTile[_2379].y;
                     }
                     else
                     {
-                        _2259 = true;
+                        _2397 = true;
                     }
-                    bool _2266;
-                    if (!_2259)
+                    bool _2403;
+                    if (!_2397)
                     {
-                        _2266 = _2244.y > ShadowUniforms.casterTile[_2235].w;
+                        _2403 = _2389 > ShadowUniforms.casterTile[_2379].z;
                     }
                     else
                     {
-                        _2266 = true;
+                        _2403 = true;
                     }
-                    if (_2266)
+                    bool _2410;
+                    if (!_2403)
                     {
-                        _2206 = _2205;
-                        _2205 = _2206;
-                        _2208 = _2209;
-                        _2210 = _2211;
+                        _2410 = _2388.y > ShadowUniforms.casterTile[_2379].w;
+                    }
+                    else
+                    {
+                        _2410 = true;
+                    }
+                    if (_2410)
+                    {
+                        _2350 = _2349;
+                        _2349 = _2350;
+                        _2352 = _2353;
+                        _2354 = _2355;
                         continue;
                     }
-                    float _2274 = (_2107 - ShadowUniforms.casterFade[_2235].x) * ShadowUniforms.casterFade[_2235].y;
-                    bool _2279;
-                    if ((isunordered(_2274, 0.0) || _2274 >= 0.0))
+                    float _2418 = (_2251 - ShadowUniforms.casterFade[_2379].x) * ShadowUniforms.casterFade[_2379].y;
+                    bool _2423;
+                    if ((isunordered(_2418, 0.0) || _2418 >= 0.0))
                     {
-                        _2279 = _2274 > 1.0;
+                        _2423 = _2418 > 1.0;
                     }
                     else
                     {
-                        _2279 = true;
+                        _2423 = true;
                     }
-                    if (_2279)
+                    if (_2423)
                     {
-                        _2206 = _2205;
-                        _2205 = _2206;
-                        _2208 = _2209;
-                        _2210 = _2211;
+                        _2350 = _2349;
+                        _2349 = _2350;
+                        _2352 = _2353;
+                        _2354 = _2355;
                         continue;
                     }
-                    float _2290 = (ShadowUniforms.casterFade[_2235].z * (1.0 - _2274)) * fast::clamp(((ShadowUniforms.casterFade[_2235].w - _2194) * 10.0) + 0.5, 0.0, 1.0);
-                    if ((1.0 - _2290) >= _2205)
+                    float _2434 = (ShadowUniforms.casterFade[_2379].z * (1.0 - _2418)) * fast::clamp(((ShadowUniforms.casterFade[_2379].w - _2338) * 10.0) + 0.5, 0.0, 1.0);
+                    if ((1.0 - _2434) >= _2349)
                     {
-                        _2206 = _2205;
-                        _2205 = _2206;
-                        _2208 = _2209;
-                        _2210 = _2211;
+                        _2350 = _2349;
+                        _2349 = _2350;
+                        _2352 = _2353;
+                        _2354 = _2355;
                         continue;
                     }
-                    float2 _2295 = floor(_2244);
-                    float2 _2296 = _2244 - _2295;
-                    float _2298;
-                    _2298 = 0.0;
-                    float _2299;
-                    for (int _2301 = 0; _2301 < 4; _2298 = _2299, _2301++)
+                    float2 _2439 = floor(_2388);
+                    float2 _2440 = _2388 - _2439;
+                    float _2442;
+                    _2442 = 0.0;
+                    float _2443;
+                    for (int _2445 = 0; _2445 < 4; _2442 = _2443, _2445++)
                     {
-                        _2299 = _2298;
-                        float _2307;
-                        for (int _2309 = 0; _2309 < 4; _2299 = _2307, _2309++)
+                        _2443 = _2442;
+                        float _2451;
+                        for (int _2453 = 0; _2453 < 4; _2443 = _2451, _2453++)
                         {
-                            float _2352;
-                            if (texture3.read(uint2(int3(int2(_2295 + float2(float(_2309 - 1), float(_2301 - 1))), 0).xy), 0).x < _2203)
+                            float _2496;
+                            if (texture3.read(uint2(int3(int2(_2439 + float2(float(_2453 - 1), float(_2445 - 1))), 0).xy), 0).x < _2347)
                             {
-                                float _2333 = _2296.x;
-                                float _2341;
-                                if (_2309 == 0)
+                                float _2477 = _2440.x;
+                                float _2485;
+                                if (_2453 == 0)
                                 {
-                                    _2341 = 1.0 - _2333;
+                                    _2485 = 1.0 - _2477;
                                 }
                                 else
                                 {
-                                    _2341 = (_2309 == 3) ? _2333 : 1.0;
+                                    _2485 = (_2453 == 3) ? _2477 : 1.0;
                                 }
-                                float _2342 = _2296.y;
-                                float _2350;
-                                if (_2301 == 0)
+                                float _2486 = _2440.y;
+                                float _2494;
+                                if (_2445 == 0)
                                 {
-                                    _2350 = 1.0 - _2342;
+                                    _2494 = 1.0 - _2486;
                                 }
                                 else
                                 {
-                                    _2350 = (_2301 == 3) ? _2342 : 1.0;
+                                    _2494 = (_2445 == 3) ? _2486 : 1.0;
                                 }
-                                _2352 = _2341 * _2350;
+                                _2496 = _2485 * _2494;
                             }
                             else
                             {
-                                _2352 = 0.0;
+                                _2496 = 0.0;
                             }
-                            _2307 = _2299 + _2352;
+                            _2451 = _2443 + _2496;
                         }
                     }
-                    _2206 = precise::min(_2205, 1.0 - (_2290 * (_2298 * 0.111111111938953399658203125)));
-                    _2205 = _2206;
-                    _2208 = _2209;
-                    _2210 = _2211;
+                    _2350 = precise::min(_2349, 1.0 - (_2434 * (_2442 * 0.111111111938953399658203125)));
+                    _2349 = _2350;
+                    _2352 = _2353;
+                    _2354 = _2355;
                     continue;
                 }
                 else
@@ -2662,746 +2767,746 @@ fragment PSMain_out PSMain(PSMain_in in [[stage_in]], constant type_PixelUniform
                     break;
                 }
             }
-            _2357 = _2205;
+            _2501 = _2349;
             break;
         } while(false);
-        float3 _2359 = _2044.xyz * _2357;
-        _2361 = float4(_2359.x, _2359.y, _2359.z, _2044.w);
-        _2362 = _2357;
+        float3 _2503 = _2188.xyz * _2501;
+        _2505 = float4(_2503.x, _2503.y, _2503.z, _2188.w);
+        _2506 = _2501;
     }
     else
     {
-        _2361 = _2044;
-        _2362 = 1.0;
+        _2505 = _2188;
+        _2506 = 1.0;
     }
-    bool _2371;
+    bool _2515;
     if ((isunordered(PixelUniforms.water.x, 0.0) || PixelUniforms.water.x <= 0.0))
     {
-        _2371 = PixelUniforms.waterFlags.w != 0;
+        _2515 = PixelUniforms.waterFlags.w != 0;
     }
     else
     {
-        _2371 = true;
+        _2515 = true;
     }
-    float2 _3011;
-    if (_2371)
+    float2 _3155;
+    if (_2515)
     {
-        uint _2397;
-        uint _2398;
-        if (_591)
+        uint _2541;
+        uint _2542;
+        if (_735)
         {
-            uint2 _2394 = uint2(texture0.get_width(), texture0.get_height());
-            _2397 = _2394.y;
-            _2398 = _2394.x;
+            uint2 _2538 = uint2(texture0.get_width(), texture0.get_height());
+            _2541 = _2538.y;
+            _2542 = _2538.x;
         }
         else
         {
-            uint _2390;
-            uint _2391;
-            if (_1059)
+            uint _2534;
+            uint _2535;
+            if (_1203)
             {
-                uint2 _2387 = uint2(texture1.get_width(), texture1.get_height());
-                _2390 = _2387.y;
-                _2391 = _2387.x;
+                uint2 _2531 = uint2(texture1.get_width(), texture1.get_height());
+                _2534 = _2531.y;
+                _2535 = _2531.x;
             }
             else
             {
-                uint2 _2382 = uint2(texture2.get_width(), texture2.get_height());
-                _2390 = _2382.y;
-                _2391 = _2382.x;
+                uint2 _2526 = uint2(texture2.get_width(), texture2.get_height());
+                _2534 = _2526.y;
+                _2535 = _2526.x;
             }
-            _2397 = _2390;
-            _2398 = _2391;
+            _2541 = _2534;
+            _2542 = _2535;
         }
-        bool _2436;
-        float2 _2403 = float2(1.0) / precise::max(float2(float(_2398), float(_2397)), float2(1.0));
-        float4 _2603;
+        bool _2580;
+        float2 _2547 = float2(1.0) / precise::max(float2(float(_2542), float(_2541)), float2(1.0));
+        float4 _2747;
         do
         {
-            bool _2411;
-            if (_560)
+            bool _2555;
+            if (_704)
             {
-                _2411 = _557 == PixelUniforms.waterFlags.x;
+                _2555 = _701 == PixelUniforms.waterFlags.x;
             }
             else
             {
-                _2411 = false;
+                _2555 = false;
             }
-            float2 _2422;
-            if (_2411)
+            float2 _2566;
+            if (_2555)
             {
-                _2422 = PixelUniforms.waterDrift.xy * (-PixelUniforms.waterFrame.x);
+                _2566 = PixelUniforms.waterDrift.xy * (-PixelUniforms.waterFrame.x);
             }
             else
             {
-                _2422 = float2(0.0);
+                _2566 = float2(0.0);
             }
-            float2 _2431;
-            float4 _2583;
+            float2 _2575;
+            float4 _2727;
             do
             {
-                _2431 = _139[PixelUniforms.waterFlags.x].xy / float2((_139[PixelUniforms.waterFlags.x].w != 0.0) ? _139[PixelUniforms.waterFlags.x].w : 1.0);
-                float2 _2432 = _2431 + (_554 + _2422);
-                _2436 = (_620 & (1 << (PixelUniforms.waterFlags.x & 31))) != 0;
-                if (_2436)
+                _2575 = _143[PixelUniforms.waterFlags.x].xy / float2((_143[PixelUniforms.waterFlags.x].w != 0.0) ? _143[PixelUniforms.waterFlags.x].w : 1.0);
+                float2 _2576 = _2575 + (_698 + _2566);
+                _2580 = (_764 & (1 << (PixelUniforms.waterFlags.x & 31))) != 0;
+                if (_2580)
                 {
-                    uint _2462;
-                    uint _2463;
-                    if (_591)
+                    uint _2606;
+                    uint _2607;
+                    if (_735)
                     {
-                        uint2 _2459 = uint2(texture0.get_width(), texture0.get_height());
-                        _2462 = _2459.y;
-                        _2463 = _2459.x;
+                        uint2 _2603 = uint2(texture0.get_width(), texture0.get_height());
+                        _2606 = _2603.y;
+                        _2607 = _2603.x;
                     }
                     else
                     {
-                        uint _2455;
-                        uint _2456;
-                        if (_1059)
+                        uint _2599;
+                        uint _2600;
+                        if (_1203)
                         {
-                            uint2 _2452 = uint2(texture1.get_width(), texture1.get_height());
-                            _2455 = _2452.y;
-                            _2456 = _2452.x;
+                            uint2 _2596 = uint2(texture1.get_width(), texture1.get_height());
+                            _2599 = _2596.y;
+                            _2600 = _2596.x;
                         }
                         else
                         {
-                            uint2 _2447 = uint2(texture2.get_width(), texture2.get_height());
-                            _2455 = _2447.y;
-                            _2456 = _2447.x;
+                            uint2 _2591 = uint2(texture2.get_width(), texture2.get_height());
+                            _2599 = _2591.y;
+                            _2600 = _2591.x;
                         }
-                        _2462 = _2455;
-                        _2463 = _2456;
+                        _2606 = _2599;
+                        _2607 = _2600;
                     }
-                    float2 _2466 = float2(float(_2463), float(_2462));
-                    float2 _2468 = (_2432 * _2466) - float2(0.5);
-                    float2 _2469 = fract(_2468);
-                    float2 _2470 = _2468 - _2469;
-                    float2 _2471 = _2469 * _2469;
-                    float2 _2472 = _2471 * _2469;
-                    float2 _2473 = _2469 * 3.0;
-                    float2 _2475 = _2471 * 3.0;
-                    float2 _2481 = _2472 * 3.0;
-                    float2 _2483 = ((float2(4.0) - (_2471 * 6.0)) + _2481) * float2(0.16666667163372039794921875);
-                    float2 _2488 = _2472 * float2(0.16666667163372039794921875);
-                    float2 _2489 = ((((float2(1.0) - _2473) + _2475) - _2472) * float2(0.16666667163372039794921875)) + _2483;
-                    float2 _2490 = ((((float2(1.0) + _2473) + _2475) - _2481) * float2(0.16666667163372039794921875)) + _2488;
-                    float2 _2494 = ((_2470 - float2(0.5)) + (_2483 / _2489)) / _2466;
-                    float2 _2498 = ((_2470 + float2(1.5)) + (_2488 / _2490)) / _2466;
-                    float4 _2513;
+                    float2 _2610 = float2(float(_2607), float(_2606));
+                    float2 _2612 = (_2576 * _2610) - float2(0.5);
+                    float2 _2613 = fract(_2612);
+                    float2 _2614 = _2612 - _2613;
+                    float2 _2615 = _2613 * _2613;
+                    float2 _2616 = _2615 * _2613;
+                    float2 _2617 = _2613 * 3.0;
+                    float2 _2619 = _2615 * 3.0;
+                    float2 _2625 = _2616 * 3.0;
+                    float2 _2627 = ((float2(4.0) - (_2615 * 6.0)) + _2625) * float2(0.16666667163372039794921875);
+                    float2 _2632 = _2616 * float2(0.16666667163372039794921875);
+                    float2 _2633 = ((((float2(1.0) - _2617) + _2619) - _2616) * float2(0.16666667163372039794921875)) + _2627;
+                    float2 _2634 = ((((float2(1.0) + _2617) + _2619) - _2625) * float2(0.16666667163372039794921875)) + _2632;
+                    float2 _2638 = ((_2614 - float2(0.5)) + (_2627 / _2633)) / _2610;
+                    float2 _2642 = ((_2614 + float2(1.5)) + (_2632 / _2634)) / _2610;
+                    float4 _2657;
                     do
                     {
-                        if (_591)
+                        if (_735)
                         {
-                            _2513 = texture0.sample(texture0Smplr, _2494);
+                            _2657 = texture0.sample(texture0Smplr, _2638);
                             break;
                         }
-                        if (_1059)
+                        if (_1203)
                         {
-                            _2513 = texture1.sample(texture1Smplr, _2494);
+                            _2657 = texture1.sample(texture1Smplr, _2638);
                             break;
                         }
-                        _2513 = texture2.sample(texture2Smplr, _2494);
+                        _2657 = texture2.sample(texture2Smplr, _2638);
                         break;
                     } while(false);
-                    float _2514 = _2489.x;
-                    float2 _2517 = float2(_2498.x, _2494.y);
-                    float4 _2530;
+                    float _2658 = _2633.x;
+                    float2 _2661 = float2(_2642.x, _2638.y);
+                    float4 _2674;
                     do
                     {
-                        if (_591)
+                        if (_735)
                         {
-                            _2530 = texture0.sample(texture0Smplr, _2517);
+                            _2674 = texture0.sample(texture0Smplr, _2661);
                             break;
                         }
-                        if (_1059)
+                        if (_1203)
                         {
-                            _2530 = texture1.sample(texture1Smplr, _2517);
+                            _2674 = texture1.sample(texture1Smplr, _2661);
                             break;
                         }
-                        _2530 = texture2.sample(texture2Smplr, _2517);
+                        _2674 = texture2.sample(texture2Smplr, _2661);
                         break;
                     } while(false);
-                    float _2531 = _2490.x;
-                    float2 _2537 = float2(_2494.x, _2498.y);
-                    float4 _2550;
+                    float _2675 = _2634.x;
+                    float2 _2681 = float2(_2638.x, _2642.y);
+                    float4 _2694;
                     do
                     {
-                        if (_591)
+                        if (_735)
                         {
-                            _2550 = texture0.sample(texture0Smplr, _2537);
+                            _2694 = texture0.sample(texture0Smplr, _2681);
                             break;
                         }
-                        if (_1059)
+                        if (_1203)
                         {
-                            _2550 = texture1.sample(texture1Smplr, _2537);
+                            _2694 = texture1.sample(texture1Smplr, _2681);
                             break;
                         }
-                        _2550 = texture2.sample(texture2Smplr, _2537);
+                        _2694 = texture2.sample(texture2Smplr, _2681);
                         break;
                     } while(false);
-                    float4 _2564;
+                    float4 _2708;
                     do
                     {
-                        if (_591)
+                        if (_735)
                         {
-                            _2564 = texture0.sample(texture0Smplr, _2498);
+                            _2708 = texture0.sample(texture0Smplr, _2642);
                             break;
                         }
-                        if (_1059)
+                        if (_1203)
                         {
-                            _2564 = texture1.sample(texture1Smplr, _2498);
+                            _2708 = texture1.sample(texture1Smplr, _2642);
                             break;
                         }
-                        _2564 = texture2.sample(texture2Smplr, _2498);
+                        _2708 = texture2.sample(texture2Smplr, _2642);
                         break;
                     } while(false);
-                    _2583 = (((_2513 * _2514) + (_2530 * _2531)) * _2489.y) + (((_2550 * _2514) + (_2564 * _2531)) * _2490.y);
+                    _2727 = (((_2657 * _2658) + (_2674 * _2675)) * _2633.y) + (((_2694 * _2658) + (_2708 * _2675)) * _2634.y);
                     break;
                 }
-                float4 _2582;
+                float4 _2726;
                 do
                 {
-                    if (_591)
+                    if (_735)
                     {
-                        _2582 = texture0.sample(texture0Smplr, _2432);
+                        _2726 = texture0.sample(texture0Smplr, _2576);
                         break;
                     }
-                    if (_1059)
+                    if (_1203)
                     {
-                        _2582 = texture1.sample(texture1Smplr, _2432);
+                        _2726 = texture1.sample(texture1Smplr, _2576);
                         break;
                     }
-                    _2582 = texture2.sample(texture2Smplr, _2432);
+                    _2726 = texture2.sample(texture2Smplr, _2576);
                     break;
                 } while(false);
-                _2583 = _2582;
+                _2727 = _2726;
                 break;
             } while(false);
-            bool _2587;
-            if (_560)
+            bool _2731;
+            if (_704)
             {
-                _2587 = _557 == PixelUniforms.waterFlags.x;
+                _2731 = _701 == PixelUniforms.waterFlags.x;
             }
             else
             {
-                _2587 = false;
+                _2731 = false;
             }
-            if (_2587)
+            if (_2731)
             {
-                _2603 = mix(_2583, texture4.sample(texture4Smplr, ((_2431 + _554) + (PixelUniforms.waterDrift.xy * (1.0 - PixelUniforms.waterFrame.x)))), float4(PixelUniforms.waterFrame.x));
+                _2747 = mix(_2727, texture4.sample(texture4Smplr, ((_2575 + _698) + (PixelUniforms.waterDrift.xy * (1.0 - PixelUniforms.waterFrame.x)))), float4(PixelUniforms.waterFrame.x));
                 break;
             }
-            _2603 = _2583;
+            _2747 = _2727;
             break;
         } while(false);
-        float _2605 = dot(_2603.xyz, float3(0.2989999949932098388671875, 0.58700001239776611328125, 0.114000000059604644775390625));
-        float2 _2610 = _554 + float2(2.0 * _2403.x, 0.0);
-        float4 _2804;
+        float _2749 = dot(_2747.xyz, float3(0.2989999949932098388671875, 0.58700001239776611328125, 0.114000000059604644775390625));
+        float2 _2754 = _698 + float2(2.0 * _2547.x, 0.0);
+        float4 _2948;
         do
         {
-            bool _2616;
-            if (_560)
+            bool _2760;
+            if (_704)
             {
-                _2616 = _557 == PixelUniforms.waterFlags.x;
+                _2760 = _701 == PixelUniforms.waterFlags.x;
             }
             else
             {
-                _2616 = false;
+                _2760 = false;
             }
-            float2 _2627;
-            if (_2616)
+            float2 _2771;
+            if (_2760)
             {
-                _2627 = PixelUniforms.waterDrift.xy * (-PixelUniforms.waterFrame.x);
+                _2771 = PixelUniforms.waterDrift.xy * (-PixelUniforms.waterFrame.x);
             }
             else
             {
-                _2627 = float2(0.0);
+                _2771 = float2(0.0);
             }
-            float2 _2636;
-            float4 _2784;
+            float2 _2780;
+            float4 _2928;
             do
             {
-                _2636 = _139[PixelUniforms.waterFlags.x].xy / float2((_139[PixelUniforms.waterFlags.x].w != 0.0) ? _139[PixelUniforms.waterFlags.x].w : 1.0);
-                float2 _2637 = _2636 + (_2610 + _2627);
-                if (_2436)
+                _2780 = _143[PixelUniforms.waterFlags.x].xy / float2((_143[PixelUniforms.waterFlags.x].w != 0.0) ? _143[PixelUniforms.waterFlags.x].w : 1.0);
+                float2 _2781 = _2780 + (_2754 + _2771);
+                if (_2580)
                 {
-                    uint _2663;
-                    uint _2664;
-                    if (_591)
+                    uint _2807;
+                    uint _2808;
+                    if (_735)
                     {
-                        uint2 _2660 = uint2(texture0.get_width(), texture0.get_height());
-                        _2663 = _2660.y;
-                        _2664 = _2660.x;
+                        uint2 _2804 = uint2(texture0.get_width(), texture0.get_height());
+                        _2807 = _2804.y;
+                        _2808 = _2804.x;
                     }
                     else
                     {
-                        uint _2656;
-                        uint _2657;
-                        if (_1059)
+                        uint _2800;
+                        uint _2801;
+                        if (_1203)
                         {
-                            uint2 _2653 = uint2(texture1.get_width(), texture1.get_height());
-                            _2656 = _2653.y;
-                            _2657 = _2653.x;
+                            uint2 _2797 = uint2(texture1.get_width(), texture1.get_height());
+                            _2800 = _2797.y;
+                            _2801 = _2797.x;
                         }
                         else
                         {
-                            uint2 _2648 = uint2(texture2.get_width(), texture2.get_height());
-                            _2656 = _2648.y;
-                            _2657 = _2648.x;
+                            uint2 _2792 = uint2(texture2.get_width(), texture2.get_height());
+                            _2800 = _2792.y;
+                            _2801 = _2792.x;
                         }
-                        _2663 = _2656;
-                        _2664 = _2657;
+                        _2807 = _2800;
+                        _2808 = _2801;
                     }
-                    float2 _2667 = float2(float(_2664), float(_2663));
-                    float2 _2669 = (_2637 * _2667) - float2(0.5);
-                    float2 _2670 = fract(_2669);
-                    float2 _2671 = _2669 - _2670;
-                    float2 _2672 = _2670 * _2670;
-                    float2 _2673 = _2672 * _2670;
-                    float2 _2674 = _2670 * 3.0;
-                    float2 _2676 = _2672 * 3.0;
-                    float2 _2682 = _2673 * 3.0;
-                    float2 _2684 = ((float2(4.0) - (_2672 * 6.0)) + _2682) * float2(0.16666667163372039794921875);
-                    float2 _2689 = _2673 * float2(0.16666667163372039794921875);
-                    float2 _2690 = ((((float2(1.0) - _2674) + _2676) - _2673) * float2(0.16666667163372039794921875)) + _2684;
-                    float2 _2691 = ((((float2(1.0) + _2674) + _2676) - _2682) * float2(0.16666667163372039794921875)) + _2689;
-                    float2 _2695 = ((_2671 - float2(0.5)) + (_2684 / _2690)) / _2667;
-                    float2 _2699 = ((_2671 + float2(1.5)) + (_2689 / _2691)) / _2667;
-                    float4 _2714;
+                    float2 _2811 = float2(float(_2808), float(_2807));
+                    float2 _2813 = (_2781 * _2811) - float2(0.5);
+                    float2 _2814 = fract(_2813);
+                    float2 _2815 = _2813 - _2814;
+                    float2 _2816 = _2814 * _2814;
+                    float2 _2817 = _2816 * _2814;
+                    float2 _2818 = _2814 * 3.0;
+                    float2 _2820 = _2816 * 3.0;
+                    float2 _2826 = _2817 * 3.0;
+                    float2 _2828 = ((float2(4.0) - (_2816 * 6.0)) + _2826) * float2(0.16666667163372039794921875);
+                    float2 _2833 = _2817 * float2(0.16666667163372039794921875);
+                    float2 _2834 = ((((float2(1.0) - _2818) + _2820) - _2817) * float2(0.16666667163372039794921875)) + _2828;
+                    float2 _2835 = ((((float2(1.0) + _2818) + _2820) - _2826) * float2(0.16666667163372039794921875)) + _2833;
+                    float2 _2839 = ((_2815 - float2(0.5)) + (_2828 / _2834)) / _2811;
+                    float2 _2843 = ((_2815 + float2(1.5)) + (_2833 / _2835)) / _2811;
+                    float4 _2858;
                     do
                     {
-                        if (_591)
+                        if (_735)
                         {
-                            _2714 = texture0.sample(texture0Smplr, _2695);
+                            _2858 = texture0.sample(texture0Smplr, _2839);
                             break;
                         }
-                        if (_1059)
+                        if (_1203)
                         {
-                            _2714 = texture1.sample(texture1Smplr, _2695);
+                            _2858 = texture1.sample(texture1Smplr, _2839);
                             break;
                         }
-                        _2714 = texture2.sample(texture2Smplr, _2695);
+                        _2858 = texture2.sample(texture2Smplr, _2839);
                         break;
                     } while(false);
-                    float _2715 = _2690.x;
-                    float2 _2718 = float2(_2699.x, _2695.y);
-                    float4 _2731;
+                    float _2859 = _2834.x;
+                    float2 _2862 = float2(_2843.x, _2839.y);
+                    float4 _2875;
                     do
                     {
-                        if (_591)
+                        if (_735)
                         {
-                            _2731 = texture0.sample(texture0Smplr, _2718);
+                            _2875 = texture0.sample(texture0Smplr, _2862);
                             break;
                         }
-                        if (_1059)
+                        if (_1203)
                         {
-                            _2731 = texture1.sample(texture1Smplr, _2718);
+                            _2875 = texture1.sample(texture1Smplr, _2862);
                             break;
                         }
-                        _2731 = texture2.sample(texture2Smplr, _2718);
+                        _2875 = texture2.sample(texture2Smplr, _2862);
                         break;
                     } while(false);
-                    float _2732 = _2691.x;
-                    float2 _2738 = float2(_2695.x, _2699.y);
-                    float4 _2751;
+                    float _2876 = _2835.x;
+                    float2 _2882 = float2(_2839.x, _2843.y);
+                    float4 _2895;
                     do
                     {
-                        if (_591)
+                        if (_735)
                         {
-                            _2751 = texture0.sample(texture0Smplr, _2738);
+                            _2895 = texture0.sample(texture0Smplr, _2882);
                             break;
                         }
-                        if (_1059)
+                        if (_1203)
                         {
-                            _2751 = texture1.sample(texture1Smplr, _2738);
+                            _2895 = texture1.sample(texture1Smplr, _2882);
                             break;
                         }
-                        _2751 = texture2.sample(texture2Smplr, _2738);
+                        _2895 = texture2.sample(texture2Smplr, _2882);
                         break;
                     } while(false);
-                    float4 _2765;
+                    float4 _2909;
                     do
                     {
-                        if (_591)
+                        if (_735)
                         {
-                            _2765 = texture0.sample(texture0Smplr, _2699);
+                            _2909 = texture0.sample(texture0Smplr, _2843);
                             break;
                         }
-                        if (_1059)
+                        if (_1203)
                         {
-                            _2765 = texture1.sample(texture1Smplr, _2699);
+                            _2909 = texture1.sample(texture1Smplr, _2843);
                             break;
                         }
-                        _2765 = texture2.sample(texture2Smplr, _2699);
+                        _2909 = texture2.sample(texture2Smplr, _2843);
                         break;
                     } while(false);
-                    _2784 = (((_2714 * _2715) + (_2731 * _2732)) * _2690.y) + (((_2751 * _2715) + (_2765 * _2732)) * _2691.y);
+                    _2928 = (((_2858 * _2859) + (_2875 * _2876)) * _2834.y) + (((_2895 * _2859) + (_2909 * _2876)) * _2835.y);
                     break;
                 }
-                float4 _2783;
+                float4 _2927;
                 do
                 {
-                    if (_591)
+                    if (_735)
                     {
-                        _2783 = texture0.sample(texture0Smplr, _2637);
+                        _2927 = texture0.sample(texture0Smplr, _2781);
                         break;
                     }
-                    if (_1059)
+                    if (_1203)
                     {
-                        _2783 = texture1.sample(texture1Smplr, _2637);
+                        _2927 = texture1.sample(texture1Smplr, _2781);
                         break;
                     }
-                    _2783 = texture2.sample(texture2Smplr, _2637);
+                    _2927 = texture2.sample(texture2Smplr, _2781);
                     break;
                 } while(false);
-                _2784 = _2783;
+                _2928 = _2927;
                 break;
             } while(false);
-            bool _2788;
-            if (_560)
+            bool _2932;
+            if (_704)
             {
-                _2788 = _557 == PixelUniforms.waterFlags.x;
+                _2932 = _701 == PixelUniforms.waterFlags.x;
             }
             else
             {
-                _2788 = false;
+                _2932 = false;
             }
-            if (_2788)
+            if (_2932)
             {
-                _2804 = mix(_2784, texture4.sample(texture4Smplr, ((_2636 + _2610) + (PixelUniforms.waterDrift.xy * (1.0 - PixelUniforms.waterFrame.x)))), float4(PixelUniforms.waterFrame.x));
+                _2948 = mix(_2928, texture4.sample(texture4Smplr, ((_2780 + _2754) + (PixelUniforms.waterDrift.xy * (1.0 - PixelUniforms.waterFrame.x)))), float4(PixelUniforms.waterFrame.x));
                 break;
             }
-            _2804 = _2784;
+            _2948 = _2928;
             break;
         } while(false);
-        float2 _2811 = _554 + float2(0.0, 2.0 * _2403.y);
-        float4 _3005;
+        float2 _2955 = _698 + float2(0.0, 2.0 * _2547.y);
+        float4 _3149;
         do
         {
-            bool _2817;
-            if (_560)
+            bool _2961;
+            if (_704)
             {
-                _2817 = _557 == PixelUniforms.waterFlags.x;
+                _2961 = _701 == PixelUniforms.waterFlags.x;
             }
             else
             {
-                _2817 = false;
+                _2961 = false;
             }
-            float2 _2828;
-            if (_2817)
+            float2 _2972;
+            if (_2961)
             {
-                _2828 = PixelUniforms.waterDrift.xy * (-PixelUniforms.waterFrame.x);
+                _2972 = PixelUniforms.waterDrift.xy * (-PixelUniforms.waterFrame.x);
             }
             else
             {
-                _2828 = float2(0.0);
+                _2972 = float2(0.0);
             }
-            float2 _2837;
-            float4 _2985;
+            float2 _2981;
+            float4 _3129;
             do
             {
-                _2837 = _139[PixelUniforms.waterFlags.x].xy / float2((_139[PixelUniforms.waterFlags.x].w != 0.0) ? _139[PixelUniforms.waterFlags.x].w : 1.0);
-                float2 _2838 = _2837 + (_2811 + _2828);
-                if (_2436)
+                _2981 = _143[PixelUniforms.waterFlags.x].xy / float2((_143[PixelUniforms.waterFlags.x].w != 0.0) ? _143[PixelUniforms.waterFlags.x].w : 1.0);
+                float2 _2982 = _2981 + (_2955 + _2972);
+                if (_2580)
                 {
-                    uint _2864;
-                    uint _2865;
-                    if (_591)
+                    uint _3008;
+                    uint _3009;
+                    if (_735)
                     {
-                        uint2 _2861 = uint2(texture0.get_width(), texture0.get_height());
-                        _2864 = _2861.y;
-                        _2865 = _2861.x;
+                        uint2 _3005 = uint2(texture0.get_width(), texture0.get_height());
+                        _3008 = _3005.y;
+                        _3009 = _3005.x;
                     }
                     else
                     {
-                        uint _2857;
-                        uint _2858;
-                        if (_1059)
+                        uint _3001;
+                        uint _3002;
+                        if (_1203)
                         {
-                            uint2 _2854 = uint2(texture1.get_width(), texture1.get_height());
-                            _2857 = _2854.y;
-                            _2858 = _2854.x;
+                            uint2 _2998 = uint2(texture1.get_width(), texture1.get_height());
+                            _3001 = _2998.y;
+                            _3002 = _2998.x;
                         }
                         else
                         {
-                            uint2 _2849 = uint2(texture2.get_width(), texture2.get_height());
-                            _2857 = _2849.y;
-                            _2858 = _2849.x;
+                            uint2 _2993 = uint2(texture2.get_width(), texture2.get_height());
+                            _3001 = _2993.y;
+                            _3002 = _2993.x;
                         }
-                        _2864 = _2857;
-                        _2865 = _2858;
+                        _3008 = _3001;
+                        _3009 = _3002;
                     }
-                    float2 _2868 = float2(float(_2865), float(_2864));
-                    float2 _2870 = (_2838 * _2868) - float2(0.5);
-                    float2 _2871 = fract(_2870);
-                    float2 _2872 = _2870 - _2871;
-                    float2 _2873 = _2871 * _2871;
-                    float2 _2874 = _2873 * _2871;
-                    float2 _2875 = _2871 * 3.0;
-                    float2 _2877 = _2873 * 3.0;
-                    float2 _2883 = _2874 * 3.0;
-                    float2 _2885 = ((float2(4.0) - (_2873 * 6.0)) + _2883) * float2(0.16666667163372039794921875);
-                    float2 _2890 = _2874 * float2(0.16666667163372039794921875);
-                    float2 _2891 = ((((float2(1.0) - _2875) + _2877) - _2874) * float2(0.16666667163372039794921875)) + _2885;
-                    float2 _2892 = ((((float2(1.0) + _2875) + _2877) - _2883) * float2(0.16666667163372039794921875)) + _2890;
-                    float2 _2896 = ((_2872 - float2(0.5)) + (_2885 / _2891)) / _2868;
-                    float2 _2900 = ((_2872 + float2(1.5)) + (_2890 / _2892)) / _2868;
-                    float4 _2915;
+                    float2 _3012 = float2(float(_3009), float(_3008));
+                    float2 _3014 = (_2982 * _3012) - float2(0.5);
+                    float2 _3015 = fract(_3014);
+                    float2 _3016 = _3014 - _3015;
+                    float2 _3017 = _3015 * _3015;
+                    float2 _3018 = _3017 * _3015;
+                    float2 _3019 = _3015 * 3.0;
+                    float2 _3021 = _3017 * 3.0;
+                    float2 _3027 = _3018 * 3.0;
+                    float2 _3029 = ((float2(4.0) - (_3017 * 6.0)) + _3027) * float2(0.16666667163372039794921875);
+                    float2 _3034 = _3018 * float2(0.16666667163372039794921875);
+                    float2 _3035 = ((((float2(1.0) - _3019) + _3021) - _3018) * float2(0.16666667163372039794921875)) + _3029;
+                    float2 _3036 = ((((float2(1.0) + _3019) + _3021) - _3027) * float2(0.16666667163372039794921875)) + _3034;
+                    float2 _3040 = ((_3016 - float2(0.5)) + (_3029 / _3035)) / _3012;
+                    float2 _3044 = ((_3016 + float2(1.5)) + (_3034 / _3036)) / _3012;
+                    float4 _3059;
                     do
                     {
-                        if (_591)
+                        if (_735)
                         {
-                            _2915 = texture0.sample(texture0Smplr, _2896);
+                            _3059 = texture0.sample(texture0Smplr, _3040);
                             break;
                         }
-                        if (_1059)
+                        if (_1203)
                         {
-                            _2915 = texture1.sample(texture1Smplr, _2896);
+                            _3059 = texture1.sample(texture1Smplr, _3040);
                             break;
                         }
-                        _2915 = texture2.sample(texture2Smplr, _2896);
+                        _3059 = texture2.sample(texture2Smplr, _3040);
                         break;
                     } while(false);
-                    float _2916 = _2891.x;
-                    float2 _2919 = float2(_2900.x, _2896.y);
-                    float4 _2932;
+                    float _3060 = _3035.x;
+                    float2 _3063 = float2(_3044.x, _3040.y);
+                    float4 _3076;
                     do
                     {
-                        if (_591)
+                        if (_735)
                         {
-                            _2932 = texture0.sample(texture0Smplr, _2919);
+                            _3076 = texture0.sample(texture0Smplr, _3063);
                             break;
                         }
-                        if (_1059)
+                        if (_1203)
                         {
-                            _2932 = texture1.sample(texture1Smplr, _2919);
+                            _3076 = texture1.sample(texture1Smplr, _3063);
                             break;
                         }
-                        _2932 = texture2.sample(texture2Smplr, _2919);
+                        _3076 = texture2.sample(texture2Smplr, _3063);
                         break;
                     } while(false);
-                    float _2933 = _2892.x;
-                    float2 _2939 = float2(_2896.x, _2900.y);
-                    float4 _2952;
+                    float _3077 = _3036.x;
+                    float2 _3083 = float2(_3040.x, _3044.y);
+                    float4 _3096;
                     do
                     {
-                        if (_591)
+                        if (_735)
                         {
-                            _2952 = texture0.sample(texture0Smplr, _2939);
+                            _3096 = texture0.sample(texture0Smplr, _3083);
                             break;
                         }
-                        if (_1059)
+                        if (_1203)
                         {
-                            _2952 = texture1.sample(texture1Smplr, _2939);
+                            _3096 = texture1.sample(texture1Smplr, _3083);
                             break;
                         }
-                        _2952 = texture2.sample(texture2Smplr, _2939);
+                        _3096 = texture2.sample(texture2Smplr, _3083);
                         break;
                     } while(false);
-                    float4 _2966;
+                    float4 _3110;
                     do
                     {
-                        if (_591)
+                        if (_735)
                         {
-                            _2966 = texture0.sample(texture0Smplr, _2900);
+                            _3110 = texture0.sample(texture0Smplr, _3044);
                             break;
                         }
-                        if (_1059)
+                        if (_1203)
                         {
-                            _2966 = texture1.sample(texture1Smplr, _2900);
+                            _3110 = texture1.sample(texture1Smplr, _3044);
                             break;
                         }
-                        _2966 = texture2.sample(texture2Smplr, _2900);
+                        _3110 = texture2.sample(texture2Smplr, _3044);
                         break;
                     } while(false);
-                    _2985 = (((_2915 * _2916) + (_2932 * _2933)) * _2891.y) + (((_2952 * _2916) + (_2966 * _2933)) * _2892.y);
+                    _3129 = (((_3059 * _3060) + (_3076 * _3077)) * _3035.y) + (((_3096 * _3060) + (_3110 * _3077)) * _3036.y);
                     break;
                 }
-                float4 _2984;
+                float4 _3128;
                 do
                 {
-                    if (_591)
+                    if (_735)
                     {
-                        _2984 = texture0.sample(texture0Smplr, _2838);
+                        _3128 = texture0.sample(texture0Smplr, _2982);
                         break;
                     }
-                    if (_1059)
+                    if (_1203)
                     {
-                        _2984 = texture1.sample(texture1Smplr, _2838);
+                        _3128 = texture1.sample(texture1Smplr, _2982);
                         break;
                     }
-                    _2984 = texture2.sample(texture2Smplr, _2838);
+                    _3128 = texture2.sample(texture2Smplr, _2982);
                     break;
                 } while(false);
-                _2985 = _2984;
+                _3129 = _3128;
                 break;
             } while(false);
-            bool _2989;
-            if (_560)
+            bool _3133;
+            if (_704)
             {
-                _2989 = _557 == PixelUniforms.waterFlags.x;
+                _3133 = _701 == PixelUniforms.waterFlags.x;
             }
             else
             {
-                _2989 = false;
+                _3133 = false;
             }
-            if (_2989)
+            if (_3133)
             {
-                _3005 = mix(_2985, texture4.sample(texture4Smplr, ((_2837 + _2811) + (PixelUniforms.waterDrift.xy * (1.0 - PixelUniforms.waterFrame.x)))), float4(PixelUniforms.waterFrame.x));
+                _3149 = mix(_3129, texture4.sample(texture4Smplr, ((_2981 + _2955) + (PixelUniforms.waterDrift.xy * (1.0 - PixelUniforms.waterFrame.x)))), float4(PixelUniforms.waterFrame.x));
                 break;
             }
-            _3005 = _2985;
+            _3149 = _3129;
             break;
         } while(false);
-        _3011 = float2(dot(_2804.xyz, float3(0.2989999949932098388671875, 0.58700001239776611328125, 0.114000000059604644775390625)) - _2605, dot(_3005.xyz, float3(0.2989999949932098388671875, 0.58700001239776611328125, 0.114000000059604644775390625)) - _2605);
+        _3155 = float2(dot(_2948.xyz, float3(0.2989999949932098388671875, 0.58700001239776611328125, 0.114000000059604644775390625)) - _2749, dot(_3149.xyz, float3(0.2989999949932098388671875, 0.58700001239776611328125, 0.114000000059604644775390625)) - _2749);
     }
     else
     {
-        _3011 = float2(0.0);
+        _3155 = float2(0.0);
     }
-    float4 _3128;
+    float4 _3272;
     if (PixelUniforms.waterFlags.w != 0)
     {
-        float2 _3024 = _139[PixelUniforms.waterFlags.x].xy / float2((_139[PixelUniforms.waterFlags.x].w != 0.0) ? _139[PixelUniforms.waterFlags.x].w : 1.0);
-        float2 _3025 = dfdx(_3024);
-        float2 _3026 = dfdy(_3024);
-        float3 _3030 = cross(_150, PixelUniforms.waterUp.xyz);
-        float3 _3031 = cross(PixelUniforms.waterUp.xyz, _149);
-        float _3032 = dot(_149, _3030);
-        float3 _3090;
-        if (abs(_3032) > 9.9999999600419720025001879548654e-13)
+        float2 _3168 = _143[PixelUniforms.waterFlags.x].xy / float2((_143[PixelUniforms.waterFlags.x].w != 0.0) ? _143[PixelUniforms.waterFlags.x].w : 1.0);
+        float2 _3169 = dfdx(_3168);
+        float2 _3170 = dfdy(_3168);
+        float3 _3174 = cross(_154, PixelUniforms.waterUp.xyz);
+        float3 _3175 = cross(PixelUniforms.waterUp.xyz, _153);
+        float _3176 = dot(_153, _3174);
+        float3 _3234;
+        if (abs(_3176) > 9.9999999600419720025001879548654e-13)
         {
-            float3 _3042 = float3(_3032);
-            uint _3073;
-            uint _3074;
-            if (_591)
+            float3 _3186 = float3(_3176);
+            uint _3217;
+            uint _3218;
+            if (_735)
             {
-                uint2 _3070 = uint2(texture0.get_width(), texture0.get_height());
-                _3073 = _3070.y;
-                _3074 = _3070.x;
+                uint2 _3214 = uint2(texture0.get_width(), texture0.get_height());
+                _3217 = _3214.y;
+                _3218 = _3214.x;
             }
             else
             {
-                uint _3066;
-                uint _3067;
-                if (_1059)
+                uint _3210;
+                uint _3211;
+                if (_1203)
                 {
-                    uint2 _3063 = uint2(texture1.get_width(), texture1.get_height());
-                    _3066 = _3063.y;
-                    _3067 = _3063.x;
+                    uint2 _3207 = uint2(texture1.get_width(), texture1.get_height());
+                    _3210 = _3207.y;
+                    _3211 = _3207.x;
                 }
                 else
                 {
-                    uint2 _3058 = uint2(texture2.get_width(), texture2.get_height());
-                    _3066 = _3058.y;
-                    _3067 = _3058.x;
+                    uint2 _3202 = uint2(texture2.get_width(), texture2.get_height());
+                    _3210 = _3202.y;
+                    _3211 = _3202.x;
                 }
-                _3073 = _3066;
-                _3074 = _3067;
+                _3217 = _3210;
+                _3218 = _3211;
             }
-            float2 _3081 = _3011 / ((float2(1.0) / precise::max(float2(float(_3074), float(_3073)), float2(1.0))) * 2.0);
-            _3090 = (((((_3030 * _3025.x) + (_3031 * _3026.x)) / _3042) * _3081.x) + ((((_3030 * _3025.y) + (_3031 * _3026.y)) / _3042) * _3081.y)) * PixelUniforms.waterWave.z;
+            float2 _3225 = _3155 / ((float2(1.0) / precise::max(float2(float(_3218), float(_3217)), float2(1.0))) * 2.0);
+            _3234 = (((((_3174 * _3169.x) + (_3175 * _3170.x)) / _3186) * _3225.x) + ((((_3174 * _3169.y) + (_3175 * _3170.y)) / _3186) * _3225.y)) * PixelUniforms.waterWave.z;
         }
         else
         {
-            _3090 = float3(0.0);
+            _3234 = float3(0.0);
         }
-        float3 _3092 = fast::normalize(PixelUniforms.waterUp.xyz - _3090);
-        float3 _3094 = fast::normalize(-in.in_var_TEXCOORD5.xyz);
-        float3 _3099 = fast::normalize(PixelUniforms.waterSun.xyz + _3094);
-        float3 _3126 = fast::clamp(_2361.xyz + (PixelUniforms.waterSunColor.xyz * ((((powr(fast::clamp(dot(_3092, _3099), 0.0, 1.0), PixelUniforms.waterWave.w) * (0.0199999995529651641845703125 + (0.980000019073486328125 * powr(1.0 - fast::clamp(dot(_3099, _3094), 0.0, 1.0), 5.0)))) * fast::clamp(dot(_3092, PixelUniforms.waterSun.xyz) * 4.0, 0.0, 1.0)) * PixelUniforms.waterSun.w) * _2362)), float3(0.0), float3(1.0));
-        _3128 = float4(_3126.x, _3126.y, _3126.z, _2361.w);
+        float3 _3236 = fast::normalize(PixelUniforms.waterUp.xyz - _3234);
+        float3 _3238 = fast::normalize(-in.in_var_TEXCOORD5.xyz);
+        float3 _3243 = fast::normalize(PixelUniforms.waterSun.xyz + _3238);
+        float3 _3270 = fast::clamp(_2505.xyz + (PixelUniforms.waterSunColor.xyz * ((((powr(fast::clamp(dot(_3236, _3243), 0.0, 1.0), PixelUniforms.waterWave.w) * (0.0199999995529651641845703125 + (0.980000019073486328125 * powr(1.0 - fast::clamp(dot(_3243, _3238), 0.0, 1.0), 5.0)))) * fast::clamp(dot(_3236, PixelUniforms.waterSun.xyz) * 4.0, 0.0, 1.0)) * PixelUniforms.waterSun.w) * _2506)), float3(0.0), float3(1.0));
+        _3272 = float4(_3270.x, _3270.y, _3270.z, _2505.w);
     }
     else
     {
-        _3128 = _2361;
+        _3272 = _2505;
     }
-    float4 _3144;
+    float4 _3288;
     if (PixelUniforms.pixelFlags.x != 0)
     {
-        float3 _3142 = mix(PixelUniforms.fogColor.xyz, _3128.xyz, float3(fast::clamp(in.in_var_TEXCOORD1.w, 0.0, 1.0)));
-        _3144 = float4(_3142.x, _3142.y, _3142.z, _3128.w);
+        float3 _3286 = mix(PixelUniforms.fogColor.xyz, _3272.xyz, float3(fast::clamp(in.in_var_TEXCOORD1.w, 0.0, 1.0)));
+        _3288 = float4(_3286.x, _3286.y, _3286.z, _3272.w);
     }
     else
     {
-        _3144 = _3128;
+        _3288 = _3272;
     }
-    float4 _3208;
+    float4 _3352;
     if (PixelUniforms.water.x > 0.0)
     {
-        float4 _3162 = texture2.sample(texture2Smplr, ((gl_FragCoord.xy * PixelUniforms.water.yz) + (_3011 * (PixelUniforms.water.w / precise::max(in.in_var_TEXCOORD5.z, 1.0)))));
-        float3 _3163 = _3162.xyz;
-        float _3176 = (0.0199999995529651641845703125 + (0.980000019073486328125 * powr(1.0 - fast::clamp(abs(dot(PixelUniforms.waterPlane.xyz, fast::normalize(-in.in_var_TEXCOORD5.xyz))), 0.0, 1.0), 5.0))) * PixelUniforms.water.x;
-        float4 _3207;
+        float4 _3306 = texture2.sample(texture2Smplr, ((gl_FragCoord.xy * PixelUniforms.water.yz) + (_3155 * (PixelUniforms.water.w / precise::max(in.in_var_TEXCOORD5.z, 1.0)))));
+        float3 _3307 = _3306.xyz;
+        float _3320 = (0.0199999995529651641845703125 + (0.980000019073486328125 * powr(1.0 - fast::clamp(abs(dot(PixelUniforms.waterPlane.xyz, fast::normalize(-in.in_var_TEXCOORD5.xyz))), 0.0, 1.0), 5.0))) * PixelUniforms.water.x;
+        float4 _3351;
         if (PixelUniforms.waterFlags.y != 0)
         {
-            float _3190 = (_3144.w + _3176) - (_3144.w * _3176);
-            float3 _3204;
-            if (_3190 > 0.0)
+            float _3334 = (_3288.w + _3320) - (_3288.w * _3320);
+            float3 _3348;
+            if (_3334 > 0.0)
             {
-                _3204 = ((_3144.xyz * (_3144.w * (1.0 - _3176))) + (_3163 * _3176)) / float3(_3190);
+                _3348 = ((_3288.xyz * (_3288.w * (1.0 - _3320))) + (_3307 * _3320)) / float3(_3334);
             }
             else
             {
-                _3204 = _3144.xyz;
+                _3348 = _3288.xyz;
             }
-            float4 _3205 = float4(_3204.x, _3204.y, _3204.z, _3144.w);
-            _3205.w = _3190;
-            _3207 = _3205;
+            float4 _3349 = float4(_3348.x, _3348.y, _3348.z, _3288.w);
+            _3349.w = _3334;
+            _3351 = _3349;
         }
         else
         {
-            float3 _3185 = mix(_3144.xyz, _3163, float3(_3176));
-            _3207 = float4(_3185.x, _3185.y, _3185.z, _3144.w);
+            float3 _3329 = mix(_3288.xyz, _3307, float3(_3320));
+            _3351 = float4(_3329.x, _3329.y, _3329.z, _3288.w);
         }
-        _3208 = _3207;
+        _3352 = _3351;
     }
     else
     {
-        _3208 = _3144;
+        _3352 = _3288;
     }
-    float4 _3266;
+    float4 _3410;
     if (PixelUniforms.coverage.z != 0)
     {
-        float _3238 = fast::clamp(((PixelUniforms.soft.y / (texture3.read(uint2(int3(int2(gl_FragCoord.xy), 0).xy), 0).x - PixelUniforms.soft.x)) - (PixelUniforms.soft.y / (gl_FragCoord.z - PixelUniforms.soft.x))) * PixelUniforms.soft.z, 0.0, 1.0);
-        float4 _3265;
+        float _3382 = fast::clamp(((PixelUniforms.soft.y / (texture3.read(uint2(int3(int2(gl_FragCoord.xy), 0).xy), 0).x - PixelUniforms.soft.x)) - (PixelUniforms.soft.y / (gl_FragCoord.z - PixelUniforms.soft.x))) * PixelUniforms.soft.z, 0.0, 1.0);
+        float4 _3409;
         if (PixelUniforms.coverage.z == 1)
         {
-            float4 _3264 = _3208;
-            _3264.w = _3208.w * _3238;
-            _3265 = _3264;
+            float4 _3408 = _3352;
+            _3408.w = _3352.w * _3382;
+            _3409 = _3408;
         }
         else
         {
-            float4 _3261;
+            float4 _3405;
             if (PixelUniforms.coverage.z == 2)
             {
-                _3261 = _3208 * _3238;
+                _3405 = _3352 * _3382;
             }
             else
             {
-                float4 _3259;
+                float4 _3403;
                 if (PixelUniforms.coverage.z == 3)
                 {
-                    float3 _3257 = mix(float3(1.0), _3208.xyz, float3(_3238));
-                    _3259 = float4(_3257.x, _3257.y, _3257.z, _3208.w);
+                    float3 _3401 = mix(float3(1.0), _3352.xyz, float3(_3382));
+                    _3403 = float4(_3401.x, _3401.y, _3401.z, _3352.w);
                 }
                 else
                 {
-                    float3 _3253 = mix(float3(0.5), _3208.xyz, float3(_3238));
-                    _3259 = float4(_3253.x, _3253.y, _3253.z, _3208.w);
+                    float3 _3397 = mix(float3(0.5), _3352.xyz, float3(_3382));
+                    _3403 = float4(_3397.x, _3397.y, _3397.z, _3352.w);
                 }
-                _3261 = _3259;
+                _3405 = _3403;
             }
-            _3265 = _3261;
+            _3409 = _3405;
         }
-        _3266 = _3265;
+        _3410 = _3409;
     }
     else
     {
-        _3266 = _3208;
+        _3410 = _3352;
     }
-    out.out_var_SV_Target = _3266;
+    out.out_var_SV_Target = _3410;
     return out;
 }
 

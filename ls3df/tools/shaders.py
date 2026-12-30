@@ -19,7 +19,7 @@ SHADERS = os.path.join(SRC, "gfx", "sdlgpu", "shaders")
 SHADER_ENTRIES = [("fixed_function.hlsl", "VSMain", "vs_6_0", "kFixedFunctionVS"),
                   ("fixed_function.hlsl", "PSMain", "ps_6_0", "kFixedFunctionPS"),
                   ("fixed_function.hlsl", "PSDepth", "ps_6_0", "kFixedFunctionDepthPS"),
-                  *(("fixed_function.hlsl", "PSMain", "ps_6_0", "kFixedFunctionPlainPS%d" % v) for v in range(9)),
+                  *(("fixed_function.hlsl", "PSMain", "ps_6_0", "kFixedFunctionPlainPS%d" % v) for v in range(11)),
                   ("present.hlsl", "VSMain", "vs_6_0", "kPresentVS"),
                   ("present.hlsl", "PSMain", "ps_6_0", "kPresentPS"),
                   ("occlusion.hlsl", "VSMain", "vs_6_0", "kOcclusionVS"),
@@ -161,7 +161,7 @@ def build_shaders(generated, force=False):
                 stage = (["-D", "VERTEX_STAGE" if profile.startswith("vs") else "PIXEL_STAGE"]
                          if source == "fixed_function.hlsl" else [])
                 if name.startswith("kFixedFunctionPlainPS"):
-                    stage += ["-D", "PLAIN_PIXELS=" + name[-1]]
+                    stage += ["-D", "PLAIN_PIXELS=" + name[len("kFixedFunctionPlainPS"):]]
                 r = subprocess.run([dxc, "-nologo", *extra, *stage, "-T", profile, "-E", entry, "-O3", "-Fo", out,
                                     os.path.join(SHADERS, source)], capture_output=True, text=True)
                 if r.returncode != 0:

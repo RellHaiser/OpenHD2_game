@@ -162,6 +162,13 @@ public:
     // least `from` and below `to`: draws given complementary ranges cover each pixel once between them. (0, 1):
     // all of them, as before.
     virtual void MarkDither(float /*from*/, float /*to*/) {}
+    // Port enhancement (LS3DF.ini SurfaceMaps): true when the backend lights surfaces by normal and specular maps
+    // (SDL_GPU and OpenGL with the option).
+    virtual bool SurfaceMaps() { return false; }
+    // The maps of `texture` (null: none), which lit draws with it on stage 0 are lit by. `normals`: x and y in red and
+    // green, x along u and y along v (0 - 1 for -1 - 1; the length gives z). `specular`: the highlight's colour, and
+    // with `gloss` its sharpness in alpha. The device keeps its own references; none are left when all are null.
+    virtual void SetSurfaceMaps(Texture * /*texture*/, Texture * /*normals*/, Texture * /*specular*/, bool /*gloss*/) {}
     // Shows the whole back buffer in the device window.
     virtual HRESULT Present() = 0;
     virtual void SetGammaRamp(DWORD flags, const D3DGAMMARAMP *ramp) = 0;

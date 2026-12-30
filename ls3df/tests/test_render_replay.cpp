@@ -52,6 +52,9 @@
 //   a quad of animated water a quarter of the way from a red frame to a blue one is checked (WaterFrameCheck), and the
 //   frame's capture replayed. A capture's own frame marks (the game's) are drawn; --water-frame F replays each as F of
 //   the way to its next frame (0 - 1). The pictures are named <capture>...frames.<backend>.png.
+//   --surface-maps: LS3DF.ini's SurfaceMaps, for SDL_GPU and OpenGL; with --selftest --live sdlgpu | opengl lit quads with
+//   normal and specular maps are checked against what the lighting's formula gives (SurfaceMapCheck), and the frame's capture
+//   replayed. The pictures are named <capture>...maps.<backend>.png.
 //   --lod-fades: LS3DF.ini's LodFades, for SDL_GPU and OpenGL; with --selftest --live sdlgpu | opengl two quads
 //   given complementary ranges of the screen pattern are checked (LodFadeCheck: each pixel drawn once, the farther
 //   one the pattern's share), and the frame's capture replayed. A capture's own pattern marks are drawn.
@@ -1042,6 +1045,205 @@ bool WaterFrameCheck(Device *d, HWND window, S_waterFrameCheck *out)
     return ok;
 }
 
+// LS3DF.ini SurfaceMaps on a backend. Quads facing a far camera (so the view is along z nearly everywhere), grey (128), lit by a
+// light of half strength from the right and below, 45 degrees off the view: without a map each is 128 x cos 45 = 91. Maps that
+// bend the normal by 45 degrees towards or away from the light along one axis: 128 x (0.5 +- 0.5 x cos 45) = 109 and 19; their
+// opposites come from the same map with mirrored coordinates. A red highlight (64) at the lowest gloss is 64 x cos(22.5)^2 = 55
+// more red. The second frame is captured: replayed, it must draw the same picture.
+constexpr int kMapQuads = 13;
+const struct S_mapQuad {
+    const char *what;
+    int red, green;                             // wanted
+} kMapQuad[kMapQuads] = {
+    {"no map", 91, 91},
+    {"a flat normal map", 91, 91},
+    {"bent along u", 110, 110},
+    {"u mirrored", 19, 19},
+    {"bent along v", 110, 110},
+    {"v mirrored", 19, 19},
+    {"BC5, bent along u", 110, 110},
+    {"by the whole shader", 110, 110},
+    {"red highlight, lowest gloss", 146, 91},
+    {"red highlight, highest gloss", 91, 91},
+    {"white highlight without gloss", 111, 111},
+    {"maps on the second stage alone", 91, 91},
+    {"drawn from behind", 91, 91},
+};
+struct S_mapCheck {
+    int red[kMapQuads], green[kMapQuads];
+    std::string capture;
+};
+bool SurfaceMapCheck(Device *d, HWND window, S_mapCheck *out)
+{
+    std::fill(std::begin(out->red), std::end(out->red), -1);
+    std::fill(std::begin(out->green), std::end(out->green), -1);
+    if (!d->Open())
+        return false;
+    D3DDISPLAYMODE mode = {};
+    d->GetAdapterDisplayMode(0, &mode);
+    D3DPRESENT_PARAMETERS p = {};
+    p.BackBufferWidth = 256;
+    p.BackBufferHeight = 192;
+    p.BackBufferFormat = mode.Format;
+    p.BackBufferCount = 1;
+    p.SwapEffect = D3DSWAPEFFECT_DISCARD;
+    p.hDeviceWindow = window;
+    p.Windowed = TRUE;
+    p.EnableAutoDepthStencil = TRUE;
+    p.AutoDepthStencilFormat = D3DFMT_D16;
+    if (FAILED(d->CreateDevice(0, D3DDEVTYPE_HAL, window, D3DCREATE_SOFTWARE_VERTEXPROCESSING | D3DCREATE_MULTITHREADED, &p))) {
+        d->Close();
+        return false;
+    }
+    // 10000 ahead, the picture 200 wide and high.
+    D3DMATRIX identity = {};
+    identity.m[0][0] = identity.m[1][1] = identity.m[2][2] = identity.m[3][3] = 1;
+    D3DMATRIX projection = {};
+    projection.m[0][0] = projection.m[1][1] = 100;
+    projection.m[2][2] = 1.5f;
+    projection.m[2][3] = 1;
+    projection.m[3][2] = -7500;
+    std::vector<Texture *> made;
+    const auto solid = [&](D3DFORMAT format, DWORD colour) {
+        Texture *t = nullptr;
+        d->CreateTexture(4, 4, 1, 0, format, D3DPOOL_MANAGED, &t);
+        Surface *s = nullptr;
+        if (t)
+            d->GetSurfaceLevel(t, 0, &s);
+        D3DLOCKED_RECT r;
+        if (s && SUCCEEDED(d->LockRect(s, &r, nullptr, 0))) {
+            if (format == D3DFMT_ATI2) {
+                // (One block: the first of its two end values everywhere, for red, then for green.)
+                uint8_t block[16] = {};
+                block[0] = static_cast<uint8_t>(colour >> 16);
+                block[8] = static_cast<uint8_t>(colour >> 8);
+                std::memcpy(r.pBits, block, sizeof block);
+            } else {
+                for (UINT y = 0; y < 4; ++y)
+                    for (UINT x = 0; x < 4; ++x)
+                        reinterpret_cast<DWORD *>(static_cast<BYTE *>(r.pBits) + y * r.Pitch)[x] = colour;
+            }
+            d->UnlockRect(s);
+        }
+        if (s)
+            d->Release(s);
+        if (t)
+            made.push_back(t);
+        return t;
+    };
+    // (218: 0.71. A normal map's blue is not read: 0 here.)
+    Texture *const flat = solid(D3DFMT_A8R8G8B8, 0xff808000), *const alongU = solid(D3DFMT_A8R8G8B8, 0xffda8000),
+                  *const alongV = solid(D3DFMT_A8R8G8B8, 0xff80da00), *const bc5 = solid(D3DFMT_ATI2, 0xffda8000),
+                  *const dull = solid(D3DFMT_A8R8G8B8, 0x00400000), *const sharp = solid(D3DFMT_A8R8G8B8, 0xff400000),
+                  *const white = solid(D3DFMT_A8R8G8B8, 0xffffffff);
+    Texture *pictures[kMapQuads];
+    for (Texture *&t : pictures)
+        t = solid(D3DFMT_A8R8G8B8, 0xff808080);
+    const struct { Texture *normals, *specular; bool gloss; } maps[kMapQuads] = {
+        {}, {flat, nullptr, false}, {alongU, nullptr, false}, {alongU, nullptr, false}, {alongV, nullptr, false}, {alongV, nullptr, false},
+        {bc5, nullptr, false}, {alongU, nullptr, false}, {nullptr, dull, true}, {nullptr, sharp, true}, {nullptr, white, false},
+        {alongU, white, false}, {flat, nullptr, false}};
+    bool ok = made.size() == 7 + kMapQuads;
+    for (int i = 0; ok && i < kMapQuads; ++i)
+        if (maps[i].normals || maps[i].specular)
+            d->SetSurfaceMaps(pictures[i], maps[i].normals, maps[i].specular, maps[i].gloss);
+    // (The textures keep them.)
+    for (int i = 0; i < 6 && ok; ++i)
+        d->Release(made[static_cast<size_t>(i)]);
+    struct V {
+        float x, y, z, nx, ny, nz, u, v;
+    };
+    D3DLIGHT8 light = {};
+    light.Type = D3DLIGHT_DIRECTIONAL;
+    light.Diffuse = {0.5f, 0.5f, 0.5f, 1};
+    light.Direction = {-0.5f, 0.5f, 0.70710678f};
+    D3DMATERIAL8 material = {};
+    material.Diffuse = {1, 1, 1, 1};
+    for (int frame = 0; frame < 2 && ok; ++frame) {
+        d->SetTransform(D3DTS_WORLD, &identity);
+        d->SetTransform(D3DTS_VIEW, &identity);
+        d->SetTransform(D3DTS_PROJECTION, &projection);
+        d->SetVertexShader(D3DFVF_XYZ | D3DFVF_NORMAL | D3DFVF_TEX1);
+        d->SetRenderState(D3DRS_LIGHTING, TRUE);
+        d->SetRenderState(D3DRS_AMBIENT, 0);
+        d->SetRenderState(D3DRS_COLORVERTEX, FALSE);
+        d->SetRenderState(D3DRS_SPECULARENABLE, FALSE);
+        d->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
+        d->SetRenderState(D3DRS_ZENABLE, TRUE);
+        d->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
+        d->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
+        d->SetMaterial(&material);
+        d->SetLight(0, &light);
+        d->LightEnable(0, TRUE);
+        d->Clear(0, nullptr, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER, 0xff000000, 1.0f, 0);
+        d->BeginScene();
+        for (int i = 0; i < kMapQuads; ++i) {
+            const bool second = i == 11;
+            d->SetTexture(0, second ? white : pictures[i]);
+            d->SetTexture(1, second ? pictures[i] : nullptr);
+            d->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE2X);
+            d->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+            d->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
+            d->SetTextureStageState(0, D3DTSS_ALPHAOP, i == 7 ? D3DTOP_SELECTARG1 : D3DTOP_MODULATE);
+            d->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+            d->SetTextureStageState(0, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
+            d->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
+            d->SetTextureStageState(1, D3DTSS_COLOROP, second ? D3DTOP_MODULATE : D3DTOP_DISABLE);
+            d->SetTextureStageState(1, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+            d->SetTextureStageState(1, D3DTSS_COLORARG2, D3DTA_CURRENT);
+            d->SetTextureStageState(1, D3DTSS_ALPHAOP, second ? D3DTOP_SELECTARG2 : D3DTOP_DISABLE);
+            d->SetTextureStageState(1, D3DTSS_ALPHAARG2, D3DTA_CURRENT);
+            d->SetTextureStageState(1, D3DTSS_TEXCOORDINDEX, 0);
+            d->SetTextureStageState(2, D3DTSS_COLOROP, D3DTOP_DISABLE);
+            // (4 across, 4 down, 50 x 50 each with a gap. u grows to the right and v down, as in a picture.)
+            const float x0 = static_cast<float>(i % 4) * 50 - 95, y0 = 95 - static_cast<float>(i / 4) * 50;
+            V v[6];
+            static const int corners[2][6][2] = {{{0, 0}, {1, 0}, {0, 1}, {0, 1}, {1, 0}, {1, 1}}, {{0, 0}, {0, 1}, {1, 0}, {1, 0}, {0, 1}, {1, 1}}};
+            for (int k = 0; k < 6; ++k) {
+                const int *c = corners[i == 12][k];
+                v[k] = {x0 + static_cast<float>(c[0]) * 40, y0 - static_cast<float>(c[1]) * 40, 10000, 0, 0, -1,
+                        static_cast<float>(i == 3 ? 1 - c[0] : c[0]), static_cast<float>(i == 5 ? 1 - c[1] : c[1])};
+            }
+            d->DrawPrimitiveUP(D3DPT_TRIANGLELIST, 2, v, sizeof(V));
+        }
+        d->EndScene();
+        d->SetTexture(0, nullptr);
+        d->SetTexture(1, nullptr);
+        if (frame == 1) {
+            Surface *target = nullptr, *image = nullptr;
+            D3DSURFACE_DESC desc = {};
+            D3DLOCKED_RECT locked = {};
+            ok = SUCCEEDED(d->GetRenderTarget(&target)) && target && SUCCEEDED(d->GetDesc(target, &desc)) &&
+                 (desc.Format == D3DFMT_X8R8G8B8 || desc.Format == D3DFMT_A8R8G8B8) &&
+                 SUCCEEDED(d->CreateImageSurface(desc.Width, desc.Height, desc.Format, &image)) && image &&
+                 SUCCEEDED(d->CopyRects(target, nullptr, 0, image, nullptr)) &&
+                 SUCCEEDED(d->LockRect(image, &locked, nullptr, D3DLOCK_READONLY));
+            for (int i = 0; ok && i < kMapQuads; ++i) {
+                const UINT x = desc.Width * static_cast<UINT>(i % 4 * 50 + 25) / 200, y = desc.Height * static_cast<UINT>(i / 4 * 50 + 25) / 200;
+                const uint8_t *at = static_cast<const uint8_t *>(locked.pBits) + y * locked.Pitch + x * 4;
+                out->red[i] = at[2], out->green[i] = at[1];
+            }
+            if (ok)
+                d->UnlockRect(image);
+            if (image)
+                d->Release(image);
+            if (target)
+                d->Release(target);
+        }
+        if (frame == 0)
+            RequestFrameCapture();
+        d->Present();
+        if (frame == 1)
+            out->capture = LastFrameCapture();
+    }
+    d->LightEnable(0, FALSE);
+    for (size_t i = made.size() == 7 + kMapQuads ? 6 : 0; i < made.size(); ++i)
+        d->Release(made[i]);
+    d->ReleaseDevice();
+    d->Close();
+    return ok;
+}
+
 // A scene drawn through `d` on `window` for two frames, the second captured: what the recorder must
 // carry over from before the capture (states, a write-only vertex buffer, a default-pool texture
 // filled by UpdateTexture, lights, fog) and what changes during it (a buffer and a texture written
@@ -1375,7 +1577,7 @@ int main(int argc, char **argv)
     bool noVsync = false, fullscreen = false;             // (the SDL_GPU backend: the least it must reach; 0: report only)
     int msaa = 0;
     bool alphaCoverage = false, gamma = false, occlusion = false, occlusionFast = false, bicubic = false, soft = false, perPixel = false, sun = false;
-    bool water = false, waterMotion = false, waterGlint = false, waterFrameBlend = false, lodFades = false;
+    bool water = false, waterMotion = false, waterGlint = false, waterFrameBlend = false, lodFades = false, surfaceMaps = false;
     int renderScale = 0, sharpening = 0;
     bool bloom = false, tone = false;
     int bloomStrength = 25, bloomThreshold = 60, toneStrength = 50;
@@ -1427,6 +1629,8 @@ int main(int argc, char **argv)
             bicubic = true;
         else if (!std::strcmp(argv[i], "--soft"))
             soft = true;
+        else if (!std::strcmp(argv[i], "--surface-maps"))
+            surfaceMaps = true;
         else if (!std::strcmp(argv[i], "--per-pixel"))
             perPixel = true;
         else if (!std::strcmp(argv[i], "--sun-shadows"))
@@ -1487,7 +1691,7 @@ int main(int argc, char **argv)
             captures.push_back(argv[i]);
     }
     if (msaa || alphaCoverage || occlusion || bicubic || soft || perPixel || sun || water || waterMotion || waterGlint ||
-        waterFrameBlend || lodFades ||
+        waterFrameBlend || lodFades || surfaceMaps ||
         renderScale || sharpening || bloom || tone) {
         S_enhancements e = Enhancements();
         e.renderScale = renderScale ? renderScale : 100;
@@ -1505,6 +1709,7 @@ int main(int argc, char **argv)
         e.waterReflectionStrength = waterStrength;
         e.waterShorelineDistance = shorelineDistance;
         e.perPixelLighting = perPixel;
+        e.surfaceMaps = surfaceMaps;
         e.sunShadows = sun;
         e.bicubicLightmaps = bicubic;
         e.softParticles = soft;
@@ -1517,7 +1722,7 @@ int main(int argc, char **argv)
         e.occlusionFast = occlusionFast;
         SetEnhancements(e);
     }
-    const std::string tag = (msaa ? ".msaa" + std::to_string(msaa) + (alphaCoverage ? ".a2c" : "") : "") + (g_anisotropy ? ".aniso" : "") + (occlusion ? ".ao" : "") + (bicubic ? ".cubic" : "") + (soft ? ".soft" : "") + (perPixel ? ".ppl" : "") + (sun ? ".sun" : "") + (water ? ".water" : "") +
+    const std::string tag = (msaa ? ".msaa" + std::to_string(msaa) + (alphaCoverage ? ".a2c" : "") : "") + (g_anisotropy ? ".aniso" : "") + (occlusion ? ".ao" : "") + (bicubic ? ".cubic" : "") + (soft ? ".soft" : "") + (perPixel ? ".ppl" : "") + (surfaceMaps ? ".maps" : "") + (sun ? ".sun" : "") + (water ? ".water" : "") +
                             (waterMotion ? ".motion" : "") + (waterGlint ? ".glint" : "") + (waterFrameBlend ? ".frames" : "") +
                             (replay::g_stillWaterForced ? ".still" + std::to_string(replay::g_stillWater.time) : "") +
                             (renderScale ? ".scale" + std::to_string(renderScale) : "") + (sharpening ? ".sharp" + std::to_string(sharpening) : "") +
@@ -1677,6 +1882,46 @@ int main(int argc, char **argv)
                             ran ? "drawn" : r.error.c_str(), static_cast<unsigned long long>(d.pixelsOver), d.maxChannel,
                             same ? "" : "  FAIL");
                 ok = same;
+            }
+            if (!ok)
+                return 1;
+        }
+        if (surfaceMaps && (live == "sdlgpu" || live == "opengl")) {
+            S_mapCheck c;
+            bool ok = SurfaceMapCheck(g_pGfx, window, &c);
+            for (int i = 0; i < kMapQuads; ++i) {
+                const bool right = std::abs(c.red[i] - kMapQuad[i].red) <= 2 && std::abs(c.green[i] - kMapQuad[i].green) <= 2;
+                std::printf("self-test: surface maps: %s: %d %d (want %d %d)%s\n", kMapQuad[i].what, c.red[i], c.green[i], kMapQuad[i].red,
+                            kMapQuad[i].green, right ? "" : "  FAIL");
+                ok = ok && right;
+            }
+            replay::Capture capture;
+            if (ok && (c.capture.empty() || !capture.Open(c.capture.c_str()))) {
+                std::printf("self-test: surface maps: no capture  FAIL\n");
+                ok = false;
+            } else if (ok) {
+                replay::Replayer r(g_pGfx, window);
+                const bool ran = r.Run(capture);
+                const replay::S_difference d = ran && !r.reference.bgr.empty() ? replay::Compare(r.reference, r.picture, 0, nullptr)
+                                                                             : replay::S_difference{};
+                const bool same = ran && !r.reference.bgr.empty() && d.pixelsOver == 0;
+                std::printf("self-test: surface maps: the capture replayed: %s, %llu pixels apart (largest %u)%s\n",
+                            ran ? "drawn" : r.error.c_str(), static_cast<unsigned long long>(d.pixelsOver), d.maxChannel,
+                            same ? "" : "  FAIL");
+                ok = same;
+            }
+            // Without the option the same quads are as without maps.
+            if (ok) {
+                const S_enhancements asked = Enhancements();
+                S_enhancements e = asked;
+                e.surfaceMaps = false;
+                SetEnhancements(e);
+                S_mapCheck off;
+                ok = SurfaceMapCheck(g_pGfx, window, &off);
+                for (int i = 0; i < kMapQuads; ++i)
+                    ok = ok && off.red[i] == c.red[0] && off.green[i] == c.green[0];
+                std::printf("self-test: surface maps: without the option all quads alike%s\n", ok ? "" : "  FAIL");
+                SetEnhancements(asked);
             }
             if (!ok)
                 return 1;

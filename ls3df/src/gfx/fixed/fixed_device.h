@@ -105,7 +105,9 @@ struct S_pixelUniforms {
     F4 waterFrame;                  // LS3DF.ini WaterFrameBlend: x how far its animation is to the next frame (slot 4),
                                     // y the stage it is drawn on, z: 1, it fades between them
     F4 waterDrift;                  // x, y: how far the frame's picture moves into the next's (texture coordinates)
-    F4 unused[3];
+    I4 surfaceMaps;                 // LS3DF.ini SurfaceMaps: x: 1, the draw has a normal map (slot 5); y: 1, a specular map
+                                    // (slot 6), 2: with its gloss in alpha
+    F4 unused[2];
 };
 static_assert(sizeof(S_pixelUniforms) % kUniformStep == 0);
 // The frame's sun shadows (LS3DF.ini SunShadows; fixed_function.hlsl's ShadowUniforms): the casters' map
@@ -126,9 +128,10 @@ struct S_shadowUniforms {
 static_assert(sizeof(S_shadowUniforms) <= 4096, "SDL_GPU binds 4 KB of a uniform block");
 // The pixel shader compiled for what a draw has (fixed_function.hlsl's PLAIN_PIXELS), which draws `u` as the whole one does:
 // 1, 2 for the two texture stage setups that nearly all of the game's draws have, 3 - 8 for these with per-pixel lighting,
-// sun shadows and the lightmaps' cubic filter, 0 for any other setup without; kPlainPixels: none, it needs the whole one.
+// sun shadows and the lightmaps' cubic filter, 9, 10 for 3 and 5 with surface maps, 0 for any other setup without;
+// kPlainPixels: none, it needs the whole one.
 // For its depth alone (`depthOnly`) what only its colour takes does not count.
-constexpr int kPlainPixels = 9;
+constexpr int kPlainPixels = 11;
 // (fixed_function.hlsl's COLOR_STAGE and ALPHA_STAGE have these as numbers. Of an alpha stage's four, the last is not used.)
 static_assert(D3DTOP_MODULATE == 4 && D3DTOP_MODULATE2X == 5 && D3DTOP_ADD == 7 && D3DTA_DIFFUSE == 0 && D3DTA_CURRENT == 1 &&
               D3DTA_TEXTURE == 2);
@@ -142,7 +145,7 @@ inline int PlainPixels(const S_pixelUniforms &u, bool depthOnly)
         return c.x == colour && c.y == D3DTA_TEXTURE && c.z == second && c.w && a.x == alpha && a.y == D3DTA_TEXTURE && a.z == second;
     };
     if (u.colorStage[1].x == D3DTOP_DISABLE && !u.coverage.y && stage(0, D3DTOP_MODULATE2X, D3DTOP_MODULATE, D3DTA_DIFFUSE))
-        return sun ? (lit ? 5 : 4) : lit ? 3 : 1;
+        return lit && (u.surfaceMaps.x | u.surfaceMaps.y) ? (sun ? 10 : 9) : sun ? (lit ? 5 : 4) : lit ? 3 : 1;
     if (u.colorStage[1].x != D3DTOP_DISABLE && u.colorStage[2].x == D3DTOP_DISABLE && !lit && (u.coverage.y & ~1) == 0 &&
         stage(0, D3DTOP_ADD, D3DTOP_MODULATE, D3DTA_DIFFUSE) && stage(1, D3DTOP_MODULATE2X, D3DTOP_MODULATE, D3DTA_CURRENT))
         return sun ? (u.coverage.y ? 8 : 7) : u.coverage.y ? 6 : 2;
@@ -153,8 +156,8 @@ inline int PlainPixels(const S_pixelUniforms &u, bool depthOnly)
 inline bool PlainPixelsWanted(int plain)
 {
     const S_enhancements &o = Enhancements();
-    return (o.perPixelLighting || (plain != 3 && plain != 5)) && (o.sunShadows || plain < 4 || plain == 6) &&
-           (o.bicubicLightmaps || (plain != 6 && plain != 8));
+    return (o.perPixelLighting || (plain != 3 && plain != 5)) && (o.sunShadows || plain < 4 || plain == 6 || plain == 9) &&
+           (o.bicubicLightmaps || (plain != 6 && plain != 8)) && (o.surfaceMaps || plain < 9);
 }
 
 // ---------------------------------------------------------------- resources
@@ -167,6 +170,7 @@ enum E_gpuFormat {
     GF_BC2,
     GF_BC3,
     GF_RG8_SNORM,
+    GF_BC5,
 };
 
 struct S_texture;
@@ -194,6 +198,9 @@ struct S_texture {
     void *gpu = nullptr;                        // the renderer's texture
     bool dirty = true;                          // the GPU's copy is older than `data`
     bool lightmap = false;                      // a lightmap atlas (MarkLightmap; LS3DF.ini BicubicLightmaps)
+    // (LS3DF.ini SurfaceMaps.) Its normal and specular maps, a reference to each (SetSurfaceMaps).
+    S_texture *normalMap = nullptr, *specularMap = nullptr;
+    bool gloss = false;                         // the specular map's alpha is its gloss
     uint32_t version = 0;                       // counts the changes to `data`
     uint64_t serial = 0;                        // the device's number for it (a later texture at its address differs)
     // (LS3DF.ini WaterFrameBlend.) As an animation's frame: how far its picture moves into the next frame's (texture
@@ -285,6 +292,7 @@ struct S_command {
     bool water = false;             // slot 2 is the frame's reflection (LS3DF.ini WaterReflections)
     S_texture *nextFrame = nullptr;     // slot 4: an animated water texture's next frame (LS3DF.ini WaterFrameBlend)
     S_samplerKey nextSampler = {};      // (its stage's)
+    S_texture *maps[2] = {};            // slots 5, 6: stage 0's normal and specular maps, with its sampler (LS3DF.ini SurfaceMaps)
     bool clearsDepth = false;       // a Clear of the whole back buffer's depth (LS3DF.ini RenderScale: the HUD follows
                                     // the frame's last one)
 };

@@ -66,6 +66,7 @@ D3DFORMAT g_fmtTrueColor = D3DFMT_UNKNOWN;
 D3DFORMAT g_fmtDxt1 = D3DFMT_UNKNOWN;
 D3DFORMAT g_fmtDxt3 = D3DFMT_UNKNOWN;
 D3DFORMAT g_fmtDxt5 = D3DFMT_UNKNOWN;
+D3DFORMAT g_fmtBc5 = D3DFMT_UNKNOWN;
 D3DFORMAT g_fmtBump = D3DFMT_UNKNOWN;
 
 DWORD g_vsNormalTex1 = 0;
@@ -317,6 +318,9 @@ HRESULT __stdcall IGraph::LoadTexture(const char *fileName, const char *alphaFil
         *out = nullptr;
         return hr;
     }
+    // (Port enhancement, LS3DF.ini SurfaceMaps: its normal and specular maps, if there are any beside it.)
+    if (path[0] && !(flags & (ITC_FROM_MEMORY | ITC_STREAMED | ITC_EMPTY)) && gfx::g_pGfx->SurfaceMaps())
+        texture->LoadSurfaceMaps(path);
     *out = texture;
     return 0;
 }
@@ -936,6 +940,7 @@ const char *__stdcall IGraph::GetFormatName(D3DFORMAT format)
     case D3DFMT_DXT3: return "D3DFMT_DXT3";
     case D3DFMT_DXT4: return "D3DFMT_DXT4";
     case D3DFMT_DXT5: return "D3DFMT_DXT5";
+    case D3DFMT_ATI2: return "D3DFMT_ATI2";
     case D3DFMT_YUY2: return "D3DFMT_YUY2";
     case D3DFMT_UYVY: return "D3DFMT_UYVY";
     case D3DFMT_FORCE_DWORD: return "D3DFMT_FORCE_DWORD";
@@ -1575,6 +1580,8 @@ HRESULT __stdcall IGraph::Init(const S_IGraphInit *init)
             g_fmtDxt5 = D3DFMT_DXT5;
         }
     }
+    if (gfx::g_pGfx->SurfaceMaps() && supported(D3DFMT_ATI2))
+        g_fmtBc5 = D3DFMT_ATI2;
     if (supported(D3DFMT_V8U8)) {
         g_caps |= IGCAPS_BUMPMAP;
         g_fmtBump = D3DFMT_V8U8;
@@ -1594,7 +1601,7 @@ HRESULT __stdcall IGraph::Init(const S_IGraphInit *init)
     {
         const S_enhancements &e = Enhancements();
         if (e.anisotropy || e.trilinear || e.mipmaps || e.trueColorTextures || e.trueColorLightmaps ||
-                    e.nearPortalDistance > 0.0f) {
+                    e.surfaceMaps || e.nearPortalDistance > 0.0f) {
             EnhancementLog("Port enhancements (%s):", EnhancementsFile());
             if (e.anisotropy)
                 EnhancementLog("   Anisotropic filtering: %ix asked, %ix used (device maximum %lu%s)", e.anisotropy,
@@ -1609,6 +1616,9 @@ HRESULT __stdcall IGraph::Init(const S_IGraphInit *init)
                 EnhancementLog("   Textures from image files: %s", g_fmtTrueColor ? "A8R8G8B8" : "unchanged (no A8R8G8B8)");
             if (e.trueColorLightmaps)
                 EnhancementLog("   Lightmaps: %s", g_fmtTrueColor ? "32-bit" : "unchanged (no A8R8G8B8)");
+            if (e.surfaceMaps)
+                EnhancementLog("   Normal and specular maps: %s", !gfx::g_pGfx->SurfaceMaps() ? "not with this graphics backend"
+                                                               : g_fmtBc5 ? "used, BC5 too" : "used, but no BC5");
             if (e.nearPortalDistance > 0.0f)
                 EnhancementLog("   Portals behind the camera: looked through within %.2f m", e.nearPortalDistance);
             EnhancementLog("");
@@ -1741,6 +1751,7 @@ HRESULT __stdcall IGraph::Close()
         }
         g_shows.Free();
     }
+    ReleaseSurfaceMaps();           // (first: a texture let go below would take its maps out of the list being gone through)
     if (g_cachedTextures.Size() > 0) {
         dbgPrintf("\nWARNING! Releasing unreleased CACHED textures: %d", g_cachedTextures.Size());
         for (int i = g_cachedTextures.Size(); i--;) {
@@ -1767,6 +1778,7 @@ HRESULT __stdcall IGraph::Close()
     g_fmtDxt1 = D3DFMT_UNKNOWN;
     g_fmtDxt3 = D3DFMT_UNKNOWN;
     g_fmtDxt5 = D3DFMT_UNKNOWN;
+    g_fmtBc5 = D3DFMT_UNKNOWN;
     g_fmt16Bit = D3DFMT_UNKNOWN;
     g_fmtAlpha = D3DFMT_UNKNOWN;
     g_fmt1BitAlpha = D3DFMT_UNKNOWN;

@@ -42,6 +42,8 @@ struct S_textureInfo {
     D3DFORMAT format;
     D3DPOOL pool;
     std::vector<std::vector<uint8_t>> shadow;       // default pool: each level as UpdateTexture filled it
+    Texture *normals = nullptr, *specular = nullptr;    // (LS3DF.ini SurfaceMaps) its maps
+    bool gloss = false;
 };
 
 struct S_bufferInfo {
@@ -257,6 +259,20 @@ public:
             Emit(OP_WATER_FRAME, P().U(Id(current)).U(Id(next)).F(fraction));
         }
         in->MarkWaterFrame(current, next, fraction);
+    }
+    bool SurfaceMaps() override { return in->SurfaceMaps(); }
+    void SetSurfaceMaps(Texture *texture, Texture *normals, Texture *specular, bool gloss) override
+    {
+        Guard g(m);
+        const auto t = textures.find(texture);
+        if (t != textures.end()) {
+            t->second.normals = normals;
+            t->second.specular = specular;
+            t->second.gloss = gloss;
+            if (out && defined.count(Id(texture)))
+                EmitSurfaceMaps(texture, t->second);
+        }
+        in->SetSurfaceMaps(texture, normals, specular, gloss);
     }
     HRESULT Present() override
     {
@@ -496,7 +512,7 @@ public:
         if (SUCCEEDED(hr) && *texture) {
             ForgetTexture(*texture);
             S_textureInfo &t = textures[*texture];
-            t = {width, height, in->GetLevelCount(*texture), usage, format, pool, {}};
+            t = {width, height, in->GetLevelCount(*texture), usage, format, pool, {}, nullptr, nullptr, false};
         }
         return hr;
     }
@@ -980,6 +996,8 @@ private:
         defined.insert(Id(texture));
         const S_textureInfo &i = t->second;
         Emit(OP_DEF_TEXTURE, P().U(Id(texture)).U(i.width).U(i.height).U(i.levels).U(i.usage).U(i.format).U(i.pool));
+        if (i.normals || i.specular)
+            EmitSurfaceMaps(texture, i);
         if (i.pool == D3DPOOL_DEFAULT) {
             EmitTextureLevels(texture, i);
             return;
@@ -989,6 +1007,14 @@ private:
             if (ReadLevel(texture, level, &rows))
                 EmitLevel(texture, level, rows);
         }
+    }
+    // A texture's normal and specular maps, defined first (LS3DF.ini SurfaceMaps).
+    void EmitSurfaceMaps(Texture *texture, const S_textureInfo &i)
+    {
+        for (Texture *map : {i.normals, i.specular})
+            if (map)
+                DefineTexture(map);
+        Emit(OP_SURFACE_MAPS, P().U(Id(texture)).U(Id(i.normals)).U(Id(i.specular)).U(i.gloss ? 1 : 0));
     }
     void EmitTextureLevels(Texture *texture, const S_textureInfo &i)
     {

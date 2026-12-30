@@ -60,6 +60,8 @@ using sdl3::api;
 // The texture unit of an animated water texture's next frame (LS3DF.ini WaterFrameBlend; the stages, then the scene's
 // depth or the sun's shadow map, come first).
 constexpr GLuint kNextFrameUnit = 4;
+// A normal and a specular map's (LS3DF.ini SurfaceMaps).
+constexpr GLuint kMapUnits = 5;
 
 // OpenGL 1.1's functions (declared by the header, found at run time like the rest).
 #define LS3D_GL_11(X)                                                                                        \
@@ -592,6 +594,10 @@ public:
                                                              : GL_COMPRESSED_RGBA_S3TC_DXT5_EXT,
                                           w, h, 0, static_cast<GLsizei>(bytes.size()), bytes.data());
                 break;
+            case GF_BC5:                // (OpenGL 3.0's own, no extension)
+                gl.glCompressedTexImage2D(GL_TEXTURE_2D, level, GL_COMPRESSED_RG_RGTC2, w, h, 0, static_cast<GLsizei>(bytes.size()),
+                                          bytes.data());
+                break;
             case GF_RG8_SNORM:
                 gl.glTexImage2D(GL_TEXTURE_2D, level, GL_RG8_SNORM, w, h, 0, GL_RG, GL_BYTE, bytes.data());
                 break;
@@ -974,6 +980,8 @@ public:
         GLuint boundTextures[kStages] = {~0u, ~0u, ~0u}, boundSamplers[kStages] = {~0u, ~0u, ~0u};
         // Unit 4, an animated water texture's next frame (LS3DF.ini WaterFrameBlend): bound for the draws that read it.
         GLuint boundUnit4 = ~0u, boundSampler4 = ~0u;
+        // Units 5 and 6, a normal and a specular map (LS3DF.ini SurfaceMaps), likewise.
+        GLuint boundMaps[2] = {~0u, ~0u}, boundMapSampler = ~0u;
         for (uint32_t index = first; index < last; ++index) {
             const S_command &c = commands[index];
             if (depthOnly && !(c.key.depthTest && c.key.depthWrite))
@@ -995,6 +1003,22 @@ public:
                 if (sampler != boundSampler4) {
                     gl.glBindSampler(kNextFrameUnit, sampler);
                     boundSampler4 = sampler;
+                }
+            }
+            if ((c.maps[0] || c.maps[1]) && !depthOnly) {
+                for (GLuint k = 0; k < 2; ++k) {
+                    const GLuint texture = c.maps[k] && c.maps[k]->gpu ? Id(c.maps[k]->gpu) : whiteTexture;
+                    if (texture == boundMaps[k])
+                        continue;
+                    gl.glActiveTexture(GL_TEXTURE0 + kMapUnits + k);
+                    gl.glBindTexture(GL_TEXTURE_2D, texture);
+                    boundMaps[k] = texture;
+                }
+                const GLuint sampler = Sampler(c.samplers[0]);
+                if (sampler != boundMapSampler) {
+                    gl.glBindSampler(kMapUnits, sampler);
+                    gl.glBindSampler(kMapUnits + 1, sampler);
+                    boundMapSampler = sampler;
                 }
             }
             const GLuint unit3 = c.shadowed && frameSunMap && !depthOnly ? sunMapTexture : sceneUnit3;
@@ -1536,6 +1560,8 @@ private:
         gl.glUniform1i(gl.glGetUniformLocation(program, "texture2"), 2);
         gl.glUniform1i(gl.glGetUniformLocation(program, "texture3"), 3);
         gl.glUniform1i(gl.glGetUniformLocation(program, "texture4"), kNextFrameUnit);
+        gl.glUniform1i(gl.glGetUniformLocation(program, "texture5"), kMapUnits);
+        gl.glUniform1i(gl.glGetUniformLocation(program, "texture6"), kMapUnits + 1);
         gl.glUniformBlockBinding(program, gl.glGetUniformBlockIndex(program, "ShadowUniforms"), 3);
     }
 

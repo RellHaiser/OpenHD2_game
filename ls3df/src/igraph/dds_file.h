@@ -1,5 +1,6 @@
 // (Port) .dds files without a device: the header read and checked, and the rules for a .dds that takes the place of a
-// picture (LS3DF.ini DdsTextures, IGraph::LoadTexture): its name, and the ITC_* flags of the texture made from it.
+// picture (LS3DF.ini DdsTextures, IGraph::LoadTexture): its name, and the ITC_* flags of the texture made from it. And the
+// names of a texture's normal and specular maps (LS3DF.ini SurfaceMaps).
 #pragma once
 
 #include <cstddef>
@@ -21,6 +22,7 @@ enum E_pixels : uint8_t {
     PIXELS_BC1,
     PIXELS_BC2,
     PIXELS_BC3,
+    PIXELS_BC5,                                 // two channels: a normal map's x and y (replacement files only)
 };
 
 struct S_file {
@@ -49,6 +51,11 @@ uint64_t LevelSize(const S_file &file, uint32_t level);
 // opacity map (`opacity`, a path or a name; null: none) the two names joined, "wall.bmp" and "wallA.bmp": "wall_wallA.dds", as
 // the engine names its own compressed copies. False when the picture is neither, or the name does not fit.
 bool ReplacementName(const char *picture, const char *opacity, char *out, size_t size);
+
+// LS3DF.ini SurfaceMaps: the maps of the texture `picture` (.bmp, .tga, .dds; a path) are beside it, "wall.bmp"'s
+// "wall_normal.dds" and "wall_specular.dds". False when it is none of these, is such a map itself, or the name does not fit.
+constexpr char kNormalMap[] = "_normal", kSpecularMap[] = "_specular";
+bool SurfaceMapName(const char *picture, const char *map, char *out, size_t size);
 
 // The flags (ITC_*) of a texture made from such a file, from those asked for. Materials and the drawing go by them, so they
 // say what the picture's would (I3D_material::SetTexture makes a material's own flags from them). `pictureBits`: the picture's

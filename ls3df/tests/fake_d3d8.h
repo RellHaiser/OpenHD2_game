@@ -27,7 +27,8 @@ inline UINT FakeBytesPerPixel(D3DFORMAT f)
 
 inline bool FakeIsDxt(D3DFORMAT f)
 {
-    return f == D3DFMT_DXT1 || f == D3DFMT_DXT2 || f == D3DFMT_DXT3 || f == D3DFMT_DXT4 || f == D3DFMT_DXT5;
+    return f == D3DFMT_DXT1 || f == D3DFMT_DXT2 || f == D3DFMT_DXT3 || f == D3DFMT_DXT4 || f == D3DFMT_DXT5 ||
+           f == D3DFMT_ATI2;
 }
 
 struct FakeSurface : FakeDirect3DSurface8Base {
