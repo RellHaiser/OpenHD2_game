@@ -56,6 +56,8 @@ struct type_PixelUniforms
     float4 waterFrame;
     float4 waterDrift;
     int4 surfaceMaps;
+    float4 lightX;
+    float4 lightY;
 };
 
 struct PSMain_out

@@ -108,6 +108,7 @@ extern C_vector<ITexture *> g_cachedTextures;   // 0x100d19dc
 extern C_vector<ITexture *> g_uncachedTextures; // 0x100d19cc
 // (Port enhancement, LS3DF.ini SurfaceMaps) Lets go of every texture's normal and specular maps (itexture.cpp).
 void ReleaseSurfaceMaps();
+bool HasSurfaceMaps(const ITexture *texture);
 extern C_vector<IShow *> g_shows;               // 0x100d1ee0
 extern ITexture *g_defaultTexture;              // 0x100d21b8 8 x 8 white
 extern ITexture *g_bumpAnimTextures[17];        // 0x100d1df8 BumpAnim_00.dds ...

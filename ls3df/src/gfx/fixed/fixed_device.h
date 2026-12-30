@@ -106,8 +106,10 @@ struct S_pixelUniforms {
                                     // y the stage it is drawn on, z: 1, it fades between them
     F4 waterDrift;                  // x, y: how far the frame's picture moves into the next's (texture coordinates)
     I4 surfaceMaps;                 // LS3DF.ini SurfaceMaps: x: 1, the draw has a normal map (slot 5); y: 1, a specular map
-                                    // (slot 6), 2: with its gloss in alpha
-    F4 unused[2];
+                                    // (slot 6), 2: with its gloss in alpha; z: 1, the draw is lightmapped: they are stage
+                                    // 1's, and slot 7 has where the lightmap's light comes from (LightmapDirections)
+    F4 lightX, lightY;              // LS3DF.ini LightmapDirections: world space to camera space, x and y as dot products;
+                                    // z is their cross product times lightX.w
 };
 static_assert(sizeof(S_pixelUniforms) % kUniformStep == 0);
 // The frame's sun shadows (LS3DF.ini SunShadows; fixed_function.hlsl's ShadowUniforms): the casters' map
@@ -292,7 +294,9 @@ struct S_command {
     bool water = false;             // slot 2 is the frame's reflection (LS3DF.ini WaterReflections)
     S_texture *nextFrame = nullptr;     // slot 4: an animated water texture's next frame (LS3DF.ini WaterFrameBlend)
     S_samplerKey nextSampler = {};      // (its stage's)
-    S_texture *maps[2] = {};            // slots 5, 6: stage 0's normal and specular maps, with its sampler (LS3DF.ini SurfaceMaps)
+    S_texture *maps[3] = {};            // slots 5, 6: stage `mapStage`'s normal and specular maps, with its sampler (LS3DF.ini
+                                        // SurfaceMaps); 7: the lightmap's directions, with stage 0's (LightmapDirections)
+    int mapStage = 0;
     bool clearsDepth = false;       // a Clear of the whole back buffer's depth (LS3DF.ini RenderScale: the HUD follows
                                     // the frame's last one)
 };

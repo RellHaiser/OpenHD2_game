@@ -57,6 +57,11 @@ port_test(test_dds_file)
 target_sources(test_dds_file PRIVATE "${PROJECT_SOURCE_DIR}/ls3df/src/igraph/dds_file.cpp")
 target_include_directories(test_dds_file PRIVATE "${PROJECT_SOURCE_DIR}/ls3df/src")
 
+# The light directions of the lightmaps, kept on disk.
+port_test(test_direction_store)
+target_sources(test_direction_store PRIVATE "${PROJECT_SOURCE_DIR}/ls3df/src/i3d/direction_store.cpp")
+target_include_directories(test_direction_store PRIVATE "${PROJECT_SOURCE_DIR}/ls3df/src")
+
 # An option that is as another when it is not set.
 port_test(test_improved_options SOURCES game/improved_options.cpp)
 

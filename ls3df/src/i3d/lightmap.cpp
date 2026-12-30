@@ -17,6 +17,7 @@
 #include "core/fpu.h"
 #include "gfx/gfx.h"
 #include "i3d/driver.h"
+#include "i3d/light_directions.h"
 #include "i3d/frame.h"
 #include "i3d/i3d.h"
 #include "igraph/igraph.h"
@@ -604,6 +605,7 @@ C_lightmap::~C_lightmap()
     if (texture) {
         if (texture->Release() <= 0) {
             // The texture is gone: out of the driver's list and the atlas.
+            ForgetAtlasDirections(texture);
             g_driver->lightmapTextures.RemoveSwap(texture);
             g_driver->SlotB4();
             for (size_t i = 0; i < s_textures.size(); ++i) {
@@ -631,6 +633,7 @@ C_lightmap::~C_lightmap()
                     AddFreeRect(rec, pl.x, pl.y, w, h);
                     const RECT r = {pl.x, pl.y, pl.x + w, pl.y + h};
                     texture->Fill(&r, 0xffffffff, 0);
+                    ClearAtlasDirections(texture, pl.x, pl.y, w, h);
                 }
                 InsertSorted(rec);
             }

@@ -402,6 +402,12 @@ void DropSurfaceMaps(const ITexture *texture)
 
 }  // namespace
 
+bool ls3d::ig::HasSurfaceMaps(const ITexture *texture)
+{
+    const S_surfaceMaps maps = FindSurfaceMaps(texture, false);
+    return maps.normal || maps.specular;
+}
+
 void ls3d::ig::ReleaseSurfaceMaps()
 {
     for (;;) {

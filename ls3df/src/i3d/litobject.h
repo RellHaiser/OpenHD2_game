@@ -90,7 +90,8 @@ struct S_lightmapLevel {
     S_VBAlloc vertices;                     // +0x34
     int textureBytes;                       // +0x40 the texture memory the patches take
     bool dirty;                             // +0x44 the vertices made again when next drawn
-    uint8_t padding45[3];
+    uint8_t directions;                     // +0x45 LMDIR_* (Port enhancement, light_directions.h; padding in the original)
+    uint8_t padding46[2];
 };
 LS3D_LAYOUT32(sizeof(S_lightmapLevel) == 0x48, "S_lightmapLevel layout");
 
@@ -112,9 +113,17 @@ LS3D_LAYOUT32(sizeof(S_lightmapSet) == 0x38, "S_lightmapSet layout");
 // With a scene and LMCONS_SHADOWS, a light with LIGHTMODE_LMSHADOW is traced from the point
 // (0.0075 off the surface) through the scene's faces, which tint it (TransmitFilter); above level 0
 // `self` is tested at `level`. When every traced ray ended on a face turned away from it (the point
-// is inside something) `*blocked` is set and the colour is magenta.
+// is inside something) `*blocked` is set and the colour is magenta. (Port enhancement, light_directions.h) `direction`:
+// where the diffuse comes from.
+struct S_lightmapDirection {
+    S_vector toward{0.0f, 0.0f, 0.0f};      // each light's direction by the brightness of what it gives, summed
+    float light = 0.0f;                     // the brightness of all they give
+    bool behindModel = false;               // a model (which may move) is before one of them
+    bool withoutModels = false;             // (set by the caller) models let the light through
+};
 void LightmapLightAt(S_vector &color, const S_vector &pos, const S_vector &normal, const I3D_material *material,
-                     I3D_scene *scene, uint32_t flags, bool *blocked, I3D_frame *self, int level);
+                     I3D_scene *scene, uint32_t flags, bool *blocked, I3D_frame *self, int level,
+                     S_lightmapDirection *direction = nullptr);
 
 }  // namespace ls3d::i3d
 

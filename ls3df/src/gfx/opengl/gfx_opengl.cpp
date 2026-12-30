@@ -981,7 +981,7 @@ public:
         // Unit 4, an animated water texture's next frame (LS3DF.ini WaterFrameBlend): bound for the draws that read it.
         GLuint boundUnit4 = ~0u, boundSampler4 = ~0u;
         // Units 5 and 6, a normal and a specular map (LS3DF.ini SurfaceMaps), likewise.
-        GLuint boundMaps[2] = {~0u, ~0u}, boundMapSampler = ~0u;
+        GLuint boundMaps[3] = {~0u, ~0u, ~0u}, boundMapSampler = ~0u, boundDirectionSampler = ~0u;
         for (uint32_t index = first; index < last; ++index) {
             const S_command &c = commands[index];
             if (depthOnly && !(c.key.depthTest && c.key.depthWrite))
@@ -1006,7 +1006,7 @@ public:
                 }
             }
             if ((c.maps[0] || c.maps[1]) && !depthOnly) {
-                for (GLuint k = 0; k < 2; ++k) {
+                for (GLuint k = 0; k < (c.maps[2] ? 3u : 2u); ++k) {
                     const GLuint texture = c.maps[k] && c.maps[k]->gpu ? Id(c.maps[k]->gpu) : whiteTexture;
                     if (texture == boundMaps[k])
                         continue;
@@ -1014,7 +1014,14 @@ public:
                     gl.glBindTexture(GL_TEXTURE_2D, texture);
                     boundMaps[k] = texture;
                 }
-                const GLuint sampler = Sampler(c.samplers[0]);
+                if (c.maps[2]) {
+                    const GLuint sampler = Sampler(c.samplers[0]);
+                    if (sampler != boundDirectionSampler) {
+                        gl.glBindSampler(kMapUnits + 2, sampler);
+                        boundDirectionSampler = sampler;
+                    }
+                }
+                const GLuint sampler = Sampler(c.samplers[c.mapStage]);
                 if (sampler != boundMapSampler) {
                     gl.glBindSampler(kMapUnits, sampler);
                     gl.glBindSampler(kMapUnits + 1, sampler);
@@ -1562,6 +1569,7 @@ private:
         gl.glUniform1i(gl.glGetUniformLocation(program, "texture4"), kNextFrameUnit);
         gl.glUniform1i(gl.glGetUniformLocation(program, "texture5"), kMapUnits);
         gl.glUniform1i(gl.glGetUniformLocation(program, "texture6"), kMapUnits + 1);
+        gl.glUniform1i(gl.glGetUniformLocation(program, "texture7"), kMapUnits + 2);
         gl.glUniformBlockBinding(program, gl.glGetUniformBlockIndex(program, "ShadowUniforms"), 3);
     }
 

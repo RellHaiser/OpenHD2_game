@@ -2446,19 +2446,26 @@ private:
     // lit this way and stays as it is). With LS3DF.ini SurfaceMaps so is one whose texture has maps.
     bool PerPixelLit(const S_layout &layout) const
     {
-        return (Enhancements().perPixelLighting || MappedTexture()) && rs[D3DRS_LIGHTING] && (layout.flags & F_NORMAL) &&
+        return (Enhancements().perPixelLighting || MapStage() >= 0) && rs[D3DRS_LIGHTING] && (layout.flags & F_NORMAL) &&
                !layout.pretransformed && !layout.programmable;
     }
 
-    // (LS3DF.ini SurfaceMaps.) The texture whose normal and specular maps a lit draw takes: stage 0's, read by the vertices'
-    // own coordinates (a lightmapped mesh has its lightmap there, an environment map its generated coordinates). Null: none.
-    const S_texture *MappedTexture() const
+    // (LS3DF.ini SurfaceMaps.) The stage whose texture's normal and specular maps a lit draw takes: 0, read by the vertices'
+    // own coordinates (an environment map has generated ones). A lightmapped mesh has its lightmap there: 1, once it is known
+    // where the lightmap's light comes from (LightmapDirections: the lightmap's own "normal map"). -1: none.
+    int MapStage() const
     {
         const S_texture *t = textures[0];
-        if (!Enhancements().surfaceMaps || !t || !t->refs || (!t->normalMap && !t->specularMap) || t->lightmap ||
-            (tss[0][D3DTSS_TEXCOORDINDEX] >> 16) != 0 || tss[0][D3DTSS_COLOROP] == D3DTOP_DISABLE)
-            return nullptr;
-        return t;
+        if (!Enhancements().surfaceMaps || !t || !t->refs)
+            return -1;
+        const int s = t->lightmap ? 1 : 0;
+        if (s && (!t->normalMap || tss[0][D3DTSS_COLOROP] == D3DTOP_DISABLE))
+            return -1;
+        t = textures[s];
+        if (!t || !t->refs || (!t->normalMap && !t->specularMap) || (tss[s][D3DTSS_TEXCOORDINDEX] >> 16) != 0 ||
+            tss[s][D3DTSS_COLOROP] == D3DTOP_DISABLE)
+            return -1;
+        return s;
     }
 
     // (LS3DF.ini SoftParticles.) A particle draw's fade where it nears the scene behind it: the scene's depth is
@@ -2938,9 +2945,11 @@ private:
             mirrored.vertexUniforms = vertexMap[c.vertexUniforms];
             if (pixelMap[c.pixelUniforms] == ~0u) {
                 S_pixelUniforms u = frame.pixelBlocks[c.pixelUniforms];
-                if (u.coverage.x || u.coverage.z || u.shadow.x) {
+                if (u.coverage.x || u.coverage.z || u.shadow.x || u.surfaceMaps.z) {
                     u.coverage.x = u.coverage.z = 0;
                     u.shadow = {};
+                    if (u.surfaceMaps.z)
+                        u.surfaceMaps = {};     // (the light's direction is not mirrored: the lightmap as it is)
                     frame.pixelBlocks.push_back(u);
                     pixelMap[c.pixelUniforms] = static_cast<uint32_t>(frame.pixelBlocks.size() - 1);
                 } else {
@@ -3033,13 +3042,23 @@ private:
             }
         }
         u.coverage = {c.key.alphaToCoverage, cubic, 0, PerPixelLit(*c.layout) ? 1 : 0};
-        if (const S_texture *t = u.coverage.w ? MappedTexture() : nullptr) {
+        if (const int stage = u.coverage.w ? MapStage() : -1; stage >= 0) {
+            const S_texture *t = textures[stage];
+            c.mapStage = stage;
             c.maps[0] = t->normalMap;
             c.maps[1] = t->specularMap;
+            if (stage == 1) {
+                c.maps[2] = textures[0]->normalMap;
+                const auto &m = view.m;
+                const float turned = m[0][2] * (m[1][0] * m[2][1] - m[2][0] * m[1][1]) + m[1][2] * (m[2][0] * m[0][1] - m[0][0] * m[2][1]) +
+                                     m[2][2] * (m[0][0] * m[1][1] - m[1][0] * m[0][1]);
+                u.lightX = {m[0][0], m[1][0], m[2][0], turned < 0.0f ? -1.0f : 1.0f};
+                u.lightY = {m[0][1], m[1][1], m[2][1], 0};
+            }
             for (S_texture *map : c.maps)
                 if (map)
                     ++map->refs;            // (held until the frame runs)
-            u.surfaceMaps = {t->normalMap ? 1 : 0, !t->specularMap ? 0 : t->gloss ? 2 : 1, 0, 0};
+            u.surfaceMaps = {t->normalMap ? 1 : 0, !t->specularMap ? 0 : t->gloss ? 2 : 1, stage, 0};
             if (t->specularMap)
                 u.pixelFlags.y = 1;         // (its highlight is added, whatever the material's settings)
         }
@@ -3144,7 +3163,7 @@ private:
                         t->dirty = false;
                         ++uploaded;
                     }
-                for (S_texture *t : {c.nextFrame, c.maps[0], c.maps[1]})
+                for (S_texture *t : {c.nextFrame, c.maps[0], c.maps[1], c.maps[2]})
                     if (t && (t->dirty || !t->gpu)) {
                         renderer->UploadTexture(t);
                         t->dirty = false;
@@ -3168,7 +3187,7 @@ private:
             for (S_texture *t : c.textures)
                 if (t)
                     Release(reinterpret_cast<Texture *>(t));
-            for (S_texture *t : {c.nextFrame, c.maps[0], c.maps[1]})
+            for (S_texture *t : {c.nextFrame, c.maps[0], c.maps[1], c.maps[2]})
                 if (t)
                     Release(reinterpret_cast<Texture *>(t));
         }

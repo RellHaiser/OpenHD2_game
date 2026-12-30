@@ -867,9 +867,12 @@ public:
                 bindings[2] = {reflectionBound, Sampler(kReflectionSampler)};
             if (c.nextFrame && c.nextFrame->gpu && !depthOnly)
                 bindings[kNextFrameSlot] = {static_cast<SDL_GPUTexture *>(c.nextFrame->gpu), Sampler(c.nextSampler)};
-            for (int k = 0; k < 2 && !depthOnly; ++k)       // (with stage 0's sampler, as set above)
-                if (c.maps[k] && c.maps[k]->gpu)
+            for (int k = 0; k < 3 && !depthOnly; ++k)       // (with stage 0's sampler, as set above, or stage 1's)
+                if (c.maps[k] && c.maps[k]->gpu) {
                     bindings[kMapSlots + k].texture = static_cast<SDL_GPUTexture *>(c.maps[k]->gpu);
+                    if (k < 2 && c.mapStage)
+                        bindings[kMapSlots + k].sampler = Sampler(c.samplers[c.mapStage]);
+                }
             if (std::memcmp(bindings, boundSamplers, sizeof bindings) != 0) {
                 api.SDL_BindGPUFragmentSamplers(pass, 0, bindings, kSamplerSlots);
                 std::memcpy(boundSamplers, bindings, sizeof bindings);

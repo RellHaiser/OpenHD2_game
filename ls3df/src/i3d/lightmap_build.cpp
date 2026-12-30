@@ -128,12 +128,25 @@ float Clamp02(float x)
 // 0x10028920
 float Dot2(const S_vector2 &p, const S_vector2 &n) { return n.y * p.y + n.x * p.x; }
 
+bool InModel(const I3D_frame *frame)
+{
+    while (frame && frame->type != FRAME_MODEL)
+        frame = frame->parent;
+    return frame != nullptr;
+}
+
+// TransmitFilter without the models' faces.
+int __stdcall TransmitSceneFilter(const void *reserved, float t, I3D_frame *frame, void *user, const S_collisionTexel *texel)
+{
+    return InModel(frame) ? 2 : TransmitFilter(reserved, t, frame, user, texel);
+}
+
 }  // namespace
 
 // 0x10064b90 (__fastcall in the original)
 void ls3d::i3d::LightmapLightAt(S_vector &color, const S_vector &pos, const S_vector &normal,
                                 const I3D_material *material, I3D_scene *scene, uint32_t flags, bool *blocked,
-                                I3D_frame *self, int level)
+                                I3D_frame *self, int level, S_lightmapDirection *direction)
 {
     I3D_sector *sector = GetLightSector();
     S_vector ambient(0.0f, 0.0f, 0.0f);
@@ -237,17 +250,28 @@ void ls3d::i3d::LightmapLightAt(S_vector &color, const S_vector &pos, const S_ve
             float distance;
             S_vector4 hitNormal;
             I3D_frame *hit = scene->TestRay(from, dir, rayFlags, &distance, &hitNormal, nullptr, &transmit,
-                                            TransmitFilter, level > 0 ? self : nullptr, level);
+                                            direction && direction->withoutModels ? TransmitSceneFilter : TransmitFilter,
+                                            level > 0 ? self : nullptr, level);
             if (hit && !(hit->type == FRAME_VISUAL && hit->GetVisualType() == FourCC("BBRD"))) {
                 NormalizeWithSquare(dir, SquareZYX(dir));
                 if (!((dir.z * hitNormal.z + dir.y * hitNormal.y) + dir.x * hitNormal.x < 0.0f))
                     ++numInside;
             }
+            if (direction && InModel(hit))
+                direction->behindModel = true;
             lit.x = transmit.x * lit.x;
             lit.y = transmit.y * lit.y;
             lit.z = transmit.z * lit.z;
         }
         diffuse += lit;
+        if (direction) {
+            const float brightness = 0.3f * lit.x + 0.6f * lit.y + 0.1f * lit.z;
+            const float length = dir.Magnitude();
+            if (brightness > 0.0f && length > 0.0f) {
+                direction->toward += dir * (brightness / length);
+                direction->light += brightness;
+            }
+        }
     }
     if (blocked && numInside && numInside == numTraced) {
         color = S_vector(1.0f, 0.0f, 1.0f);
