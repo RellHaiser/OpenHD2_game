@@ -1,25 +1,26 @@
 # Mods
 
-A mod is a `.dta` archive in the `Mods` folder beside the game. Several can be there at once. This is about how they work together, and
+A mod is a `.dta` archive or a [folder](#a-mod-as-a-folder) in the `Mods` folder beside the game. Several can be there at once. This is about how they work together, and
 how to make one that does. What the files of a mod look like is in [Data tables](Data_Tables.md), [Custom campaigns](Custom_Campaigns.md), the
 [mission scripting reference](HD2_Mission_Scripting_Language.md) and the guide to
 [making weapons](https://github.com/RellHaiser/OpenHD2_mod/blob/main/docs/Weapon_Pipeline.md).
 
 ## Playing with mods
 
-Put the archives into `Mods`; taking one out again undoes it. When two mods are in each other's way, the **higher** one has its way.
-`Mods\load_order.txt` has the order, one archive a line, the highest first:
+Put the archives or folders into `Mods`; taking one out again undoes it. When two mods are in each other's way, the **higher** one has its way.
+`Mods\load_order.txt` has the order, one mod a line, the highest first:
 
 ```
 PistolAiming.dta
 NewWeaponMod.dta
 ```
 
-Archives that it does not name come after those, by name. The rest of what it can say is in [rw_data's documentation](../rw_data/README.md#mods).
+Mods that it does not name come after those, by name. `.dta` can be left out, and a folder has the same name as its archive: `NewWeaponMod.dta` also means
+the folder `NewWeaponMod`. A `-` before the name turns a mod off. The rest of what it can say is in [rw_data's documentation](../rw_data/README.md#mods).
 
 | File | Says |
 |---|---|
-| `Mods\mods.log` | Which archives were loaded, in their order, and which could not be. Then the names and versions of those with a [description](#modtoml) |
+| `Mods\mods.log` | Which archives and folders were loaded, in their order, and which were not, and why. Then the names and versions of those with a [description](#modtoml) |
 | `Tables\OpenHD2\errors.log` | What is wrong with the mods or in their way: see [below](#what-the-game-says). It is not there when nothing is |
 
 ## How several mods come together
@@ -61,7 +62,7 @@ item 2 has both. If both mods had its `weight`, it would be the higher one's.
 
 ## Making one
 
-Lay the files out as the game's folder has them, and pack them:
+Lay the files out as the game's folder has them:
 
 ```
 MyMod\mod.toml
@@ -69,18 +70,33 @@ MyMod\Tables\OpenHD2\items.toml
 MyMod\Models\...
 ```
 
+Put that folder into `Mods` as it is and try it there. When it is done, pack it, and give the archive to others:
+
 ```bash
-python rw_data/tools/dta_pack.py MyMod Mods/MyMod.dta --key blank
+python rw_data/tools/dta_pack.py Mods/MyMod Mods/MyMod.dta --key blank
 ```
 
-A loose file in the game's folder goes before the archives, so a table can be tried there first. Take it away afterwards.
+A loose file in the game's folder goes before the mods. If a change does not show, look whether there is one.
+
+### A mod as a folder
+
+`Mods\MyMod` works like `Mods\MyMod.dta`, for everything that a mod can have, in the same order with the archives:
+
+- **Changed files need no packing.** The game reads them where they are. It looks which files there are when it starts, so start it again for a new one;
+  most tables are read once in a run too.
+- **While the folder is there, an archive of the same name is not used.** So the two can lie side by side. To try the archive, move the folder out of `Mods`,
+  or rename it so that its name begins with a `.`. (A mod of more than 2 GB is packed into parts with names of their own, `MyMod_0.dta`: those are used beside it.)
+- **What is a mod:** a folder in `Mods` that has a folder in it (`Models`, `Tables` ...) or a `mod.toml`. The game leaves others alone, such as one with a readme or
+  with archives put away, and `mods.log` says so. The files belong right into it: `Mods\MyMod\Models`, not `Mods\MyMod\MyMod\Models`.
+- Files and folders whose names begin with a `.` are left out, so it can be a Git repository.
+- Give players the archive: it is one file, smaller, and cannot be half copied.
 
 A map for network games also needs its line in the list of maps. The game's `mpmaplist.txt` is a loose file, so one in the archive is not used: add the map in
 `Tables\OpenHD2\maps.toml` ([maps.toml](Data_Tables.md#mapstoml)). A new weapon goes there too, or no map allows it.
 
 ### mod.toml
 
-What the mod says of itself, in the archive's top folder. All of it can be left out, and so can the file:
+What the mod says of itself, in its top folder. All of it can be left out, and so can the file:
 
 ```toml
 id = "pistol_aiming"                # what other mods call it: small letters, digits, _, - and .
@@ -132,10 +148,10 @@ when both are converted. To make them fit, give the sounds of one of them other 
 
 ## Network games and servers
 
-- The dedicated server reads mods in the same way, from its own `Mods` folder.
+- The dedicated server reads mods in the same way, from its own `Mods` folder. A player can have a mod as a folder and the server as an archive.
 - Only the server needs a mod's `maps.toml`. The players need the maps themselves.
 - The players need the same values as the server, not the same files: what counts is compared after all the tables have come together
   ([Network games](Data_Tables.md#network-games)).
-- **The 1.12-compatible build** loads mods' archives, but not their `Tables\OpenHD2` files: it plays with original clients and servers. A mod
+- **The 1.12-compatible build** loads mods' archives and folders, but not their `Tables\OpenHD2` files: it plays with original clients and servers. A mod
   that is to work there needs the whole original table.
 - With the original game's `rw_data.dll` in the place of OpenHD2's there are no mods, and one file of each table.

@@ -161,10 +161,10 @@ Put a mod's `.dta` archive in a `Mods` folder beside the executable. Its files g
 undoes it. `Mods/load_order.txt` sets the order of several mods, and `Mods/mods.log` says what was loaded. Several mods can change the
 same [data table](docs/Data_Tables.md), each its own values: [how mods work together](docs/Mods.md).
 
-To make one, pack a folder that is laid out like the game's:
+A folder in `Mods` that is laid out like the game's is a mod too. To make one file of it, pack it:
 
 ```bash
-python rw_data/tools/dta_pack.py MyMod Mods/MyMod.dta --key blank
+python rw_data/tools/dta_pack.py Mods/MyMod Mods/MyMod.dta --key blank
 ```
 
 More in the [guide to mods](docs/Mods.md), in [rw_data's documentation](rw_data/README.md#mods), and in the

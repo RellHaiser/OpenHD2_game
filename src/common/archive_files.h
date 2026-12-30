@@ -1,4 +1,4 @@
-// (Port) What the game's archives (.dta, a mod's in Mods included) hold, for code that looked on the disk only.
+// (Port) What the game's archives (.dta, and the mods in Mods, archives and folders) hold, for code that looked on the disk only.
 #pragma once
 
 #include <string>
@@ -9,7 +9,7 @@ bool FileInGame(const char *path);
 
 struct S_ArchiveFile {
     std::string name;      // with its folders, as the archive has it
-    std::string archive;   // the archive's file name, without its folder
+    std::string archive;   // the archive's file name (a mod's folder's), without its folder
 };
 // The files in the archives, not those on the disk, whose names begin and end so (in any case), by name.
 // None with the original rw_data.dll, which cannot list them.

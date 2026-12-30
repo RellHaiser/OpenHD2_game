@@ -1,4 +1,4 @@
-// (port only) Mod archives: every .dta archive of the Mods folder is mounted ahead of the host's
+// (port only) Mods: every .dta archive and every folder of the Mods folder is mounted ahead of the host's
 // archives, so a file in a mod replaces the game's copy. Nothing in the host has to change: the
 // host's first dtaCreate mounts the mods, and they are released again with the host's last archive.
 // (The same feature as the Rust port's src/mods.rs, with the same load_order.txt and mods.log.)
@@ -11,17 +11,23 @@
 // and table fail their checksums with the blank key. (ISD0 archives have no checksums, so a wrong
 // key goes unnoticed there unless the table falls outside the file; dta_pack.py writes ISD1.)
 //
+// A folder in Mods is an unpacked archive: Mods/MyMod/Models/w_colt.4ds is the file Models\w_colt.4ds. Its files are
+// listed when it is mounted and opened where they are, so one that is changed needs no packing, and a new one needs the
+// next start. It is a mod's when it has a folder in it (Models, Tables ...) or a mod.toml: others, such as one with a
+// readme or with archives put away, are left alone, and the log says so. What begins with '.' is left out (.git). With an
+// archive of the same name (MyMod/ and MyMod.dta) the folder is used, and not the archive that was packed from it.
+//
 // The first archive mounted is searched first, so it wins when two mods hold the same file. The
 // order is alphabetical (ignoring case) unless Mods/load_order.txt says otherwise:
 //
 //   # Comments start with '#'; blank lines are skipped.
 //   prefer_archives = yes      every archive is searched before loose files on disk
-//   HighestPriority.dta        archives in search order, the first one wins
-//   Second                     (".dta" may be left out; names ignore case)
+//   HighestPriority.dta        archives and folders in search order, the first one wins
+//   Second                     (".dta" may be left out; names ignore case; a folder has the same name as its archive)
 //   +Textures.dta              searched before loose files on disk (the other archives after)
 //   -Disabled.dta              not mounted at all
 //
-// Archives in the folder that the file does not name are mounted after the named ones, in
+// Those that the file does not name are mounted after the named ones, in
 // alphabetical order. prefer_archives is the global switch of C_DtaArchive::SetPreferArchives: it
 // applies to every archive, the game's own included, and is set back when the mods are released.
 // Without it a loose file on disk overrides any archive except the ones marked '+'.
@@ -33,6 +39,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -271,38 +278,103 @@ bool ReadWholeFile(const std::string &path, std::string &text)
     return true;
 }
 
-// The names of the .dta files in the folder, alphabetical ignoring case.
-std::vector<std::string> FindArchives(const std::string &dir)
+// What a folder of the disk has in it, without what begins with '.'.
+struct S_DiskEntry {
+    std::string name;
+    bool isFolder;
+};
+std::vector<S_DiskEntry> ReadFolder(const std::string &dir)
 {
-    std::vector<std::string> names;
+    std::vector<S_DiskEntry> entries;
 #if LS3D_POSIX
     DIR *d = opendir(dir.c_str());
     if (d == nullptr)
-        return names;
+        return entries;
     while (const dirent *entry = readdir(d)) {
         const std::string name = entry->d_name;
         struct stat info;
-        if (name.size() > 4 && HasDtaExtension(name) && stat(Join(dir, name).c_str(), &info) == 0 &&
-            !S_ISDIR(info.st_mode)) {
-            names.push_back(name);
-        }
+        if (name[0] != '.' && stat(Join(dir, name).c_str(), &info) == 0)
+            entries.push_back({name, S_ISDIR(info.st_mode) != 0});
     }
     closedir(d);
 #else
     WIN32_FIND_DATAA found;
     const HANDLE find = FindFirstFileA(Join(dir, "*").c_str(), &found);
     if (find == INVALID_HANDLE_VALUE)
-        return names;
+        return entries;
     do {
         const std::string name = found.cFileName;
-        if (name.size() > 4 && HasDtaExtension(name) && (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0)
-            names.push_back(name);
+        if (name[0] != '.')
+            entries.push_back({name, (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0});
     } while (FindNextFileA(find, &found));
     FindClose(find);
 #endif
-    std::sort(names.begin(), names.end(),
-              [](const std::string &a, const std::string &b) { return Lower(a) < Lower(b); });
-    return names;
+    // (The same order everywhere: of two names that differ in case alone, the first counts.)
+    std::sort(entries.begin(), entries.end(), [](const S_DiskEntry &a, const S_DiskEntry &b) { return a.name < b.name; });
+    return entries;
+}
+
+// The files in a mod's folder and the folders below it. `inside`: the names' beginning, "Models\\".
+void AddFiles(const std::string &dir, const std::string &inside, int depth, DtaFolder &files)
+{
+    constexpr int DEEPEST = 32;   // (a link can lead back to a folder above)
+    for (const S_DiskEntry &entry : ReadFolder(dir)) {
+        const std::string path = Join(dir, entry.name), name = inside + entry.name;
+        if (entry.isFolder) {
+            if (depth < DEEPEST)
+                AddFiles(path, name + '\\', depth + 1, files);
+            continue;
+        }
+        std::string upperName = name;
+        UpperCase(upperName);
+        files.emplace(upperName, S_DtaFolderFile{name, path});
+    }
+}
+
+// An archive or a mod's folder in Mods.
+struct S_FoundMod {
+    std::string file;   // its name: "MyMod.dta", "MyMod"
+    std::string name;   // what load_order.txt calls it, with ".dta"
+    bool isFolder;
+};
+
+// Those of the Mods folder, alphabetical ignoring case.
+std::vector<S_FoundMod> FindMods(const std::string &dir, const S_LoadOrder &config, C_ModsLog &log)
+{
+    std::vector<S_FoundMod> mods;
+    const std::vector<S_DiskEntry> entries = ReadFolder(dir);
+    for (const S_DiskEntry &entry : entries) {
+        const std::string name = WithDtaExtension(entry.name);
+        if (!entry.isFolder)
+            continue;
+        const std::vector<S_DiskEntry> inside = ReadFolder(Join(dir, entry.name));
+        const bool isMod = std::any_of(inside.begin(), inside.end(), [](const S_DiskEntry &e) {
+            return e.isFolder || SameName(e.name, "mod.toml");
+        });
+        if (isMod) {
+            mods.push_back({entry.name, name, true});
+        } else if (!ContainsName(config.disabled, name)) {
+            const bool archives = std::any_of(inside.begin(), inside.end(),
+                                              [](const S_DiskEntry &e) { return HasDtaExtension(e.name); });
+            log.Line("Not a mod's folder: " + Join(dir, entry.name) +
+                     (archives ? " (its archives have to be in the Mods folder itself)"
+                               : " (a mod's has folders like Models or Tables in it, or a mod.toml)"));
+        }
+    }
+    const size_t folders = mods.size();
+    for (const S_DiskEntry &entry : entries) {
+        if (entry.isFolder || entry.name.size() <= 4 || !HasDtaExtension(entry.name))
+            continue;
+        const auto end = mods.begin() + static_cast<std::ptrdiff_t>(folders);
+        const auto folder = std::find_if(mods.begin(), end, [&](const S_FoundMod &m) { return SameName(m.name, entry.name); });
+        if (folder == end)
+            mods.push_back({entry.name, entry.name, false});
+        else if (!ContainsName(config.disabled, entry.name))
+            log.Line("Mod archive not used: " + Join(dir, entry.name) + " (the folder " + folder->file + " is, in its place)");
+    }
+    std::stable_sort(mods.begin(), mods.end(),
+                     [](const S_FoundMod &a, const S_FoundMod &b) { return Lower(a.name) < Lower(b.name); });
+    return mods;
 }
 
 std::string ErrorNames(const std::vector<int> &errors)
@@ -403,29 +475,49 @@ void ModsMount()
     std::string text;
     if (ReadWholeFile(Join(dir, LOAD_ORDER), text))
         config = ParseLoadOrder(text, log);
-    const std::vector<std::string> found = FindArchives(dir);
+    const std::vector<S_FoundMod> found = FindMods(dir, config, log);
 
     // Named archives first, in the file's order, then the rest alphabetically.
-    std::vector<std::pair<std::string, bool>> order;
+    std::vector<std::pair<S_FoundMod, bool>> order;
     for (const auto &named : config.order) {
         if (ContainsName(config.disabled, named.first))
             continue;
-        auto file = std::find_if(found.begin(), found.end(), [&](const std::string &f) { return SameName(f, named.first); });
+        auto file = std::find_if(found.begin(), found.end(), [&](const S_FoundMod &f) { return SameName(f.name, named.first); });
         if (file != found.end())
             order.emplace_back(*file, named.second);
         else
             log.Line("ERROR: '" + named.first + "' is in " + LOAD_ORDER + " but not in the Mods folder");
     }
-    for (const std::string &file : found) {
-        const bool listed = std::any_of(order.begin(), order.end(),
-                                        [&](const std::pair<std::string, bool> &o) { return SameName(o.first, file); });
-        if (!listed && !ContainsName(config.disabled, file))
+    for (const S_FoundMod &file : found) {
+        const bool listed = std::any_of(order.begin(), order.end(), [&](const std::pair<S_FoundMod, bool> &o) {
+            return SameName(o.first.name, file.name);
+        });
+        if (!listed && !ContainsName(config.disabled, file.name))
             order.emplace_back(file, false);
     }
 
+    const auto addMod = [&log](C_DtaRead *archive, const std::string &path, const char *kind, bool prefer) {
+        if (prefer) {
+            for (S_DtaSearchSlot &slot : g_searchOrder) {
+                if (slot.archive == archive)
+                    slot.prefer = true;
+            }
+        }
+        g_mods.archives.push_back(archive);
+        ++g_leaks.modArchives;
+        log.Line(kind + std::to_string(g_mods.archives.size()) + ": " + path + (prefer ? " (searched before loose files)" : ""));
+    };
+
     const dtaErrorCallback hostCallback = g_errorCallback;
     for (const auto &entry : order) {
-        const std::string path = Join(dir, entry.first);
+        const std::string path = Join(dir, entry.first.file);
+        if (entry.first.isFolder) {
+            DtaFolder files;
+            AddFiles(path, "", 1, files);
+            if (C_DtaRead *folder = new (std::nothrow) C_DtaRead(path, std::move(files)))
+                addMod(folder, path, "Mod folder ", entry.second);
+            continue;
+        }
         std::vector<int> errors;
         const E_ModCheck check = CheckModArchive(path, errors);
         if (check != MOD_OK) {
@@ -461,21 +553,12 @@ void ModsMount()
             archive->Release();   // the one reference of the constructor: unmounts it
             continue;
         }
-        if (entry.second) {
-            for (S_DtaSearchSlot &slot : g_searchOrder) {
-                if (slot.archive == archive)
-                    slot.prefer = true;
-            }
-        }
-        g_mods.archives.push_back(archive);
-        ++g_leaks.modArchives;
-        log.Line("Mod archive " + std::to_string(g_mods.archives.size()) + ": " + path +
-                 (entry.second ? " (searched before loose files)" : ""));
+        addMod(archive, path, "Mod archive ", entry.second);
     }
 
-    for (const std::string &file : found) {
-        if (ContainsName(config.disabled, file))
-            log.Line("Mod archive disabled: " + Join(dir, file));
+    for (const S_FoundMod &file : found) {
+        if (ContainsName(config.disabled, file.name))
+            log.Line((file.isFolder ? "Mod folder disabled: " : "Mod archive disabled: ") + Join(dir, file.file));
     }
 
     if (config.preferArchives >= 0) {

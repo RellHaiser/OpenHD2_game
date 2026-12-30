@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstring>
 #include <new>
+#include <utility>
 
 namespace {
 
@@ -78,10 +79,27 @@ C_DtaRead::C_DtaRead(const char *fileName, bool &ok)
     ok = true;
 }
 
+C_DtaRead::C_DtaRead(const std::string &path, DtaFolder files)
+{
+    // The tables are told apart by their files' handles: the object's address is no other one's, nor a handle's.
+    m_file = reinterpret_cast<HANDLE>(this);
+    m_isFolder = true;
+    m_fileName = path;
+    S_DtaArchiveTable table;
+    table.file = m_file;
+    table.fileName = path;
+    table.isFolder = true;
+    table.folder = std::move(files);
+    g_archiveTables.push_back(std::move(table));
+    g_searchOrder.push_back({this, static_cast<int>(g_archiveTables.size()) - 1});
+    AddRef();
+    ++g_leaks.objects;
+}
+
 // Runs inside Release, under the lock.
 C_DtaRead::~C_DtaRead()
 {
-    if (m_file != INVALID_HANDLE_VALUE)
+    if (m_file != INVALID_HANDLE_VALUE && !m_isFolder)
         CloseHandle(m_file);
 
     const int table = FindArchiveTable(m_file);
@@ -175,6 +193,8 @@ bool C_DtaRead::SetKey(uint32_t low, uint32_t high)
 
 bool C_DtaRead::LoadFileTable(uint64_t key, C_DtaLock &lock)
 {
+    if (m_isFolder)
+        return true;
     if (SetFilePointer(m_file, 4, nullptr, FILE_BEGIN) == INVALID_SET_FILE_POINTER &&
         GetLastError() != NO_ERROR) {
         return false;
@@ -303,7 +323,7 @@ extern "C" RW_DATA_API C_DtaArchive *RW_DATA_CALL dtaCreate(const char *fileName
     C_DtaLock lock;
     bool ok = false;
     C_DtaRead *archive = new (std::nothrow) C_DtaRead(fileName, ok);
-    // (port) The host's first archive also mounts the archives of the Mods folder, ahead of it in
+    // (port) The host's first archive also mounts the archives and folders of the Mods folder, ahead of it in
     // the search order (dta_mods.cpp).
     if (archive != nullptr && ok && !g_mods.mounted) {
         const size_t hostSlot = g_searchOrder.size() - 1;

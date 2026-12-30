@@ -92,12 +92,12 @@ typedef void(RW_DATA_CDECL *dtaFindCallback)(const char *fileName, const char *a
 // (Port only) Where dtaOpenCopy found a file.
 enum E_DtaSource {
     DTA_SOURCE_DISK,         // on the disk
-    DTA_SOURCE_MOD,          // in an archive of the Mods folder
+    DTA_SOURCE_MOD,          // in an archive or a mod's folder of the Mods folder
     DTA_SOURCE_ARCHIVE,      // in one that the host mounted
 };
 struct S_DtaCopy {
     int source;              // E_DtaSource
-    const char *archive;     // the archive's file name, valid while it is mounted; "" on the disk
+    const char *archive;     // its file name (a mod folder's), valid while it is mounted; "" on the disk
 };
 
 // dtaOpenWrite flags.
@@ -124,7 +124,7 @@ RW_DATA_API void *RW_DATA_CALL dtaGetPackDirectAccess(const char *fileName, int 
 RW_DATA_API dtaErrorCallback RW_DATA_CALL dtaSetCallbackERR(dtaErrorCallback callback);
 // Enables the "Not released ..." message box shown when the DLL unloads with archives alive.
 RW_DATA_API void RW_DATA_CALL dtaDumpMemoryLeaks(bool enable);
-// (Port only, ordinal 27) The number of mod archives mounted from the Mods folder now. The host's
+// (Port only, ordinal 27) The number of mod archives and folders mounted from Mods now. The host's
 // first dtaCreate mounts them ahead of its archive; they are released with the host's last archive.
 // A host can look the export up (GetProcAddress "_dtaModsMounted@0" on 32-bit Windows) to learn
 // that the DLL mounts the mods itself. See README.md, "Mods".

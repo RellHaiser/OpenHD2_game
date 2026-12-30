@@ -45,7 +45,7 @@ ctest --test-dir build --output-on-failure
 
 ## Mods
 
-The DLL mounts every `.dta` archive of the `Mods` folder next to the executable ahead of the
+The DLL mounts every `.dta` archive and every [mod's folder](#folders) of the `Mods` folder next to the executable ahead of the
 game's own archives, so a file in a mod replaces the game's copy. Nothing in the executable has
 to change: the host's first `dtaCreate` mounts the mods before returning, and they are released
 again with the host's last archive (a later `dtaCreate` mounts them again, reading the folder
@@ -91,9 +91,19 @@ failing with the blank key; its header is checked before it is mounted, so a gar
 is never read. ISD0 archives have no checksums, so a keyed ISD0 mod may be mounted and read as
 garbage. `dta_pack.py` writes ISD1.
 
-Notes for hosts:
+### Folders
 
-* `dtaModsMounted()` returns how many mod archives are mounted now. A host that mounts mods
+A folder in `Mods` is an unpacked archive: `Mods/MyMod/Models/w_colt.4ds` is the file `Models\w_colt.4ds`. It has its place in the order
+like an archive, by the same name (`MyMod` or `MyMod.dta` in `load_order.txt`), and `+` and `-` work too.
+
+* It is a mod's when it has a folder in it, or a `mod.toml`. Others are left alone, and `mods.log` says so.
+* Its files are listed when it is mounted and opened where they are: a changed file counts at once, a new one with the next mount.
+* What begins with `.` is left out. Names are looked up in any case, also off Windows.
+* With `MyMod.dta` beside it the folder is used and not the archive.
+
+### Notes for hosts
+
+* `dtaModsMounted()` returns how many mod archives and folders are mounted now. A host that mounts mods
   itself (for use with the original DLL) can look the export up and skip its own mounting
   when it exists.
 * `dtaOpen` gives one file, the first in the order above. `dtaOpenCopy(name, copy, &from)` gives the others too: copy 0 is

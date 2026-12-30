@@ -38,6 +38,8 @@ Run without arguments for the window; with arguments it packs from the command l
     python dta_pack.py MyMod PatchX02.dta --compression lz4
     python dta_pack.py MyMod PatchX02.dta --compression lz4hc --level 12
 
+Files and folders whose names begin with a '.' (.git) are left out.
+
 An archive cannot be larger than 2 GB. An unencrypted one (--key blank) that would be is
 spanned: Plain_0.dta, Plain_1.dta and so on instead of Plain.dta. Each is a complete archive
 of whole files, and the game needs all of them. --no-span stops with an error instead, as an
@@ -694,8 +696,9 @@ def collect_files(folder: str, exclude=()) -> list:
         problems.append(f"{os.path.relpath(error.filename, folder)}: {error.strerror}")
 
     for root, dirs, names in os.walk(folder, onerror=unreadable):
-        dirs.sort(key=str.lower)
-        for name in sorted(names, key=str.lower):
+        # (.git and the like: rw_data leaves them out of a mod that is a folder, too.)
+        dirs[:] = sorted((name for name in dirs if not name.startswith(".")), key=str.lower)
+        for name in sorted((name for name in names if not name.startswith(".")), key=str.lower):
             path = os.path.join(root, name)
             if os.path.normcase(path) in excluded:
                 continue
