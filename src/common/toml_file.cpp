@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <utility>
 
+#include "common/double_precision.h"
+
 // No exceptions, no text output, no SSE2 (the 32-bit builds are for processors without it), no Windows headers.
 #define TOML_HEADER_ONLY 1
 #define TOML_EXCEPTIONS 0
@@ -94,6 +96,7 @@ std::string S_Value::Place() const
 
 bool Parse(const std::string &text, const std::string &file, S_Value &table, std::string &error)
 {
+    const C_DoublePrecision precision;                  // (toml++ multiplies each number by its sign)
     const toml::parse_result result = toml::parse(std::string_view(text));
     if (!result) {
         const toml::parse_error &wrong = result.error();

@@ -937,6 +937,8 @@ each of these when it joins, and the server refuses a player with others and say
   `ReadFile` in it reads a file whose sections are structs; it needs the table's `ForEach`, which names them.
 - `src/game/table_check.h` has what the checks of the layers have in common.
 - `src/game/table_checksums.h` has the checksums. A table that changes what machines compute belongs there.
+  What is computed from a file's numbers before they are added has to come out alike in every program: 32-bit Windows builds run at single
+  precision in the main loop, so tables are read under `C_DoublePrecision` (`src/common/double_precision.h`).
 - `test_item_table`, `test_material_table`, `test_game_tables`, `test_soldier_tables`, `test_combat_tables`, `test_mp_table`, `test_anim_table`,
   `test_fpv_animations`, `test_sounds`, `test_map_list`, `test_media_tables` and `test_menu_tables` (ctest) check all of it without game files, also that the built-in values are the original's.
   `test_table_layers` has several mods' files over each other, and their descriptions.

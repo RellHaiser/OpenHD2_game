@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "common/double_precision.h"
 #include "common/fnv.h"
 #include "common/toml_file.h"
 #include "game/data_tables.h"
@@ -424,6 +425,7 @@ public:
     static const T &Get()
     {
         if (!Place()) {
+            const C_DoublePrecision precision;          // (spans, angles: the same on every machine)
             auto table = std::make_unique<T>();
             table_check::Problems problems;
             READ(*table, problems);
