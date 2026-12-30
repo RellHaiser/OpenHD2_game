@@ -27,6 +27,7 @@
 #include "game/interface.h"
 #include "game/media_tables.h"
 #include "game/particles.h"
+#include "game/shot_timing.h"
 #include "game/shots.h"
 #include "game/sound_module.h"
 #include "game/world.h"
@@ -70,6 +71,15 @@ uint32_t __stdcall CollectStaticLight(I3D_frame *frame, void *context)   // 0x00
 C_game *GetGame()                                   // 0x006987d0
 {
     return g_game;
+}
+
+uint32_t GetShotTime()
+{
+    const uint32_t time = GetGame()->GetMissionTime();
+    if (!IsServer())
+        return time;
+    // (While the ticks catch up the time waits for them: it must not go back at the next one.)
+    return time + static_cast<uint32_t>(std::min(GetGameApp()->GetTimeSinceTick(), SHOT_TICK_MS - 1));
 }
 
 void S_MissionObjective::SetStatus(int newStatus)  // 0x0069c180

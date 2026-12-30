@@ -11,6 +11,7 @@
 #include "game/collision.h"
 #include "game/combat_tables.h"
 #include "game/controller_internal.h"
+#include "game/fine_weapons.h"
 #include "game/game.h"
 #include "game/human.h"
 #include "game/human_internal.h"
@@ -104,6 +105,12 @@ void LockHands(C_Human *human, uint32_t time)
 int AttackDelayOf(const C_Item *item)
 {
     return static_cast<int>(static_cast<const C_WeaponComp *>(item->GetDef()->GetComponent())->GetAttackDelay());
+}
+
+// Between two shots of it. (A weapon of any component may be in the hands: the others' is the table's.)
+int ShotDelayOf(const C_Item *item)
+{
+    return HasShotDelay(item->GetDef()) ? GetShotDelay(item->GetDef()) : AttackDelayOf(item);
 }
 
 const S_vector4 ZERO = {0.0f, 0.0f, 0.0f, 0.0f};
@@ -301,8 +308,29 @@ void C_PlayerController::WeaponControls(int timeDelta)
         RequestAction(CONTROLLER_ACTION_EMPTY, &ZERO, &ZERO, 0.0f, -1, -1);
         return;
     }
-    if (static_cast<int>(now - weapon->GetAttackTime()) < 0)
+    if (!FiresBetweenTicks(weapon->GetDef())) {
+        if (static_cast<int>(now - weapon->GetAttackTime()) >= 0)
+            FireHandsWeapon(weapon);
         return;
+    }
+    // (Port) More than one when a frame is longer than the delay. The second is the held trigger's, so not a rifle's.
+    for (int shots = 0; shots < MAX_SHOTS_A_FRAME; ++shots) {
+        if (!PullTrigger(weapon))
+            return;
+        FireHandsWeapon(weapon);
+        if (m_handsItem != weapon || m_axes[AXIS_FIRE] == 0.0f || weapon->GetAmount() == 0.0f)
+            return;
+    }
+}
+
+bool C_PlayerController::FiresInFrames() const
+{
+    const C_Item *item = HandsItemOf(m_human);
+    return item && item->GetKind() == ITEM_KIND_WEAPON && FiresBetweenTicks(item->GetDef());
+}
+
+void C_PlayerController::FireHandsWeapon(C_WeaponItem *weapon)
+{
     // From where the player aims: the HUD's aim, or the weapon's muzzle at what the camera
     // looks at.
     S_vector4 origin;
@@ -339,7 +367,11 @@ void C_PlayerController::WeaponControls(int timeDelta)
     ApplyRecoil(m_viewDir);
     m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_ACTION, BODY_ACTION_FIRE));
     GetGame()->GetFirstPersonView()->OnInventoryEvent(m_handsItem->GetAmount() == 0.0f ? FPV_EVENT_FIRE_LAST : FPV_EVENT_FIRE, 0);
-    static_cast<C_WeaponItem *>(m_handsItem)->SetAttackTime(GetGame()->GetMissionTime() + AttackDelayOf(m_handsItem));
+    weapon = static_cast<C_WeaponItem *>(m_handsItem);
+    if (FiresBetweenTicks(weapon->GetDef()))
+        SetNextShot(weapon);
+    else
+        weapon->SetAttackTime(GetGame()->GetMissionTime() + ShotDelayOf(weapon));
     RequestAction(CONTROLLER_ACTION_FIRE, &origin, &dir, 0.0f, -1, -1);
     m_quietTime = 0;
     // Dropped: a copy protection check: in single player, a failed check now and then

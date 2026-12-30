@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "game/shot_timing.h"
 #include "ls3d/math.h"
 
 class C_Actor;
@@ -391,6 +392,8 @@ public:
     // Mission time when the attack delay of the controls' last shot ends.
     uint32_t GetAttackTime() const { return m_attackTime; }
     void SetAttackTime(uint32_t time) { m_attackTime = time; }
+    // (Port) Of a weapon that fires between the ticks (game/fine_weapons.h; its attack time is in GetShotTime()'s).
+    C_ShotTrigger &GetTrigger() { return m_trigger; }
 
 private:
     // Looks up the projectile frame ("projectile"/"mag1" kind 2, "mag2" 3, "mag3" 4) and
@@ -429,4 +432,5 @@ private:
     I3D_frame *m_blastDummy = nullptr;                  // +0xA0 "blsdum": muzzle effect
     I3D_frame *m_shotDummy = nullptr;                   // +0xA4 "shdum": where shots sound
     int m_soundId = -1;                                 // +0xA8 reload sound slot
+    C_ShotTrigger m_trigger;                            // (Port)
 };

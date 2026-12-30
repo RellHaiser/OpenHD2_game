@@ -195,6 +195,10 @@ are the same for every profile.
   original it has to be below 256, or the other players cannot reload the gun. The 1.12-compatible build keeps that limit.
 - **More items for mods:** item IDs go up to 32767. The original has 500, 0 to 499, which are the slots of its `items.sav`; the others are
   written in [`items.toml`](Data_Tables.md#itemstoml). The 1.12-compatible build has the original's 500.
+- **Any rate of fire for mods:** a firearm or launcher, in the hands or mounted, whose `attack_delay` is no multiple of 100 ms fires as often as
+  it says, also above 600 rounds a minute. In the original the delay counts as the next multiple of 100, and its server refuses most of such a
+  weapon's shots when the trigger is held. The game's own weapons fire as before ([how](Data_Tables.md#the-values-of-itemssav)). In network games the
+  1.12-compatible build keeps the multiples of 100.
 - **The radio for artillery attack** (item 244) works in multiplayer. In the original the other players' games crash when a strike ends, and only
   one of its shells does damage. A map offers it with `<ITEM item_id="244" item_num="1"/>` in its `ALLOWEDITEMS` in `mpmaplist.txt`.
   With this radio and the one for air raids (item 243) everyone near the caller now hears what is said

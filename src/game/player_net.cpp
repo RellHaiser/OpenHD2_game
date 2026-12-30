@@ -25,6 +25,7 @@
 #include "game/controller_messages.h"
 #include "game/controller_net.h"
 #include "game/coop_disguise.h"
+#include "game/fine_weapons.h"
 #include "game/game.h"
 #include "game/human.h"
 #include "game/human_internal.h"
@@ -268,9 +269,17 @@ void C_PlayerController::TickLocal(int timeDelta)
         ApplyMoveControls();
     UpdateStamina(static_cast<uint32_t>(timeDelta));
     UpdateWeaponReady(timeDelta);
-    // (The server's weapon controls run at its tick.)
-    if (!IsServer())
+    // (The server's weapon controls run at its tick. Port: but a weapon's that fires between the ticks.)
+    if (!IsServer()) {
         WeaponControls(timeDelta);
+    } else if (FiresInFrames()) {
+        WeaponControls(timeDelta);
+        // The keys of this frame are used up: not for the next tick as well, if the weapon is another by then.
+        m_latchThrow = 0;
+        m_latchFire = 0;
+        m_latchFire2 = 0;
+        m_latchReload = 0;
+    }
     // The breath held runs out; let go it comes back.
     if (m_holdingBreath) {
         m_breath -= timeDelta;
@@ -393,8 +402,14 @@ bool C_PlayerController::ServerAction(const C_NetActionMessage &message)
         // A client firing faster than the weapon does is refused.
         if (const C_ItemComponent *component = m_handsItem->GetDef()->GetComponent()) {
             const int delay = static_cast<int>(static_cast<const C_WeaponComp *>(component)->GetAttackDelay());
-            if (message.shotInterval * 100 < delay)
+            // Fix: the interval comes rounded down to 100 ms, so the original refuses nearly every shot of a
+            // weapon held at, say, 75 or 461 ms. (Its own weapons all have multiples of 100.)
+            if (HasShotDelay(m_handsItem->GetDef()) && IsFineDelay(delay)) {
+                if (!m_shotLimit.Allow(GetShotTime(), delay, message.shotInterval))
+                    return false;
+            } else if (message.shotInterval * 100 < delay) {
                 return false;
+            }
         }
         if (m_handsItem->GetAmount() == 0.0f)
             return false;

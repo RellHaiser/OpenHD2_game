@@ -1,5 +1,5 @@
-// The knife's takedown (game/knife_takedown.cpp) and the knife's keys (game/player_weapons.cpp): made-up soldiers and
-// walls, the humans' and the engine's methods faked. MinGW; build.bat; run knife_takedown_test.exe ("knife_takedown: N
+// The knife's takedown (game/knife_takedown.cpp), the knife's keys and the rate of fire (game/player_weapons.cpp): made-up
+// soldiers and walls, the humans' and the engine's methods faked. MinGW; build.bat; run knife_takedown_test.exe ("knife_takedown: N
 // checks, 0 failures").
 #if defined(_WIN32)
 #include <windows.h>
@@ -192,6 +192,8 @@ void C_FirstPersonView::OnInventoryEvent(int, int) {}
 bool C_game::IsFirstPersonView() const { return true; }
 C_CameraModule *C_game::GetCameraModule() { return nullptr; }
 C_game *GetGame() { return g_testGame; }
+int g_sinceTick;                // of the mission's time
+uint32_t GetShotTime() { return g_testGame->m_missionTime + static_cast<uint32_t>(g_sinceTick); }
 void C_WeaponItem::PlayShotSound(C_Actor *, I3D_frame *, bool) { g_log.push_back("sound"); }
 void C_WeaponItem::PlayEmptySound(C_Actor *) {}
 I3D_frame *C_WeaponItem::GetShotDummy() { return nullptr; }
@@ -855,6 +857,95 @@ void TestAllows()
     Clear();
 }
 
+// ---- the rate of fire: how many shots in 10 s of the trigger held
+int g_shots;
+struct S_Fakes {
+    float GetAmount() { return 30.0f; }
+    C_Item *GetItem() { return State(g_player).hands; }
+    int Fire(C_Actor *, const S_vector &, const S_vector &, uint32_t) { return ++g_shots; }
+    void RequestAction(int, const S_vector4 *, const S_vector4 *, float, int, int) {}
+    float GetAimBonus() { return 0.0f; }
+    float GetAimedDispersion() { return 0.0f; }
+};
+template <class F> void *Address(F f)
+{
+    void *address;
+    std::memcpy(&address, &f, sizeof address);
+    return address;
+}
+
+int ShotsIn10s(uint32_t role, float delay, int frame, bool held = true)
+{
+    Clear();
+    g_gameRole = role;
+    g_behaviour = held ? ITEM_BEHAVIOUR_SMG : ITEM_BEHAVIOUR_RIFLE;
+    C_WeaponItem *gun = Item(KNIFE_GB);
+    auto *comp = static_cast<C_WeaponComp *>(static_cast<C_AnimatedItemDef *>(gun->m_def)->m_component);
+    comp->m_kind = ICK_FIREARM;
+    comp->m_attackDelay = delay;
+    static_cast<C_AnimatedItemDef *>(gun->m_def)->m_rules.automatic = held;
+    static void *itemTable[64], *controllerTable[128], *compTable[32], *handsTable[32];
+    compTable[VirtualSlot(&C_WeaponComp::GetAimedDispersion)] = Address(&S_Fakes::GetAimedDispersion);
+    *reinterpret_cast<void ***>(comp) = compTable;
+    itemTable[VirtualSlot(&C_Item::GetAmount)] = Address(&S_Fakes::GetAmount);
+    itemTable[VirtualSlot(&C_Item::Fire)] = Address(&S_Fakes::Fire);
+    *reinterpret_cast<void ***>(gun) = itemTable;
+    controllerTable[VirtualSlot(&C_HumanController::RequestAction)] = Address(&S_Fakes::RequestAction);
+    controllerTable[VirtualSlot(&C_HumanController::GetAimBonus)] = Address(&S_Fakes::GetAimBonus);
+    *reinterpret_cast<void ***>(Player()) = controllerTable;
+    handsTable[VirtualSlot(&C_ItemContainer::GetItem)] = Address(&S_Fakes::GetItem);
+    static void **hands = handsTable;
+    static C_ItemContainer *containers[16];
+    containers[ITEM_CONTAINER_HANDS] = reinterpret_cast<C_ItemContainer *>(&hands);
+    g_player->m_containers = containers;
+    State(g_player).hands = gun;
+    Player()->m_weaponRaised = Player()->m_unknownAC = true;
+    g_buttons[BUTTON_FIRE] = 1.0f;
+    g_axes[AXIS_FIRE] = held ? 1.0f : 0.0f;
+    const bool server = (role & GAME_ROLE_SERVER) != 0;
+    const uint32_t start = g_testGame->m_missionTime;
+    g_sinceTick = 0;
+    g_shots = 0;
+    // The frames as C_PlayerController::Tick and TickLocal have them.
+    for (int now = 0; now < 10000; now += frame) {
+        g_log.clear();
+        Player()->m_handsItem = gun;
+        if (!server) {
+            g_testGame->m_missionTime = start + static_cast<uint32_t>(now);
+            Player()->WeaponControls(frame);
+        } else {
+            const uint32_t tick = start + static_cast<uint32_t>(now / 100 * 100);
+            const bool ticked = now == 0 || tick != g_testGame->m_missionTime;
+            g_testGame->m_missionTime = tick;
+            g_sinceTick = now % 100;
+            if (Player()->FiresInFrames() || ticked)
+                Player()->WeaponControls(frame);
+        }
+    }
+    g_sinceTick = 0;
+    return g_shots;
+}
+
+void TestRate()
+{
+    const auto about = [](int shots, double expected) { return std::fabs(shots - expected) <= 2.0; };
+    for (const uint32_t role : {static_cast<uint32_t>(GAME_ROLE_LOCAL), CLIENT, LISTENING}) {
+        for (const int frame : {2, 7, 16, 33}) {
+            CHECK(about(ShotsIn10s(role, 75.0f, frame), 10000 / 75.0));     // 800 rounds a minute
+            CHECK(about(ShotsIn10s(role, 50.0f, frame), 10000 / 50.0));     // 1200
+            CHECK(about(ShotsIn10s(role, 133.0f, frame), 10000 / 133.0));   // 450
+            CHECK(about(ShotsIn10s(role, 25.0f, frame), 10000 / 25.0));     // two in a frame of 33 ms
+            CHECK(ShotsIn10s(role, 75.0f, frame, false) >= 130);            // (a key held down here for the test's sake)
+        }
+    }
+    // A multiple of 100 as in the original: on the ticks of a server, by the frames of a client.
+    for (const int frame : {2, 7, 16, 33}) {
+        CHECK(about(ShotsIn10s(GAME_ROLE_LOCAL, 100.0f, frame), 100));
+        CHECK(about(ShotsIn10s(GAME_ROLE_LOCAL, 200.0f, frame), 50));
+        CHECK(about(ShotsIn10s(CLIENT, 100.0f, frame), 10000.0 / ((100 + frame - 1) / frame * frame)));
+    }
+}
+
 }  // namespace
 
 int main()
@@ -871,6 +962,7 @@ int main()
     TestRule();
     TestCoopKeys();
     TestAllows();
+    TestRate();
     g_tickFirst = true;
     TestKeys();
     TestOriginal();

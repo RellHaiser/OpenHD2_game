@@ -8,6 +8,7 @@
 #include "game/ai_parts.h"
 #include "game/checkpoints.h"
 #include "game/controller_internal.h"
+#include "game/fine_weapons.h"
 #include "game/game.h"
 #include "game/human.h"
 #include "game/human_body.h"
@@ -458,7 +459,9 @@ uint32_t C_AIController::CheckFireOrder()
     const uint32_t now = GetGame()->GetMissionTime();
     if (now < weapon->GetTime())
         return AI_FIRE_BUSY;
-    if (static_cast<int>(now - AttackTimeOf(weapon, now)) < 0)
+    // (Port: a weapon that fires between the ticks is held through this one when its next shot comes before the next.)
+    const int due = static_cast<int>(AttackTimeOf(weapon, now) - now);
+    if (due > 0 && !(due < SHOT_TICK_MS && FiresBetweenTicks(weapon->GetDef())))
         return AI_FIRE_BUSY;
     if (now < ReadyTimeOf(weapon))
         return AI_FIRE_NOT_READY;

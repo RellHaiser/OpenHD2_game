@@ -191,6 +191,16 @@ An item has `record`, its kind of entry, `components`, at most two, and these va
 | a backpack's `kind` | `backpack`, `radio`, `aqualung` |
 | a headgear's `kind` | `helmet`, `field_cap`, `cap` |
 
+`attack_delay` is the time between two shots, in ms. The game's own weapons all have multiples of 100, and those are fired on the game's
+100 ms ticks, as in the original. **A firearm or launcher with any other value fires between the ticks**, as often as its delay says: 75 is
+800 rounds a minute, 50 is 1200, 133 is 450. In the original these fire at the next whole 100 ms (75 as 100, 133 as 200), and in a network game its
+server refuses most of their shots while the trigger is held ([more](HD2_1.12_Improved_Fixes.md#rates-of-fire-between-the-ticks)). Three things to know
+when you set a high rate:
+
+- At most four shots of a weapon leave in one frame. Only a delay below 25 ms, or a very low frame rate, gets there.
+- A weapon plays two shot sounds at a time at the most, and a new shot cuts off the older one: use a short sound.
+- Damage and recoil are per shot. Both go up with the rate, for the computer's soldiers too, whose bursts have a length in time.
+
 The `unknown_` keys are values whose meaning is not known, by their offset in the original's class. The list the program and the converter
 are made from, with every value's place in `items.sav`, is [`src/game/item_fields.inc`](../src/game/item_fields.inc).
 

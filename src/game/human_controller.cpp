@@ -23,6 +23,7 @@
 #include "game/controller_internal.h"
 #include "game/controller_messages.h"
 #include "game/coop_disguise.h"
+#include "game/fine_weapons.h"
 #include "game/game.h"
 #include "game/human.h"
 #include "game/human_body.h"
@@ -1633,6 +1634,8 @@ void C_HumanController::LowerWeapon()
 void C_HumanController::ApplyWeaponControls(int timeDelta, uint32_t fireFlags)
 {
     m_quietTime += timeDelta;
+    m_triggerItem = nullptr;
+    m_seatTrigger = false;
     if (!m_buttons || !m_axes)
         return;
     // In a vehicle: the seat's weapon; the driver has no other.
@@ -1640,6 +1643,10 @@ void C_HumanController::ApplyWeaponControls(int timeDelta, uint32_t fireFlags)
         const int seat = m_human->m_seat;
         if (vehicle->HasSeatWeapon(seat)) {
             vehicle->ApplySeatControls(seat, m_axes, m_buttons);
+            if (m_axes[AXIS_FIRE] != 0.0f && FiresBetweenTicks(vehicle->GetSeatWeaponDef(seat))) {
+                m_seatTrigger = true;
+                m_triggerTick = GetGame()->GetMissionTime();
+            }
             return;
         }
         if (seat == 0)
@@ -1719,15 +1726,72 @@ void C_HumanController::ApplyWeaponControls(int timeDelta, uint32_t fireFlags)
                       static_cast<int>(weapon->GetLoadedRounds()));
         return;
     }
+    if (FiresBetweenTicks(weapon->GetDef())) {
+        if (m_axes[AXIS_FIRE] != 0.0f) {
+            m_triggerItem = weapon;
+            m_triggerTick = GetGame()->GetMissionTime();
+            m_triggerFlags = fireFlags;
+        }
+        if (PullTrigger(weapon))
+            FireHandsWeapon(weapon, fireFlags);
+        return;
+    }
     if (static_cast<int>(GetGame()->GetMissionTime() - weapon->GetAttackTime()) < 0)
         return;
+    FireHandsWeapon(weapon, fireFlags);
+}
+
+void C_HumanController::FireBetweenTicks()
+{
+    if (!(m_triggerItem || m_seatTrigger) || !IsServer())
+        return;
+    // (The mission's time stands still between the ticks. A tick that held no trigger, or a controller that had none,
+    // leaves an old one.)
+    if (m_triggerTick != GetGame()->GetMissionTime() || (m_moveFlags & (MOVE_DEAD | MOVE_UNCONSCIOUS)))
+        return;
+    C_Actor *vehicle = m_human->m_vehicle;
+    const int seat = m_human->m_seat;
+    const bool seatWeapon = vehicle && vehicle->HasSeatWeapon(seat);
+    if (m_seatTrigger) {
+        if (!seatWeapon || !FiresBetweenTicks(vehicle->GetSeatWeaponDef(seat)))
+            return;
+        // Nothing but the trigger. (The AI turns the weapon by its view.)
+        float axes[CONTROL_COUNT] = {};
+        float buttons[CONTROL_COUNT] = {};
+        axes[AXIS_FIRE] = 1.0f;
+        vehicle->ApplySeatControls(seat, axes, buttons);
+        return;
+    }
+    if (seatWeapon || (vehicle && seat == 0))
+        return;
+    for (int shots = 0; shots < MAX_SHOTS_A_FRAME; ++shots) {
+        // (The item asked for again: it may have been dropped or changed. m_triggerItem is only compared.)
+        C_Item *item = HandsItemOf(m_human);
+        if (!item || item != m_triggerItem || item != m_handsItem || !m_weaponRaised)
+            return;
+        auto *weapon = static_cast<C_WeaponItem *>(item);
+        const uint32_t now = GetGame()->GetMissionTime();
+        if (weapon->GetAmount() == 0.0f || weapon->IsReloadPending() || now < weapon->GetTime() || now < weapon->GetReadyTime())
+            return;
+        if (!PullTrigger(weapon))
+            return;
+        FireHandsWeapon(weapon, m_triggerFlags);
+    }
+}
+
+void C_HumanController::FireHandsWeapon(C_WeaponItem *weapon, uint32_t fireFlags)
+{
     // Fire from the shot dummy along the view (the AI's aim adjusts it).
     S_vector4 dir = m_viewDir;
     const S_vector4 origin = reinterpret_cast<const S_vector4 &>(ShotFrameOf(weapon)->GetMatrix().m[3]);
     AdjustAim(reinterpret_cast<S_vector *>(&dir));
     weapon->Fire(m_human, XYZ(origin), XYZ(dir), fireFlags);
-    const C_WeaponComp *component = static_cast<const C_WeaponComp *>(weapon->GetDef()->GetComponent());
-    weapon->SetAttackTime(GetGame()->GetMissionTime() + static_cast<int>(component->GetAttackDelay()));
+    if (FiresBetweenTicks(weapon->GetDef())) {
+        SetNextShot(weapon);
+    } else {
+        const C_WeaponComp *component = static_cast<const C_WeaponComp *>(weapon->GetDef()->GetComponent());
+        weapon->SetAttackTime(GetGame()->GetMissionTime() + static_cast<int>(component->GetAttackDelay()));
+    }
     m_human->ExecuteBodyCommand(MakeBodyCommand(BODY_COMMAND_ACTION, BODY_ACTION_FIRE));
     m_quietTime = 0;
     m_human->SetDisguise(soldier_tables::Soldiers().disguise.shot);

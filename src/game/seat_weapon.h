@@ -146,6 +146,7 @@ private:
     // The gunner's shot: at the view's target in third person (a local player), else along the
     // muzzle; spread, fired, sent, the delay, the flash; the gunner noticed.
     void Fire();                                        // 0x004c4780 (__fastcall)
+    void FireBarrel();                                  // (its shot: in Fire in the original)
     // A reload from the item store (`store`: the owner's container 0, not read), with its sound and
     // message.
     void StartReload(C_ItemContainer *store);           // 0x004c6400
