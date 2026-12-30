@@ -7,6 +7,7 @@
 #include <cstring>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <string>
 
 #include "ls3d/rw_data.h"
@@ -14,6 +15,7 @@
 namespace {
 
 std::string g_original;                                 // empty: there is none
+std::map<std::string, std::string> g_originals;         // or by their names, when there are several
 size_t g_originalAt;
 
 // A chunk (common/chunk.h) with this in it, and the bytes of a number.
@@ -40,9 +42,11 @@ inline std::string WholeFile(const char *name)
 
 }  // namespace
 
-int RW_DATA_CALL dtaOpen(const char *, bool)
+int RW_DATA_CALL dtaOpen(const char *name, bool)
 {
     g_originalAt = 0;
+    if (!g_originals.empty())
+        g_original = g_originals.count(name) ? g_originals[name] : "";
     return g_original.empty() ? DTA_INVALID_HANDLE : 1;
 }
 int RW_DATA_CALL dtaOpenWrite(const char *, int) { return DTA_INVALID_HANDLE; }

@@ -83,6 +83,16 @@ inline std::string NumberText(float number)
     return text;
 }
 
+// The names in the original's tables are in a code page, ours in UTF-8: what is no plain character in either does not count.
+inline bool SameName(const std::string &name, const std::string &other)
+{
+    const auto plain = [](std::string text) {
+        text.erase(std::remove_if(text.begin(), text.end(), [](char c) { return static_cast<unsigned char>(c) >= 0x80; }), text.end());
+        return text;
+    };
+    return plain(name) == plain(other);
+}
+
 // The number of an entry from its key ("61"), under `limit`: -1 for anything else, 061 included.
 inline int EntryNumber(const std::string &key, int limit)
 {

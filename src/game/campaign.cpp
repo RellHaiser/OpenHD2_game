@@ -930,6 +930,9 @@ bool C_Campaign::LoadFiles()                            // 0x006bb860
             root->LoadDefinition(chunk);
             LoadRootDefinition(&chunk, root);
         }
+#ifndef HD2_DEDICATED   // no campaigns on the server
+        ChangeCampaign(*root, index);
+#endif
         m_campaigns.push_back(root);
         loaded = true;
         chunk.Ascend();

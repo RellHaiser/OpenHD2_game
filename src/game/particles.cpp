@@ -8,33 +8,14 @@
 #include "common/chunk.h"
 #include "common/color.h"
 #include "common/radix_sort.h"
+#include "game/data_tables.h"
 #include "game/game.h"
 #include "game/game_tables.h"
+#include "game/particle_table.h"
 #include "ls3d/i3d.h"
 #include "ls3d/igraph.h"
 
 namespace {
-
-// tables\effects.def
-enum : uint16_t {
-    CHUNK_EFFECTS = 1000,                   // root
-    CHUNK_EFFECT = 0x3F2,                   // S_EffectDef
-    CHUNK_EFFECT_LOOK = 100,                // lit flag, blend mode
-    CHUNK_EFFECT_NAME = 0x65,
-    CHUNK_EFFECT_TEXTURE = 0x66,
-    CHUNK_EFFECT_PARTICLE = 0x67,           // S_ParticleDef
-    CHUNK_EFFECT_RANGE = 0x68,
-    CHUNK_EFFECT_BLEND = 0x69,              // custom blend factors
-    CHUNK_PARTICLE_PARAMS = 200,
-    CHUNK_PARTICLE_NAME = 0xC9,
-    CHUNK_PARTICLE_FRAMES = 0xCA,
-    CHUNK_PARTICLE_PHASE = 0xCB,            // S_ParticlePhase
-    CHUNK_PARTICLE_FLAGS = 0xCC,
-    CHUNK_PHASE_PARAMS = 300,
-    CHUNK_PHASE_NAME = 0x12D,
-    CHUNK_PHASE_UNKNOWN = 0x12E,
-};
-
 // missions\<name>\effects.bin
 enum : uint16_t {
     CHUNK_STATIC_EMITTERS_V1 = 0x65,        // root, version 1.0
@@ -394,153 +375,6 @@ void C_ParticlePool::Free(S_Particle *particle)
 {
     if (particle)
         m_free.push_back(particle);
-}
-
-// ---------------------------------------------------------------------------
-// Effect definitions
-// ---------------------------------------------------------------------------
-
-S_ParticleDef::~S_ParticleDef() = default;
-S_EffectDef::~S_EffectDef() = default;
-
-void S_EffectDef::Load(C_chunk &chunk)
-{
-    m_particles.clear();
-    char text[1000];
-    uint16_t id;
-    while (chunk.RemainingSize() > 0 && chunk.Descend(id)) {
-        switch (id) {
-        case CHUNK_EFFECT_LOOK:
-            chunk.Read(m_lit);
-            chunk.Read(m_blendMode);
-            break;
-        case CHUNK_EFFECT_NAME:
-            chunk.ReadString(text, sizeof(text));
-            m_name = text;
-            break;
-        case CHUNK_EFFECT_TEXTURE:
-            chunk.ReadString(text, sizeof(text));
-            m_texture = text;
-            break;
-        case CHUNK_EFFECT_PARTICLE: {
-            auto particle = std::make_unique<S_ParticleDef>();
-            particle->Load(chunk);
-            m_particles.push_back(std::move(particle));
-            break;
-        }
-        case CHUNK_EFFECT_RANGE:
-            chunk.Read(m_range);
-            chunk.Read(m_unknown1C);
-            break;
-        case CHUNK_EFFECT_BLEND:
-            chunk.Read(m_srcBlend);
-            chunk.Read(m_dstBlend);
-            break;
-        }
-        chunk.Ascend();
-    }
-}
-
-bool S_EffectDef::IsUsable() const
-{
-    if (m_texture.IsEmpty() || m_particles.empty())
-        return false;
-    bool anyPhases = false;
-    for (const auto &particle : m_particles) {
-        if (particle->m_frames.empty())
-            return false;
-        if (!particle->m_phases.empty())
-            anyPhases = true;
-    }
-    return anyPhases;
-}
-
-void S_ParticleDef::Load(C_chunk &chunk)
-{
-    m_phases.clear();
-    m_frames.clear();
-    char text[1000];
-    uint16_t id;
-    while (chunk.RemainingSize() > 0 && chunk.Descend(id)) {
-        switch (id) {
-        case CHUNK_PARTICLE_PARAMS:
-            chunk.Read(m_burstMin);
-            chunk.Read(m_burstMax);
-            chunk.Read(m_rate);
-            chunk.Read(m_unknown30);
-            chunk.Read(m_fadeStart);
-            chunk.Read(m_fadeRate);
-            chunk.Read(m_repeat);
-            chunk.Read(m_delay);
-            chunk.Read(m_pos);
-            chunk.Read(m_posVariance);
-            chunk.Read(m_size);
-            chunk.Read(m_sizeVariance);
-            chunk.Read(m_speed);
-            chunk.Read(m_speedVariance);
-            chunk.Read(m_alpha);
-            chunk.Read(m_alphaVariance);
-            chunk.Read(m_rotation);
-            chunk.Read(m_rotationVariance);
-            break;
-        case CHUNK_PARTICLE_NAME:
-            chunk.ReadString(text, sizeof(text));
-            m_name = text;
-            break;
-        case CHUNK_PARTICLE_FRAMES: {
-            chunk.Read(m_loopFrame);
-            chunk.Read(m_frameTime);
-            int count = 0;
-            chunk.Read(count);
-            for (int i = 0; i < count; ++i) {
-                S_ParticleFrame frame;
-                chunk.Read(frame);
-                m_frames.push_back(frame);
-            }
-            break;
-        }
-        case CHUNK_PARTICLE_PHASE: {
-            auto phase = std::make_unique<S_ParticlePhase>();
-            uint16_t phaseId;
-            while (chunk.RemainingSize() > 0 && chunk.Descend(phaseId)) {
-                switch (phaseId) {
-                case CHUNK_PHASE_PARAMS:
-                    chunk.Read(phase->m_dir);
-                    chunk.Read(phase->m_dirVariance);
-                    chunk.Read(phase->m_duration);
-                    chunk.Read(phase->m_durationVariance);
-                    chunk.Read(phase->m_gravity);
-                    chunk.Read(phase->m_rotSpeed);
-                    chunk.Read(phase->m_rotSpeedVariance);
-                    chunk.Read(phase->m_endSize);
-                    chunk.Read(phase->m_endSizeVariance);
-                    chunk.Read(phase->m_color);
-                    chunk.Read(phase->m_colorVariance);
-                    chunk.Read(phase->m_endAlpha);
-                    chunk.Read(phase->m_endAlphaVariance);
-                    chunk.Read(phase->m_accel);
-                    chunk.Read(phase->m_accelVariance);
-                    break;
-                case CHUNK_PHASE_NAME:
-                    chunk.ReadString(text, sizeof(text));
-                    phase->m_name = text;
-                    break;
-                case CHUNK_PHASE_UNKNOWN:
-                    chunk.Read(phase->m_unknown70);
-                    chunk.Read(phase->m_unknown74);
-                    break;
-                }
-                chunk.Ascend();
-            }
-            m_phases.push_back(std::move(phase));
-            break;
-        }
-        case CHUNK_PARTICLE_FLAGS:
-            chunk.Read(m_flags);
-            break;
-        }
-        chunk.Ascend();
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1122,24 +956,10 @@ void C_ParticlesModule::LoadEffects()
     if (!m_effects.empty())
         return;
 
-    C_chunk chunk;
-    if (!chunk.Open("tables\\effects.def", false)) {
-        dbgPrintf("Could not load data from \"tables\\effects.def\"");
-        return;
-    }
-    uint16_t id = 0;
-    if (!chunk.Descend(id) || id != CHUNK_EFFECTS) {
-        dbgPrintf("Could not load data from \"tables\\effects.def\" wrong version");
-        return;
-    }
-    while (chunk.RemainingSize() > 0 && chunk.Descend(id)) {
-        if (id == CHUNK_EFFECT) {
-            auto effect = std::make_unique<S_EffectDef>();
-            effect->Load(chunk);
-            m_effects.push_back(std::move(effect));
-        }
-        chunk.Ascend();
-    }
+    // (Port) With particles.toml's changes.
+    std::vector<std::string> problems;
+    particle_table::Read(m_effects, problems);
+    data_tables::Report(problems);
 }
 
 void C_ParticlesModule::FreeEffects()

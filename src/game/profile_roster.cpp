@@ -7,7 +7,10 @@
 #include <cstring>
 
 #include "common/chunk.h"
+#include "game/data_tables.h"
 #include "game/pending.h"
+#include "game/port_texts.h"
+#include "game/roster_table.h"
 #include "game/text_box.h"
 #include "ls3d/igraph.h"
 
@@ -413,6 +416,14 @@ bool C_HumanStore::Load(C_str fileName)                 // 0x006a1bb0
     chunk.Descend(id);
     const bool ok = LoadGame(chunk);
     chunk.Close();
+    // (Port) roster.toml's changes. (A saved game has its own soldiers, with them.)
+    std::vector<std::string> problems;
+    const auto toGame = [](const std::string &text) {
+        return port_texts::ToGameText(text, g_gameProfile.GetLanguage().c_str(), g_gameProfile.UsesUnicodeFont());
+    };
+    if (ok && roster_table::Change(m_profiles, toGame, problems))
+        LoadCustomNames();                              // (again: the new ones' too)
+    data_tables::Report(problems);
     return ok;
 }
 

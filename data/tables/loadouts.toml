@@ -1,0 +1,20 @@
+# OpenHD2: changes of the soldiers' kits, GameData\presets.def.
+#
+# The game reads that table, and then every Tables\OpenHD2\loadouts.toml, of the mods and of the game's folder. A later one counts,
+# value by value. What is wrong in a file is in Tables\OpenHD2\errors.log. docs/Data_Tables.md describes every value.
+#
+# This one changes nothing. A kit has a number there, the first is 0, by which the missions' automatic equipping calls it
+# (campaigns.toml's kits). The menus of network games offer those of a side:
+#
+#   [presets.70]
+#   name = "My rifleman"            # a new one has to have it
+#   uses = ["network", "allied"]    # campaign, listed (among the campaigns' soldier types), network, axis, allied, deathmatch
+#   head = 79                       # items by their numbers, -1 for none
+#   uniform = 123
+#   hands = 6
+#   long_gun = -1
+#   backpack = -1
+#   belt = [[176, 5], [60, 1]]      # items and how many of each
+#   pack = []                       # the same, in the backpack
+#
+# The kits that a player has saved are in his own file, which this does not change.

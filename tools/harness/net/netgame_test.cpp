@@ -52,6 +52,7 @@ typedef int socklen_t;
 #include "game/profile.h"
 #include "game/spawn_point.h"
 #include "game/team.h"
+#include "game/tyre_table.h"
 #include "ls3d/i3d.h"
 #include "ls3d/igraph.h"
 #include "net/dplay8.h"
@@ -306,12 +307,18 @@ std::map<std::string, std::string> g_gameFiles;
 uint32_t g_itemsSum, g_materialsSum, g_rulesSum;
 bool g_checkTables = true;
 void data_tables::Report(const std::vector<std::string> &) {}
-bool data_tables::ReadGameFile(const std::string &path, std::string &content)
+// (The tyres: the file's text stands for one type's values.)
+bool tyre_table::Read(std::vector<S_Type> &types, std::vector<std::string> &)
 {
-    const auto file = g_gameFiles.find(path);
-    content = file != g_gameFiles.end() ? file->second : std::string();
-    return file != g_gameFiles.end();
+    const auto file = g_gameFiles.find("tables\\tyres.bin");
+    types.clear();
+    if (file == g_gameFiles.end())
+        return false;
+    types.emplace_back();
+    types.back().name = file->second;
+    return true;
 }
+uint32_t tyre_table::Checksum(const std::vector<S_Type> &types) { return static_cast<uint32_t>(std::hash<std::string>()(types.front().name)); }
 bool ReadGameItemTable(ItemTable &, std::vector<std::string> &) { return g_itemsSum != 0; }
 uint32_t ItemTableChecksum(const ItemTable &) { return g_itemsSum; }
 uint32_t game_tables::Checksum() { return g_rulesSum; }

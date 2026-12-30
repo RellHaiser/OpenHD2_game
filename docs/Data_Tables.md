@@ -10,14 +10,21 @@ every value of the original table they belong to.
 | Materials | [`data/tables/materials.toml`](../data/tables/materials.toml) | `Tables\hdmaterials.def` | What surfaces do: water, minefields, deadly ground, borders, footprints, dust, the sound of rooms. It can give any value of `hdmaterials.def` too |
 | Difficulty | [`data/tables/difficulty.toml`](../data/tables/difficulty.toml) | none | What the four difficulty levels change |
 | Missions | [`data/tables/missions.toml`](../data/tables/missions.toml) | none | Cold, face paint, light, dust and how long it goes on at its end, by the mission's folder |
-| Campaigns | [`data/tables/campaigns.toml`](../data/tables/campaigns.toml) | none | What is special about the missions and operations of the game's campaigns: medals, end screens, missions for one soldier |
+| Campaigns | [`data/tables/campaigns.toml`](../data/tables/campaigns.toml) | `GameData\Gamedata00.gdt`, `Gamedata01.gdt` and `miss_itm.def` | What is special about the missions and operations of the game's campaigns: medals, end screens, missions for one soldier. It can change their folders, texts, films, objectives and equipment too |
 | Fire support | [`data/tables/fire_support.toml`](../data/tables/fire_support.toml) | `Tables\airsupport.tbl`, which the game reads but does not have | The air attacks and the artillery that a radio calls |
 | Effects | [`data/tables/effects.toml`](../data/tables/effects.toml) | none | Which effects of `Tables\effects.def` the game itself starts, and which are smoke that soldiers cannot see through |
+| Particle effects | [`data/tables/particles.toml`](../data/tables/particles.toml) | `Tables\effects.def` | Nothing of its own: it can add effects and change every one |
+| Vehicle effects | [`data/tables/car_effects.toml`](../data/tables/car_effects.toml) | `Tables\effects_car.def` | Nothing of its own: the same for the dust, exhaust, smoke and fire of vehicles |
 | Cameras | [`data/tables/cameras.toml`](../data/tables/cameras.toml) | `Tables\gamecam.set` | How the camera turns and shakes. It can give any value of `gamecam.set` too |
 | Vehicles | [`data/tables/vehicles.toml`](../data/tables/vehicles.toml) | none | What vehicles do to people: run over and crashes. When they and their guns' ammunition come back, the sound of a wheel without its tyre |
+| Tyres | [`data/tables/tyres.toml`](../data/tables/tyres.toml) | `Tables\tyres.bin` | Nothing of its own: it can add types of tyres and change how they hold on each ground |
 | Shots | [`data/tables/shots.toml`](../data/tables/shots.toml) | none | How bullets and projectiles fly and ricochet, minefields, how grenades are thrown |
 | Attacking planes | [`data/tables/planes.toml`](../data/tables/planes.toml) | none | How the planes of some missions fly and fire at the player's soldiers |
 | Soldiers | [`data/tables/soldiers.toml`](../data/tables/soldiers.toml) | none | What hits and falls do, stamina, speeds, how long actions take, the disguise; experience, skills, ranks and medals |
+| Soldiers to choose | [`data/tables/roster.toml`](../data/tables/roster.toml) | `Tables\HumanStore.def` | Nothing of its own: it can add soldiers and change their names, faces and skills |
+| Kits | [`data/tables/loadouts.toml`](../data/tables/loadouts.toml) | `GameData\presets.def` | Nothing of its own: it can add and change the soldiers' kits |
+| Voices | [`data/tables/speech.toml`](../data/tables/speech.toml) | `Tables\speech.set` | Nothing of its own: it can add voices and change what they say |
+| Faces | [`data/tables/morphs.toml`](../data/tables/morphs.toml) | `Tables\morph.sav` | Nothing of its own: it can change the faces and hands of the soldiers' models |
 | AI | [`data/tables/ai.toml`](../data/tables/ai.toml) | none | How the computer's soldiers see, hear, search, aim and fight, and when they give up; how the dogs do |
 | Supply boxes | [`data/tables/supplies.toml`](../data/tables/supplies.toml) | none | The boxes that a plane drops: what they hold, how they fall, their models, animations and sounds |
 | Animations | [`data/tables/animations.toml`](../data/tables/animations.toml) | `Tables\anim.sav` and `Tables\dog_anim.sav` | How soldiers and dogs die, how soldiers take hits and reload, what they do while they wait, the soldier in the menus. It can change every slot of the two tables too |
@@ -48,7 +55,7 @@ The game reads these sources. A later one goes before an earlier one, value by v
 - **A file needs only what it changes.** Everything else keeps the value from before. A missing file changes nothing.
 - **What is the same as in the built-in file is no change.** So the copy in the game's folder does not undo what a mod changes, and a copy with one
   line changed changes that one value.
-- **A new item, material or sound of two mods with the same number**, or a new map with the same name, is the higher mod's alone; values of both would
+- **A new item, material, sound, effect, tyre, kit, voice or soldier of two mods with the same number**, or a new map with the same name, is the higher mod's alone; values of both would
   make neither.
 - **Archives that go before the loose files** (`+` or `prefer_archives` in `Mods\load_order.txt`) do so here too.
 - **The 1.12-compatible build** reads only the first two. It plays with original clients and servers, which have nothing else.
@@ -383,6 +390,35 @@ Under `[campaigns.<number>.operations.<number>]`:
 
 An operation after the eighth without an `end_screen` has the tutorial's, as in the original.
 
+**It can also change what `Gamedata00.gdt`, `Gamedata01.gdt` and `GameData\miss_itm.def` say** of their missions. The built-in file changes nothing there:
+
+```toml
+[campaigns.0.missions.2]
+folder = "Arctic2_new"
+
+[campaigns.0.missions.2.items]
+600 = [2, 40]                   # two, and 40 rounds for them
+28 = false                      # none any more
+```
+
+Under `[campaigns.<number>.missions.<number>]`:
+
+| Key | Value | What it does |
+|---|---|---|
+| `folder` | a name | The mission's folder in `Missions` |
+| `image` | a file's name | Its picture in the menus |
+| `briefing`, `movie` | a file's name, `""` for none | The film before the equipment screen, and the one right before the mission |
+| `name_text`, `title_text`, `loading_text` | texts' numbers | Its name, and the two texts while it loads |
+| `objectives` | a list of texts' numbers | In the order in which the mission's scripts count them |
+| `bonus_objectives` | a list | Which of them are extra ones, by their places in that list; the first is 0 |
+| `tutorial` | `true` or `false` | |
+| `items` | by the items' numbers | The equipment screen's store: how many there are, as `5`, or that and how much ammunition, as `[5, 25]`; `false` is none. In a mission that goes on from the one before, the campaign's store has what the squad brought back, and these count only when it is played on its own |
+| `required` | by the items' numbers | What the squad has to take along, as `229 = 1`; `false` is nothing |
+| `kits` | a list of up to 10 `[kit, head gear, uniform]` | The automatic equipping, for one soldier each: a number of [loadouts.toml](#loadoutstoml) and two items, `-1` for none |
+
+Under `[campaigns.<number>.operations.<number>]` there are `name_text` and `intro`, the film before it; under `[campaigns.<number>]` there is `outro`, the
+film after all. **More missions, or other screens between them,** are for a campaign of its own: [Custom_Campaigns.md](Custom_Campaigns.md).
+
 The medals, and what brings them where an operation does not. The points are the experience of one mission:
 
 | Number | Medal | For |
@@ -476,6 +512,102 @@ explosion_damage = 0.0
 - **Saved games** keep the smoke. Older versions of the game read them without it.
 - The 1.12-compatible build reads only the built-in file, so it has no such smoke.
 
+## particles.toml
+
+The original's table is `Tables\effects.def`, the particle effects: explosions, smoke, fire, splashes, blood. The built-in file changes nothing in it.
+`explosion_effect` in `items.toml`, [effects.toml](#effectstoml), the materials and the missions call an effect by its number. An effect has kinds of
+particles, and each kind has phases, which its particles go through one after the other:
+
+```toml
+[effects.400]
+name = "My smoke"               # a new one has to have it
+like = 12
+texture = "mysmoke.tga"
+
+[effects.400.kinds.0]
+rate = 40
+
+[effects.400.kinds.0.phases.0]
+duration = 2000
+end_size = 3.0
+
+[effects.400.kinds.1]
+present = false                 # without this kind
+```
+
+**New ones** have a number that the original's table does not use and a `name`; with `like = 12` they have from number 12 what they do not say.
+Numbers between that nobody uses are empty. A `name` other than the one of that number has puts a new one in its place, and nothing of the old one stays.
+
+Of an effect:
+
+| Key | Value | What it does |
+|---|---|---|
+| `texture` | a file's name | |
+| `blend` | `"opaque"`, `"normal"`, `"add"`, `"custom"` | How it is laid over what is behind it. `"add"` is for fire and light; `"custom"` takes `source_blend` and `target_blend`, Direct3D 8's numbers of the factors |
+| `lit` | `true` or `false` | The mission's light falls on it |
+
+Of a kind, under `kinds.<number>`. What has a `..._spread` is that, and by chance up to so much more or less:
+
+| Key | Value | What it does |
+|---|---|---|
+| `burst`, `burst_more` | numbers | So many particles at once when it starts, and by chance up to so many more |
+| `rate` | a number | Then so many a second |
+| `fade_start`, `fade_rate` | ms, a number | From then on the rate falls by so many each second |
+| `repeat`, `delay` | a number, ms | How often it begins again, -1 for ever, and how long it waits before |
+| `position`, `position_spread` | `[x, y, z]`, m | Where they start |
+| `size`, `size_spread` | m | How large they start |
+| `speed`, `speed_spread` | m/s | |
+| `opacity`, `opacity_spread` | 0 to 1 | |
+| `angle`, `angle_spread` | degrees | How far a particle is turned |
+| `world_space` | `true` or `false` | They stay behind when what they come from moves on |
+| `frames` | a list of `[left, top, right, bottom]` | The pictures in the texture, each 0 to 1. A new kind has the whole texture |
+| `frame_time`, `loop_frame` | ms, a number | How long each picture is seen, and the one that follows the last |
+
+Of a phase, under `kinds.<number>.phases.<number>`:
+
+| Key | Value | What it does |
+|---|---|---|
+| `duration`, `duration_spread` | ms | |
+| `direction`, `direction_spread` | `[x, y, z]` | Where they fly |
+| `acceleration`, `acceleration_spread` | m/s each second | |
+| `gravity` | a number | How fast they turn downwards |
+| `end_size`, `end_size_spread` | m | How large they are at its end |
+| `color`, `color_spread` | `[red, green, blue]`, 0 to 1 | |
+| `end_opacity`, `end_opacity_spread` | 0 to 1 | |
+| `spin`, `spin_spread` | degrees a second | |
+
+`range`, `unknown_1c`, `unknown_30`, `unknown_70` and `unknown_74` are in the original's table too; the game does not use them.
+
+## car_effects.toml
+
+The original's table is `Tables\effects_car.def`, the dust, exhaust, smoke and fire of vehicles. The built-in file changes nothing in it. The vehicles and
+`car_effect` in [materials.toml](#materialstoml) call an effect by its number.
+
+```toml
+[effects.26]
+name = "My exhaust"             # a new one has to have it. The table itself has no names
+like = 3
+interval = 80
+```
+
+| Key | Value | What it does |
+|---|---|---|
+| `texture`, `alpha_texture` | files' names of up to 31 characters | The second one is for how far one can see through it, `""` for none |
+| `blend` | `"opaque"`, `"normal"`, `"add"` | How it is laid over what is behind it |
+| `sorted` | `true` or `false` | Far particles are drawn before near ones |
+| `start_color`, `end_color` | `[red, green, blue]`, 0 to 1 | A wheel's dust takes them from the ground |
+| `picture` | `[left, top, right, bottom]`, 0 to 1 | The part of the texture |
+| `interval`, `interval_more` | ms | The time between two particles, and by chance up to so much more |
+| `life`, `life_more` | ms | How long one is there |
+| `start_size`, `growth_least`, `growth_most` | m, m/s | How large one begins and how fast it grows |
+| `opacity`, `fade_in`, `fade_out` | 0 to 1 | At the most; the part of its life in which it comes, and from which on it goes |
+| `start_velocity`, `end_velocity` | `[x, y, z]`, m/s | |
+| `position_spread`, `direction_spread` | numbers | How far they are scattered |
+| `turn_interval`, `turn_interval_more`, `turn_spread` | ms, ms, a number | How often and how far they change their way |
+| `spin_least`, `spin_most` | degrees a second | |
+
+`unknown_9c`, `unknown_d0` and `unknown_d8` are in the original's table too; the game does not use them.
+
 ## cameras.toml
 
 `[camera]` has how the camera turns and shakes; the built-in file says what each value is. `[views.0]` to `[views.10]` change the views of
@@ -505,6 +637,35 @@ destroyed kills those in it and hurts nobody near it: that is so in the original
 | `[rules]` | When a destroyed one is back in network games, the fuel, what a person weighs, how upright it has to be |
 | `[guns]` | Network games: when the guns on vehicles, and those on their own, get ammunition again |
 | `[rim_sound]` | The sound of a wheel whose tyre is gone |
+
+## tyres.toml
+
+The original's table is `Tables\tyres.bin`: how the wheels hold on each ground. The built-in file changes nothing in it. A type of tyre has a number of its
+own there (the file's types have 42, 18468 and others, not 0, 1, 2), by which the vehicles' axles call it.
+
+```toml
+[types.100]
+name = "My tyre"                # a new one has to have it
+like = 42
+
+[types.100.every_surface]       # on all grounds that the type has
+grip_along = 1.4
+
+[types.100.surfaces.21]         # on the material 21 alone, which goes before that
+grip_along = 0.7
+```
+
+| Key | Value | What it does |
+|---|---|---|
+| `grip_along`, `grip_across` | numbers | How much it holds for each unit of its load, driving and braking, and in a bend |
+| `most_grip` | kN | It holds no more than that, whatever its load |
+| `peak_slip`, `full_slip` | degrees | It holds best at the first, and slides from the second on, which has to be larger |
+| `slide_grip` | 0 to 1 | What is left of it when it slides |
+| `tilt_grip` | 0 to 1 | What is left of it when the wheel lies flat |
+| `rolling` | a number | What it takes to roll it |
+| `rim_most_grip`, `rim_grip_along`, `rim_grip_across`, `rim_rolling` | the same | Of the wheel that has lost its tyre |
+
+A material that a type has not is new there, and like the type's first one where the file does not say otherwise.
 
 ## shots.toml
 
@@ -573,6 +734,90 @@ standing = [0.63, 1.3, 3, 0.781, 0.457, 4.5]
   and the soldiers move that much faster than these numbers say.
 - What a hit on a helmet does is in `items.toml`, what the difficulty changes in `difficulty.toml`, and the medals of the operations in
   `campaigns.toml`. A soldier's own health and skills are in the mission or in `Tables\HumanStore.def`.
+
+## roster.toml
+
+The original's table is `Tables\HumanStore.def`: the soldiers to choose from in the campaigns. The built-in file changes nothing in it.
+
+```toml
+[soldiers.2]                    # by their place in the table, the first is 0
+first_name = "John"
+shooting = 90
+```
+
+| Key | Value | What it is |
+|---|---|---|
+| `first_name`, `last_name`, `nickname` | texts | A new soldier has to have a `last_name` |
+| `face` | a picture's name | The face on the model and in the menus |
+| `like` | a soldier's number | A new soldier has from him what the file does not say |
+| `health`, `strength`, `endurance`, `morale`, `shooting`, `stealth`, `first_aid`, `lockpicking` | numbers | His skills, up to 100. `strength` is up to 1000, `health` up to 100000 |
+| `rank` | 0 to 7 | |
+| `medals` | a list | By their numbers: [campaigns.toml](#campaignstoml) |
+| `experience`, `missions`, `campaign_missions` | numbers | What he has done before |
+| `text` | a text's number | What the menus say about him |
+
+- **A saved game has its own soldiers.** What is here is for the campaigns that begin after it.
+- **Another `last_name` is another name for the same soldier.** Everything else of him stays, unlike in the other tables.
+- The names that a player gives the soldiers in his own file go before these.
+- Numbers left out between new soldiers give soldiers without a name, so take the next free ones.
+
+## loadouts.toml
+
+The original's table is `GameData\presets.def`: the kits that the soldiers are equipped with at once. The built-in file changes nothing in it.
+
+```toml
+[presets.70]
+name = "My rifleman"            # a new one has to have it
+uses = ["network", "allied"]
+head = 79
+hands = 6
+belt = [[176, 5], [60, 1]]
+```
+
+| Key | Value | What it is |
+|---|---|---|
+| `name` | up to 63 characters | What the menus show. A kit of the original's table shows `text` as long as it has no `name` here |
+| `text` | a text's number | The same in the player's language |
+| `uses` | a list | Where it is offered: `"campaign"`, `"network"`, `"deathmatch"`, the sides `"axis"` and `"allied"`, and `"listed"`, among the soldier types |
+| `head`, `uniform`, `hands`, `long_gun`, `backpack` | items' numbers | `-1` is none |
+| `belt`, `pack` | lists of `[item, how many]` | What is in the pouches and in the backpack. The list is changed as a whole |
+| `like` | a kit's number | A new one has from it what the file does not say |
+
+- **`maps.toml` calls the kits by their names** (`presets`): players who do not have a kit of that name are not offered it.
+  A mission's automatic equipping calls them by their numbers (`kits` in [campaigns.toml](#campaignstoml)).
+- The kits that a player has saved are in his own `user_presets.def`, which this does not change.
+
+## speech.toml
+
+The original's table is `Tables\speech.set`: what the soldiers say. The built-in file changes nothing in it. A set is a voice, and set 0 is that of the
+player's soldiers. For each kind of sentence it has samples, one of which is said by chance:
+
+```toml
+[sets.16]
+name = "My voice"               # a new one has to have it
+like = 1
+
+[sets.16.sentences]
+0 = [91300031, 91300032]        # the lines Sounds\91300031.wav and 91300032.wav
+17 = []                         # nothing is said
+```
+
+The kinds of sentences have the numbers 0 to 137, as the original's table. How long a line takes is in `[speech_lengths]` of
+[sounds.toml](#soundstoml).
+
+## morphs.toml
+
+The original's table is `Tables\morph.sav`: the faces and hands of the soldiers' models. The built-in file changes nothing in it. A model has shapes for its face,
+eyes and hands, and a state says how far each of them is there:
+
+```toml
+[groups.1.states.7]
+eyes = [0.99, 0.01]             # a weight for each shape; what is left out is 0
+face = false                    # this state leaves the face as it is
+```
+
+There are the groups 0 to 4, of which the soldiers have 1, and in each the states 0 to 18. Four of those, 15 to 18, are dead faces. The keys are `face`, `eyes`, `grip`,
+`grip_2`, `channel_2`, `channel_5`, `channel_6` and `channel_7`, each with up to 8 weights.
 
 ## ai.toml
 
@@ -923,6 +1168,14 @@ python tools/tables/convert_animations.py anim.sav animations.toml           # e
 python tools/tables/convert_fpv_animations.py FpvAnims.sav fpv_animations.toml  # every item that has animations; --base too
 python tools/tables/convert_sounds.py IngameSounds.def sounds.toml           # every sound and spoken line; --base too
 python tools/tables/convert_maps.py mpmaplist.txt maps.toml                  # every map; --base too
+python tools/tables/convert_particles.py effects.def particles.toml          # every effect; --base too
+python tools/tables/convert_car_effects.py effects_car.def car_effects.toml  # every effect of vehicles; --base too
+python tools/tables/convert_tyres.py tyres.bin tyres.toml                    # every type of tyre; --base too
+python tools/tables/convert_roster.py HumanStore.def roster.toml             # every soldier; --base too
+python tools/tables/convert_loadouts.py presets.def loadouts.toml            # every kit; --base too
+python tools/tables/convert_speech.py speech.set speech.toml                 # every voice; --base too
+python tools/tables/convert_morphs.py morph.sav morphs.toml                  # every state that has weights; --base too
+python tools/tables/convert_campaigns.py GameData campaigns.toml             # a folder: the .gdt files and miss_itm.def that it has; --base too
 ```
 
 - Without `--base` the file has the whole table. With it, it has what a mod changes, compared with the table it was made from.
@@ -931,6 +1184,10 @@ python tools/tables/convert_maps.py mpmaplist.txt maps.toml                  # e
 - The names are read as Windows-1250. `--encoding` sets another code page.
 - `convert_maps.py --base` writes `like` for a new map that allows nearly the same as another, and what changes alike in every map as `[every_map]`.
   A map that the list has not gets `present = false`: leave those out if the mod does not mean to take maps away.
+- `convert_campaigns.py` says when a mod's campaign has more missions or other screens than the other folder's, which `campaigns.toml` cannot give it: make
+  that mod a [campaign of its own](Custom_Campaigns.md).
+- **Two of the original's tables have no TOML form:** `Tables\Vertanim.def`, which has recorded movements of models' corners and nothing to set, and
+  `Tables\fnt_matrix.bin`, a font. `Tables\IngameSounds.dat`, `manmorph.def`, `dabing.bin`, `textdb_cz.def` and the `item_*.tbl` files are not read by the game.
 - **What it makes of the game's or a mod's table is their data.** It does not belong into this repository.
 
 ## Network games
@@ -942,7 +1199,7 @@ each of these when it joins, and the server refuses a player with others and say
 |---|---|---|
 | items | `Tables\items.sav` and `items.toml` | What changes the play, not names, texts, models, pictures, sounds, effects, holster slots and fire modes |
 | materials | `Tables\hdmaterials.def` and `materials.toml` | What changes the play, not names, sounds, effects, marks, dust and footprints |
-| tyres | `Tables\tyres.bin` | The whole file |
+| tyres | `Tables\tyres.bin` and `tyres.toml` | What changes the play, not names |
 | rules | `difficulty.toml`, `Tables\airsupport.tbl`, `fire_support.toml`, `soldiers.toml`, `ai.toml`, `formations.toml`, `vehicles.toml`, `shots.toml`, `planes.toml` and `animations.toml` | What counts in network games; of the fire support not the models, sounds and the number of blasts, of vehicles and planes not what is only seen or heard, of the formations not how far apart the squad is, of the animations only the slots' files |
 
 - `multiplayer.toml` is not among them: the players get the server's rules when they join, and the server counts the points.
@@ -950,6 +1207,8 @@ each of these when it joins, and the server refuses a player with others and say
 - Nor are `fpv_animations.toml` and `sounds.toml`, as the original's tables: what a player sees and hears is his own. The server's `far` says how
   far the computer's soldiers hear.
 - Nor is `maps.toml`: the players get the map from the server.
+- Nor are `particles.toml`, `car_effects.toml`, `morphs.toml` and `speech.toml`, which are only seen and heard, `loadouts.toml`, with which a player
+  only chooses among what the map allows, and `roster.toml` and the missions' values of `campaigns.toml`, which network games do not have.
 - Nor is `effects.toml`: only the server asks for its smoke, and a player's compass.
 - It is the host's to decide: `[Game] CheckTables=0`, **MATCHING MODS ONLY** on the Create Server screen, or the server command `checktables 0`
   lets everybody in. It is on by default.
@@ -980,6 +1239,11 @@ each of these when it joins, and the server refuses a player with others and say
   it with `sounds.toml`, after `C_SoundTable` has read its file.
 - `src/game/mp_map_list.h` reads `mpmaplist.txt` and takes `maps.toml` over. The server launcher (`tools/server_launcher`) reads the names of the maps in
   both itself.
+- `src/game/table_records.h` changes and adds the numbered records of an original table (`name`, `like`, parts with numbers of their own). On it are
+  `particle_table.h`, `car_effect_table.h`, `tyre_table.h`, `roster_table.h`, `loadout_table.h` and `speech_table.h`; `morph_table.h` has a table of a
+  fixed size. Each reads the original's file, or gets its records, and takes the TOML files over.
+- `src/game/campaign_table.h` checks what `campaigns.toml` says of the `.gdt` files, and `C_Campaign::ChangeCampaign` (`src/game/campaign_changes.cpp`)
+  applies it after each is read. The dedicated server has no campaigns.
 - **No constructor of a global object may ask for a table:** it runs before the game's folder and archives can be read, and a table is read
   once.
 - `src/game/table_fields.h` checks and applies such a list. A new value is a member of the struct, a line of the list and one of the file.
@@ -990,8 +1254,9 @@ each of these when it joins, and the server refuses a player with others and say
   precision in the main loop, so tables are read under `C_DoublePrecision` (`src/common/double_precision.h`).
 - `test_item_table`, `test_material_table`, `test_game_tables`, `test_soldier_tables`, `test_combat_tables`, `test_mp_table`, `test_anim_table`,
   `test_fpv_animations`, `test_sounds`, `test_map_list`, `test_media_tables` and `test_menu_tables` (ctest) check all of it without game files, also that the built-in values are the original's.
+  So do `test_record_tables` for the tables on `table_records.h` and `test_campaign_changes`.
   `test_table_layers` has several mods' files over each other, and their descriptions.
-  With files, six compare a table with a converted one:
+  With files, eight compare a table with a converted one:
 
 ```bash
 test_item_table items.sav items.toml [stock.sav]
@@ -1000,4 +1265,6 @@ test_anim_table anim.sav animations.toml
 test_fpv_animations FpvAnims.sav fpv_animations.toml [stock.sav]
 test_sounds IngameSounds.def sounds.toml [stock.def]
 test_map_list mpmaplist.txt maps.toml [stock.txt]
+test_record_tables particles effects.def particles.toml [stock.def]      # or car_effects, tyres, loadouts, speech, morphs
+test_campaign_changes GameData campaigns.toml StockGameData
 ```

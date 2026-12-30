@@ -1,0 +1,17 @@
+# OpenHD2: changes of the vehicles' effects, Tables\effects_car.def.
+#
+# The game reads that table, and then every Tables\OpenHD2\car_effects.toml, of the mods and of the game's folder. A later one counts,
+# value by value. What is wrong in a file is in Tables\OpenHD2\errors.log. docs/Data_Tables.md describes every value.
+#
+# This one changes nothing. These are the dust, the exhaust, the smoke and the fire of vehicles, by their numbers in that table, which
+# the vehicles' files and hdmaterials.def (car_effect) call them by. A wheel's dust takes its colours from the ground:
+#
+#   [effects.26]
+#   name = "My exhaust"             # a new one has to have it: the table has no names
+#   like = 3                        # what it does not say, it has from this one
+#   texture = "mydust.tga"
+#   blend = "normal"                # opaque, normal or add (fire, light)
+#   interval = 80                   # ms between two particles
+#   life = 1500                     # ms
+#   start_size = 0.4
+#   opacity = 0.5

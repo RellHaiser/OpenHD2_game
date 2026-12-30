@@ -39,6 +39,7 @@ enum E_FieldKind {
     FIELD_NAMES,        // the same, in the file by their names: std::vector<int> of places in `names`
     FIELD_TEXTS,        // any number of texts: std::vector<std::string>
     FIELD_COLOR,        // uint32_t, in the file as 0xAARRGGBB
+    FIELD_CHARS,        // a text in an array of characters, which ends with a 0
 };
 
 // A member of T, or some of one kind one after the other.
@@ -48,6 +49,7 @@ template <class T> struct S_Field {
     size_t count = 0;                                   // of an array; 0: a single value
     float smallest = 0.0f, largest = 0.0f;              // of numbers; the characters of a text; the fewest of FIELD_NAMES
     E_Use use = USE_LOOK;
+    double scale = 1.0;                                 // of floats: the file's number times this is the member's
     std::vector<std::string> names;
     std::function<void *(T &)> place;                   // the (first) value's
 };
@@ -156,6 +158,39 @@ template <class T> S_Field<T> Names(const char *key, std::vector<int> T::*member
     return field;
 }
 
+// Three floats, an S_vector.
+template <class T, class V> S_Field<T> Vector(const char *key, V T::*member, float smallest, float largest, E_Use use = USE_LOOK)
+{
+    static_assert(sizeof(V) == 3 * sizeof(float) && std::is_same_v<decltype(V::x), float>);
+    S_Field<T> field;
+    field.key = key;
+    field.count = 3;
+    field.smallest = smallest;
+    field.largest = largest;
+    field.use = use;
+    field.place = [member](T &object) -> void * { return &(object.*member); };
+    return field;
+}
+// An angle or a turn: degrees in the file, radians in the member.
+template <class T> S_Field<T> Angle(const char *key, float T::*member, float smallest, float largest, E_Use use = USE_LOOK)
+{
+    S_Field<T> field = Field(key, member, smallest, largest, use);
+    field.scale = 0.017453292519943295;
+    return field;
+}
+// (A record's text, in the original's files.)
+template <class T, size_t N> S_Field<T> Chars(const char *key, char (T::*member)[N], int least = 0)
+{
+    S_Field<T> field;
+    field.key = key;
+    field.kind = FIELD_CHARS;
+    field.count = N;
+    field.smallest = static_cast<float>(least);
+    field.largest = static_cast<float>(N - 1);
+    field.place = [member](T &object) -> void * { return &(object.*member); };
+    return field;
+}
+
 template <class T> const S_Field<T> *Find(const Fields<T> &fields, const std::string &key)
 {
     for (const S_Field<T> &field : fields) {
@@ -187,7 +222,7 @@ template <class T> bool IsFieldValue(const S_Field<T> &field, const toml_file::S
         wanted = "a colour, as 0xFF000000: how solid it is, red, green, blue";
         return value.kind == toml_file::INTEGER && value.integer >= 0 && value.integer <= 0xFFFFFFFFll;
     }
-    if (field.kind == FIELD_TEXT) {
+    if (field.kind == FIELD_TEXT || field.kind == FIELD_CHARS) {
         wanted = "a text of " + (field.smallest > 0.0f ? NumberText(field.smallest) + " to " : std::string("at most ")) +
                  NumberText(field.largest) + " plain characters";
         return IsName(value, static_cast<size_t>(field.largest)) && value.text.size() >= static_cast<size_t>(field.smallest);
@@ -244,9 +279,14 @@ template <class T> bool IsFieldValue(const S_Field<T> &field, const toml_file::S
            std::all_of(value.elements.begin(), value.elements.end(), isRight);
 }
 
+// What a table has besides its fields: whether `key` is known to it, and its value right (else it has been said).
+enum E_Other { OTHER_UNKNOWN, OTHER_WRONG, OTHER_RIGHT };
+using OtherCheck = std::function<E_Other(const std::string &key, toml_file::S_Value &value, const std::string &name)>;
+
 // Takes what is not right out of `table`; false when it is none.
 template <class T>
-bool Check(toml_file::S_Value &table, const std::string &name, const Fields<T> &fields, table_check::Problems &problems)
+bool Check(toml_file::S_Value &table, const std::string &name, const Fields<T> &fields, table_check::Problems &problems,
+           const OtherCheck &other = nullptr)
 {
     if (!table_check::IsTable(table, name, problems))
         return false;
@@ -254,19 +294,25 @@ bool Check(toml_file::S_Value &table, const std::string &name, const Fields<T> &
         std::string wanted;
         if (const S_Field<T> *field = Find(fields, key))
             return table_check::IsRight(IsFieldValue(*field, value, wanted), value, name + "." + key, wanted, problems);
+        const E_Other found = other ? other(key, value, name + "." + key) : OTHER_UNKNOWN;
+        if (found != OTHER_UNKNOWN)
+            return found == OTHER_RIGHT;
         table_check::Say(problems, value, name + "." + key, "is not known");
         return false;
     });
     return true;
 }
 
-// Takes the values of the (checked) table, null for none, over; the others stay.
+// Takes the values of the (checked) table, null for none, over; the others stay. (What is no field is for who checked it.)
 template <class T> void Apply(T &object, const toml_file::S_Value *table, const Fields<T> &fields)
 {
     if (!table)
         return;
     for (const toml_file::S_Entry &entry : table->entries) {
-        const S_Field<T> &field = *Find(fields, entry.key);
+        const S_Field<T> *const found = Find(fields, entry.key);
+        if (!found)
+            continue;
+        const S_Field<T> &field = *found;
         const toml_file::S_Value &value = entry.value;
         void *const place = field.place(object);
         if (field.kind == FIELD_FLAG) {
@@ -275,6 +321,9 @@ template <class T> void Apply(T &object, const toml_file::S_Value *table, const 
             *static_cast<uint32_t *>(place) = static_cast<uint32_t>(value.integer);
         } else if (field.kind == FIELD_TEXT) {
             *static_cast<std::string *>(place) = value.text;
+        } else if (field.kind == FIELD_CHARS) {
+            std::memset(place, 0, field.count);
+            std::memcpy(place, value.text.data(), std::min(value.text.size(), field.count - 1));
         } else if (field.kind == FIELD_TEXTS) {
             std::vector<std::string> &list = *static_cast<std::vector<std::string> *>(place);
             list.clear();
@@ -296,13 +345,22 @@ template <class T> void Apply(T &object, const toml_file::S_Value *table, const 
             for (size_t i = 0; i < std::max<size_t>(field.count, 1); ++i) {
                 const toml_file::S_Value &one = field.count ? value.elements[i] : value;
                 if (field.kind == FIELD_FLOAT)
-                    static_cast<float *>(place)[i] = static_cast<float>(one.number);
+                    static_cast<float *>(place)[i] = static_cast<float>(one.number * field.scale);
                 else if (field.kind == FIELD_DOUBLE)
                     static_cast<double *>(place)[i] = one.number;
                 else
                     static_cast<int *>(place)[i] = static_cast<int>(one.integer);
             }
         }
+    }
+}
+
+// The fields' values of `from` into `to`. (Numbers, flags and arrays of characters alone.)
+template <class T> void CopyFields(T &to, const T &from, const Fields<T> &fields)
+{
+    for (const S_Field<T> &field : fields) {
+        const size_t size = field.kind == FIELD_FLAG ? sizeof(bool) : field.kind == FIELD_DOUBLE ? sizeof(double) : field.kind == FIELD_CHARS ? 1 : 4;
+        std::memcpy(field.place(to), field.place(const_cast<T &>(from)), size * std::max<size_t>(field.count, 1));
     }
 }
 
@@ -320,6 +378,8 @@ template <class T> void AddTo(C_Fnv &sum, const T &object, const Fields<T> &fiel
                 sum.Add(static_cast<uint32_t>(static_cast<unsigned char>(c)));
         } else if (field.kind == FIELD_TEXTS) {
             // (None is of a rule: see Texts.)
+        } else if (field.kind == FIELD_CHARS) {
+            // (Nor of these.)
         } else if (field.kind == FIELD_LIST || field.kind == FIELD_NAMES) {
             const std::vector<int> &list = *static_cast<const std::vector<int> *>(place);
             sum.Add(static_cast<uint32_t>(list.size()));
@@ -355,13 +415,13 @@ template <class F> void CheckTables(toml_file::S_Value &layer, table_check::Prob
 // A table of numbered ones, from `first` up to `limit`, each with `fields`.
 template <class T>
 void CheckNumbered(toml_file::S_Value &table, const std::string &name, int first, int limit, const Fields<T> &fields,
-                   table_check::Problems &problems)
+                   table_check::Problems &problems, const OtherCheck &other = nullptr)
 {
     if (!table_check::IsTable(table, name, problems))
         return;
     table_check::Keep(table, [&](const std::string &key, toml_file::S_Value &value) {
         if (table_check::EntryNumber(key, limit) >= first)
-            return Check(value, name + "." + key, fields, problems);
+            return Check(value, name + "." + key, fields, problems, other);
         table_check::Say(problems, value, name + "." + key, "is not known");
         return false;
     });

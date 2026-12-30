@@ -18,6 +18,7 @@
 
 #define protected public
 #define private public
+#include "game/car_effect_table.h"
 #include "game/car_effects.h"
 #include "game/checkpoints.h"
 #include "game/data_tables.h"
@@ -275,6 +276,15 @@ bool ReadGameMaterialTable(S_MaterialTable &table, std::vector<std::string> &pro
     table.records.resize(file->second.size() / sizeof(S_MaterialDef));
     std::memcpy(static_cast<void *>(table.records.data()), file->second.data(), table.records.size() * sizeof(S_MaterialDef));
     return true;
+}
+// (test_effect_tables has the changes of this one.)
+bool car_effect_table::Read(std::vector<S_CarEffectDef> &effects, std::vector<std::string> &)
+{
+    const auto file = g_files.find("tables\\effects_car.def");
+    effects.resize(file == g_files.end() ? 0 : file->second.size() / sizeof(S_CarEffectDef));
+    if (!effects.empty())
+        std::memcpy(static_cast<void *>(effects.data()), file->second.data(), effects.size() * sizeof(S_CarEffectDef));
+    return !effects.empty();
 }
 void data_tables::Report(const std::vector<std::string> &problems) { Log("problems %d", static_cast<int>(problems.size())); }
 S_CarEffectDef *g_carEffects;

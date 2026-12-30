@@ -6,10 +6,12 @@
 
 #include <algorithm>
 #include <cstring>
+#include <string>
 
+#include "game/data_tables.h"
 #include "game/host_options.h"
 #include "game/shots.h"                                 // g_materials
-#include "ls3d/rw_data.h"
+#include "game/tyre_table.h"
 
 std::vector<S_TyreType> g_tyreTypes;                    // 0x0089c174 (construction, atexit: 0x004e2690 (DS 0x004d2490), 0x004e26b0 (DS 0x004d24c0))
 std::vector<S_CarSurface> g_carSurfaces;                // 0x0089c160 (construction, atexit: 0x004e2710 (DS 0x004d2550), 0x004e2730 (DS 0x004d2580))
@@ -17,21 +19,22 @@ int g_carSurfaceOfMaterial[256];                        // 0x0089bd60
 
 namespace {
 
-// A tyre surface's 12 floats as tables\tyres.bin keeps them.
-void DecodeTyreSurface(const float *v, S_TyreSurface &surface)                 // 0x004d6bf0
+// A tyre surface's values as tables\tyres.bin keeps them.
+void DecodeTyreSurface(const tyre_table::S_Surface &v, S_TyreSurface &surface)  // 0x004d6bf0
 {
-    surface.unknown04 = v[0] * 1000.0f;
-    surface.unknown08 = v[1] * 0.017453292f;
-    surface.unknown0C = v[2] * 0.017453292f;
-    surface.unknown10 = v[3];
-    surface.unknown14 = v[4];
-    surface.unknown18 = v[5];
-    surface.unknown1C = v[6];
-    surface.unknown20 = v[7];
-    surface.unknown24 = v[8] * 1000.0f;
-    surface.unknown28 = v[9];
-    surface.unknown2C = v[10];
-    surface.unknown30 = v[11];
+    surface.surface = v.material;
+    surface.unknown04 = v.mostGrip * 1000.0f;
+    surface.unknown08 = v.peakSlip * 0.017453292f;
+    surface.unknown0C = v.fullSlip * 0.017453292f;
+    surface.unknown10 = v.slideGrip;
+    surface.unknown14 = v.tiltGrip;
+    surface.unknown18 = v.gripAlong;
+    surface.unknown1C = v.gripAcross;
+    surface.unknown20 = v.rolling;
+    surface.unknown24 = v.rimMostGrip * 1000.0f;
+    surface.unknown28 = v.rimGripAlong;
+    surface.unknown2C = v.rimGripAcross;
+    surface.unknown30 = v.rimRolling;
 }
 
 // Each type's table released, the last first; the list emptied.
@@ -82,45 +85,26 @@ bool LoadTyres()                                                                
 {
     std::vector<S_TyreType> types;
     SetTyreTypes(types);                                // "develop" alone until the file is read
-    const int handle = dtaOpen("tables\\tyres.bin", 0);
-    if (handle == -1)
+    // (Port) With tyres.toml's changes.
+    std::vector<tyre_table::S_Type> table;
+    std::vector<std::string> problems;
+    const bool read = tyre_table::Read(table, problems);
+    data_tables::Report(problems);
+    if (!read)
         return false;
-    int version = 0;
-    dtaRead(handle, &version, 4);
-    if (version != 1) {
-        dtaClose(handle);
-        return false;
-    }
-    int count = 0;
-    dtaRead(handle, &count, 4);
-    while (count-- != 0) {
-        // A type: its record's size (unused), name, id, the table's entries.
+    for (const tyre_table::S_Type &source : table) {
         S_TyreType type = {};
-        int size = 0;
-        dtaRead(handle, &size, 4);
-        dtaRead(handle, type.name, sizeof type.name);
-        dtaRead(handle, &type.id, 4);
-        int entries = 0;
-        dtaRead(handle, &entries, 4);
-        while (entries-- != 0) {
-            // An entry: the surface, the size of its values, the values. (The original returns false
-            // when the values' buffer cannot be had.)
+        std::memcpy(type.name, source.name.c_str(), std::min(source.name.size(), sizeof type.name - 1));
+        type.id = source.id;
+        if (!source.surfaces.empty())
+            type.surfaces = new std::vector<S_TyreSurface>;
+        for (const tyre_table::S_Surface &values : source.surfaces) {
             S_TyreSurface surface = {};
-            if (!type.surfaces)
-                type.surfaces = new std::vector<S_TyreSurface>;
-            dtaRead(handle, &surface.surface, 4);
-            uint32_t bytes = 0;
-            dtaRead(handle, &bytes, 4);
-            // Fix: room for the 12 floats DecodeTyreSurface reads (the original reads past a
-            // shorter buffer; the shipped file's are 13).
-            std::vector<float> values(std::max<size_t>((bytes + 3) / 4, 12), 0.0f);
-            dtaRead(handle, values.data(), static_cast<int>(bytes));
-            DecodeTyreSurface(values.data(), surface);
+            DecodeTyreSurface(values, surface);
             type.surfaces->push_back(surface);
         }
         types.push_back(type);
     }
-    dtaClose(handle);
     SetTyreTypes(types);
     DeleteTables(types);
     return true;

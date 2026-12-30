@@ -8,39 +8,22 @@
 #include <cstdlib>
 
 #include "common/chunk.h"
+#include "game/data_tables.h"
 #include "game/game.h"
 #include "game/human.h"
 #include "game/human_internal.h"
+#include "game/morph_table.h"
 #include "game/pending.h"
 #include "game/world.h"
 #include "ls3d/i3d.h"
 #include "ls3d/igraph.h"
-#include "ls3d/rw_data.h"
 #include "common/ms_rand.h"
 
 namespace {
 
-// Tables\morph.sav: per animation group 19 states, each with the weights of 8 channels of up
-// to 8 targets and the channels it sets.
-constexpr int MORPH_GROUPS = 5;
-constexpr int MORPH_STATES = 19;
-constexpr int MORPH_CHANNELS = 8;
-constexpr int MORPH_TARGETS = 8;
-
-struct S_MorphWeights {                                 // 0x108 bytes
-    float weights[MORPH_CHANNELS][MORPH_TARGETS];       // +0x000
-    int valid;                                          // +0x100 1: the state exists
-    int unknown104;
-};
-struct S_MorphFlags {                                   // 0x20 bytes
-    uint8_t unknown00[0x0C];
-    bool channels[MORPH_CHANNELS];                      // +0x0C the channels the state sets
-    uint8_t unknown14[0x0C];
-};
-static_assert(sizeof(S_MorphWeights) == 0x108 && sizeof(S_MorphFlags) == 0x20, "morph table layout");
-
-S_MorphWeights g_morphWeights[MORPH_GROUPS * MORPH_STATES];   // 0x00984130
-S_MorphFlags g_morphFlags[MORPH_GROUPS * MORPH_STATES];       // 0x00983550
+S_MorphTable g_morphTable;                                    // (0x00984130 its weights, 0x00983550 its flags)
+S_MorphWeights *const g_morphWeights = g_morphTable.weights;
+S_MorphFlags *const g_morphFlags = g_morphTable.flags;
 bool g_morphTablesLoaded = false;                             // 0x0098a345
 
 // Morph channels.
@@ -116,11 +99,10 @@ void C_HumanMorph::LoadTables()
     if (g_morphTablesLoaded)
         return;
     g_morphTablesLoaded = true;
-    const int handle = dtaOpen("Tables\\morph.sav", 0);
-    if (handle != -1 && dtaRead(handle, g_morphWeights, sizeof(g_morphWeights)) != -1)
-        dtaRead(handle, g_morphFlags, sizeof(g_morphFlags));
-    // (Also closes a handle that failed to open, as the original.)
-    dtaClose(handle);
+    // (Port) With morphs.toml's changes.
+    std::vector<std::string> problems;
+    morph_table::Read(g_morphTable, problems);
+    data_tables::Report(problems);
 }
 
 C_HumanMorph::C_HumanMorph()

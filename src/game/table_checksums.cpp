@@ -4,12 +4,12 @@
 #include <vector>
 
 #include "common/c_str.h"
-#include "common/fnv.h"
 #include "game/data_tables.h"
 #include "game/game_tables.h"
 #include "game/game_texts.h"
 #include "game/items_module.h"
 #include "game/material_table.h"
+#include "game/tyre_table.h"
 
 namespace {
 
@@ -36,12 +36,11 @@ uint32_t Materials()
 
 uint32_t Tyres()
 {
-    std::string file;
-    if (!data_tables::ReadGameFile("tables\\tyres.bin", file))
-        return 0;
-    C_Fnv sum;
-    sum.Add(file.data(), file.size());
-    return sum.Get();
+    std::vector<tyre_table::S_Type> types;
+    std::vector<std::string> problems;
+    const uint32_t checksum = tyre_table::Read(types, problems) ? tyre_table::Checksum(types) : 0;
+    data_tables::Report(problems);
+    return checksum;
 }
 
 template <class F> std::string List(int tables, F name)

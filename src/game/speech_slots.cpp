@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "game/car_effect_table.h"
 #include "game/car_effects.h"
 #include "game/data_tables.h"
 #include "game/game.h"
@@ -525,15 +526,17 @@ bool LoadMaterialTables()
     if (bytes != 0)
         std::memcpy(static_cast<void *>(g_materials), table.records.data(), bytes);
     g_materialCount = static_cast<uint32_t>(table.records.size());
-    const int file = dtaOpen("tables\\effects_car.def", false);
-    if (file < 0)
+    // (Port) With car_effects.toml's changes.
+    std::vector<S_CarEffectDef> effects;
+    problems.clear();
+    const bool found = car_effect_table::Read(effects, problems);
+    data_tables::Report(problems);
+    if (!found)
         return false;
     delete[] reinterpret_cast<char *>(g_carEffects);
-    const int size = dtaSeek(file, 0, SEEK_FROM_END);
-    dtaSeek(file, 0, SEEK_FROM_START);
-    g_carEffects = reinterpret_cast<S_CarEffectDef *>(new char[static_cast<size_t>(size)]);
-    dtaRead(file, g_carEffects, size);
-    dtaClose(file);
-    g_carEffectCount = static_cast<uint32_t>(size) / 0xF0;
+    const size_t size = effects.size() * sizeof(S_CarEffectDef);
+    g_carEffects = reinterpret_cast<S_CarEffectDef *>(new char[size]);
+    std::memcpy(static_cast<void *>(g_carEffects), effects.data(), size);
+    g_carEffectCount = static_cast<uint32_t>(effects.size());
     return true;
 }

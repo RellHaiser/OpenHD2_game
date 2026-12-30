@@ -1,0 +1,16 @@
+# OpenHD2: changes of what the soldiers say, Tables\speech.set.
+#
+# The game reads that table, and then every Tables\OpenHD2\speech.toml, of the mods and of the game's folder. A later one counts,
+# value by value. What is wrong in a file is in Tables\OpenHD2\errors.log. docs/Data_Tables.md describes every value.
+#
+# This one changes nothing. A set is a voice, by its number there: 0 the player's soldiers', the others the missions' soldiers'. It
+# has samples for each kind of sentence, by the numbers of the spoken lines (Sounds\90100001.wav), one of which is said by chance:
+#
+#   [sets.16]
+#   name = "My voice"               # a new one has to have it. (With another name than the one of that number has, it takes its
+#                                   # place, and nothing of the old one stays.)
+#   like = 1                        # what it does not say, it has from this one
+#
+#   [sets.16.sentences]
+#   0 = [91300031, 91300032]
+#   17 = []                         # nothing is said

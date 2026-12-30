@@ -909,8 +909,12 @@ bool C_EquipmentMenu::BuildItemsScreen(S_ScreenDesc *desc, I3D_frame *model)
     callback(types, CONTROL_NOTIFY_0E, &C_EquipmentMenuBase::CallItemNotify60);
     AddDescMessage(types, 0, CONTROL_MSG_SET_HEADER_TEXT_ID, LIST_STYLE, TEXT_SOLDIER_TYPES);
     AddDescMessage(types, 0, CONTROL_MSG_ADD_TEXT_ID, LIST_ITEM_STYLE, TEXT_SOLDIER_TYPES);
-    for (int i = 0; S_LoadoutPreset *preset = m_presets.GetPreset(i, CAMPAIGN_PRESETS); ++i)
-        AddDescMessage(types, 0, CONTROL_MSG_ADD_TEXT_ID, LIST_ITEM_STYLE, static_cast<uintptr_t>(preset->textId));
+    for (int i = 0; S_LoadoutPreset *preset = m_presets.GetPreset(i, CAMPAIGN_PRESETS); ++i) {
+        if (preset->textId == -1)                       // (Port: loadouts.toml's can have a name alone; as C_GameMenu's list)
+            AddDescMessage(types, 0, CONTROL_MSG_ADD_TEXT, LIST_ITEM_STYLE, C_str(preset->name));
+        else
+            AddDescMessage(types, 0, CONTROL_MSG_ADD_TEXT_ID, LIST_ITEM_STYLE, static_cast<uintptr_t>(preset->textId));
+    }
     desc->AddControl(CONTROL_LABEL, "text_mission essentials");
     // "INVENTORY SELECTION" (the equipment kind), else "INVENTORY CHANGE".
     const bool equipment = m_mode == C_CampaignScreen::KIND_EQUIPMENT;

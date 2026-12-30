@@ -13,8 +13,8 @@
 
 enum E_CheckedTable {
     CHECKED_ITEMS = 0,                                  // Tables\items.sav with the items.toml files
-    CHECKED_MATERIALS = 1,                              // Tables\hdmaterials.def
-    CHECKED_TYRES = 2,                                  // Tables\tyres.bin
+    CHECKED_MATERIALS = 1,                              // Tables\hdmaterials.def with the materials.toml files
+    CHECKED_TYRES = 2,                                  // Tables\tyres.bin with the tyres.toml files
     CHECKED_RULES = 3,                                  // the difficulty, the fire support, the soldiers and the AI (game_tables.h)
     CHECKED_TABLES
 };
