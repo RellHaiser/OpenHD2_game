@@ -618,6 +618,10 @@ public:
     inline static std::vector<S_RefusedJoin> m_refusedJoins;
     void UpdateTableCheck();
 
+    // (Port) The server has told the clients of the next map, and the old one is still here: BeginMessage's fix. Set by
+    // ChangeMap, cleared as the next game starts.
+    inline static bool m_leavingMap = false;
+
     // ---- 1.12-improved: what the server knows of a command's sender ----
     // The sender of the queued message being handled (NET_SENDER_LOCAL: the machine's own).
     // (Static, so C_NetGame keeps the original's size and layout.)

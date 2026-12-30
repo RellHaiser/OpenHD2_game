@@ -1188,6 +1188,10 @@ void TestModuleState()
     CHECK(g_actorsModule.OnMessage(Msg({{7, 10}, {79, 8}})) && Count("human message null 79") == 1);
     CHECK(g_actorsModule.Unknown28(Msg({{32, 10}, {80, 8}})) && Count("actor message2 32 80") == 1);
     CHECK(g_actorsModule.Unknown28(Msg({{6, 10}, {81, 8}})) && Count("human message2 6 81") == 1);
+    // Fix: a number this map has no actor for ends the packet.
+    CHECK(g_actorsModule.GetActorCount() == 33);
+    CHECK(!g_actorsModule.OnMessage(Msg({{33, 10}, {82, 8}})) && !g_actorsModule.OnMessage(Msg({{1023, 10}, {82, 8}})));
+    CHECK(!g_actorsModule.Unknown28(Msg({{33, 10}, {83, 8}})) && !g_actorsModule.Unknown28(Msg({{1023, 10}, {83, 8}})));
     CHECK(a && p);
     // The message helpers: the module's channel, delivery by reliability, the 10-bit id first.
     g_log.clear();
