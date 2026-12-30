@@ -153,9 +153,10 @@ void ls3d::i3d::LightmapLightAt(S_vector &color, const S_vector &pos, const S_ve
     S_vector diffuse(0.0f, 0.0f, 0.0f);
     int numTraced = 0;
     int numInside = 0;
-    for (int n = sector->lights.Size(), i = 0; n != 0; --n, ++i) {
-        I3D_light *light = sector->lights[i];
-        if (!(light->mode & LIGHTMODE_LIGHTMAP) || !(light->frameFlags & FRMFLAGS_ON))
+    const std::vector<I3D_light *> *const given = direction ? direction->lights : nullptr;
+    for (int n = given ? static_cast<int>(given->size()) : sector->lights.Size(), i = 0; n != 0; --n, ++i) {
+        I3D_light *light = given ? (*given)[i] : sector->lights[i];
+        if (!(light->mode & LIGHTMODE_LIGHTMAP) || (!given && !(light->frameFlags & FRMFLAGS_ON)))
             continue;
         if (IsTinyBits(std::fabs(light->power)))
             continue;

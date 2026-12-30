@@ -7,6 +7,8 @@
 // other lamps than it has now, a door moved since) the vector fades to 0: the lightmap as it is.
 // What was computed is kept on disk (direction_store.h) and read the next time. So it must not depend on what stands where
 // for the moment: where a model takes light that the stored one has, the light is computed without the models.
+// Some levels were baked with another sun and ambient light than those linked to their sector now (Arctic3): what fits samples of
+// a sector's lightmaps best is taken.
 // Only for what is drawn with maps, a few milliseconds a frame, so a surface has its bumps shortly after it is first seen.
 #pragma once
 

@@ -13,12 +13,14 @@
 #pragma once
 
 #include <cstring>
+#include <vector>
 
 #include "core/layout.h"
 #include "i3d/lightmap.h"
 #include "i3d/object.h"
 #include "i3d/vb_manager.h"
 
+class I3D_light;
 class I3D_mesh;
 class I3D_mesh_level;
 
@@ -120,6 +122,7 @@ struct S_lightmapDirection {
     float light = 0.0f;                     // the brightness of all they give
     bool behindModel = false;               // a model (which may move) is before one of them
     bool withoutModels = false;             // (set by the caller) models let the light through
+    const std::vector<I3D_light *> *lights = nullptr;   // (set by the caller) these, on or off, not the sector's
 };
 void LightmapLightAt(S_vector &color, const S_vector &pos, const S_vector &normal, const I3D_material *material,
                      I3D_scene *scene, uint32_t flags, bool *blocked, I3D_frame *self, int level,

@@ -11,7 +11,7 @@ namespace ls3d::i3d {
 namespace {
 
 // (The number: that of what the directions are computed by. A change there needs a new one.)
-constexpr char kHeader[32] = "OpenHD2 light directions 1";
+constexpr char kHeader[32] = "OpenHD2 light directions 2";
 
 struct S_close {
     void operator()(FILE *f) const { std::fclose(f); }
