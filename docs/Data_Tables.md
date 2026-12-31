@@ -55,11 +55,42 @@ The game reads these sources. A later one goes before an earlier one, value by v
 
 - **A file needs only what it changes.** Everything else keeps the value from before. A missing file changes nothing.
 - **What is the same as in the built-in file is no change.** So the copy in the game's folder does not undo what a mod changes, and a copy with one
-  line changed changes that one value.
+  line changed changes that one value. A value is set back by [restoring it](#restoring-a-value).
 - **A new item, material, sound, effect, tyre, kit, voice or soldier of two mods with the same number**, or a new map with the same name, is the higher mod's alone; values of both would
   make neither. With [names](#names-for-new-entries) in the place of the numbers this does not happen.
 - **Archives that go before the loose files** (`+` or `prefer_archives` in `Mods\load_order.txt`) do so here too.
 - **The 1.12-compatible build** reads only the first two. It plays with original clients and servers, which have nothing else.
+
+### Restoring a value
+
+Writing the built-in value into a file does nothing (it is no change), and the values of the original's tables are in no file of ours. To take back what a
+lower mod changes, mark it in `restore`, which is laid out like the file itself:
+
+```toml
+# Tables\OpenHD2\items.toml
+restore.items.20.firearm.attack_delay = true    # one value
+restore.items.27 = true                         # all of an entry
+restore.items."nwm:sten".weight = true          # another mod's
+
+[items.27]
+weight = 4.5                                    # and only this is changed
+```
+
+- **It is then as if no lower mod had changed it:** the built-in value counts, or the one of the original table, or that of a mod's whole table in its place. Of a mod's
+  new entry nothing is left: `restore.items."nwm:sten" = true` takes the item out.
+- **What the file itself sets comes after that**, wherever it stands in the file, and so does what higher mods set. A lower mod's `restore` does nothing to
+  a higher mod's values.
+- **Lines beginning with `restore.` go to the top of the file**, before the first `[section]`: TOML would count them to that section. Or make it a section, which
+  can be anywhere:
+
+  ```toml
+  [restore.items.20.firearm]
+  attack_delay = true
+  ```
+- **Whole sections** can be restored too (`restore.items = true`), and a whole file (`restore = true`): of all lower mods nothing is left in this table.
+- **In the texts** it is the same: `restore.texts.7001 = true`.
+- **The file in the game's folder** can restore what any mod changes.
+- **If no lower mod changes it, nothing happens**, as when that mod is not there. The game does not say so, but `hd2mod check` does, to find a mistyped name.
 
 ### Names for new entries
 
@@ -1351,6 +1382,7 @@ each of these when it joins, and the server refuses a player with others and say
 - `src/common/toml_file.h` reads a file into a tree of values, and lays one file over another. Nothing else includes toml++.
 - `src/game/data_tables.h` finds and joins a table's layers. A new table is a file in `data/tables`, which the build puts into both programs,
   and a function that checks a layer. If it can have new entries by number or name, `S_NewEntries` says which they are.
+  `restore` is taken out of a layer before that function sees it.
 - `src/game/entry_names.h` puts the numbers in the place of the names, right after a file is parsed. Nothing else knows of the names. A new value
   that has the number of an item, a sound, an effect or a material needs a line in its list `PLACES`. How a name's number is computed may
   never change.

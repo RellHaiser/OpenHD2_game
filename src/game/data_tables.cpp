@@ -12,6 +12,7 @@
 #include "common/os_files.h"
 #include "game/compat_112.h"
 #include "game/entry_names.h"
+#include "game/table_check.h"
 #include "ls3d/igraph.h"                                // dbgPrintf
 #include "ls3d/rw_data.h"
 
@@ -22,6 +23,7 @@ S_Listener *g_listener;
 namespace {
 
 const char *const FOLDER = "Tables\\OpenHD2";
+const char *const RESTORE = "restore";
 const char *const ERRORS_LOG = "Tables\\OpenHD2\\errors.log";
 constexpr int SEEK_FROM_START = 0;
 constexpr int SEEK_FROM_END = 2;
@@ -31,20 +33,90 @@ constexpr int MAX_FILE_SIZE = 16 * 1024 * 1024;
 std::vector<std::string> g_said, g_saidInWords;         // Report's, with the numbers and with the names
 bool g_logStarted;
 
-// A file's values, checked; none when it is no TOML file. `table`: whose names in it get their numbers, null for none.
+// Leaves only what can be a mark: true, and tables of such.
+bool CheckMarks(toml_file::S_Value &marks, const std::string &name, std::vector<std::string> &problems)
+{
+    if (marks.kind != toml_file::TABLE)
+        return table_check::IsRight(marks.kind == toml_file::FLAG && marks.flag, marks, name,
+                                    "true, or a table of what is to be as it is without the lower files", problems);
+    table_check::Keep(marks, [&](const std::string &key, toml_file::S_Value &mark) { return CheckMarks(mark, name + "." + key, problems); });
+    return true;
+}
+
+// Takes the file's marks out of it.
+toml_file::S_Value TakeMarks(const char *table, toml_file::S_Value &layer, std::vector<std::string> &problems)
+{
+    toml_file::S_Value marks;
+    table_check::Keep(layer, [&](const std::string &key, toml_file::S_Value &value) {
+        if (key != RESTORE)
+            return true;
+        if (CheckMarks(value, RESTORE, problems)) {
+            entry_names::ToNumbers(table, value, problems);
+            marks = std::move(value);
+        }
+        return false;
+    });
+    return marks;
+}
+
+// A file's values, checked; none when it is no TOML file. `table`: whose names in it get their numbers, null for the built-in
+// file, which has none. `marks`: what it has in `restore`.
 toml_file::S_Value ReadLayer(const std::string &text, const std::string &file, const char *table, CheckFunction check,
-                             std::vector<std::string> &problems)
+                             std::vector<std::string> &problems, toml_file::S_Value &marks)
 {
     toml_file::S_Value layer;
     std::string error;
     if (toml_file::Parse(text, file, layer, error)) {
-        if (table)
+        if (table) {
+            marks = TakeMarks(table, layer, problems);
             entry_names::ToNumbers(table, layer, problems);
+        }
         check(layer, problems);
     } else {
         problems.push_back(error + " (nothing of the file is used)");
     }
     return layer;
+}
+
+// The entry of `key`, or of the same in other letters: the names of files are the same in any (the holsters' models).
+std::vector<toml_file::S_Entry>::iterator FindEntry(toml_file::S_Value &table, const std::string &key)
+{
+    const auto lower = [](std::string text) {
+        for (char &c : text)
+            c = c >= 'A' && c <= 'Z' ? static_cast<char>(c + 'a' - 'A') : c;
+        return text;
+    };
+    const auto end = table.entries.end();
+    const auto same = std::find_if(table.entries.begin(), end, [&key](const toml_file::S_Entry &entry) { return entry.key == key; });
+    return same != end ? same : std::find_if(table.entries.begin(), end, [&](const toml_file::S_Entry &entry) { return lower(entry.key) == lower(key); });
+}
+
+// Takes what is marked out of the lower layers (`below`), and the tables that are empty then: an entry without a value would
+// count as a new one. Left in `marks` are those that found something, the others are said in `idle`.
+void Restore(toml_file::S_Value &below, toml_file::S_Value &marks, const std::string &name, std::vector<std::string> &idle)
+{
+    if (marks.kind == toml_file::FLAG) {                // (all of the file)
+        below.entries.clear();
+        return;
+    }
+    std::vector<toml_file::S_Entry> found;
+    for (toml_file::S_Entry &mark : marks.entries) {
+        const std::string full = name + "." + mark.key;
+        const auto entry = FindEntry(below, mark.key);
+        const bool whole = mark.value.kind == toml_file::FLAG;
+        if (entry == below.entries.end() || (!whole && entry->value.kind != toml_file::TABLE)) {
+            idle.push_back(entry_names::InWords(mark.value.Place() + ": " + full + ": no lower file changes this"));
+            continue;
+        }
+        mark.key = entry->key;
+        if (!whole)
+            Restore(entry->value, mark.value, full, idle);
+        if (whole || entry->value.entries.empty())
+            below.entries.erase(entry);
+        if (whole || !mark.value.entries.empty())
+            found.push_back(std::move(mark));
+    }
+    marks.entries.swap(found);
 }
 
 bool IsNumber(const std::string &key) { return key.find_first_not_of("0123456789") == std::string::npos; }
@@ -167,7 +239,8 @@ bool ReadGameFile(const std::string &path, std::string &content)
 
 toml_file::S_Value Read(const char *name, CheckFunction check, std::vector<std::string> &problems, const S_NewEntries &newEntries)
 {
-    toml_file::S_Value table = ReadLayer(BuiltIn(name), std::string("the built-in ") + name + ".toml", nullptr, check, problems);
+    toml_file::S_Value none;
+    toml_file::S_Value table = ReadLayer(BuiltIn(name), std::string("the built-in ") + name + ".toml", nullptr, check, problems, none);
     if (HD2_COMPAT_112)
         return table;
     const std::string path = std::string(FOLDER) + "\\" + name + ".toml";
@@ -175,10 +248,15 @@ toml_file::S_Value Read(const char *name, CheckFunction check, std::vector<std::
     toml_file::S_Value changes;
     for (auto copy = copies.rbegin(); copy != copies.rend(); ++copy) {
         const std::string file = FileText(path, *copy);
-        toml_file::S_Value layer = ReadLayer(copy->content, file, name, check, problems);
+        toml_file::S_Value marks;
+        toml_file::S_Value layer = ReadLayer(copy->content, file, name, check, problems, marks);
         toml_file::RemoveSame(layer, table);
-        if (g_listener)
-            g_listener->OnFile(name, layer);
+        std::vector<std::string> idle;
+        Restore(changes, marks, RESTORE, idle);
+        if (g_listener) {
+            g_listener->OnFile(name, layer, marks);
+            g_listener->OnIdleMarks(idle);
+        }
         for (const char *section : newEntries.sections) {
             if (newEntries.key)
                 ReplaceNewEntries(changes, layer, name, file, section, newEntries.key, problems);

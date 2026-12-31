@@ -146,6 +146,68 @@ void TestLayers()
     CHECK(problems.size() == 2 && Has(problems[1], "squad.toml in A.dta, line 2: wrong is not known"));
 }
 
+// What a file's `restore` takes back of the lower ones' changes.
+void TestRestore()
+{
+    Problems problems;
+    const std::string low = "[sight]\nhalf_angle = 10\nrange = 11\n[t.5]\na = 1\nb = 2\n[t.6]\na = 3\n";
+    const auto read = [&](const std::string &high) {
+        return Read("squad", {Mod("High.dta", high), Mod("Low.dta", low)}, problems);
+    };
+    const S_Value builtIn = Read("squad", {}, problems);
+    const double angle = At(builtIn, "sight.half_angle");
+    CHECK(angle > 0 && angle != 10);
+
+    // One value, one that the built-in file has not, a whole entry; the others stay.
+    S_Value table = read("restore.sight.half_angle = true\nrestore.t.5.a = true\nrestore.t.6 = true");
+    CHECK(problems.empty() && !table.Find("restore"));
+    CHECK(At(table, "sight.half_angle") == angle && At(table, "sight.range") == 11);
+    CHECK(At(table, "t.5.a") == -1 && At(table, "t.5.b") == 2 && !table.Find("t")->Find("6"));
+    // An entry that has nothing left is gone too: an empty one could count as new.
+    table = read("[restore.t.5]\na = true\nb = true\n[restore.t.6]\na = true");
+    CHECK(problems.empty() && !table.Find("t"));
+    // A section, and all of the file.
+    CHECK(toml_file::Same(read("restore = {sight = true, t = true}"), builtIn) && toml_file::Same(read("restore = true"), builtIn));
+
+    // The file's own values come after it, wherever it stands, and those of higher files too; a lower one's stay restored.
+    table = read("[t.5]\na = 7\n[restore.t]\n5 = true");
+    CHECK(At(table, "t.5.a") == 7 && At(table, "t.5.b") == -1 && At(table, "t.6.a") == 3);
+    table = Read("squad", {Loose("sight.half_angle = 20"), Mod("High.dta", "restore.sight = true"), Mod("Low.dta", low)}, problems);
+    CHECK(At(table, "sight.half_angle") == 20 && At(table, "sight.range") == At(builtIn, "sight.range"));
+    table = Read("squad", {Mod("High.dta", low), Mod("Low.dta", "restore = true")}, problems);
+    CHECK(problems.empty() && At(table, "sight.half_angle") == 10);
+    // The game folder's file can do it to a mod's.
+    table = Read("squad", {Loose("restore.t.5 = true"), Mod("Low.dta", low)}, problems);
+    CHECK(!table.Find("t")->Find("5") && At(table, "t.6.a") == 3);
+    // A copy of the built-in file with it.
+    CHECK(toml_file::Same(read(data_tables::BuiltIn("squad") + "\n[restore]\nsight = true\nt = true"), builtIn) && problems.empty());
+
+    // What no lower file changes needs no word, whether it is there or not.
+    CHECK(At(read("restore.sight.dog_range = true\nrestore.nothing.a = true\nrestore.sight.range.a = true"), "sight.range") == 11);
+    CHECK(problems.empty());
+    // What is no mark is said, and the others count.
+    table = read("[restore.sight]\nhalf_angle = 60\nrange = true\n[restore.t]\n5 = false");
+    CHECK(At(table, "sight.half_angle") == 10 && At(table, "sight.range") == At(builtIn, "sight.range") && At(table, "t.5.a") == 1);
+    CHECK(problems.size() == 2 && Said(problems, "squad.toml in High.dta, line 2: restore.sight.half_angle ", "has to be true, or a table") &&
+          Said(problems, "line 5: restore.t.5 ", "has to be true"));
+
+    // The names of the holsters' models are the same in any letters.
+    table = Read("squad", {Mod("High.dta", "restore.models.'Soldier.4ds' = true"), Mod("Low.dta", "[models.'SOLDIER.4DS']\na = 1")}, problems);
+    CHECK(!table.Find("models"));
+
+    // A new entry of a lower mod: gone, and its number is free for another, without a word.
+    const data_tables::S_NewEntries items = {{"items"}, "record"};
+    const std::string rifle = "[items.600]\nrecord = 'a'\nw = 1\n[items.'low:gun']\nrecord = 'a'\nw = 5\n";
+    table = Read("items", {Mod("High.dta", "restore.items.600 = true\nitems.600 = {record = 'b'}\n[restore.items.'low:gun']\nw = true"),
+                           Mod("Low.dta", rifle)}, problems, items);
+    CHECK(problems.empty() && table.Find("items")->Find("600")->Find("record")->text == "b" && At(table, "items.600.w") == -1);
+    const std::string gun = "items." + std::to_string(entry_names::Find(entry_names::ITEM, "low:gun"));
+    CHECK(At(table, gun + ".record") == 0 && At(table, gun + ".w") == -1);
+    // A name of a mod that is not there.
+    Read("items", {Mod("High.dta", "restore.items.'other:gun' = true")}, problems, items);
+    CHECK(problems.empty());
+}
+
 void TestNewEntries()
 {
     const data_tables::S_NewEntries items = {{"items"}, "record"};
@@ -480,6 +542,12 @@ void TestTexts()
     CHECK(problems == Problems{std::string(ENGLISH_TEXTS) + " in High.dta: texts 30000, 30001: " + ENGLISH_TEXTS +
                                " in Low.dta has others of the same number, which are not used"});
 
+    // Taken back: the game's own text, and no new one.
+    g_files = {{ENGLISH_TEXTS, {Mod("High.dta", "[restore.texts]\n5 = true\n30000 = true"),
+                                Mod("Low.dta", "[texts]\n5 = 'e'\n7 = 'f'\n30000 = 'g'")}}};
+    ApplyTexts(texts, "english", problems);
+    CHECK(problems.empty() && text(5) == "Thompson" && text(7) == "f" && !texts.Has(30000));
+
     // Another language: its own texts, and the English ones of the numbers that have none.
     g_files = {{ENGLISH_TEXTS, {Mod("A.dta", "[texts]\n5 = 'English'\n30000 = 'Sling'\n30001 = 'Mine'")}},
                {GERMAN_TEXTS, {Mod("A.dta", "[texts]\n7 = 'H\xC3\xB6lzer'\n30001 = 'M\xC3\xAAne'")}}};
@@ -628,6 +696,7 @@ int main()
 {
     TestValues();
     TestLayers();
+    TestRestore();
     TestNewEntries();
     TestNames();
     TestDescriptions();

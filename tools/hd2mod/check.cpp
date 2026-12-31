@@ -186,6 +186,25 @@ struct S_ValueList {
         return key.find_first_not_of("0123456789") == std::string::npos && key.size() < 10 ? std::strtol(key.c_str(), nullptr, 10) : -1;
     }
 
+    // The mark by which a file takes back what the lower ones have there; null for none.
+    static const S_Value *FindMark(const S_Value &restored, const std::vector<std::string> &path)
+    {
+        const S_Value *mark = &restored;
+        for (auto key = path.begin(); key != path.end() && mark && mark->kind == toml_file::TABLE; ++key)
+            mark = mark->Find(*key);
+        return mark && mark->kind == toml_file::FLAG ? mark : nullptr;
+    }
+
+    // What the files change, also what is taken back.
+    void ShowAll()
+    {
+        S_Value all;
+        for (const S_FileRead &file : table.files)
+            toml_file::Merge(all, S_Value(file.changes));
+        std::vector<std::string> path;
+        Show(all, path, "");
+    }
+
     void Show(const S_Value &value, std::vector<std::string> &path, const std::string &name)
     {
         if (value.kind == toml_file::TABLE) {
@@ -206,11 +225,16 @@ struct S_ValueList {
         }
         const std::string lower = LowerName(name);
         const bool wanted = filter.empty() || lower == filter || lower.compare(0, filter.size() + 1, filter + ".") == 0;
-        std::vector<std::string> lines = {Place(value)};
-        std::string text = "  " + name + " = " + ValueText(value) + "    (" + lines[0] + ")\n";
+        const S_Value *used = Find(table.changes, path), *mark = nullptr;
+        for (auto file = table.files.rbegin(); !used && !mark && file != table.files.rend(); ++file)
+            mark = FindMark(file->restored, path);
+        if (!used && !mark)
+            return;                                     // (of an entry that a higher mod has another of)
+        std::vector<std::string> lines = {Place(used ? *used : *mark)};
+        std::string text = "  " + name + (used ? " = " + ValueText(*used) : " is restored") + "    (" + lines[0] + ")\n";
         for (auto file = table.files.rbegin(); file != table.files.rend(); ++file) {
-            const S_Value *other = Find(*file, path);
-            if (!other || (other->file == value.file && other->line == value.line))
+            const S_Value *other = Find(file->changes, path);
+            if (!other || (used && other->file == used->file && other->line == used->line))
                 continue;
             lines.push_back(Place(*other));
             text += "      not " + ValueText(*other) + "    (" + lines.back() + ")\n";
@@ -315,11 +339,10 @@ int ShowValues(const S_Options &options)
         S_ValueList list{table, {}, filter, mod};
         std::string error;
         toml_file::Parse(data_tables::BuiltIn(table.table), table.table, list.builtIn, error);
-        std::vector<std::string> path;
-        list.Show(table.changes, path, "");
+        list.ShowAll();
         if (list.shown == 0 && !filter.empty()) {
             list.filter = wanted + "." + filter;
-            list.Show(table.changes, path, "");
+            list.ShowAll();
         }
         shown += list.shown;
     }

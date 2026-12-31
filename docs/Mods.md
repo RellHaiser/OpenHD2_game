@@ -92,8 +92,8 @@ item 2 has both. If both mods had its `weight`, it would be the higher one's.
 - **A small table goes over a whole one, wherever its mod is.** `items.toml` changes the `items.sav` that is used, also when that is a higher
   mod's.
 - **What is the same as in the built-in table is no change.** The packages have copies of the built-in tables in the game's folder, and those do not undo
-  what a mod changes. A mod's file can be such a copy too, with a few lines changed. So a mod cannot set a value back to the built-in one over a
-  lower mod.
+  what a mod changes. A mod's file can be such a copy too, with a few lines changed. To set a value back over
+  a lower mod, [restore it](Data_Tables.md#restoring-a-value).
 - **Texts are such tables too:** `Tables\OpenHD2\texts\english.toml` and those of the other languages ([Texts](Data_Tables.md#texts)). They can also change
   the game's own texts, which a mod's `Text\english\*.txt` cannot.
 - **New items, sounds, effects and materials have names:** `[items."my_mod:rifle"]`, with the `id` of your `mod.toml` before the `:`. Then no two mods are in
@@ -152,7 +152,7 @@ command line in the game's folder. Without anything behind it, it lists all it c
 | `hd2mod new MyMod` | Makes the folder `Mods\MyMod` with a `mod.toml`. `--id` and `--name` set what is in it |
 | `hd2mod convert MyMod` | Makes [small tables](#from-a-whole-table-to-a-small-one) of the mod's whole ones |
 | `hd2mod check` | Reads every table as the game does, with all mods that are on, and lists [what the game would say](#what-the-game-says). It also finds files that nothing reads, because of their name or folder. `hd2mod check MyMod` says only what is about that mod |
-| `hd2mod values` | Shows every value that the mods change, with its file and line, the values of lower mods that it hides, and the built-in one. `hd2mod values items.27` shows those of one table or entry, and `--mod MyMod` those that a mod has |
+| `hd2mod values` | Shows every value that the mods change, with its file and line, the values of lower mods that it hides, the built-in one, and which mod [restores](Data_Tables.md#restoring-a-value) it. `hd2mod values items.27` shows those of one table or entry, and `--mod MyMod` those that a mod has |
 | `hd2mod pack MyMod` | Makes `Mods\MyMod.dta` of the folder |
 
 ```

@@ -9,6 +9,10 @@
 // What a file has the same as the built-in one is no change: the packages have copies of the built-in files in the game's
 // folder, which are not to undo a mod's, and a mod's file may be such a copy with a few lines changed.
 //
+// So a value is set back to what it is without the mods by a mark, in a table `restore` that is laid out as the file itself:
+// "restore.items.20.weight = true", or "restore.items.20 = true" for all of an entry. It takes out what the files below have
+// there. A file's own values and those of higher ones come after it.
+//
 // A file can have names in the place of numbers for what mods add ("my_mod:rifle"): Read puts the numbers in (entry_names.h).
 //
 // The 1.12-compatible build has only the first: it plays with machines that have nothing but the original's values.
@@ -59,8 +63,11 @@ void ForgetReported();
 // hd2mod (tools/hd2mod) reads the tables as the game does and asks what they are made of. It is told so in the place of the logs.
 struct S_Listener {
     virtual ~S_Listener() = default;
-    // What a file changes, before it comes over those below it: from the lowest to the highest.
-    virtual void OnFile(const std::string &table, const toml_file::S_Value &changes) = 0;
+    // What a file changes, before it comes over those below it: from the lowest to the highest. `restored`: its marks that took
+    // something of those out, by the keys that this had there.
+    virtual void OnFile(const std::string &table, const toml_file::S_Value &changes, const toml_file::S_Value &restored) = 0;
+    // The marks that took nothing out. (Nothing wrong: the mod that they are for may not be there.)
+    virtual void OnIdleMarks(const std::vector<std::string> &marks) = 0;
     // What they change together.
     virtual void OnTable(const std::string &table, const toml_file::S_Value &changes) = 0;
     virtual void OnProblems(const std::vector<std::string> &problems) = 0;
