@@ -45,8 +45,8 @@ public:
     void Cancel();
 
     E_State State() const { return m_state; }
-    uint64_t Done() const { return m_done; }
-    uint64_t Total() const { return m_total; }
+    uint64_t Done() const { std::lock_guard<std::mutex> lock(m_lock); return m_done; }
+    uint64_t Total() const { std::lock_guard<std::mutex> lock(m_lock); return m_total; }
     // Once it is LISTED, until it is asked again: the server's mods and the player's.
     const std::vector<mod_share::S_Mod> &Mods() const { return m_mods; }
     const std::vector<S_Own> &Own() const { return m_own; }
@@ -63,12 +63,13 @@ private:
     std::thread m_thread;
     std::atomic<bool> m_stop{false};
     std::atomic<E_State> m_state{IDLE};
-    std::atomic<uint64_t> m_done{0}, m_total{0};
     uint32_t m_address = 0;
     int m_port = 0;
     std::vector<mod_share::S_Mod> m_mods;
     std::vector<S_Own> m_own;
     std::vector<S_Fetch> m_files;
-    std::mutex m_lock;                  // of the error
+    // Of what follows. (The counters are not atomic: Clang's 32-bit build has no atomics of 8 bytes, with /arch:IA32.)
+    mutable std::mutex m_lock;
+    uint64_t m_done = 0, m_total = 0;
     std::string m_error;
 };

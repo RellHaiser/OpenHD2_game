@@ -108,8 +108,11 @@ void C_ModClient::Fetch(std::vector<S_Fetch> files)
     uint64_t total = 0;
     for (const S_Fetch &file : m_files)
         total += file.mod.size;
-    m_total = total;
-    m_done = 0;
+    {
+        std::lock_guard<std::mutex> lock(m_lock);
+        m_total = total;
+        m_done = 0;
+    }
     m_state = FETCHING;
     m_thread = std::thread([this] { RunFetch(); });
 }
@@ -280,7 +283,10 @@ void C_ModClient::RunFetch()
         mod_share::C_Sha256 sum;
         const auto take = [&](const char *data, size_t size) {
             sum.Add(data, size);
-            m_done += size;
+            {
+                std::lock_guard<std::mutex> lock(m_lock);
+                m_done += size;
+            }
             return std::fwrite(data, 1, size, part) == size;
         };
         std::string why;
