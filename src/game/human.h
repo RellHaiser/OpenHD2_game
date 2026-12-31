@@ -18,6 +18,7 @@
 #include "game/actor.h"
 #include "game/human_controller.h"
 #include "game/soldier.h"
+#include "game/speech_table.h"
 #include "ls3d/i3d.h"
 
 class C_BitStream;
@@ -321,11 +322,15 @@ public:
     void Release(C_SpeechSet *set);                     // 0x005b0390
     // Deletes every set.
     void Clear();                                       // 0x005afd60
+    // (Port) Reads the table, again for the sets that are not in use now (table_reload.h).
+    void ReadTable();
     // Every sentence may be said again (inline in C_game::RestartMission).
     void ResetDelays();
 
 private:
     std::vector<C_SpeechSet *> m_sets;                  // +0x04
+    std::vector<speech_table::S_Set> m_table;           // (Port)
+    bool m_tableRead = false;
     // (+0x10: the C_chunk Acquire reads Tables\speech.set with.)
 };
 extern C_SpeechSets *g_speechSets;                      // 0x008ac448

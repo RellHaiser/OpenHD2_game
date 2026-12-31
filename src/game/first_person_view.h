@@ -8,6 +8,7 @@
 #pragma once
 
 #include <cstdint>
+#include <list>
 #include <map>
 #include <vector>
 
@@ -106,6 +107,8 @@ public:
     void ResetAimView();                                // 0x004920b0
     // The active soldier's hands, weapon and pose again.
     void Refresh();                                     // 0x004922a0
+    // (Port) The items' animations read again (table_reload.h).
+    void ReloadAnimTable();
     // The weapon in the hands again (the hands stay).
     void RefreshWeapon();                               // 0x00492500
     // The weapon's first-person model (`weapon`, with its `magazine`; null, null, -1: none).
@@ -179,6 +182,7 @@ private:
     float m_swayPhase = 0.0f;                           // +0x9C
     // By item type, those the table has animations for. (The original: S_FpvAnim [500][FPV_EVENT_COUNT].)
     std::map<int, S_FpvItemAnims> m_anims;              // +0xA0
+    std::list<std::map<int, S_FpvItemAnims>> m_oldAnims;     // (Port) those before ReloadAnimTable, until Done
     float m_flashTime = -1.0f;                          // +0x4C360 ms the muzzle flash stays (-1: none)
     I3D_frame *m_flash = nullptr;                       // +0x4C364 the model's "flash"
     // (1.12-improved, [Graphics] SightsTilt; past the original's fields) how far the weapon is tilted: 0 - 1 (whole).

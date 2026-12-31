@@ -511,6 +511,26 @@ void DrawDebugLine(const float *from, const float *to, uint32_t color, uint32_t 
     ++g_debugNext;
 }
 
+void ReloadMaterialTables()
+{
+    if (!g_materials || !g_carEffects)
+        return;
+    S_MaterialDef *const materials = g_materials;
+    const std::vector<S_CarEffectDef> effects(g_carEffects, g_carEffects + g_carEffectCount);
+    LoadMaterialTables();
+    if (g_materials != materials)
+        operator delete(materials);                     // (as C_game::Stop)
+    // The emitters have effects by their numbers: those that are gone stay.
+    if (g_carEffectCount < effects.size()) {
+        auto *all = reinterpret_cast<S_CarEffectDef *>(new char[effects.size() * sizeof(S_CarEffectDef)]);
+        std::memcpy(static_cast<void *>(all), effects.data(), effects.size() * sizeof(S_CarEffectDef));
+        std::memcpy(static_cast<void *>(all), g_carEffects, g_carEffectCount * sizeof(S_CarEffectDef));
+        delete[] reinterpret_cast<char *>(g_carEffects);
+        g_carEffects = all;
+        g_carEffectCount = static_cast<uint32_t>(effects.size());
+    }
+}
+
 bool LoadMaterialTables()
 {
     // (Port) With materials.toml's changes, and the materials' rules.

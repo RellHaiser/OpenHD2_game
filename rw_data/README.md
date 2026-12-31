@@ -114,6 +114,7 @@ like an archive, by the same name (`MyMod` or `MyMod.dta` in `load_order.txt`), 
   `dtaSaveMods(files, enabled, count)` writes another order into `load_order.txt`: comments, settings, `+` and the names of mods that are not there stay.
   With a profile both are about its file; `vanilla` cannot be written.
   Neither changes what is mounted.
+* `dtaReadFolders()` looks again which files the mounted mod folders have, for a host that reads files anew while it runs.
 * `dtaOpen` gives one file, the first in the order above. `dtaOpenCopy(name, copy, &from)` gives the others too: copy 0 is
   `dtaOpen`'s, then the next, down to the game's own, and `from` says which archive it is from. With it a host can put
   together what several mods have in files of the same name, as OpenHD2 does with its data tables.

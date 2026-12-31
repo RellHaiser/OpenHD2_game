@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <iterator>
 
 #include "common/chunk.h"
 #include "common/color.h"
@@ -962,8 +963,21 @@ void C_ParticlesModule::LoadEffects()
     data_tables::Report(problems);
 }
 
+void C_ParticlesModule::ReloadEffects()
+{
+#ifndef HD2_DEDICATED   // the server has no particles
+    if (m_effects.empty())
+        return;
+    std::move(m_effects.begin(), m_effects.end(), std::back_inserter(m_oldEffects));
+    m_effects.clear();
+    DeleteFreeEmitters();
+    LoadEffects();
+#endif
+}
+
 void C_ParticlesModule::FreeEffects()
 {
+    m_oldEffects.clear();
     m_effects.clear();
 }
 
@@ -1036,7 +1050,10 @@ void C_ParticlesModule::Update(int timeDelta)
         }
         // Over: keep the emitter for reuse.
         entry.emitter->Stop();
-        if (entry.effect < MAX_POOLED_EFFECTS)
+        // (Port: not one of before the effects were read again.)
+        const bool current = static_cast<std::size_t>(entry.effect) < m_effects.size() &&
+                             entry.emitter->GetDef() == m_effects[entry.effect].get();
+        if (entry.effect < MAX_POOLED_EFFECTS && current)
             m_freeEmitters[entry.effect].push_back(entry.emitter);
         else
             delete entry.emitter;

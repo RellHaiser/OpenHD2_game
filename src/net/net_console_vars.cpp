@@ -16,9 +16,12 @@
 #include "game/game_app.h"
 #include "game/human.h"
 #include "game/item_defs.h"
+#include "game/compat_112.h"
+#include "game/game_texts.h"
 #include "game/items_module.h"
 #include "game/pending.h"
 #include "game/profile.h"
+#include "game/table_reload.h"
 #include "game/team.h"
 
 namespace {
@@ -36,6 +39,7 @@ constexpr int CHAT_TEXT_SIZE = 100;
 constexpr int LINE_LIMIT = 500;
 constexpr int GIVEN_AMMO = 6;
 constexpr int GIVEN_THROWN = 5;
+constexpr int TEXT_ONLY_SINGLE_PLAYER = 24187;
 
 enum E_ValueType { VALUE_INT = 1, VALUE_TEXT = 2 };
 
@@ -54,7 +58,7 @@ S_ConsoleEntry g_entries[] = {
     {"happyammo", 1, VALUE_INT, false, nullptr, 0},     {"hydroshock", 1, VALUE_INT, true, "0,1", 0},
     {"sniper", 1, VALUE_INT, true, "0,1", 0},           {"heal", 1, VALUE_INT, false, nullptr, 0},
     {"giveitem", 1, VALUE_TEXT, false, nullptr, 0},     {"anorexy", 1, VALUE_INT, false, nullptr, 0},
-    {"no_gi", 1, VALUE_INT, true, "0,1", 0},
+    {"no_gi", 1, VALUE_INT, true, "0,1", 0},            {"reloadtables", 0, VALUE_TEXT, false, nullptr, 0},
 };
 
 // The names' lookup (0x0097b9cc; made from the table).
@@ -377,6 +381,17 @@ int ExecuteConsoleCommand(int command, const char *args)
         return CONSOLE_OK;
     case CONSOLE_ANOREXY:
         return CONSOLE_OK;
+#ifndef HD2_DEDICATED
+    // (Port) The machines of a network game need the same tables. (The 1.12 build has none of the port's.)
+    case CONSOLE_RELOAD_TABLES:
+        if (HD2_COMPAT_112)
+            return CONSOLE_NOT_HANDLED;
+        if ((g_gameRole & GAME_ROLE_LOCAL) == GAME_ROLE_LOCAL)
+            ReloadTables();
+        else
+            GetGame()->PrintMessage(S_vector(255.0f, 255.0f, 255.0f), "%s", g_texts.Get(TEXT_ONLY_SINGLE_PLAYER).c_str());
+        return CONSOLE_OK;
+#endif
     default:
         return CONSOLE_NOT_HANDLED;
     }

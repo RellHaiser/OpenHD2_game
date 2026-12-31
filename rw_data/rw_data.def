@@ -37,3 +37,5 @@ EXPORTS
     ; Port only: the mods in the Mods folder and their order (dta_mods.cpp).
     _dtaListMods@8 @30
     _dtaSaveMods@12 @31
+    ; Port only: looks which files the mounted folders have now (dta_mods.cpp).
+    _dtaReadFolders@0 @32

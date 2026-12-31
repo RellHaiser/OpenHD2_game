@@ -169,3 +169,7 @@
 24181    "Aktuální profil:"
 24182    "Profil si pamatuje, které mody jsou zapnuté a v jakém pořadí. Vyberte ten, se kterým chcete hrát: platí po novém spuštění hry. Nový začíná s mody toho aktuálního. Ve vanilla jsou všechny mody vypnuté."
 24183    "Profil nebyl změněn: hra nemůže zapisovat do složky Mods."
+24184    "Tabulky byly znovu načteny."
+24185    "Až po novém spuštění hry: %s"
+24186    "Chyby: %d. Všechny jsou v Tables\OpenHD2\errors.log."
+24187    "Jen ve hře pro jednoho hráče."

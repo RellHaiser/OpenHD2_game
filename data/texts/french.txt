@@ -169,3 +169,7 @@
 24181    "Profil actuel :"
 24182    "Un profil retient quels mods sont activés, et leur ordre. Choisissez celui avec lequel jouer : il prend effet au redémarrage du jeu. Un nouveau commence avec les mods de l'actuel. Dans vanilla, tous les mods sont désactivés."
 24183    "Le profil n'a pas été modifié : le jeu ne peut pas écrire dans son dossier Mods."
+24184    "Les tables ont été relues."
+24185    "Après un redémarrage du jeu : %s"
+24186    "Problèmes : %d. Ils sont tous dans Tables\OpenHD2\errors.log."
+24187    "Seulement en mode solo."

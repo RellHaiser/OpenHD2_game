@@ -61,6 +61,7 @@ struct S_Api {
     decltype(&dtaSeek) seek;
     decltype(&dtaListMods) listMods;
     decltype(&dtaSaveMods) saveMods;
+    decltype(&dtaReadFolders) readFolders;
     decltype(&dtaGetPackDirectAccess) directAccess;
 };
 
@@ -104,6 +105,7 @@ bool LoadApi(const char *path)
     ok &= Load(dll, "_dtaSeek@12", g_api.seek);
     ok &= Load(dll, "_dtaListMods@8", g_api.listMods);
     ok &= Load(dll, "_dtaSaveMods@12", g_api.saveMods);
+    ok &= Load(dll, "_dtaReadFolders@0", g_api.readFolders);
     ok &= Load(dll, "_dtaGetPackDirectAccess@8", g_api.directAccess);
     return ok;
 }
@@ -126,7 +128,7 @@ bool ChangeDir(const std::string &dir)
 bool LoadApi(const char *)
 {
     g_api = {dtaCreate, dtaOpen, dtaRead, dtaClose, dtaSetCallbackERR, dtaModsMounted, dtaFindFiles, dtaOpenCopy,
-             dtaSeek, dtaListMods, dtaSaveMods, dtaGetPackDirectAccess};
+             dtaSeek, dtaListMods, dtaSaveMods, dtaReadFolders, dtaGetPackDirectAccess};
     return true;
 }
 
@@ -336,6 +338,16 @@ void TestFolders(const std::string &dir)
     Check(Copies("readme.txt") == "arch<mod Arch.dta|again<mod MyMod|changed<mod ZMod|game<game Game.dta|", "folders: the changes");
     std::remove(Join(mods, "MyMod/readme.txt").c_str());
     Check(Copies("readme.txt") == "arch<mod Arch.dta|changed<mod ZMod|game<game Game.dta|", "folders: a file taken away");
+    // A new file is found when the host asks for it, also in a new folder, and the others stay.
+    const int held = g_api.open("top.txt", false);
+    MakeDir(Join(mods, "MyMod/Later"));
+    Check(WriteText(Join(mods, "MyMod/Later/new.txt"), "new") && Read("Later\\new.txt", false) == "<none>", "folders: a new file, not looked for");
+    Check(g_api.readFolders() == 3 && Read("later\\NEW.txt", false) == "new", "folders: a new file, looked for");
+    Check(Copies("readme.txt") == "arch<mod Arch.dta|changed<mod ZMod|game<game Game.dta|", "folders: the others after it");
+    char text[4] = {};
+    Check(g_api.read(held, text, 3) == 3 && std::string(text) == "top" && g_api.close(held), "folders: an open file stays open");
+    std::remove(Join(mods, "MyMod/Later/new.txt").c_str());
+    Check(g_api.readFolders() == 3 && Read("Later\\new.txt", false) == "<none>", "folders: and gone again");
     Check(g_errors == errors, "folders: no errors");
     std::string log = ReadText(Join(mods, "mods.log"));
     Check(Contains(log, "Mod archive 1: ") && Contains(log, "Mod folder 2: "), "folders: mods.log numbers both");

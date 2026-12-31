@@ -103,6 +103,19 @@ bool InitCarEffects()                                                          /
     return true;
 }
 
+void RefreshCarEffects()
+{
+    for (S_CarEmitter &emitter : g_carEmitters) {
+        if (!emitter.visual || emitter.effect < 0 || static_cast<uint32_t>(emitter.effect) >= g_carEffectCount)
+            continue;
+        // (One in use keeps its texture and its place.)
+        if (emitter.active)
+            SetProperties(emitter, g_carEffects[emitter.effect], true);
+        else
+            SetupCarEmitter(&emitter, static_cast<uint32_t>(emitter.effect));
+    }
+}
+
 void FreeCarEffectEmitters()                                                   // 0x004ed0c0
 {
     for (size_t i = g_carEmitters.size(); i-- > 0;) {

@@ -238,6 +238,7 @@ public:
     // Emitter restored from a saved game (Load() supplies the rest).
     C_ParticleEmitter(S_EffectDef *def, I3D_scene *scene);  // 0x004405e0
     ~C_ParticleEmitter();                                   // 0x004406a0
+    const S_EffectDef *GetDef() const { return m_def; }
     C_ParticleEmitter(const C_ParticleEmitter &) = delete;
     C_ParticleEmitter &operator=(const C_ParticleEmitter &) = delete;
 
@@ -344,6 +345,8 @@ public:
     void Finish(int handle);                                // 0x004458d0
     // Creates the mission's static emitters (missions\<name>\effects.bin).
     void LoadStaticEmitters();                              // 0x00445d90
+    // (Port) The definitions read again (table_reload.h): for the effects that start from now on.
+    void ReloadEffects();
     // The scene the effects go into (C_game::LoadMission sets the game's before the static ones).
     void SetScene(I3D_scene *scene) { m_scene = scene; }
 
@@ -362,6 +365,8 @@ private:
     std::vector<S_ActiveEmitter> m_active;                  // +0x1010 sorted by handle
     std::vector<std::unique_ptr<S_EffectDef>> m_effects;    // +0x1020
     std::vector<S_ActiveEmitter> m_static;                  // +0x1030
+    // (Port) Those before the last ReloadEffects, which running effects still have.
+    std::vector<std::unique_ptr<S_EffectDef>> m_oldEffects;
     int m_lastHandle = -1;                                  // +0x1040 -1 = none created yet
     bool m_started = false;                                 // +0x1044
 };

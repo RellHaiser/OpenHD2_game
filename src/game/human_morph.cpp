@@ -6,6 +6,7 @@
 
 #include <cmath>
 #include <cstdlib>
+#include <memory>
 
 #include "common/chunk.h"
 #include "game/data_tables.h"
@@ -99,10 +100,19 @@ void C_HumanMorph::LoadTables()
     if (g_morphTablesLoaded)
         return;
     g_morphTablesLoaded = true;
+    ReloadTables();
+}
+
+void C_HumanMorph::ReloadTables()
+{
+    if (!g_morphTablesLoaded)
+        return;
     // (Port) With morphs.toml's changes.
+    const auto table = std::make_unique<S_MorphTable>();
     std::vector<std::string> problems;
-    morph_table::Read(g_morphTable, problems);
+    morph_table::Read(*table, problems);
     data_tables::Report(problems);
+    g_morphTable = *table;
 }
 
 C_HumanMorph::C_HumanMorph()

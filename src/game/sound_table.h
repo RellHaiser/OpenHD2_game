@@ -100,6 +100,8 @@ public:
     // Loads the table once (again with `reload`). True only when it was loaded already.
     bool Load(bool reload = false);                     // 0x00439080
     void Clear();                                       // 0x004398b0
+    // (Port) Read again while sounds are played (table_reload.h): those keep what they have until ReleaseSounds.
+    void Reload();
     // Releases every loaded sound of every sample (mission end).
     void ReleaseSounds();
 
@@ -114,6 +116,7 @@ public:
 private:
     bool m_loaded = false;                              // +0x00
     std::vector<S_SoundChapter *> m_chapters;           // +0x04
+    std::vector<S_SoundChapter *> m_oldChapters;        // (Port) those before Reload
     std::map<int, int> m_dubbingLengths;                // +0x14 chunk 0x41A (id, ms)
     bool m_changed = false;                             // (Port) sounds.toml is in it
 };

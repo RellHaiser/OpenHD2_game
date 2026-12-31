@@ -169,3 +169,7 @@
 24181    "Current profile:"
 24182    "A profile keeps which mods are on, and their order. Pick the one to play with: it takes effect when the game starts again. A new one begins with the mods of the current one. In vanilla all mods are off."
 24183    "The profile was not changed: the game cannot write to its Mods folder."
+24184    "The tables were read again."
+24185    "After a new start of the game: %s"
+24186    "Problems: %d. All of them are in Tables\OpenHD2\errors.log."
+24187    "Only in single player."

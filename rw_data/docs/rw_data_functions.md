@@ -50,7 +50,7 @@ The DLL is a small virtual file system:
 
 All 26 exports are `extern "C" __stdcall` and exported only under their decorated names
 (`_dtaOpen@8` and so on), with ordinals 1–26 in alphabetical order. (The port adds a 27th to a
-31st, `_dtaModsMounted@0`, `_dtaFindFiles@16`, `_dtaOpenCopy@12`, `_dtaListMods@8` and `_dtaSaveMods@12`.)
+32nd, `_dtaModsMounted@0`, `_dtaFindFiles@16`, `_dtaOpenCopy@12`, `_dtaListMods@8`, `_dtaSaveMods@12` and `_dtaReadFolders@0`.)
 
 | Group | Functions |
 |---|---|
@@ -560,6 +560,11 @@ written: then it is as before.
 
 With a profile (`Mods/profile.txt` or `RW_DATA_MOD_PROFILE`, see the README) both functions are about its file in the place of `load_order.txt`.
 `vanilla` cannot be written: false.
+
+#### `int dtaReadFolders(void)` (port only, ordinal 32)
+
+Looks again which files the mounted mod folders have, and returns how many folders there are. The lists are made when a folder is mounted: a changed file
+counts at once, a new one only after this call. Open files stay open. Archives, and folders that are not mounted, are not looked at.
 
 #### `int dtaFindFiles(const char *beginning, const char *ending, dtaFindCallback callback, void *context)` (port only, ordinal 28)
 

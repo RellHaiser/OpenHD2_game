@@ -46,7 +46,7 @@ void Check(const std::vector<S_Mod> &mods, std::vector<std::string> &problems);
 void CheckWholeFile(const std::string &path, const std::vector<S_FileCopy> &files, std::vector<std::string> &problems);
 
 // All of it, once the archives are mounted: the mods into rw_data's Mods\mods.log, the problems into
-// Tables\OpenHD2\errors.log.
-void Report();
+// Tables\OpenHD2\errors.log. `again`: the tables are read again, and mods.log has the mods already.
+void Report(bool again = false);
 
 }  // namespace mods

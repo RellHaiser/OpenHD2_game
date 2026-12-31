@@ -211,11 +211,12 @@ void CheckWholeFile(const std::string &path, const std::vector<S_FileCopy> &file
                            " is used, and not that of " + hidden);
 }
 
-void Report()
+void Report(bool again)
 {
     std::vector<std::string> problems;
     const std::vector<S_Mod> mods = Read(ReadFileCopies(DESCRIPTION, MAX_DESCRIPTION_SIZE), problems);
-    AddToLog(mods);
+    if (!again)
+        AddToLog(mods);
     Check(mods, problems);
     for (const char *path : WHOLE_FILES)
         CheckWholeFile(path, ReadFileCopies(path, MAX_TABLE_SIZE), problems);

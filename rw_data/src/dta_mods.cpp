@@ -571,6 +571,22 @@ void ModsMount()
     }
 }
 
+RW_DATA_API int RW_DATA_CALL dtaReadFolders()
+{
+    C_DtaLock lock;
+    int folders = 0;
+    for (S_DtaArchiveTable &table : g_archiveTables) {
+        if (!table.isFolder)
+            continue;
+        // (One that is gone for now, while it is being replaced, has none.)
+        DtaFolder files;
+        AddFiles(table.fileName, "", 1, files);
+        table.folder.swap(files);
+        ++folders;
+    }
+    return folders;
+}
+
 RW_DATA_API int RW_DATA_CALL dtaListMods(dtaModCallback callback, void *context)
 {
     C_DtaLock lock;

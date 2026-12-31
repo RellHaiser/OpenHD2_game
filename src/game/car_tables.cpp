@@ -81,6 +81,22 @@ bool FillCarSurfaces(const std::vector<S_CarSurface> &surfaces)                /
 
 }  // namespace
 
+bool ReloadTyres()
+{
+    // (The wheels have their type by its place in g_tyreTypes. The first is "develop".)
+    std::vector<tyre_table::S_Type> table;
+    std::vector<std::string> problems;
+    const bool read = tyre_table::Read(table, problems);
+    data_tables::Report(problems);
+    if (!read)
+        return false;
+    for (size_t i = 1; i < g_tyreTypes.size(); ++i) {
+        if (i > table.size() || table[i - 1].id != g_tyreTypes[i].id)
+            return false;
+    }
+    return LoadTyres();
+}
+
 bool LoadTyres()                                                                // 0x004d6900
 {
     std::vector<S_TyreType> types;

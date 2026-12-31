@@ -482,6 +482,10 @@ public:
     // (Port) Its values that items.sav does not have.
     const S_ItemRules &GetRules() const { return m_rules; }
     void SetRules(const S_ItemRules &rules) { m_rules = rules; }
+    // (Port) Takes over the values of `fresh`, made of the item's record as it is now, whose stream is `data`. The items in
+    // the mission keep this definition, so what they are made by has to stay: false, and nothing taken over, when it is
+    // another kind of item. False too when all but the names of models and pictures that are in use is taken over.
+    bool Reload(const C_ItemDef &fresh, const void *data);
 
     // Model of the item: the frame named like the model file inside it, loaded on first
     // use (through g_modelCache) and kept; null if the file has none.

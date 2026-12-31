@@ -106,6 +106,16 @@ void TestChanges()
     CHECK(Is(Gun(table, 2), 0, "fist.wav", 1.0f, 3.0f, 0.8f, 100));
     CHECK(g_reported.size() == 1 && Said(0, "test.toml, line 2: weapon_shooting.0 \"Other\" takes the place of \"Gun\""));
 
+    // Read again while sounds are played: these keep theirs, until all are given back.
+    Read(table, "[weapon_shooting.0]\nfar = 70\n");
+    const S_SoundGroup *playing = table.GetGroup(SOUND_CHAPTER_WEAPON_SHOOTING, 0);
+    Use("sounds", "[weapon_shooting.0]\nfiles = ['new.wav']\nfar = 80\n");
+    table.Reload();
+    CHECK(table.GetGroup(SOUND_CHAPTER_WEAPON_SHOOTING, 0) != playing && Is(*playing, 1, "gun_b.wav", 6.0f, 70.0f, 0.8f, 100));
+    CHECK(Is(Gun(table, 0), 0, "new.wav", 5.0f, 80.0f, 0.8f, 50) && table.NumChapters() == SOUND_CHAPTER_COUNT && table.GetDubbingSampleSize(990001) == 2500);
+    table.ReleaseSounds();
+    CHECK(Is(Gun(table, 0), 0, "new.wav", 5.0f, 80.0f, 0.8f, 50));
+
     // Without the original's table: the file alone, once.
     C_SoundTable alone;
     g_original.clear();

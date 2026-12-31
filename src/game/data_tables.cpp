@@ -28,6 +28,9 @@ constexpr int SEEK_FROM_END = 2;
 // More than any table has.
 constexpr int MAX_FILE_SIZE = 16 * 1024 * 1024;
 
+std::vector<std::string> g_said, g_saidInWords;         // Report's, with the numbers and with the names
+bool g_logStarted;
+
 // A file's values, checked; none when it is no TOML file. `table`: whose names in it get their numbers, null for none.
 toml_file::S_Value ReadLayer(const std::string &text, const std::string &file, const char *table, CheckFunction check,
                              std::vector<std::string> &problems)
@@ -194,28 +197,27 @@ toml_file::S_Value Read(const char *name, CheckFunction check, std::vector<std::
 void Report(const std::vector<std::string> &found)
 {
     // (Each once: the materials are read again for every mission.)
-    static std::vector<std::string> said;
     std::vector<std::string> problems;
     for (const std::string &problem : found) {
-        if (std::find(said.begin(), said.end(), problem) == said.end()) {
-            said.push_back(problem);
+        if (std::find(g_said.begin(), g_said.end(), problem) == g_said.end()) {
+            g_said.push_back(problem);
             problems.push_back(entry_names::InWords(problem));
+            g_saidInWords.push_back(problems.back());
         }
     }
     if (g_listener) {
         g_listener->OnProblems(problems);
         return;
     }
-    static bool started = false;
     if (problems.empty()) {
-        if (!started && FileExists(ERRORS_LOG))
+        if (!g_logStarted && FileExists(ERRORS_LOG))
             DeleteFileAt(ERRORS_LOG);                   // (of an earlier start)
         return;
     }
     MakeDirectory("Tables");                            // (not there when all is in archives)
     MakeDirectory(FOLDER);
-    FILE *file = std::fopen(ci_path::Resolve(ERRORS_LOG).c_str(), started ? "a" : "w");
-    started = true;
+    FILE *file = std::fopen(ci_path::Resolve(ERRORS_LOG).c_str(), g_logStarted ? "a" : "w");
+    g_logStarted = true;
     for (const std::string &problem : problems) {
         dbgPrintf("Tables: %s", problem.c_str());
         if (file)
@@ -223,6 +225,15 @@ void Report(const std::vector<std::string> &found)
     }
     if (file)
         std::fclose(file);
+}
+
+const std::vector<std::string> &Reported() { return g_saidInWords; }
+
+void ForgetReported()
+{
+    g_said.clear();
+    g_saidInWords.clear();
+    g_logStarted = false;
 }
 
 }  // namespace data_tables
