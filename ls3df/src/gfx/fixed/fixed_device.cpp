@@ -1054,6 +1054,14 @@ public:
         ditherFrom = from;
         ditherTo = to;
     }
+    void MarkMenu() override
+    {
+        Guard g(m);
+        if (menuMarked)
+            return;
+        menuMarked = true;
+        menuStart = static_cast<uint32_t>(frame.commands.size());
+    }
     void MarkLightmap(Texture *texture) override
     {
         Guard g(m);
@@ -1382,6 +1390,7 @@ public:
         occlusionDone = false;
         sceneOver = false;
         backBufferDrawn = false;
+        menuMarked = false;
         // Every 5 seconds, what a frame cost (LS3DF.ini SDLGPUStats).
         const auto now = Clock::now();
         const auto toMs = [](Clock::duration d) { return std::chrono::duration<float, std::milli>(d).count(); };
@@ -2054,6 +2063,7 @@ private:
         occlusionDone = false;
         sceneOver = false;
         backBufferDrawn = false;
+        menuMarked = false;
         backSurface.backBuffer = true;
         backSurface.width = present.BackBufferWidth;
         backSurface.height = present.BackBufferHeight;
@@ -3108,19 +3118,21 @@ private:
     // of the whole depth that follows a 3D draw, and at least the scene that ambient occlusion ends. In a mission the
     // game draws the world, clears the depth, draws the weapon in the hand, clears it again and draws the HUD: its 3D
     // models (the compass, the order icons, the crosshair) and then its 2D. What follows that clear is drawn on the
-    // back buffer, over a cleared depth as the game's own was. A run without such a clear (the menus, whose 3D desk is
-    // drawn under their 2D text with no clear between them; movies) is drawn on the back buffer whole, and once a
-    // frame has drawn on it (the rest of a frame read back in the middle), the rest of the frame is drawn there. The
-    // scene's depth (soft particles, the shore) is of the scene's size, so a draw that fades with it and is drawn on
-    // the back buffer is drawn as the game drew it.
+    // back buffer, over a cleared depth as the game's own was. A run without such a clear (movies) is drawn on the back
+    // buffer whole, and once a frame has drawn on it (the rest of a frame read back in the middle), the rest of the
+    // frame is drawn there. The menus are 3D models too, and clear the depth between a screen and the popup, the
+    // tooltip or the soldier over it: a clear after the menu's start (MarkMenu) ends no scene. The one at its start
+    // does, that of the mission drawn behind the menu. The scene's depth (soft particles, the shore) is of the scene's
+    // size, so a draw that fades with it and is drawn on the back buffer is drawn as the game drew it.
     void SplitForScale()
     {
         frame.scaledEnd = 0;
         const uint32_t n = static_cast<uint32_t>(frame.commands.size());
         if (!renderer->sceneScaled || backBufferDrawn || !n)
             return;
+        const uint32_t last = menuMarked ? std::min(n, menuStart + 1) : n;     // (the menu's own first clear included)
         uint32_t first3d = n, end = 0;
-        for (uint32_t i = 0; i < n; ++i) {
+        for (uint32_t i = 0; i < last; ++i) {
             const S_command &c = frame.commands[i];
             if (first3d == n && !c.layout->pretransformed)
                 first3d = i;
@@ -3210,6 +3222,7 @@ private:
         waterCommands.clear();
         waterDraws.clear();
         sceneEnd = 0;
+        menuStart = 0;                  // (a menu that a read back cut in two goes on from the next run's start)
     }
     void DropDeadTextures()
     {
@@ -3230,6 +3243,8 @@ private:
     bool rampActive = false;
     bool occlusionDone = false;         // ambient occlusion has been done in this frame
     bool backBufferDrawn = false;       // this frame has drawn on the back buffer after its scene (LS3DF.ini RenderScale)
+    bool menuMarked = false;            // this frame's menu has begun (MarkMenu), at this command of the run
+    uint32_t menuStart = 0;
     bool sceneOver = false;             // a depth clear has come since the frame's scene (LS3DF.ini SoftParticles)
     bool particles = false;             // the draws are particles (MarkParticles; LS3DF.ini SoftParticles)
     float ditherFrom = 0.0f, ditherTo = 1.0f;   // the pixels the draws keep (MarkDither; LS3DF.ini LodFades)

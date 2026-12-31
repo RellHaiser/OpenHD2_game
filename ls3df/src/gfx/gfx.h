@@ -169,6 +169,9 @@ public:
     // green, x along u and y along v (0 - 1 for -1 - 1; the length gives z). `specular`: the highlight's colour, and
     // with `gloss` its sharpness in alpha. The device keeps its own references; none are left when all are null.
     virtual void SetSurfaceMaps(Texture * /*texture*/, Texture * /*normals*/, Texture * /*specular*/, bool /*gloss*/) {}
+    // Port enhancement (LS3DF.ini RenderScale, Sharpening, Bloom, ToneCurve): what is drawn from here to Present is the
+    // game's menu, not its world: those are not for it. (Marked more than once in a frame: the first counts.)
+    virtual void MarkMenu() {}
     // Shows the whole back buffer in the device window.
     virtual HRESULT Present() = 0;
     virtual void SetGammaRamp(DWORD flags, const D3DGAMMARAMP *ramp) = 0;
