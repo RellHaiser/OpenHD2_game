@@ -51,7 +51,17 @@ public:
     explicit C_Listener(S_TablesRead &read) : m_read(read) { data_tables::g_listener = this; }
     ~C_Listener() { data_tables::g_listener = nullptr; }
 
-    void OnFile(const std::string &, const toml_file::S_Value &changes) override { m_files.push_back(changes); }
+    void OnFile(const std::string &, const toml_file::S_Value &changes, const toml_file::S_Value &restored) override
+    {
+        m_files.push_back({changes, restored});
+    }
+    void OnIdleMarks(const Names &marks) override
+    {
+        for (const std::string &mark : marks) {
+            if (std::find(m_read.notes.begin(), m_read.notes.end(), mark) == m_read.notes.end())
+                m_read.notes.push_back(mark);
+        }
+    }
     void OnTable(const std::string &table, const toml_file::S_Value &changes) override
     {
         // (Some are read more than once, the English texts with every language's.)
@@ -64,7 +74,7 @@ public:
 
 private:
     S_TablesRead &m_read;
-    std::vector<toml_file::S_Value> m_files;
+    std::vector<S_FileRead> m_files;
 };
 
 // Those that are the port's own, or are made of one of the original's by a call.
