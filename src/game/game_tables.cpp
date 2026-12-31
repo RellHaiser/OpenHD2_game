@@ -16,6 +16,7 @@
 #include "game/mp_table.h"
 #include "game/data_tables.h"
 #include "game/soldier_tables.h"
+#include "game/vehicle_types.h"
 #include "game/table_check.h"
 #include "game/table_fields.h"
 
@@ -586,6 +587,7 @@ uint32_t Checksum()
     anim_table::AddTo(sum);
     combat_tables::AddTo(sum);
     soldier_tables::AddTo(sum);
+    vehicle_types::AddTo(sum);
     return sum.Get();
 }
 
@@ -601,6 +603,7 @@ void Forget()
     combat_tables::Forget();
     mp_table::Forget();
     soldier_tables::Forget();
+    vehicle_types::Forget();
 }
 
 }  // namespace game_tables

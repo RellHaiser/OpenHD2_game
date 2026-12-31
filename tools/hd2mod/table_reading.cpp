@@ -39,6 +39,7 @@
 #include "game/speech_table.h"
 #include "game/text_table.h"
 #include "game/tyre_table.h"
+#include "game/vehicle_types.h"
 #include "ls3d/igraph.h"
 #include "game_folder.h"
 
@@ -94,6 +95,7 @@ void ReadOwnTables()
     soldier_tables::Ai();
     soldier_tables::Squad();
     soldier_tables::Formations();
+    vehicle_types::Table();
     media_tables::Music();
     media_tables::Films();
     menu_tables::KeyBindings(menu_tables::E_Layout{});

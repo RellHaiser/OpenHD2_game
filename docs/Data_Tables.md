@@ -17,6 +17,7 @@ every value of the original table they belong to.
 | Vehicle effects | [`data/tables/car_effects.toml`](../data/tables/car_effects.toml) | `Tables\effects_car.def` | Nothing of its own: the same for the dust, exhaust, smoke and fire of vehicles |
 | Cameras | [`data/tables/cameras.toml`](../data/tables/cameras.toml) | `Tables\gamecam.set` | How the camera turns and shakes. It can give any value of `gamecam.set` too |
 | Vehicles | [`data/tables/vehicles.toml`](../data/tables/vehicles.toml) | none | What vehicles do to people: run over and crashes. When they and their guns' ammunition come back, the sound of a wheel without its tyre |
+| Types of vehicles | [`data/tables/vehicle_types.toml`](../data/tables/vehicle_types.toml) | each mission's `actors.bin` | How each vehicle drives, takes damage and sounds: all values that the game's missions give their vehicles |
 | Tyres | [`data/tables/tyres.toml`](../data/tables/tyres.toml) | `Tables\tyres.bin` | Nothing of its own: it can add types of tyres and change how they hold on each ground |
 | Shots | [`data/tables/shots.toml`](../data/tables/shots.toml) | none | How bullets and projectiles fly and ricochet, minefields, how grenades are thrown |
 | Attacking planes | [`data/tables/planes.toml`](../data/tables/planes.toml) | none | How the planes of some missions fly and fire at the player's soldiers |
@@ -41,8 +42,8 @@ every value of the original table they belong to.
 | Text styles | [`data/tables/text_styles.toml`](../data/tables/text_styles.toml) | none | Font, colour, size and place of the texts in the menus, on the display and in the credits |
 | Texts | none: [texts](#texts) | `Text\<language>\*.txt` | A file for each language, `texts\<language>.toml`: it can add texts and change every one |
 
-The files in this repository have only what the original tables have not. They never have the game's own data: see
-[Converting an original table](#converting-an-original-table).
+The files in this repository have only what the original tables have not. They do not have the game's own data: see
+[Converting an original table](#converting-an-original-table). The one exception is `vehicle_types.toml`, whose values the original has scattered over its missions.
 
 ## Where the values come from
 
@@ -143,6 +144,7 @@ files = ["sten_a.wav"]
 
 - **Two names can come to the same number**, seldom for items and more often for materials, which have only 128. Then the later one by the alphabet has the next free number, and
   it goes back when the other one's mod is gone. `errors.log` says so for items and materials: give one of them another name, or a `number`.
+- The types of `vehicle_types.toml` have only names, which can be any. For new ones this form is best, so that no other mod has the same.
 - Tyres, kits, voices, soldiers and texts have no names of this kind, only numbers. For an item's own text [none is needed](#an-items-name).
 
 ### Mistakes in a file
@@ -170,6 +172,7 @@ In single player the tables can be read again while a mission runs:
 | At once | Nearly everything: the values of items, also of those the soldiers have, how soldiers and the AI behave, damage, difficulty, materials, texts, supplies ... |
 | For what begins after it | Sounds, effects, faces, animations in the first person: what plays or can be seen stays as it is. So does what something got when it was made, such as the health of a soldier, or a fire of the mission |
 | From the next mission on | The voices of the soldiers that are there, what `missions.toml` says of the light, cold and dust, and `text_styles.toml` |
+| When the mission starts again | `vehicle_types.toml`: the vehicles that are there keep what they have |
 | When it is shown anew | Names and other texts that are on the display already: take another weapon into the hands and the first one again, for example |
 | When the game starts again | `roster.toml`, `maps.toml`, and the slots of the soldiers' and the dogs' animations in `animations.toml` (its other values count at once). Whole new mods and archives |
 
@@ -749,8 +752,8 @@ interval = 80
 
 ## vehicles.toml
 
-What all vehicles have in common; the built-in file says what each value is. A vehicle's own values are in its mission. One that is
-destroyed kills those in it and hurts nobody near it: that is so in the original too.
+What all vehicles have in common; the built-in file says what each value is. How each vehicle drives is in
+[`vehicle_types.toml`](#vehicle_typestoml). One that is destroyed kills those in it and hurts nobody near it: that is so in the original too.
 
 | Table | What it holds |
 |---|---|
@@ -762,6 +765,48 @@ destroyed kills those in it and hurts nobody near it: that is so in the original
 | `[rules]` | When a destroyed one is back in network games, the fuel, what a person weighs, how upright it has to be |
 | `[guns]` | Network games: when the guns on vehicles, and those on their own, get ammunition again |
 | `[rim_sound]` | The sound of a wheel whose tyre is gone |
+
+## vehicle_types.toml
+
+How each vehicle drives, what damage does to it, and how it sounds. The original has these values in its missions: every vehicle in a mission has a
+set of its own, and one model has other values in one mission than in another. The built-in file has all of them, 54 types with names such as
+`tiger` and `opel_blitz_3`, says above each which models and missions have it, and in `[defaults]` what every value is.
+
+The game knows a mission's vehicle by its values: they are exactly those of one of the types. It then takes that type from the table. So the game's own
+missions are as before, and a changed type changes every vehicle that has it.
+
+```toml
+[types.tiger]                           # one value of a type, for all vehicles that have it
+engine.power = 700
+
+[types."my_mod:fast_tiger"]             # a type of its own
+like = "tiger"                          # it has all else from this one
+sounds = "my_mod:loud"
+steering = { angle = 80, rate = [60, 90] }
+axles.spring = [900, 800]               # the first axle, and all others
+
+[sounds."my_mod:loud"]
+like = "tiger"
+range = [10, 200]
+```
+
+There are three ways to change what vehicles have:
+
+| For | Write |
+|---|---|
+| All vehicles of a type | the values, in `[types.<type>]` |
+| All vehicles of a model, in every mission | `type = "<type>"` and `everywhere = true`, in `[models.<model>]`, the model's file without `.4ds` |
+| One vehicle of one mission | `type = "<type>"`, in `[missions.<folder>.<name>]`, its name in the mission. It goes before the two others |
+
+- **`[types]`, `[damage]` and `[sounds]`** are three lists. A type names its `damage` and its `sounds`, and several types share one. Each entry can be `like`
+  another one of its list. What neither says is in `[defaults.types]`, `[defaults.damage]` or `[defaults.sounds]`. So a change of `tiger` counts for the types that are
+  like it too, but where they have values of their own.
+- **`type` of a model without `everywhere`** is meant for vehicles that no mission has placed. Nothing in the game makes such vehicles yet.
+- **A mission that somebody made** can have a vehicle with other values than all types. It keeps them, if neither its model nor the vehicle itself gets a type here. The
+  same goes for the six vehicles of Ardennes 1 in Objectives, whose values are of an older kind that the game cannot read.
+- **Lists by axle or gear** can be one number for all. A shorter list goes on with its last number. `gears.forward` has as many numbers as the vehicle has gears.
+- **Values that do not go together**, such as an idling speed above the highest one, are put right and said in `errors.log`.
+- **What is not there:** some values in the missions do nothing in the game, such as a second set of sounds. They stay as the mission has them.
 
 ## tyres.toml
 
@@ -1359,7 +1404,7 @@ each of these when it joins, and the server refuses a player with others and say
 | items | `Tables\items.sav` and `items.toml` | What changes the play, not names, texts, models, pictures, sounds, effects, holster slots and fire modes |
 | materials | `Tables\hdmaterials.def` and `materials.toml` | What changes the play, not names, sounds, effects, marks, dust and footprints |
 | tyres | `Tables\tyres.bin` and `tyres.toml` | What changes the play, not names |
-| rules | `difficulty.toml`, `Tables\airsupport.tbl`, `fire_support.toml`, `soldiers.toml`, `ai.toml`, `formations.toml`, `vehicles.toml`, `shots.toml`, `planes.toml` and `animations.toml` | What counts in network games; of the fire support not the models, sounds and the number of blasts, of vehicles and planes not what is only seen or heard, of the formations not how far apart the squad is, of the animations only the slots' files |
+| rules | `difficulty.toml`, `Tables\airsupport.tbl`, `fire_support.toml`, `soldiers.toml`, `ai.toml`, `formations.toml`, `vehicles.toml`, `vehicle_types.toml`, `shots.toml`, `planes.toml` and `animations.toml` | What counts in network games; of the fire support not the models, sounds and the number of blasts, of vehicles and planes not what is only seen or heard (but how far the enemies hear an engine), of the formations not how far apart the squad is, of the animations only the slots' files |
 
 - `multiplayer.toml` is not among them: the players get the server's rules when they join, and the server counts the points.
 - `supplies.toml` is not among them either: the server says what is in a box and where it is. With other times a client only sees it fall otherwise.
@@ -1400,6 +1445,7 @@ each of these when it joins, and the server refuses a player with others and say
 - `src/game/soldier_tables.h` has those of the soldiers in the same way: `soldier_tables::Soldiers()`, `Ai()`, `Squad()`, `Formations()`.
   `src/game/combat_tables.h` has `combat_tables::Vehicles()`, `Shots()`, `Planes()` and `Supplies()`, `src/game/mp_table.h` the rules of network
   games, `src/game/media_tables.h` `media_tables::Music()` and `Films()`, and `src/game/menu_tables.h` the keys, options and text styles.
+- `src/game/vehicle_types.h` has the types of vehicles. `C_Car::ReadProperties` gives it the values that a mission has for a vehicle.
 - `src/game/anim_table.h` has the animations, and changes the records of `anim.sav` and `dog_anim.sav` after they are read. The code and the files
   have the animations' numbers and names from one list, `src/game/human_anim_ids.inc`.
 - `src/game/fpv_anim_table.h` reads `FpvAnims.sav` and takes `fpv_animations.toml` over, at the start of each mission. `src/game/sound_changes.h` does

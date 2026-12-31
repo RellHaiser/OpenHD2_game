@@ -41,6 +41,8 @@ enum E_FieldKind {
     FIELD_TEXTS,        // any number of texts: std::vector<std::string>
     FIELD_COLOR,        // uint32_t, in the file as 0xAARRGGBB
     FIELD_CHARS,        // a text in an array of characters, which ends with a 0
+    FIELD_FLOATS,       // one number or up to `count` of them, the last one for all after it: std::vector<float>
+    FIELD_WHOLES,       // the same of whole ones: std::vector<int>
 };
 
 // A member of T, or some of one kind one after the other.
@@ -51,6 +53,7 @@ template <class T> struct S_Field {
     float smallest = 0.0f, largest = 0.0f;              // of numbers; the characters of a text; the fewest of FIELD_NAMES
     E_Use use = USE_LOOK;
     double scale = 1.0;                                 // of floats: the file's number times this is the member's
+    bool rising = false;                                // of an array: none smaller than the one before
     std::vector<std::string> names;
     std::function<void *(T &)> place;                   // the (first) value's
 };
@@ -159,6 +162,29 @@ template <class T> S_Field<T> Names(const char *key, std::vector<int> T::*member
     return field;
 }
 
+// Two numbers, the second no smaller.
+template <class T, class M> S_Field<T> Pair(const char *key, M (T::*member)[2], float smallest, float largest, E_Use use = USE_LOOK)
+{
+    S_Field<T> field = Field(key, member, smallest, largest, use);
+    field.rising = true;
+    return field;
+}
+// A number, or up to `most` of them: the last one counts for all after it.
+template <class T, class M>
+S_Field<T> List(const char *key, std::vector<M> T::*member, int most, float smallest, float largest, E_Use use = USE_LOOK)
+{
+    static_assert(std::is_same_v<M, float> || std::is_same_v<M, int>);
+    S_Field<T> field;
+    field.key = key;
+    field.kind = std::is_same_v<M, float> ? FIELD_FLOATS : FIELD_WHOLES;
+    field.count = static_cast<size_t>(most);
+    field.smallest = smallest;
+    field.largest = largest;
+    field.use = use;
+    field.place = [member](T &object) -> void * { return &(object.*member); };
+    return field;
+}
+
 // Three floats, an S_vector.
 template <class T, class V> S_Field<T> Vector(const char *key, V T::*member, float smallest, float largest, E_Use use = USE_LOOK)
 {
@@ -251,7 +277,8 @@ template <class T> bool IsFieldValue(const S_Field<T> &field, const toml_file::S
                });
     }
     const std::string range = " from " + NumberText(field.smallest) + " to " + NumberText(field.largest);
-    const bool whole = field.kind == FIELD_WHOLE || field.kind == FIELD_LIST || field.kind == FIELD_LIMITS;
+    const bool whole = field.kind == FIELD_WHOLE || field.kind == FIELD_LIST || field.kind == FIELD_LIMITS ||
+                       field.kind == FIELD_WHOLES;
     const auto isRight = [&](const toml_file::S_Value &one) {
         return (!whole || one.kind == toml_file::INTEGER) && IsNumberIn(one, field.smallest, field.largest);
     };
@@ -265,6 +292,12 @@ template <class T> bool IsFieldValue(const S_Field<T> &field, const toml_file::S
         return value.kind == toml_file::ARRAY && value.elements.size() == 2 && isRight(value.elements[0]) && isRight(value.elements[1]) &&
                value.elements[0].integer < value.elements[1].integer;
     }
+    if (field.kind == FIELD_FLOATS || field.kind == FIELD_WHOLES) {
+        wanted = (whole ? "a whole number" : "a number") + range + ", or up to " + std::to_string(field.count) + " of them, as [1, 2]";
+        return value.kind != toml_file::ARRAY ? isRight(value)
+                                              : !value.elements.empty() && value.elements.size() <= field.count &&
+                                                    std::all_of(value.elements.begin(), value.elements.end(), isRight);
+    }
     if (field.kind != FIELD_LIST && field.count == 0) {
         wanted = (whole ? "a whole number" : "a number") + range;
         return isRight(value);
@@ -275,9 +308,11 @@ template <class T> bool IsFieldValue(const S_Field<T> &field, const toml_file::S
     std::string example = "1";
     for (size_t i = 2; i <= (field.kind == FIELD_LIST ? 3 : field.count); ++i)
         example += ", " + std::to_string(i);
-    wanted = std::string(field.count < 8 ? COUNTS[field.count] : "") + (whole ? "whole numbers" : "numbers") + range + ", as [" + example + "]";
+    wanted = std::string(field.count < 8 ? COUNTS[field.count] : "") + (whole ? "whole numbers" : "numbers") + range + (field.rising ? ", none smaller than the one before" : "") + ", as [" + example + "]";
     return value.kind == toml_file::ARRAY && value.elements.size() == count &&
-           std::all_of(value.elements.begin(), value.elements.end(), isRight);
+           std::all_of(value.elements.begin(), value.elements.end(), isRight) &&
+           (!field.rising || std::is_sorted(value.elements.begin(), value.elements.end(),
+                                            [](const toml_file::S_Value &a, const toml_file::S_Value &b) { return a.number < b.number; }));
 }
 
 // What a table has besides its fields: whether `key` is known to it, and its value right (else it has been said).
@@ -342,6 +377,20 @@ template <class T> void Apply(T &object, const toml_file::S_Value *table, const 
             list.clear();
             for (const toml_file::S_Value &one : value.elements)
                 list.push_back(field.kind == FIELD_LIST ? static_cast<int>(one.integer) : NameNumber(field.names, one));
+        } else if (field.kind == FIELD_FLOATS || field.kind == FIELD_WHOLES) {
+            const std::vector<toml_file::S_Value> alone(value.kind == toml_file::ARRAY ? 0 : 1, value);
+            const std::vector<toml_file::S_Value> &all = alone.empty() ? value.elements : alone;
+            if (field.kind == FIELD_FLOATS) {
+                std::vector<float> &list = *static_cast<std::vector<float> *>(place);
+                list.clear();
+                for (const toml_file::S_Value &one : all)
+                    list.push_back(static_cast<float>(one.number * field.scale));
+            } else {
+                std::vector<int> &list = *static_cast<std::vector<int> *>(place);
+                list.clear();
+                for (const toml_file::S_Value &one : all)
+                    list.push_back(static_cast<int>(one.integer));
+            }
         } else {
             for (size_t i = 0; i < std::max<size_t>(field.count, 1); ++i) {
                 const toml_file::S_Value &one = field.count ? value.elements[i] : value;
@@ -381,7 +430,15 @@ template <class T> void AddTo(C_Fnv &sum, const T &object, const Fields<T> &fiel
             // (None is of a rule: see Texts.)
         } else if (field.kind == FIELD_CHARS) {
             // (Nor of these.)
-        } else if (field.kind == FIELD_LIST || field.kind == FIELD_NAMES) {
+        } else if (field.kind == FIELD_FLOATS) {
+            const std::vector<float> &list = *static_cast<const std::vector<float> *>(place);
+            sum.Add(static_cast<uint32_t>(list.size()));
+            for (const float one : list) {
+                uint32_t bits;
+                std::memcpy(&bits, &one, sizeof bits);
+                sum.Add(bits);
+            }
+        } else if (field.kind == FIELD_LIST || field.kind == FIELD_NAMES || field.kind == FIELD_WHOLES) {
             const std::vector<int> &list = *static_cast<const std::vector<int> *>(place);
             sum.Add(static_cast<uint32_t>(list.size()));
             for (const int one : list)

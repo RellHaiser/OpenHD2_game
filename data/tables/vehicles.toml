@@ -1,4 +1,4 @@
-# OpenHD2: what the vehicles have in common. (A vehicle's own values are in its mission.)
+# OpenHD2: what the vehicles have in common. (How each one drives: vehicle_types.toml.)
 #
 # The game reads what is built into the program, which is this file, and then Tables\OpenHD2\vehicles.toml. The later one
 # counts, value by value: that file may be this one with changes, or have the changed values alone. What is wrong in a file is
@@ -21,10 +21,10 @@ world = 5                 # the ground, a wall
 other = 3                 # another vehicle, or anything else that can be hit
 roof = 15                 # on its roof on the ground: the first, times this
 roof_angle = 2.7          # on its roof is: pushed this far from its own upward direction, in radians (3.14: right upside down)
-roof_damage = 1000        # that damage instead, for vehicles whose roof does not protect (a value of theirs in the mission)
+roof_damage = 1000        # that damage instead, for vehicles whose roof does not protect (roof in vehicle_types.toml)
 least = 20                # up to this damage nobody is hurt
 
-# What a hit does to the parts that it meets. (To the vehicle itself: values of its own, in its mission.)
+# What a hit does to the parts that it meets. (To the vehicle itself: vehicle_types.toml.)
 [hits]
 part = 0.2                # a bumper, a door, a lamp, a window: the damage, times this
 tyre = 0.7                # a tyre is hit farther from the wheel's middle than this share of its radius
