@@ -173,3 +173,5 @@
 24185    "After a new start of the game: %s"
 24186    "Problems: %d. All of them are in Tables\OpenHD2\errors.log."
 24187    "Only in single player."
+24188    "Needs OpenHD2 %s or newer. This is %s."
+24189    "Does not work together with %s: only one of them can be on."

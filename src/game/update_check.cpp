@@ -13,7 +13,7 @@
 
 #include "common/https_get.h"
 #include "common/json.h"
-#include "game/game_version.h"
+#include "game/version_text.h"
 
 #if !LS3D_POSIX
 #include <shellapi.h>
@@ -24,6 +24,8 @@ extern char **environ;
 #endif
 
 namespace update_check {
+
+using namespace version_text;
 
 namespace {
 
@@ -53,7 +55,6 @@ constexpr char PACKAGE[] = SYSTEM_NAME "-arm64";
 #else
 constexpr char PACKAGE[] = SYSTEM_NAME "-x86";
 #endif
-constexpr int OWN[3] = {GAME_VERSION_MAJOR, GAME_VERSION_MINOR, GAME_VERSION_PATCH};
 
 // The thread's, and what it leaves for the game's. (Never deleted: the program may end before the thread does.)
 struct S_State {
@@ -119,24 +120,6 @@ bool IsTag(const std::string &tag)
 
 } // namespace
 
-bool ParseVersion(const std::string &text, int (&version)[3])
-{
-    version[0] = version[1] = version[2] = 0;
-    int part = 0, digits = 0;
-    for (const char c : text) {
-        if (c == '.') {
-            if (!digits || ++part > 2)
-                return false;
-            digits = 0;
-        } else if (c >= '0' && c <= '9' && ++digits <= 4) {
-            version[part] = version[part] * 10 + (c - '0');
-        } else {
-            return false;
-        }
-    }
-    return digits && part > 0;
-}
-
 bool FindNewer(const std::string &file, const char *line, const char *package, const int (&own)[3], const std::string &skipped,
                S_Release *release, std::string *why)
 {
@@ -160,10 +143,7 @@ bool FindNewer(const std::string &file, const char *line, const char *package, c
         *why = std::string("the update file has no release of this build (") + line + ")";
         return false;
     }
-    int order = 0;
-    for (int i = 0; i < 3 && !order; ++i)
-        order = version[i] - own[i];
-    if (order <= 0) {
+    if (Compare(version, own) <= 0) {
         *why = "this is the newest version";
         return false;
     }
@@ -175,20 +155,12 @@ bool FindNewer(const std::string &file, const char *line, const char *package, c
         *why = "version " + found.version + " has no package for " + package;
         return false;
     }
-    if (ParseVersion(skipped, passed) && passed[0] == version[0] && passed[1] == version[1] && passed[2] == version[2]) {
+    if (ParseVersion(skipped, passed) && Compare(passed, version) == 0) {
         *why = "version " + found.version + " is available; the player passed it over";
         return false;
     }
     *release = found;
     return true;
-}
-
-std::string OwnVersion()
-{
-    std::string version = std::to_string(OWN[0]) + "." + std::to_string(OWN[1]);
-    if (OWN[2])
-        version += "." + std::to_string(OWN[2]);
-    return version;
 }
 
 void Start(const std::string &skipped)

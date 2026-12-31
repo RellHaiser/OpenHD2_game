@@ -30,15 +30,10 @@ struct S_Release {
     std::string tag;        // "v1.14"
 };
 
-// Two or three numbers ("1.14": 1, 14, 0), nothing else; false: not a version.
-bool ParseVersion(const std::string &text, int (&version)[3]);
 // The release of `line` that `file` (updates.json's text) has for `package`, when it is newer than `own`, and not
 // `skipped` (empty: none). False: `why` says why not, for the log.
 bool FindNewer(const std::string &file, const char *line, const char *package, const int (&own)[3], const std::string &skipped,
                S_Release *release, std::string *why);
-
-// This build's version, line and package.
-std::string OwnVersion();
 
 // The thread started. (Once.)
 void Start(const std::string &skipped);

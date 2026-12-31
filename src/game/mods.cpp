@@ -8,6 +8,7 @@
 #include "common/toml_file.h"
 #include "game/data_tables.h"
 #include "game/table_check.h"
+#include "game/version_text.h"
 
 namespace mods {
 
@@ -60,6 +61,15 @@ std::string PlainText(const S_Value &value, const std::string &key, Problems &pr
     return IsRight(value.kind == toml_file::TEXT, value, key, "a text", problems) ? value.text : std::string();
 }
 
+std::string VersionText(const S_Value &value, const std::string &key, Problems &problems)
+{
+    int version[3];
+    return IsRight(value.kind == toml_file::TEXT && version_text::ParseVersion(value.text, version), value, key,
+                   "a version in quotes, such as \"1.14\" or \"1.14.1\"", problems)
+               ? value.text
+               : std::string();
+}
+
 S_Mod ReadDescription(const S_FileCopy &file, Problems &problems)
 {
     S_Mod mod;
@@ -88,6 +98,10 @@ S_Mod ReadDescription(const S_FileCopy &file, Problems &problems)
             mod.needs = IdTexts(entry.value, key, problems);
         else if (key == "above")
             mod.above = IdTexts(entry.value, key, problems);
+        else if (key == "conflicts")
+            mod.conflicts = IdTexts(entry.value, key, problems);
+        else if (key == "needs_openhd2")
+            mod.needsOpenHD2 = VersionText(entry.value, key, problems);
         else if (key == "download")
             mod.download = IsRight(entry.value.kind == toml_file::FLAG, entry.value, key, "true or false", problems) && entry.value.flag;
         else
@@ -117,6 +131,19 @@ void AddToLog(const std::vector<S_Mod> &mods)
 
 }  // namespace
 
+namespace {
+
+// (A mod that is there twice does not conflict with itself: that is said in another way.)
+bool Conflict(const S_Mod &a, const S_Mod &b)
+{
+    const auto names = [](const S_Mod &mod, const std::string &id) {
+        return !id.empty() && id != mod.id && std::find(mod.conflicts.begin(), mod.conflicts.end(), id) != mod.conflicts.end();
+    };
+    return names(a, b.id) || names(b, a.id);
+}
+
+}  // namespace
+
 std::vector<S_Mod> Read(const std::vector<S_FileCopy> &files, std::vector<std::string> &problems)
 {
     std::vector<S_Mod> mods;
@@ -142,6 +169,13 @@ S_Unsuited FindUnsuited(const std::vector<S_Mod> &mods, size_t place)
         if (other != mods.end() && static_cast<size_t>(other - mods.begin()) < place)
             unsuited.above.push_back(&*other);
     }
+    for (size_t i = 0; i < mods.size(); ++i) {
+        if (i != place && Conflict(mods[place], mods[i]))
+            unsuited.conflicts.push_back(&mods[i]);
+    }
+    int needed[3];
+    if (version_text::ParseVersion(mods[place].needsOpenHD2, needed) && version_text::Compare(needed, version_text::OWN) > 0)
+        unsuited.openhd2 = mods[place].needsOpenHD2;
     return unsuited;
 }
 
@@ -174,8 +208,10 @@ S_Unsuited FindUnsuited(const std::vector<S_Listed> &mods, size_t place)
         listed.push_back(&mods[i].about);
     }
     S_Unsuited unsuited = FindUnsuited(on, among);
-    for (const S_Mod *&mod : unsuited.above)            // (those of the list, not the copies)
-        mod = listed[static_cast<size_t>(mod - on.data())];
+    for (std::vector<const S_Mod *> *others : {&unsuited.above, &unsuited.conflicts}) {
+        for (const S_Mod *&mod : *others)               // (those of the list, not the copies)
+            mod = listed[static_cast<size_t>(mod - on.data())];
+    }
     return unsuited;
 }
 
@@ -189,11 +225,17 @@ void Check(const std::vector<S_Mod> &mods, std::vector<std::string> &problems)
                 problems.push_back(NameOf(mod) + " and " + NameOf(first) + " are both the mod \"" + mod.id + "\"");
         }
         const S_Unsuited unsuited = FindUnsuited(mods, i);
+        if (!unsuited.openhd2.empty())
+            problems.push_back(NameOf(mod) + " needs OpenHD2 " + unsuited.openhd2 + " or newer, and this is " + version_text::OwnVersion());
         for (const std::string &id : unsuited.missing)
             problems.push_back(NameOf(mod) + " needs the mod \"" + id + "\", which is not in the Mods folder");
         for (const S_Mod *other : unsuited.above)
             problems.push_back(NameOf(mod) + " has to be above " + NameOf(*other) + ": put it on an earlier line of "
                                "Mods\\load_order.txt");
+        for (const S_Mod *other : unsuited.conflicts) {
+            if (other > &mod)                           // (each two once)
+                problems.push_back(NameOf(mod) + " and " + NameOf(*other) + " do not work together: turn one of them off");
+        }
     }
 }
 

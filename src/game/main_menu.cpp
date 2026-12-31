@@ -34,6 +34,7 @@
 #include "game/session_menu.h"
 #include "game/text_style.h"
 #include "game/update_check.h"
+#include "game/version_text.h"
 #include "ls3d/i3d.h"
 #include "ls3d/igraph.h"
 #include "common/ms_rand.h"
@@ -141,7 +142,7 @@ void C_MainMenu::OfferUpdate()
     if (!s_update.version.empty())
         ShowMessage(MESSAGE_BOX_YES_NO,
                     C_fstr(g_texts.Get(TEXT_UPDATE_QUESTION).c_str(), s_update.version.c_str(),
-                           update_check::OwnVersion().c_str()),
+                           version_text::OwnVersion().c_str()),
                     MAIN_MSG_UPDATE_PAGE, MAIN_MSG_UPDATE_SKIP);
 #endif
 }
@@ -1736,6 +1737,7 @@ constexpr int TEXT_MODS = 24134, TEXT_MOD_LIST = 24135, TEXT_MOVE_UP = 24136, TE
               TEXT_TURN_OFF = 24139, TEXT_MODS_HELP = 24140, TEXT_NO_MODS = 24141, TEXT_MOD_VERSION = 24142,
               TEXT_MOD_AUTHOR = 24143, TEXT_MOD_WAITS = 24144, TEXT_MOD_FAILED = 24145, TEXT_MOD_NEEDS = 24146,
               TEXT_MOD_ABOVE = 24147, TEXT_MODS_NOT_SAVED = 24148;
+constexpr int TEXT_MOD_NEEDS_OPENHD2 = 24188, TEXT_MOD_CONFLICT = 24189;
 constexpr int TEXT_OFF = 24009, TEXT_RESTART_QUESTION = 24068;   // (the options')
 constexpr uint32_t MODS_SCREEN = static_cast<uint32_t>(MAIN_SCREEN_MODS) << SCREEN_INDEX_SHIFT;
 // The buttons, by their order in the description.
@@ -1844,7 +1846,7 @@ std::vector<C_str> C_MainMenu::ModLines() const
         const mods::S_Listed &mod = m_mods[i];
         const mods::S_Unsuited unsuited = mods::FindUnsuited(m_mods, i);
         const C_str name = ModName(mod.about);
-        const bool wrong = mod.file.failed || !unsuited.missing.empty() || !unsuited.above.empty();
+        const bool wrong = mod.file.failed || unsuited.Any();
         lines.push_back(mod.file.enabled ? C_fstr("%d. %s%s", ++number, name.c_str(), wrong ? " (!)" : "")
                                          : C_fstr("%s: %s", g_texts.Get(TEXT_OFF).c_str(), name.c_str()));
     }
@@ -1908,12 +1910,16 @@ void C_MainMenu::ShowMod()
         add(STYLE_MODE_TEXT, g_texts.Get(TEXT_MOD_FAILED));
     else if (mod.file.enabled != mod.file.mounted)
         add(STYLE_MODE_TEXT, g_texts.Get(TEXT_MOD_WAITS));
+    if (!unsuited.openhd2.empty())
+        add(STYLE_MODE_TEXT, C_fstr(g_texts.Get(TEXT_MOD_NEEDS_OPENHD2).c_str(), unsuited.openhd2.c_str(), version_text::OwnVersion().c_str()));
     for (const std::string &id : unsuited.missing) {
         // (By its name, when it is there but off.)
         const auto off = std::find_if(m_mods.begin(), m_mods.end(), [&id](const mods::S_Listed &m) { return m.about.id == id; });
         add(STYLE_MODE_TEXT, C_fstr(g_texts.Get(TEXT_MOD_NEEDS).c_str(),
                                     (off == m_mods.end() ? ModText(id) : ModName(off->about)).c_str()));
     }
+    for (const mods::S_Mod *other : unsuited.conflicts)
+        add(STYLE_MODE_TEXT, C_fstr(g_texts.Get(TEXT_MOD_CONFLICT).c_str(), ModName(*other).c_str()));
     for (const mods::S_Mod *other : unsuited.above)
         add(STYLE_MODE_TEXT, C_fstr(g_texts.Get(TEXT_MOD_ABOVE).c_str(), ModName(*other).c_str()));
     if (!mod.about.description.empty()) {

@@ -173,3 +173,5 @@
 24185    "Après un redémarrage du jeu : %s"
 24186    "Problèmes : %d. Ils sont tous dans Tables\OpenHD2\errors.log."
 24187    "Seulement en mode solo."
+24188    "Demande OpenHD2 %s ou plus récent. Version actuelle : %s."
+24189    "Ne fonctionne pas avec %s : un seul des deux peut être activé."

@@ -173,3 +173,5 @@
 24185    "Až po novém spuštění hry: %s"
 24186    "Chyby: %d. Všechny jsou v Tables\OpenHD2\errors.log."
 24187    "Jen ve hře pro jednoho hráče."
+24188    "Potřebuje OpenHD2 %s nebo novější. Toto je %s."
+24189    "Nefunguje společně s: %s. Zapnutý může být jen jeden z nich."

@@ -17,6 +17,7 @@
 #include "game/mods.h"
 #include "game/table_check.h"
 #include "game/text_table.h"
+#include "game/version_text.h"
 #include "ls3d/igraph.h"
 #include "ls3d/rw_data.h"
 
@@ -394,6 +395,34 @@ void TestDescriptions()
     CHECK(Said(problems, "line 4: ", "above has to be") && Said(problems, "line 5: ", "other is not known") &&
           Said(problems, "mod.toml in B.dta, line 1: ", ""));
     CHECK(all.size() == 2 && all[0].id.empty() && all[0].needs.empty() && all[0].above.empty());
+
+    // The lowest version of the game: this one and older ones will do.
+    const auto version = [](int more) {
+        return std::to_string(GAME_VERSION_MAJOR) + "." + std::to_string(GAME_VERSION_MINOR) + "." + std::to_string(GAME_VERSION_PATCH + more);
+    };
+    const std::string minor = std::to_string(GAME_VERSION_MAJOR) + "." + std::to_string(GAME_VERSION_MINOR);
+    problems.clear();
+    all = mods::Read({Mod("A.dta", "needs_openhd2 = '" + version(0) + "'"), Mod("B.dta", "needs_openhd2 = '1.9'"),
+                      Mod("C.dta", "needs_openhd2 = '" + minor + "'"), Mod("D.dta", "name = 'New'\nneeds_openhd2 = '" + version(1) + "'"),
+                      Mod("E.dta", "needs_openhd2 = '" + std::to_string(GAME_VERSION_MAJOR + 1) + ".0'")}, problems);
+    CHECK(problems.empty());
+    mods::Check(all, problems);
+    CHECK(problems.size() == 2 && problems[0] == "New (D.dta) needs OpenHD2 " + version(1) + " or newer, and this is " + version_text::OwnVersion());
+    CHECK(problems.size() == 2 && Has(problems[1], "E.dta needs OpenHD2 "));
+    problems.clear();
+    all = mods::Read({Mod("A.dta", "needs_openhd2 = 1.14"), Mod("B.dta", "needs_openhd2 = '1'"), Mod("C.dta", "needs_openhd2 = 'v1.14'")}, problems);
+    CHECK(problems.size() == 3 && Has(problems[0], "line 1: needs_openhd2 has to be a version in quotes, such as \"1.14\"") && all[1].needsOpenHD2.empty());
+
+    // Mods that do not work together: each two once, whichever of them says so, and not one that is not there.
+    problems.clear();
+    all = mods::Read({Mod("A.dta", "id = 'a'\nname = 'Alpha'\nconflicts = ['b', 'gone']"), Mod("B.dta", "id = 'b'\nconflicts = ['a']"),
+                      Mod("C.dta", "id = 'c'\nconflicts = ['a', 'c']"), Mod("D.dta", "name = 'no id'")}, problems);
+    mods::Check(all, problems);
+    CHECK(problems == Problems({"Alpha (A.dta) and B.dta do not work together: turn one of them off",
+                                "Alpha (A.dta) and C.dta do not work together: turn one of them off"}));
+    problems.clear();
+    all = mods::Read({Mod("A.dta", "conflicts = 'b'")}, problems);
+    CHECK(problems.size() == 1 && Has(problems[0], "conflicts has to be a list of other mods' ids"));
 }
 
 void TestWholeFiles()
@@ -517,6 +546,18 @@ void TestModList()
     // One that is off is looked at as if it were on.
     list[2].file.enabled = false;
     CHECK(mods::FindUnsuited(list, 2).above.size() == 2 && mods::FindUnsuited(list, 1).missing.empty());
+
+    // Two that do not work together: both have it, while the other one is on.
+    g_mods = {file("Off.dta", false, "id = 'off'"), file("A.dta", true, "id = 'a'\nconflicts = ['b', 'off']\nneeds_openhd2 = '99.0'"),
+              file("B.dta", true, "id = 'b'")};
+    list = mods::List();
+    unsuited = mods::FindUnsuited(list, 1);
+    CHECK(unsuited.conflicts.size() == 1 && unsuited.conflicts[0] == &list[2].about && unsuited.openhd2 == "99.0" && unsuited.Any());
+    unsuited = mods::FindUnsuited(list, 2);
+    CHECK(unsuited.conflicts.size() == 1 && unsuited.conflicts[0] == &list[1].about && unsuited.openhd2.empty() && unsuited.Any());
+    CHECK(mods::FindUnsuited(list, 0).conflicts.size() == 1);   // (looked at as if it were on)
+    list[1].file.enabled = false;
+    CHECK(!mods::FindUnsuited(list, 2).Any());
 }
 
 // All of it at the program's start, into the log and the file.
