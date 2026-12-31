@@ -131,6 +131,10 @@ public:
     virtual void OnTick(int) {}                         // 0x4C 0x0067eda0
     virtual bool OnRender() { return false; }           // 0x50 0x0067edb0 (DS 0x006bbd70)
     virtual bool OnDrawScreens() { return false; }      // 0x54 0x0067edc0 (DS 0x006bbd90)
+    // (Port) Before a menu draws its scenes: the engine told that what follows in this frame is the menu, so the options
+    // for the 3D world (bloom, the tone curve, sharpening, the render scale) leave it as it is. The scene of a mission
+    // behind the menu is drawn before.
+    static void MarkMenuDrawing();
     // The top screen and the one under its popup drawn, the menu's, the popup, the hint (9d-ii-b).
     virtual void DrawScreens();                         // 0x58 0x0066e300 (DS 0x006a6df0)
 
