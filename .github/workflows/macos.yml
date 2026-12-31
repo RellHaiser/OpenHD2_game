@@ -2,12 +2,14 @@
 # on a Mac of its own kind.
 #
 # On main, by hand and for a release (release.yml) only: GitHub's Mac runners are often all busy, and a job that gets
-# none is cancelled and shows as a failure on the pull request.
+# none is cancelled and shows as a failure on the pull request. Like build.yml, it does not run for a change of only docs
+# folders.
 name: macOS
 
 on:
   push:
     branches: [main]
+    paths-ignore: ["**/docs/**"]
   workflow_dispatch:
   # release.yml: `release` leaves out the third-party sources, which build.yml has uploaded in the same run.
   workflow_call:

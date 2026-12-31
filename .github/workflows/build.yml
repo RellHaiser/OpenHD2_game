@@ -10,12 +10,17 @@
 # still make a release without that system's package.
 # FreeBSD's package has the dedicated server only.
 # macOS is macos.yml's.
+#
+# A push or pull request that changes only files in docs folders does not run it: no build, test or package reads them.
+# (So a job of it cannot be a required status check on GitHub: such a pull request would wait for it for ever.)
 name: Build
 
 on:
   push:
     branches: [main]
+    paths-ignore: ["**/docs/**"]
   pull_request:
+    paths-ignore: ["**/docs/**"]
   workflow_dispatch:
   # release.yml runs this same build for a tag, then publishes the packages it uploads.
   workflow_call:
