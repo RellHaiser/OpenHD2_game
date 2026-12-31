@@ -1010,11 +1010,13 @@ void C_SeatWeapon::Shoot(int barrel, const S_vector &pos, const S_vector &dir, b
         static_cast<I3D_model *>(m_model)->SetAnimation(shot.animation, barrel, 1.0f, 0);
         m_model->Update();
     }
-    if (m_launcher)
+    if (m_launcher) {
         g_shotManager.FireProjectile(m_gunner, m_item, pos, dir, m_projectileFrame, -1, true, cameraFollow, 0);
-    else
+        g_shotManager.EjectProjectileCase(m_gunner, m_item, shot.ejector);  // (Port) the 2 cm guns'
+    } else {
         g_shotManager.FireBulletFrom(m_gunner, m_item, pos, dir, shot.muzzle, shot.ejector, true, 0,
                                      m_item->GetDef()->GetShellSound());
+    }
     if (g_gameRole & GAME_ROLE_CLIENT_TEST)
         m_item->PlayShotSound(m_gunner, m_barrels[barrel].muzzle, false);
 }

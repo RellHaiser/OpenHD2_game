@@ -305,6 +305,7 @@ record = "ammo"
     // The checksum: of what counts in play, not of what only shows.
     const uint32_t sum = ItemTableChecksum(first);
     CHECK(ItemTableChecksum(Apply(first, "[items.10]\nmodel = \"other\"\ntext = 5\nname = \"x\"\nholster_slot = 3\n", problems)) == sum);
+    CHECK(ItemTableChecksum(Apply(first, "[items.10]\ncase_model = \"case_9x19\"\n", problems)) == sum);
     CHECK(ItemTableChecksum(Apply(first, "[items.10.firearm]\ndamage = 31\n", problems)) != sum);
     CHECK(ItemTableChecksum(Apply(first, "[items.10]\nrecoil = 0.31\n", problems)) != sum);
     CHECK(ItemTableChecksum(Apply(first, "[behaviours.smg]\nautomatic = false\n", problems)) != sum);
@@ -538,6 +539,17 @@ void TestModels()
     CHECK(MeshOf(300, item(300, "headgear", "missing")).empty());
     g_modelFiles["w_ammo_sten"] = "w_ammo_sten";
     CHECK(MeshOf(190, ammo("w_ammo_sten")) == "w_ammo_sten");
+}
+
+// The empty cases: at the ammunition or at the weapon; the original's ammunition has them built in.
+void TestCaseModels()
+{
+    const ItemTable table = Make("[items.300]\nrecord = \"ammo\"\n[items.301]\nrecord = \"animated\"\ncase_model = \"mine\"\n"
+                                 "[items.187]\nrecord = \"ammo\"\n[items.209]\nrecord = \"ammo\"\n[items.171]\nrecord = \"ammo\"\n"
+                                 "[items.203]\nrecord = \"ammo\"\ncase_model = \"\"\n");
+    CHECK(table[300].rules.caseModel.empty() && table[301].rules.caseModel == "mine");
+    CHECK(table[187].rules.caseModel == "case_9x19" && table[209].rules.caseModel == "case_20x138");
+    CHECK(table[171].rules.caseModel.empty() && table[203].rules.caseModel.empty());     // (a revolver's; taken away)
 }
 
 // The item's definition with the values of another state of the table, as when the tables are read again.
@@ -1008,6 +1020,7 @@ int main(int argc, char **argv)
     TestHighTypes();
     TestProblems();
     TestModels();
+    TestCaseModels();
     TestReload();
     TestOriginalRules();
     TestSoldiers();

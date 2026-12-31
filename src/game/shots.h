@@ -19,6 +19,8 @@
 #pragma once
 
 #include <cstdint>
+#include <map>
+#include <string>
 #include <vector>
 
 #include "common/object_pool.h"
@@ -35,6 +37,7 @@ class C_chunk;
 class C_FirearmComp;
 class C_Human;
 class C_Item;
+class C_ItemDef;
 class C_ProjectileWeaponComp;
 class C_WeaponComp;
 class C_WeaponItem;
@@ -304,6 +307,9 @@ public:
     void FireProjectile(C_Actor *shooter, C_Item *weapon, const S_vector &pos, const S_vector &dir,
                         I3D_frame *projectile, int trailEffect, bool flySound, bool cameraFollow,
                         uint32_t flags);                    // 0x00451670 (DS 0x0046c260)
+    // (Port) The case of a gun that fires projectiles, thrown as those of the others. Only one of its own (its or its
+    // ammunition's case_model): the original's guns throw none, though the models of some have the place for it.
+    void EjectProjectileCase(C_Human *shooter, C_WeaponItem *weapon, I3D_frame *ejectDummy);
     // Throws `item` (a grenade): the shot owns the flight, the item leaves the thrower's
     // inventory. In single player the thrower's team mates are warned.
     void ThrowItem(C_Actor *thrower, C_Item *item, const S_vector &pos, const S_vector &dir,
@@ -337,8 +343,18 @@ public:
 
 private:
     void LoadTextures();                                    // 0x0044e520
-    // Shell flying out of `ejectDummy` (only for the local player).
-    void EjectShell(C_Human *shooter, I3D_frame *ejectDummy, int soundGroup);   // 0x0044e5d0
+    // Shell flying out of `ejectDummy` (only for the local player). (Port) `weapon`: whose case it is; the original's
+    // for all when it has no case model, or without a weapon.
+    void EjectShell(C_Human *shooter, I3D_frame *ejectDummy, int soundGroup, C_ItemDef *weapon = nullptr);   // 0x0044e5d0
+    // (Port) The case model of a weapon, opened on first use; null: none, or its file is not there or has no case.
+    struct S_CaseModel {
+        I3D_frame *file = nullptr;
+        I3D_frame *view = nullptr;                          // in first person
+        I3D_frame *world = nullptr;                         // in third person
+    };
+    const S_CaseModel *FindCaseModel(C_ItemDef *weapon);
+    const S_CaseModel *OpenCaseModel(const std::string &name);
+    void ReleaseCaseModels();
     void AddBulletDecal(int material, const S_vector &pos, const S_vector &normal, I3D_frame *frame);   // 0x0044ebd0
     void AddBloodDrop(const S_vector &pos, const S_vector &dir, IImage *texture);   // 0x0044f520
     void AddExplosionDecal(int material, const S_vector &pos, const S_vector &dir);   // 0x0044fbc0
@@ -366,6 +382,7 @@ private:
     I3D_frame *m_traceModel = nullptr;                      // +0xC0 its "trace"
     I3D_frame *m_shell3rd = nullptr;                        // +0xC8 "shell3rd"
     I3D_frame *m_shellFpv = nullptr;                        // +0xCC "shellFPV" (first-person view)
+    std::map<std::string, S_CaseModel> m_caseModels;        // (Port) by the file's name; those that are not there too
     // Shared by the hit, explosion and near-miss sounds (fields not set by one call
     // carry over from the previous one).
     S_SoundRequest m_sound;                                 // +0xD0

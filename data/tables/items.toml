@@ -316,6 +316,112 @@ equip_in_hands = false
 flare = true
 
 
+# --- the cartridge cases --------------------------------------------------------------------------
+# case_model: the model file of the empty case that a weapon throws out, given at its ammunition, or at the weapon if that has
+# another one. In the file "shellFPV" is the case in first person, "shell3rd" in third person, in their real size. Without the
+# file the weapon throws the game's one case for all. The game has none of these files: they come with a mod.
+# The two flak guns throw a case only with a file: the original's throw none.
+
+[items.170]                     # P08
+case_model = "case_9x19"
+
+[items.172]                     # Colt M1911, De Lisle
+case_model = "case_45acp"
+
+[items.173]                     # Taisho 14
+case_model = "case_8x22"
+
+[items.174]                     # Karabiner 98K
+case_model = "case_792x57"
+
+[items.175]                     # Tokarev
+case_model = "case_762x25"
+
+[items.176]                     # Lee-Enfield
+case_model = "case_303"
+
+[items.178]                     # Mosin-Nagant
+case_model = "case_762x54r"
+
+[items.180]                     # M1 Garand
+case_model = "case_3006"
+
+[items.181]                     # M1 Carbine
+case_model = "case_30carbine"
+
+[items.182]                     # Arisaka
+case_model = "case_65x50"
+
+[items.184]                     # Springfield
+case_model = "case_3006"
+
+[items.185]                     # MAS 36
+case_model = "case_75x54"
+
+[items.186]                     # G43
+case_model = "case_792x57"
+
+[items.187]                     # MP 40
+case_model = "case_9x19"
+
+[items.188]                     # ZB 26
+case_model = "case_792x57"
+
+[items.189]                     # M1 Thompson
+case_model = "case_45acp"
+
+[items.190]                     # Sten
+case_model = "case_9x19"
+
+[items.193]                     # PPSh
+case_model = "case_762x25"
+
+[items.194]                     # PPS-1943
+case_model = "case_762x25"
+
+[items.195]                     # MP 44
+case_model = "case_792x33"
+
+[items.197]                     # BAR
+case_model = "case_3006"
+
+[items.198]                     # Bren
+case_model = "case_303"
+
+[items.199]                     # Type 97
+case_model = "case_77x58"
+
+[items.200]                     # Degtyarev
+case_model = "case_762x54r"
+
+[items.201]                     # MG 34
+case_model = "case_792x57"
+
+[items.202]                     # Browning M1919
+case_model = "case_3006"
+
+[items.203]                     # Browning .50
+case_model = "case_50bmg"
+
+[items.209]                     # Flak 38
+case_model = "case_20x138"
+
+[items.210]                     # Flakvierling 38
+case_model = "case_20x138"
+
+[items.211]                     # the tanks' machine gun
+case_model = "case_792x57"
+
+[items.216]                     # MG 42 and the aircraft's guns
+case_model = "case_792x57"
+
+[items.218]                     # the boat's twin guns
+case_model = "case_50bmg"
+
+[items.219]                     # the bunker's machine gun
+case_model = "case_792x57"
+
+
 # --- the fire modes -------------------------------------------------------------------------------
 # The weapons that had a lever for it. They all start as the original fires them. The single shots come no faster than those
 # of the game's self-loading rifles. The BAR is the M1918A2, whose lever chose between two rates: 171 ms are 350 rounds a

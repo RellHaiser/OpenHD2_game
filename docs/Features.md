@@ -222,6 +222,9 @@ are the same for every profile.
   it says, also above 600 rounds a minute. In the original the delay counts as the next multiple of 100, and its server refuses most of such a
   weapon's shots when the trigger is held. The game's own weapons fire as before ([how](Data_Tables.md#the-values-of-itemssav)). In network games the
   1.12-compatible build keeps the multiples of 100.
+- **A cartridge case for each calibre, for mods:** a weapon throws out the empty case of its own ammunition, in its real size, when a mod has the model
+  for it. The 2 cm flak guns then throw theirs too. Without the models all weapons throw the game's one case, as in the original
+  ([how](Data_Tables.md#the-values-of-itemssav), [the models](Cartridge_Case_Models.md)).
 - **Smoke that blocks sight, for mods:** an effect can hide what is behind it from the computer's soldiers and dogs, while shots pass: a smoke
   grenade, or smoke that a mission's script starts ([how](Data_Tables.md#smoke-that-cannot-be-seen-through)). The game's own effects are as before.
 - **The radio for artillery attack** (item 244) works in multiplayer. In the original the other players' games crash when a strike ends, and only

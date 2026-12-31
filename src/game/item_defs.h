@@ -8,6 +8,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include "game/compat_112.h"                            // MAX_ITEM_TYPES
 
@@ -128,6 +129,7 @@ struct S_ItemRules {
     bool camera = false;
     bool equipInHands = true;                           // the equipment screen puts it into the hands
     std::string fallbackModel;                          // the model file to take where the item's own is missing
+    std::string caseModel;                              // the model file of the empty case; a weapon without one has its ammunition's
     // The components'.
     int mineTrigger = ITEM_TRIGGER_ANY;
     float mineTriggerRadius = 0.15f;                    // m: the sphere a wheel has to touch
@@ -589,6 +591,8 @@ static_assert(MAX_ITEM_TYPES - 1 <= INT16_MAX, "S_SoldierItem and the network me
 // Definition of item type `typeId` (g_itemsModule.m_items), null for a type that does not exist
 // (0..MAX_ITEM_TYPES-1 can; -1: no item).
 C_ItemDef *GetItemDef(int typeId);                      // inline in the original (0x007df190)
+// (Port) C_ItemsModule::GetItemTypes: the types that have a definition.
+const std::vector<int> &GetItemTypes();
 
 // The C_ItemDef kind tests by item type (false for a type with no definition).
 bool IsSilencedType(int typeId);

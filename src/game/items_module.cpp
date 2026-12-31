@@ -131,6 +131,11 @@ C_ItemDef *GetItemDef(int typeId)
     return g_itemsModule.GetItemDef(typeId);
 }
 
+const std::vector<int> &GetItemTypes()
+{
+    return g_itemsModule.GetItemTypes();
+}
+
 // ---------------------------------------------------------------------------
 // frames
 
