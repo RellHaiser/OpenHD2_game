@@ -3,6 +3,7 @@
 // change tables of the original's, have code of their own.
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <functional>
@@ -479,7 +480,14 @@ template <class T> void AddRules(C_Fnv &sum, const T &table)
     ForEach(const_cast<T &>(table), [&](const std::string &, const auto &object, const auto &fields) { AddTo(sum, object, fields); });
 }
 
-// A table, read once.
+// The tables that have been read, as the functions that read them again (C_Table::Reload).
+inline std::vector<void (*)()> &ReadTables()
+{
+    static std::vector<void (*)()> tables;
+    return tables;
+}
+
+// A table, read once, and again when the player asks for it (table_reload.h).
 template <class T, void (*READ)(T &, table_check::Problems &)> class C_Table {
 public:
     static const T &Get()
@@ -491,8 +499,19 @@ public:
             READ(*table, problems);
             data_tables::Report(problems);
             Place() = std::move(table);
+            if (std::find(ReadTables().begin(), ReadTables().end(), &Reload) == ReadTables().end())
+                ReadTables().push_back(&Reload);
         }
         return *Place();
+    }
+    static void Reload()
+    {
+        if (!Place())
+            return;
+        // (The old one stays: something may have a reference to it or a text of it.)
+        static std::vector<std::unique_ptr<T>> old;
+        old.push_back(std::move(Place()));
+        Get();
     }
     static void Forget() { Place().reset(); }
 

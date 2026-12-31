@@ -57,16 +57,22 @@ S_vector BacklinkOffset(I3D_frame *backlink)
     return -backlink->GetPos() * parent->GetLocalMatrix();
 }
 
+static std::vector<S_HolsterModel> g_holsterModels;
+static bool g_holsterModelsRead;
+
+void ReadHolsters()
+{
+    std::vector<std::string> problems;
+    g_holsterModels = ReadHolsterModels(data_tables::Read("holsters", CheckHolsterLayer, problems), problems);
+    data_tables::Report(problems);
+    g_holsterModelsRead = true;
+}
+
 const S_HolsterModel *FindHolsterModel(const char *model)
 {
-    static const std::vector<S_HolsterModel> models = [] {
-        std::vector<std::string> problems;
-        std::vector<S_HolsterModel> table =
-            ReadHolsterModels(data_tables::Read("holsters", CheckHolsterLayer, problems), problems);
-        data_tables::Report(problems);
-        return table;
-    }();
-    for (const S_HolsterModel &known : models) {
+    if (!g_holsterModelsRead)
+        ReadHolsters();
+    for (const S_HolsterModel &known : g_holsterModels) {
         if (_stricmp(known.model.c_str(), model) == 0)
             return &known;
     }

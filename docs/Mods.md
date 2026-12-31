@@ -127,8 +127,8 @@ A loose file in the game's folder goes before the mods. If a change does not sho
 
 `Mods\MyMod` works like `Mods\MyMod.dta`, for everything that a mod can have, in the same order with the archives:
 
-- **Changed files need no packing.** The game reads them where they are. It looks which files there are when it starts, so start it again for a new one;
-  most tables are read once in a run too.
+- **Changed files need no packing.** The game reads them where they are. It looks which files there are when it starts, and most tables are read once in
+  a run. In single player the console's `reloadtables` does both anew while a mission runs: [Trying out values](Data_Tables.md#trying-out-values).
 - **While the folder is there, an archive of the same name is not used.** So the two can lie side by side. To try the archive, move the folder out of `Mods`,
   or rename it so that its name begins with a `.`.
 - **What is a mod:** a folder in `Mods` that has a folder in it (`Models`, `Tables` ...) or a `mod.toml`. The game leaves others alone, such as one with a readme or
@@ -212,7 +212,7 @@ them. Items can keep their numbers and have a name as well: with `number = 296` 
 
 ## What the game says
 
-In `Tables\OpenHD2\errors.log`, when it reads the tables. `hd2mod check` says the same without starting the game.
+In `Tables\OpenHD2\errors.log`, when it reads the tables; `reloadtables` writes the log anew. `hd2mod check` says the same without starting the game.
 
 | Message | What to do |
 |---|---|

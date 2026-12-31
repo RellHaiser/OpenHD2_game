@@ -10,6 +10,7 @@
 
 #include "../harness/script_module/formation_tables.inc"
 #include "ls3d/rw_data.h"
+#include "game/table_fields.h"
 #include "table_files.h"
 
 using namespace soldier_tables;
@@ -458,6 +459,28 @@ void TestPrecision()
 void TestPrecision() {}
 #endif
 
+// The tables read again while the game runs (table_reload.h): new values at once, and what has a reference keeps the old ones.
+void TestReload()
+{
+    Use("soldiers", "[hits]\narms = 0.7\n");
+    const S_Soldiers &before = Soldiers();
+    const S_Squad &squad = Squad();
+    CHECK(before.hits.arms == 0.7f || before.hits.arms == 0.7);
+    g_layers["soldiers"] = "[hits]\narms = 0.9\nfoo = 1\n";
+    CHECK(&Soldiers() == &before);
+    const size_t count = table_fields::ReadTables().size();
+    for (size_t i = 0; i < count; ++i)
+        table_fields::ReadTables()[i]();
+    CHECK(static_cast<float>(Soldiers().hits.arms) == 0.9f && static_cast<float>(before.hits.arms) == 0.7f);
+    CHECK(&Squad() != &squad && g_reported.size() == 1);
+    CHECK(table_fields::ReadTables().size() == count);  // (each once)
+    // One that nobody has asked for yet is not read for this.
+    Use();
+    for (size_t i = 0; i < count; ++i)
+        table_fields::ReadTables()[i]();
+    CHECK(g_reported.empty() && static_cast<float>(Soldiers().hits.arms) != 0.9f);
+}
+
 }  // namespace
 
 int main()
@@ -475,6 +498,7 @@ int main()
     TestChecksum();
     TestPrecision();
     TestProblems();
+    TestReload();
     std::puts(g_failed ? "FAILED" : "all right");
     return g_failed != 0;
 }

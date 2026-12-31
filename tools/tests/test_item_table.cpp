@@ -529,6 +529,38 @@ void TestModels()
     CHECK(MeshOf(300, item(300, "headgear", "missing") + "fallback_model = \"cap\"\n") == "cap");
 }
 
+// The item's definition with the values of another state of the table, as when the tables are read again.
+bool Reload(C_ItemDef &def, const ItemTable &table, int id)
+{
+    const std::unique_ptr<C_ItemDef> fresh = Define(table, id);
+    return def.Reload(*fresh, table[static_cast<size_t>(id)].stream.data());
+}
+
+void TestReload()
+{
+    const std::string gun = "[items.10]\nrecord = \"animated\"\ncomponents = [\"firearm\", \"scope\"]\nbehaviour = \"smg\"\n"
+                            "weight = 2.5\nmodel = \"cap\"\nimage = \"one\"\nfpv_model = \"hands\"\n[items.10.firearm]\ndamage = 30.0\n";
+    const ItemTable first = Make(gun);
+    const std::unique_ptr<C_ItemDef> def = Define(first, 10);
+    C_ItemComponent *const firearm = def->GetComponent(), *const scope = def->GetSecondaryComponent();
+    Problems problems;
+    // The values are new and the objects the same: the soldiers' weapons have them.
+    CHECK(Reload(*def, Apply(first, "[items.10]\nweight = 3.5\nbehaviour = \"rifle\"\nreload_animation = \"reload_3\"\nmodel = \"cap2\"\n"
+                                    "[items.10.firearm]\ndamage = 31.0\n", problems), 10));
+    CHECK(def->GetWeight() == 3.5f && def->GetBehaviour() == ITEM_BEHAVIOUR_RIFLE && def->GetRules().reloadAnimation == 2);
+    CHECK(def->GetComponent() == firearm && def->GetSecondaryComponent() == scope && static_cast<C_FirearmComp *>(firearm)->GetDamage() == 31.0f);
+    CHECK(def->GetAmmoItemId() == Define(first, 10)->GetAmmoItemId());
+    CHECK(std::string(def->GetModelName()) == "cap2" && std::string(def->GetFpvModelName()) == "hands");
+    // A model that is loaded stays with its name; the other values are taken all the same.
+    CHECK(Reload(*def, first, 10) && def->GetModel() != nullptr);
+    CHECK(!Reload(*def, Apply(first, "[items.10]\nmodel = \"cap2\"\nfpv_model = \"new\"\nweight = 4.5\n", problems), 10));
+    CHECK(def->GetWeight() == 4.5f && std::string(def->GetModelName()) == "cap" && std::string(def->GetFpvModelName()) == "new");
+    // Another kind of item changes nothing.
+    CHECK(!Reload(*def, Apply(first, "[items.10]\ncomponents = [\"firearm\"]\nweight = 5.5\n", problems), 10));
+    CHECK(!Reload(*def, Make("[items.10]\nrecord = \"static\"\nweight = 5.5\n"), 10));
+    CHECK(def->GetWeight() == 4.5f && def->GetComponent() == firearm && def->GetSecondaryComponent() == scope && problems.empty());
+}
+
 // --- data/tables: the original's code ---------------------------------------------------------------
 
 // C_HumanEquipment::GetHolsterSlot as the original has it (14: none).
@@ -965,6 +997,7 @@ int main(int argc, char **argv)
     TestHighTypes();
     TestProblems();
     TestModels();
+    TestReload();
     TestOriginalRules();
     TestSoldiers();
     TestSights();

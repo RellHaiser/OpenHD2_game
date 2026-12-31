@@ -590,6 +590,8 @@ public:
 
     // The tables of Tables\morph.sav.
     static void LoadTables();                           // 0x00781f60
+    // (Port) The same again, once they are loaded (table_reload.h).
+    static void ReloadTables();
 
     C_Human *m_owner = nullptr;                         // +0x00
     I3D_frame *m_morphVisual = nullptr;                 // +0x04 'SMMR' child of the model

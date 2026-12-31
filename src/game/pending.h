@@ -347,6 +347,7 @@ enum : int {
     CONSOLE_GIVEITEM = 8,
     CONSOLE_ANOREXY = 9,
     CONSOLE_NO_GI = 10,                             // "no_gi": the game interface is not drawn
+    CONSOLE_RELOAD_TABLES = 11,                     // (Port) "reloadtables" (game/table_reload.h)
 };
 // Value of console command `index`, -1 if it takes none.
 int GetCheatValue(int index);                       // 0x00720f50
@@ -415,6 +416,8 @@ void ClearCommandProcessor();                       // (the singleton forgotten)
 extern I3D_scene *g_carScene;
 // tables\hdmaterials.def and tables\effects_car.def (0xF0-byte records; freed by C_game::Stop).
 bool LoadMaterialTables();                          // 0x0071fd80
+// (Port) The same while a mission runs (table_reload.h).
+void ReloadMaterialTables();
 
 // ---- misc ---------------------------------------------------------------------
 class IGraph;

@@ -5,8 +5,10 @@
 
 #include "common/win_shim.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include "common/crt.h"
 #include <string>
 
@@ -371,6 +373,35 @@ bool ReadGameItemTable(ItemTable &table, std::vector<std::string> &problems)
     return true;
 }
 
+namespace {
+
+// (Port) A name of items.toml's own.
+void SetItemName(int id, const S_ItemRecord &record)
+{
+    if (record.names.empty())
+        return;
+    const std::string language = g_gameProfile.GetLanguage().c_str();
+    const std::string name = port_texts::ToGameText(ItemName(record, language), language.c_str(), g_gameProfile.UsesUnicodeFont());
+    g_texts.Set(FIRST_ITEM_TEXT + id, name.c_str());
+}
+
+C_ItemDef *MakeDefinition(int id, const S_ItemRecord &record)
+{
+    C_ItemDef *def;
+    if (record.type == ITEM_AMMO)
+        def = new C_AmmoItemDef(id);
+    else if (record.type == ITEM_ANIMATED)
+        def = new C_AnimatedItemDef(id);
+    else
+        def = new C_StaticItemDef(id);
+    int size = ITEM_RECORD_STREAM;
+    def->SetRules(record.rules);
+    def->Load(&size, record.stream.data());
+    return def;
+}
+
+}  // namespace
+
 void C_ItemsModule::LoadItemsTable()
 {
     ItemTable table;
@@ -381,32 +412,50 @@ void C_ItemsModule::LoadItemsTable()
         return;
     }
     data_tables::Report(problems);
-    const std::string language = g_gameProfile.GetLanguage().c_str();
     m_items.assign(table.size(), nullptr);
     for (size_t type = 0; type < table.size(); ++type) {
-        const S_ItemRecord &record = table[type];
-        if (!record.present)
-            continue;
-        const int id = static_cast<int>(type);
-        // (Port) A name of items.toml's own.
-        if (!record.names.empty()) {
-            const std::string name = port_texts::ToGameText(ItemName(record, language), language.c_str(),
-                                                            g_gameProfile.UsesUnicodeFont());
-            g_texts.Set(FIRST_ITEM_TEXT + id, name.c_str());
-        }
-        C_ItemDef *def;
-        if (record.type == ITEM_AMMO)
-            def = new C_AmmoItemDef(id);
-        else if (record.type == ITEM_ANIMATED)
-            def = new C_AnimatedItemDef(id);
-        else
-            def = new C_StaticItemDef(id);
-        m_items[type] = def;
-        m_itemTypes.push_back(id);
-        int size = ITEM_RECORD_STREAM;
-        def->SetRules(record.rules);
-        def->Load(&size, record.stream.data());
+        if (table[type].present)
+            AddDefinition(static_cast<int>(type), table[type]);
     }
+}
+
+void C_ItemsModule::AddDefinition(int id, const S_ItemRecord &record)
+{
+    SetItemName(id, record);
+    m_items[static_cast<size_t>(id)] = MakeDefinition(id, record);
+    m_itemTypes.push_back(id);
+}
+
+std::vector<int> C_ItemsModule::ReloadItems()
+{
+    std::vector<int> later;
+    ItemTable table;
+    std::vector<std::string> problems;
+    if (!m_itemsLoaded || !ReadGameItemTable(table, problems))
+        return later;
+    data_tables::Report(problems);
+    m_items.resize(std::max(m_items.size(), table.size()), nullptr);
+    for (size_t type = 0; type < m_items.size(); ++type) {
+        const int id = static_cast<int>(type);
+        const bool present = type < table.size() && table[type].present;
+        if (!m_items[type]) {
+            if (present)
+                AddDefinition(id, table[type]);
+            continue;
+        }
+        // (One that is gone stays: the mission may have it.)
+        bool whole = false;
+        if (present) {
+            const std::unique_ptr<C_ItemDef> fresh(MakeDefinition(id, table[type]));
+            whole = m_items[type]->Reload(*fresh, table[type].stream.data());
+        }
+        // (The texts are new, so also the names of one that stays as it was.)
+        if (present)
+            SetItemName(id, table[type]);
+        if (!whole)
+            later.push_back(id);
+    }
+    return later;
 }
 
 std::vector<bool> ReadItemTypes()

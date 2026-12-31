@@ -2,6 +2,9 @@
 #include "game/item_defs.h"
 
 #include <cstring>
+#include <utility>
+
+#include "common/crt.h"
 
 #include "game/items_module.h"
 #include "game/resource_cache.h"
@@ -96,7 +99,7 @@ C_ItemComponent *CreateComponent(int kind)
 }
 
 // Reads a component (kind+1 at `cursor`, then its stream) into `component`; returns
-// the bytes of the component stream (0 without a component).
+// the bytes of the component stream (0 without a component). (Port) One of the same kind that is there takes the values.
 int LoadComponent(C_ItemComponent *&component, const uint8_t *&cursor)
 {
     const int kind = ReadAt<int>(cursor, 0);
@@ -104,7 +107,10 @@ int LoadComponent(C_ItemComponent *&component, const uint8_t *&cursor)
     if (kind == 0)
         return 0;
     // (The original goes on with a null component for unknown kinds and crashes.)
-    component = CreateComponent(kind - 1);
+    if (!component || component->GetKind() != kind - 1) {
+        delete component;
+        component = CreateComponent(kind - 1);
+    }
     if (!component)
         return 0;
     int size = 0;
@@ -571,10 +577,43 @@ void C_ItemDef::Save(int *ioSize, void *buffer)
     SaveComponent(m_secondaryComponent, cursor);
 }
 
+bool C_ItemDef::Reload(const C_ItemDef &fresh, const void *data)
+{
+    const auto kindOf = [](const C_ItemComponent *component) { return component ? component->GetKind() : ICK_NONE; };
+    if (fresh.m_recordType != m_recordType || kindOf(fresh.m_component) != kindOf(m_component) ||
+        kindOf(fresh.m_secondaryComponent) != kindOf(m_secondaryComponent))
+        return false;
+    // The names stay with what was loaded by them.
+    struct S_Name {
+        char *C_ItemDef::*name;
+        bool loaded;
+        char *old;
+    } names[] = {{&C_ItemDef::m_fpvModelName, m_fpvFrame != nullptr, nullptr},
+                 {&C_ItemDef::m_imageName, m_image != nullptr, nullptr},
+                 {&C_ItemDef::m_modelName, m_modelFrame != nullptr || m_divingGear != nullptr, nullptr}};
+    for (S_Name &name : names) {
+        name.old = this->*name.name;
+        this->*name.name = nullptr;
+    }
+    m_rules = fresh.m_rules;
+    int size = 0;
+    Load(&size, data);
+    bool whole = true;
+    for (S_Name &name : names) {
+        char *&now = this->*name.name;
+        if (name.loaded && (!now || _stricmp(now, name.old) != 0)) {
+            std::swap(now, name.old);
+            whole = false;
+        }
+        delete[] name.old;
+    }
+    return whole;
+}
+
 void C_ItemDef::Load(int *outSize, const void *data)
 {
-    *outSize = 0;
-    C_ItemDef::Save(outSize, nullptr);   // the size without components: RECORD_BASE_SIZE
+    // (The original asks Save, which counts the components: there were none yet. Reload has them.)
+    *outSize = RECORD_BASE_SIZE;
 
     m_fpvModelName = ReadName(data, REC_FPV_MODEL);
     m_imageName = ReadName(data, REC_IMAGE);

@@ -47,6 +47,8 @@ S_vector BacklinkOffset(I3D_frame *backlink);
 // The holsters of a model of a soldier (its file name without path and extension); null: not in holsters.toml. (The
 // original's tables: the sets 0x0084f7e8, the models 0x0084f810, the frames 0x0084fbd8.)
 const S_HolsterModel *FindHolsterModel(const char *model);
+// holsters.toml read: when a model is first asked for, and again by table_reload.h.
+void ReadHolsters();
 // The joint of `body` for each of the model's frames. (Before the holster set, which may have such names too, is linked.)
 std::vector<I3D_frame *> FindHolsterJoints(I3D_model *body, const S_HolsterModel &model);
 

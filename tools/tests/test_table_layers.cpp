@@ -536,6 +536,18 @@ void TestReport()
     g_log.clear();
     mods::Report();
     CHECK(g_log.empty());                                // (a problem is said once)
+    CHECK(ReadText("Mods\\mods.log") == list + mod + mod);
+    mods::Report(true);
+    CHECK(ReadText("Mods\\mods.log") == list + mod + mod);  // (only the start's)
+    // Before the tables are read again all is forgotten: it is said again, and the log begins anew.
+    CHECK(data_tables::Reported().size() >= 2);
+    data_tables::ForgetReported();
+    CHECK(data_tables::Reported().empty());
+    data_tables::Report({"only this"});
+    CHECK(data_tables::Reported() == Problems{"only this"} && ReadText("Tables\\OpenHD2\\errors.log") == "only this\n");
+    data_tables::ForgetReported();
+    data_tables::Report({});
+    CHECK(!FileExists("Tables\\OpenHD2\\errors.log"));     // (nothing is wrong any more)
     DeleteFileAt("Mods\\mods.log");
     mods::Report();
     CHECK(!FileExists("Mods\\mods.log"));                // (it is rw_data's to make)

@@ -136,6 +136,12 @@ bool SaveModOrder(const std::vector<S_ModFile> &mods)
     return save && save(files.data(), enabled.data(), static_cast<int>(mods.size()));
 }
 
+void ReadModFolders()
+{
+    if (const auto read = FIND_EXPORT(dtaReadFolders, 0))
+        read();
+}
+
 std::string ModPath(const std::string &file)
 {
     const char *const folder = std::getenv("RW_DATA_MODS_DIR");

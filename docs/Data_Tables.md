@@ -126,6 +126,28 @@ Tables\OpenHD2\items.toml in MyMod.dta, line 3: items.62.recoil has to be a numb
 
 The same log has what is wrong between mods: [What the game says](Mods.md#what-the-game-says).
 
+### Trying out values
+
+In single player the tables can be read again while a mission runs:
+
+1. Change and save the file, in the game's folder or in a [mod that is a folder](Mods.md#a-mod-as-a-folder).
+2. Press the key left of the 1, which opens the messages' history with its line for commands (the game stands still meanwhile).
+3. Type `reloadtables` and press Enter. The game says that it read the tables, and shows the first mistakes. All are in `errors.log`, which is written anew.
+
+| When it counts | What |
+|---|---|
+| At once | Nearly everything: the values of items, also of those the soldiers have, how soldiers and the AI behave, damage, difficulty, materials, texts, supplies ... |
+| For what begins after it | Sounds, effects, faces, animations in the first person: what plays or can be seen stays as it is. So does what something got when it was made, such as the health of a soldier, or a fire of the mission |
+| From the next mission on | The voices of the soldiers that are there, what `missions.toml` says of the light, cold and dust, and `text_styles.toml` |
+| When it is shown anew | Names and other texts that are on the display already: take another weapon into the hands and the first one again, for example |
+| When the game starts again | `roster.toml`, `maps.toml`, and the slots of the soldiers' and the dogs' animations in `animations.toml` (its other values count at once). Whole new mods and archives |
+
+- **Of an item** a few things need a new start: when it becomes another kind (`record`, `components`), when it is taken away, and another model or picture when the
+  old one is loaded. The game then names the item, and takes its other values all the same if its kind stays. New items are there at once.
+- **Tyres** stay as they are while the mission runs if their types become others. The game says so.
+- **Not in network games**, whose machines need the same tables, nor in the 1.12-compatible build.
+- A new file in a mod's folder is found, a file taken away is gone.
+
 ## items.toml
 
 ```toml
@@ -1359,6 +1381,8 @@ each of these when it joins, and the server refuses a player with others and say
   applies it after each is read. The dedicated server has no campaigns.
 - **No constructor of a global object may ask for a table:** it runs before the game's folder and archives can be read, and a table is read
   once.
+- `src/game/table_reload.h` is the exception, the console's `reloadtables`. The tables on `table_fields.h` come back by themselves: the old one stays, for those
+  who have a reference to it. A table that is kept in another way, or from which something is made, needs a line there.
 - `src/game/table_fields.h` checks and applies such a list. A new value is a member of the struct, a line of the list and one of the file.
   `ReadFile` in it reads a file whose sections are structs; it needs the table's `ForEach`, which names them.
 - `src/game/table_check.h` has what the checks of the layers have in common.

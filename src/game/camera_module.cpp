@@ -270,6 +270,16 @@ void C_CameraModule::LoadSettings()
     m_unknown2AC = m_settings[1].distance;
 }
 
+void C_CameraModule::ReloadSettings()
+{
+    if (!m_gameCamera)
+        return;
+    const float seatDistance = m_settings[7].distance;
+    LoadSettings();
+    if (m_view == 7)                                    // (the vehicle's, by SelectView)
+        m_settings[7].distance = seatDistance;
+}
+
 void C_CameraModule::ResetUnknown2AC()
 {
     m_unknown2AC = 3.0f;

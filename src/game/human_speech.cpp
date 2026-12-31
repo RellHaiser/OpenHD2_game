@@ -122,18 +122,13 @@ C_SpeechSet *C_SpeechSets::Acquire(int id)
     }
 
     // (Port) With speech.toml's changes; read once.
-    static const std::vector<speech_table::S_Set> TABLE = [] {
-        std::vector<speech_table::S_Set> sets;
-        std::vector<std::string> problems;
-        speech_table::Read(sets, problems);
-        data_tables::Report(problems);
-        return sets;
-    }();
-    if (id < 0 || static_cast<size_t>(id) >= TABLE.size() || !TABLE[static_cast<size_t>(id)].present)
+    if (!m_tableRead)
+        ReadTable();
+    if (id < 0 || static_cast<size_t>(id) >= m_table.size() || !m_table[static_cast<size_t>(id)].present)
         return nullptr;
     auto *set = new C_SpeechSet();
     set->m_id = id;
-    for (const auto &sentence : TABLE[static_cast<size_t>(id)].sentences) {
+    for (const auto &sentence : m_table[static_cast<size_t>(id)].sentences) {
         S_SpeechSentence &entry = set->m_sentences[sentence.first];
         entry.enabled = true;
         for (const int sample : sentence.second)
@@ -142,6 +137,15 @@ C_SpeechSet *C_SpeechSets::Acquire(int id)
     m_sets.push_back(set);
     ++set->m_refCount;
     return set;
+}
+
+void C_SpeechSets::ReadTable()
+{
+    m_table.clear();
+    std::vector<std::string> problems;
+    speech_table::Read(m_table, problems);
+    data_tables::Report(problems);
+    m_tableRead = true;
 }
 
 void C_SpeechSets::Release(C_SpeechSet *set)

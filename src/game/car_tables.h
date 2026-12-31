@@ -59,6 +59,9 @@ extern int g_carSurfaceOfMaterial[256];             // 0x0089bd60 a material's e
 // tables\tyres.bin into g_tyreTypes (after "develop"; false: no file, another version, no memory:
 // "develop" alone then).
 bool LoadTyres();                                   // 0x004d6900
+// (Port) The same while a mission runs (table_reload.h). False: the wheels have types that are not there any more, so all stays
+// as it is until the next mission.
+bool ReloadTyres();
 void FreeTyres();                                   // 0x004eccd0
 // g_carSurfaces from the material table (true).
 bool InitCarSurfaces();                             // 0x004d57a0

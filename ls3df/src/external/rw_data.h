@@ -159,6 +159,9 @@ RW_DATA_API int RW_DATA_CALL dtaListMods(dtaModCallback callback, void *context)
 // file could not be written. (GetProcAddress "_dtaSaveMods@12" on 32-bit Windows.)
 // For both load_order.txt is the profile's file, when Mods\profile.txt or RW_DATA_MOD_PROFILE names one (dta_mods.cpp).
 RW_DATA_API bool RW_DATA_CALL dtaSaveMods(const char *const *files, const int *enabled, int count);
+// (Port only, ordinal 32) Looks again which files the mods' folders that are mounted have, for a host that is to find new
+// ones without a new start. Returns the number of these folders. (GetProcAddress "_dtaReadFolders@0" on 32-bit Windows.)
+RW_DATA_API int RW_DATA_CALL dtaReadFolders();
 
 // Files ---------------------------------------------------------------------------------
 

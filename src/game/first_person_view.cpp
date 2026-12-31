@@ -204,6 +204,7 @@ void C_FirstPersonView::Done()
     m_on = false;
     m_fading.clear();
     m_current.anim = nullptr;
+    m_oldAnims.clear();
     m_human = nullptr;
     m_initialized = false;
 }
@@ -228,6 +229,16 @@ bool C_FirstPersonView::LoadGame(C_chunk &)
     g_teamManager.GetPlayerTeam()->UpdateCameraTarget();
     // (Reports a failure; the game does not look at it.)
     return false;
+}
+
+void C_FirstPersonView::ReloadAnimTable()
+{
+    if (!m_initialized)
+        return;
+    // (The animation that plays is one of the table's.)
+    m_oldAnims.push_back(std::move(m_anims));
+    m_anims.clear();
+    LoadAnimTable();
 }
 
 void C_FirstPersonView::LoadAnimTable()

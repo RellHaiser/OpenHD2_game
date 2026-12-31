@@ -190,6 +190,7 @@ C_SoundTable::C_SoundTable()
 C_SoundTable::~C_SoundTable()
 {
     Clear();
+    DeleteAll(m_oldChapters);
 }
 
 void C_SoundTable::Clear()
@@ -200,8 +201,19 @@ void C_SoundTable::Clear()
     m_changed = false;
 }
 
+void C_SoundTable::Reload()
+{
+    if (!m_loaded)
+        return;
+    m_oldChapters.insert(m_oldChapters.end(), m_chapters.begin(), m_chapters.end());
+    m_chapters.clear();
+    m_changed = false;
+    Load(true);
+}
+
 void C_SoundTable::ReleaseSounds()
 {
+    DeleteAll(m_oldChapters);
     // From the last chapter, group and sample to the first.
     for (std::size_t c = m_chapters.size(); c-- > 0;) {
         const S_SoundChapter *chapter = m_chapters[c];

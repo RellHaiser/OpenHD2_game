@@ -169,3 +169,7 @@
 24181    "Aktuelles Profil:"
 24182    "Ein Profil merkt sich, welche Mods an sind, und ihre Reihenfolge. Wähle das, mit dem du spielen willst: Es gilt nach dem Neustart des Spiels. Ein neues beginnt mit den Mods des aktuellen. In vanilla sind alle Mods aus."
 24183    "Das Profil wurde nicht geändert: Das Spiel kann nicht in seinen Ordner Mods schreiben."
+24184    "Die Tabellen wurden neu gelesen."
+24185    "Erst nach einem Neustart des Spiels: %s"
+24186    "Fehler: %d. Alle stehen in Tables\OpenHD2\errors.log."
+24187    "Nur im Einzelspieler."

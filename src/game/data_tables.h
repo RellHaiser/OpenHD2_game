@@ -51,6 +51,11 @@ toml_file::S_Value Read(const char *name, CheckFunction check, std::vector<std::
 // starts anew.
 void Report(const std::vector<std::string> &problems);
 
+// The problems that Report has said since the last ForgetReported, each once, which is before the tables are read again: they
+// are said again then, and errors.log starts anew.
+const std::vector<std::string> &Reported();
+void ForgetReported();
+
 // hd2mod (tools/hd2mod) reads the tables as the game does and asks what they are made of. It is told so in the place of the logs.
 struct S_Listener {
     virtual ~S_Listener() = default;

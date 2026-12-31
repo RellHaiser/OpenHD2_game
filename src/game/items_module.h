@@ -79,6 +79,9 @@ public:
     // --- definitions --------------------------------------------------------------
     // Loads Tables\items.sav on first use.
     void EnsureItemsLoaded();                           // 0x007dc940 (DS 0x008176c0)
+    // (Port) The table read again, its values into the definitions, which stay where they are, and definitions for new item
+    // types (table_reload.h). Returns the types that are only right after a new start (C_ItemDef::Reload, or gone).
+    std::vector<int> ReloadItems();
     C_ItemDef *GetItemDef(int typeId) const;            // 0x007df190
     // (Port) The types that have a definition, in order: what to go through for all items. (The original tries each
     // number up to 499.)
@@ -170,6 +173,7 @@ private:
     C_Item *NewItem(int typeId) const;
     // Loads Tables\items.sav, and the changes of items.toml, into m_items.
     void LoadItemsTable();                              // 0x007dc960
+    void AddDefinition(int id, const S_ItemRecord &record);
     // Container-by-container part of the automatic placement shared by PutItem and
     // CanPutItem; returns the result and the container used.
     int PutItemAuto(C_Item *item, C_Actor *actor, int *container, bool notify, bool testOnly);

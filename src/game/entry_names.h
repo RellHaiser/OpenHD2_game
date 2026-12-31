@@ -41,7 +41,7 @@ std::string KeyText(const std::string &table, const std::string &key);
 // A message with the names in the place of their numbers: items.17034.weight is items."my_mod:rifle".weight.
 std::string InWords(const std::string &problem);
 
-// The files are read again when a name is next asked for (tests).
+// The files are read again when a name is next asked for: before the tables are.
 void Forget();
 
 }  // namespace entry_names

@@ -45,6 +45,8 @@ bool CanListMods();
 std::vector<S_ModFile> FindModFiles();
 // Writes their order, and which are on, into load_order.txt, for the next start. False when it could not.
 bool SaveModOrder(const std::vector<S_ModFile> &mods);
+// Looks which files the mods' folders have now: those that came since the start are found, too.
+void ReadModFolders();
 // Where a file of the Mods folder is on the disk, and the folder itself made if there is none.
 std::string ModPath(const std::string &file);
 void MakeModsFolder();

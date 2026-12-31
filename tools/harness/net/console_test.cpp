@@ -285,6 +285,17 @@ void Start() {}
 #endif
 C_ItemDef *g_defs[300];
 C_ItemDef *GetItemDef(int typeId) { return typeId < 300 ? g_defs[typeId] : nullptr; }
+#ifndef HD2_DEDICATED
+void ReloadTables() { Log("reload tables"); }
+void C_game::PrintMessage(const S_vector &, const char *format, ...)
+{
+    va_list args;
+    va_start(args, format);
+    Log("game message %s", va_arg(args, const char *));
+    va_end(args);
+    (void)format;
+}
+#endif
 void C_game::Print(const char *format, ...)
 {
     char line[256];
@@ -929,6 +940,20 @@ int Line(const char *line)
     return ExecuteConsoleLine(line);
 }
 
+// The tables read again (table_reload.h): only in single player, and not on the dedicated server.
+void TestReloadTables()
+{
+#ifndef HD2_DEDICATED
+    Reset(GAME_ROLE_LOCAL);
+    CHECK(Line("reloadtables") == 0 && All() == "reload tables|");
+    for (const uint32_t role : {GAME_ROLE_SERVER, GAME_ROLE_CLIENT}) {
+        Reset(role);
+        Line("reloadtables");
+        CHECK(All() == "game message T5E7B|");
+    }
+#endif
+}
+
 C_Human *HitHuman(int netId)
 {
     static void *vtable[128];
@@ -1143,6 +1168,7 @@ int main()
     TestServerJoin();
     TestVotes();
     TestPlayers();
+    TestReloadTables();
     TestVoiceAdmin();
     TestObjectives();
     TestRanges();

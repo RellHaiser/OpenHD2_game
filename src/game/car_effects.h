@@ -64,6 +64,8 @@ LS3D_LAYOUT32(sizeof(S_CarEmitter) == 0x30, "S_CarEmitter layout");
 extern std::vector<S_CarEmitter> g_carEmitters;
 
 bool InitCarEffects();                                  // 0x004d5a50
+// (Port) The emitters with their effects as g_carEffects has them now (table_reload.h).
+void RefreshCarEffects();
 void FreeCarEffectEmitters();                           // 0x004ed0c0
 void UpdateCarEffectEmitters(int timeDelta);            // 0x004ed130 ms
 // The car's effect callbacks of its vehicle (C_Car::SetFrame; VEHICLE_CALLBACK_SETUP_EMITTER /
