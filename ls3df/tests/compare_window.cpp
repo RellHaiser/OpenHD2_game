@@ -46,6 +46,7 @@ void DrawDebugText(int, int, const char *) {}
 bool UseWBuffer() { return false; }
 void InvalidateLights() {}
 int InitParticleBuffers() { return 0; }
+void ReleaseRippleTextures() {}
 }  // namespace i3d
 namespace snd {
 void UpdateVoices() {}
