@@ -87,6 +87,9 @@ enum E_op : uint32_t {
     // A texture's normal and specular maps (gfx::Device::SetSurfaceMaps; LS3DF.ini SurfaceMaps): u32 texture id, normal
     // map id, specular map id (0: none), u32 1: the specular map's alpha is its gloss
     OP_SURFACE_MAPS = 40,
+    // (nothing) what follows, to the frame's end, is the game's menu (gfx::Device::MarkMenu; LS3DF.ini RenderScale,
+    // Sharpening, Bloom, ToneCurve)
+    OP_MENU = 41,
 };
 
 // The bytes of a row and the number of rows of a `width` x `height` image in `format` (block rows for

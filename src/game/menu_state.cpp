@@ -15,6 +15,9 @@
 #include "game/sound_module.h"
 #include "ls3d/i3d.h"
 #include "ls3d/igraph.h"
+#if LS3D_POSIX && !defined(_WIN32)
+#include <dlfcn.h>
+#endif
 
 std::deque<C_Screen *> g_menuScreens;                   // 0x008ae5c4
 C_MenuState *g_menuState;                               // 0x008ae5f8
@@ -615,10 +618,31 @@ void C_MenuState::Update(int timeDelta)
         m_tickedControls[i]->Tick(timeDelta);
 }
 
+void C_MenuState::MarkMenuDrawing()
+{
+#ifndef HD2_DEDICATED
+    // (The original's DLL has no LS3DF_MarkMenu: nothing changes with it.)
+    using T_mark = void (*)();
+#if !LS3D_POSIX
+    static const T_mark mark = [] {
+        const HMODULE engine = GetModuleHandleA("LS3DF.dll");
+        return engine ? reinterpret_cast<T_mark>(reinterpret_cast<void *>(GetProcAddress(engine, "LS3DF_MarkMenu"))) : nullptr;
+    }();
+#elif !defined(_WIN32)
+    static const T_mark mark = reinterpret_cast<T_mark>(dlsym(RTLD_DEFAULT, "LS3DF_MarkMenu"));
+#else
+    const T_mark mark = nullptr;    // (a LS3D_FORCE_POSIX check build on Windows)
+#endif
+    if (mark)
+        mark();
+#endif
+}
+
 void C_MenuState::Render()
 {
 #ifndef HD2_DEDICATED   // no rendering in LS3DRF.dll
     if (!OnRender() && m_scene) {
+        MarkMenuDrawing();
         C_Screen *top = g_menuScreens.empty() ? nullptr : g_menuScreens.back();
         if (m_underPopup && top) {
             // The screen under the popup first, then the popup over it (the driver's state 5

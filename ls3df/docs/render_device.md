@@ -550,9 +550,11 @@ scene over all of it (`resample.hlsl`) and the rest of the frame on top, over a 
 `scaledEnd` as the frame runs (`SplitForScale`): the game's mission frames draw the world, clear the depth, draw the
 weapon in the hand, clear it again and draw the HUD (the compass and the order icons are 3D models, then the 2D), so
 the scene ends at the frame's last clear of the whole depth that follows a 3D draw (`S_command::clearsDepth`), and
-what follows is drawn at the back buffer's size over a cleared depth as the game's own was. The menus draw their 3D
-desk and then their text with no clear between, so they have no such clear and are drawn as before, whole; so are
-movies and anything else without one. A frame read back in the middle (`CopyRects` from the back buffer) runs in
+what follows is drawn at the back buffer's size over a cleared depth as the game's own was. The menus are 3D models
+too, and clear the depth between a screen and the popup, the tooltip or the soldier drawn over it, which nothing in
+the frame's commands tells from a mission's clears. So the game says where its menu starts (`LS3DF_MarkMenu`,
+`Device::MarkMenu`; `OP_MENU` in a capture): only a clear up to there ends a scene, that of the mission drawn behind the
+menu, and the menu is drawn on the back buffer whole; so are movies and anything else without such a clear. A frame read back in the middle (`CopyRects` from the back buffer) runs in
 parts: every part ends with the scene resampled, so the picture read is whole, and once a part has drawn on the back
 buffer the rest of the frame is drawn there. A draw that fades with the scene's depth (soft particles, the shore),
 which is of the scene's size, is drawn as the game drew it when it lands on the back buffer. The water's reflection
