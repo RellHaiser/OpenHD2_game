@@ -1021,6 +1021,10 @@ int C_TemporaryActorsList::DropItem(C_Human *human, int itemUid, const S_vector 
     if (!item)
         return -1;
     I3D_frame *frame = item->GetFrame(0);
+    // Fix: an item without a model (C_ItemDef::GetModel) has no frame, and the original crashes on it here. It stays with
+    // its owner.
+    if (!frame)
+        return -1;
     human->RemoveItem(itemUid, false);
     frame->SetPosDir(pos, dir.Normalized(), 0.0f);
     frame->Update();
