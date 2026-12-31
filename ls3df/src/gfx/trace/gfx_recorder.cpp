@@ -168,6 +168,13 @@ public:
             Emit(OP_PARTICLES, P().U(on ? 1 : 0));
         in->MarkParticles(on);
     }
+    void MarkMenu() override
+    {
+        Guard g(m);
+        if (out)
+            Emit(OP_MENU, P());
+        in->MarkMenu();
+    }
     bool LodFades() override { return in->LodFades(); }
     void MarkDither(float from, float to) override
     {

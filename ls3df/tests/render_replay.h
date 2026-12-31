@@ -660,6 +660,9 @@ private:
             particlesMarked = in.U() != 0;
             device->MarkParticles(particlesMarked);
             return true;
+        case OP_MENU:
+            device->MarkMenu();
+            return true;
         case OP_DITHER: {
             const float from = in.F();
             const float to = in.F();

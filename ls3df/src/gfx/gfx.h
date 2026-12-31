@@ -162,6 +162,9 @@ public:
     // least `from` and below `to`: draws given complementary ranges cover each pixel once between them. (0, 1):
     // all of them, as before.
     virtual void MarkDither(float /*from*/, float /*to*/) {}
+    // Port enhancement (LS3DF.ini RenderScale, Sharpening, Bloom, ToneCurve): what is drawn from here to Present is the
+    // game's menu, not its world: those are not for it. (Marked more than once in a frame: the first counts.)
+    virtual void MarkMenu() {}
     // Shows the whole back buffer in the device window.
     virtual HRESULT Present() = 0;
     virtual void SetGammaRamp(DWORD flags, const D3DGAMMARAMP *ramp) = 0;

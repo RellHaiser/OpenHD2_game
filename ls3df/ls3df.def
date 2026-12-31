@@ -67,6 +67,7 @@ EXPORTS
     LS3DF_SetSoundBlocking
     LS3DF_SetTextInput
     LS3DF_SetCloseHandlers
+    LS3DF_MarkMenu
     LS3DF_GpuReport
     LS3DF_DisplayModes
     LS3DF_DisplayModesOf
