@@ -233,6 +233,12 @@ void TestTempItems()
           Count("human remove 2 700 0") == 1 && Count("setposdir item700 1 1 1 dir 0 0 1 0") == 1 && Count("update item700") == 1 &&
           Count("setupitem 0 700 vel 0 0 4") == 1 && static_cast<C_ItemActor *>(a)->m_respawnTimer == 0);
     CHECK(At("human remove 2 700 0") < At("setposdir item700 1 1 1 dir 0 0 1 0"));
+    // Without a model it stays with the human. (Fix: the original crashes.)
+    C_Item *bare = Item(TYPE_GUN, 703);
+    g_itemFrames.erase(bare);
+    g_humanItems[h].push_back(bare);
+    g_log.clear();
+    CHECK(T().DropItem(h, 703, S_vector(), S_vector(1, 0, 0), true) == -1 && g_log.empty() && h->FindItemByUid(703) == bare);
     // A pick-up in multiplayer: back to its place in 15 s; in a local game not.
     const int pid = T().DropItem(h, 701, S_vector(), S_vector(1, 0, 0), true);
     CHECK(static_cast<C_ItemActor *>(T().FindActor(pid))->m_respawnTimer == 15000);
