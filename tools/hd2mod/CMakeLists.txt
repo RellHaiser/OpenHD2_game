@@ -7,7 +7,7 @@ set(shared
   game/entry_names game/fpv_anim_table game/game_tables game/game_texts game/holster_table game/item_table game/loadout_table
   game/material_table game/media_tables game/menu_tables game/mods game/morph_table game/mp_map_list game/mp_table game/particle_table
   game/port_texts game/roster_table game/soldier_tables game/sound_changes game/sound_table game/speech_table game/text_table
-  game/tyre_table game/xml_node)
+  game/tyre_table game/vehicle_types game/xml_node)
 list(TRANSFORM shared PREPEND "${PROJECT_SOURCE_DIR}/src/")
 list(TRANSFORM shared APPEND .cpp)
 file(GLOB own CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")

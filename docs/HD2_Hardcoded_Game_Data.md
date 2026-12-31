@@ -393,8 +393,8 @@ clamps and the no-materials defaults are at `src/game/car_tables.cpp:138-172`.
 
 ## 13. Vehicles
 
-Per-car tuning already comes from the mission's parameter block (`src/game/car.cpp:124`,
-`src/game/vehicle_params.cpp:131`). What remains in code:
+Per-car tuning already comes from the mission's parameter block (`C_Car::ReadProperties`, `ReadVehicleParams`).
+**Done:** `vehicle_types.toml` has all sets of the original's missions. What remains in code:
 
 - **Default parameter block** (`src/game/vehicle_setup.cpp:895-1020`): a complete 1.4 t car, used when no block is read. → Ship it as a default params file.
 - **Model naming conventions** (`src/game/vehicle_setup.cpp:442-864`):

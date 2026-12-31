@@ -1,0 +1,2266 @@
+# OpenHD2: how each vehicle drives, takes damage and sounds.
+#
+# The original has these values in its missions, where every vehicle has a block of its own. This is all of them: 54 types, which
+# the vehicles of the game's missions have between them, often several of them for one model. The game knows a mission's vehicle by
+# its block and gives it the values of its type here. So a change of a type changes every vehicle that has it, in all missions.
+#
+# The game reads what is built into the program, which is this file, and then every Tables\OpenHD2\vehicle_types.toml, of the
+# mods and of the game's folder. A later one counts, value by value: it needs the changed values alone. What is wrong in a file is
+# in Tables\OpenHD2\errors.log. docs/Data_Tables.md has examples.
+#
+#   [types.tiger]                     # one value of a type
+#   engine.power = 700
+#
+#   [types."my_mod:fast_tiger"]       # a type of its own: what it does not say, it has from the other one
+#   like = "tiger"
+#   steering.angle = 80
+#
+#   [models.la_tiger]                 # for every vehicle of this model, in all missions
+#   type = "my_mod:fast_tiger"
+#   everywhere = true
+#
+#   [missions.AFRICA5.la_tiger_1]     # or for this one alone: the mission's folder, the vehicle's name in it
+#   type = "my_mod:fast_tiger"
+#
+# A vehicle whose values are none of these types' (in a mission that somebody made) keeps them, but where one of the last two says
+# otherwise. All machines of a network game have to have the same, but for what is only seen and heard.
+
+# ----- What a type has that does not say otherwise (and what each value is) -----
+
+[defaults.types]
+sounds = "none"                   # the name of its sounds, [sounds.<name>] below
+damage = "standard"               # and of what damage does to it, [damage.<name>]
+mass = 4000                       # in kg
+inertia = [7500, 6000, 7000]      # how hard it is to turn, to roll over sideways, to tip forwards (kg m2): the larger, the slower
+centre = [0.5, 0.12, 0.58]        # its centre of mass within its body, 0 to 1: from left to right, from below,
+                                  # from behind. A low one keeps it from falling over
+gravity = 10                      # in m/s2, for this vehicle alone
+roof = true                       # whether it protects the crew when the vehicle lands on it: less damage
+                                  # (vehicles.toml: crash.roof), and not roof_damage
+camera_height = 10                # the height that the outside camera looks at, in metres above the vehicle
+own_friction = true               # true: against walls and the ground its body has the next two, false: the
+                                  # material's (materials.toml)
+friction = 0.6                    # how much the body is held by what it slides along
+bounce = 1                        # 1: it stays at what it hits, 2: it comes back as fast
+
+[defaults.types.engine]
+power = 45                        # in kW, at power_revs
+efficiency = 100                  # percent of that which counts
+torque = 120                      # the highest, in Nm, all the way between torque_revs
+idle_torque = 100                 # at idle_revs
+limit_torque = 150                # at limit_revs
+torque_revs = [2000, 2500]        # in revolutions a minute, as all revs in here
+power_revs = 4200
+limit_revs = 4600                 # it turns no faster
+idle_revs = 550                   # nor slower
+braking = 500                     # how much it brakes without throttle, at limit_revs, in Nm
+flywheel = 0.25                   # how slowly its revs change (kg m2)
+tank = 50                         # in litres
+fuel_use = 17.5                   # about so many litres for 100 km
+
+# What a turn of the wheels takes in turns of the engine. A list has a number for each forward gear; the last one counts for the rest.
+[defaults.types.gears]
+reverse = 42
+forward = [40, 25, 15.5, 9.5]     # 1 to 10 gears
+shift_up = 80                     # the next one from these revs on: percent between idle_revs and limit_revs
+shift_down = [0, 25, 30]          # back to the one before below these. (Nothing for the first gear)
+clutch_torque = 500               # what the clutch passes at most, in Nm
+clutch_time = [0.3, 0.3]          # to let go of the engine and to take hold again, in seconds
+clutch_revs = [800, 2800]         # it lets go below the first; to drive off it takes hold at the second
+
+# In degrees. "Fast" is at the top speed: in between it is in between.
+[defaults.types.steering]
+angle = 40                        # of the wheels, at most, when it stands
+fast_angle = 20
+split = 10                        # the inner wheel turns so much more than the outer one
+rate = [60, 100]                  # a second: turning in, and back to straight
+fast_rate = [60, 100]
+wheel = 90                        # how far the steering wheel in the cab turns
+with_tracks = false               # true: the tracks steer, and the wheels are not seen to turn
+
+[defaults.types.brakes]
+torque = 900                      # in Nm, for an axle with brake_share 100
+time = 1                          # until they are full on, in seconds
+handbrake = 900                   # in Nm, for each wheel
+handbrake_time = 0.7
+antilock = false                  # true: the wheels do not lock
+stability = false                 # true: single wheels brake against skidding
+
+[defaults.types.traction]
+most_acceleration = 20            # in m/s2: above it the throttle goes back by itself,
+easing = 2                        # so much of it a second (1: all)
+from_gear = 20                    # from this gear on the driven wheels do not spin (20: never)
+
+# From 1 m/s on: a factor (0.029 to 1.331) and the area in m2.
+[defaults.types.air]
+drag = [0.6, 1.63]                # what slows it down
+front_downforce = [1.2, 1.4]      # what presses it down in front
+rear_downforce = [1.2, 1.4]       # and behind
+
+# The first is in front. A single number is for all axles, a list has one for each; the last one counts for the rest.
+[defaults.types.axles]
+driven = [2]                      # which axles the engine drives. (Wheels with tracks always are)
+steered = [1]                     # which turn
+handbrake = [2]                   # which the handbrake holds
+effects = [1, 2]                  # whose wheels raise dust and dirt
+tyre = 42                         # its type of tyre (tyres.toml): 42 off-road, 6335 truck, 18468 "pasy": tracks;
+                                  # 0: own_tyre below
+spring = [120, 100]               # in kN for a metre: how stiff
+travel = 0.18                     # how far the wheel goes up and down, in metres
+bump = 5000                       # how much is damped when the wheel goes up, in N for 1 m/s
+rebound = 7000                    # and down
+toe = -1                          # how the wheels stand, in degrees: both turned inwards
+camber = -1                       # leaning
+caster = 0                        # the axis they turn about leaning back
+inclination = 0                   # and inwards
+steer_share = 100                 # percent of the steering: less for those behind
+brake_share = [100, 80]           # percent of brakes.torque
+skid_angle = 20                   # skid marks from this angle to its way on, in degrees
+squeal_from = 6                   # the tyres squeal from here on
+squeal_to = 17                    # and are loudest here
+
+# How wheels with the tyre 0 hold, on all grounds. As tyres.toml has it for each ground; numbers for each axle as above.
+[defaults.types.own_tyre]
+most_grip = 15
+peak_slip = 9
+full_slip = 30
+slide_grip = 0.9
+tilt_grip = 0.5
+grip_along = 1.2
+grip_across = 2
+rolling = 0.02
+rim_most_grip = 12
+rim_grip_along = 1.5
+rim_grip_across = 1.1
+rim_rolling = 0.1
+
+[defaults.types.exhaust]
+effect = 15                       # its smoke, a number of car_effects.toml (0: none)
+speed = 35                        # seen up to this speed, in km/h
+blow = [0.2, 1.4]                 # how fast it leaves, in m/s: at no revs and at limit_revs
+
+# Bumps that the wheels feel on even ground. In metres of the way.
+[defaults.types.bumps]
+own = false                       # false: they are the ground's, and the rest here has no effect
+smooth = [10, 20]                 # after so much smooth ground (from, to)
+rough = [1, 2]                    # a bump of this length
+height = 0.02                     # and this height at most
+
+[defaults.types.tracks]
+scroll = 1                        # how much of its texture passes for a metre of the way
+
+# ----- The types -----
+# Above each: which models have it in which of the game's missions, and how many there.
+
+# la_bedford: AFRICA2_MP_ZONE (2); la_opelafk: Co_Libye3
+[types.bedford]
+sounds = "bedford"
+damage = "standard"
+mass = 4000
+inertia = [7500, 6000, 7000]
+centre = [0.5, 0.12, 0.5]
+camera_height = 8
+engine.power = 80
+engine.torque = 350
+engine.idle_torque = 200
+engine.limit_torque = 150
+engine.torque_revs = [2800, 3200]
+engine.power_revs = 4200
+engine.limit_revs = 4600
+engine.idle_revs = 550
+engine.braking = 400
+engine.flywheel = 0.5
+gears.reverse = 42
+gears.forward = [40, 25, 16.5, 12.5, 9.8]
+gears.shift_up = [62, 63, 69, 67, 71]
+gears.shift_down = [0, 20.5, 27, 28, 31]
+gears.clutch_torque = 500
+gears.clutch_time = [0.25, 0.6]
+gears.clutch_revs = [800, 2800]
+steering.angle = 40
+steering.rate = [50, 80]
+steering.fast_rate = [50, 80]
+brakes.torque = 900
+brakes.time = 1.3
+brakes.handbrake_time = 1.5
+traction.easing = 1
+axles.driven = [1, 2]
+axles.steered = [1]
+axles.handbrake = [2]
+axles.tyre = 42
+axles.spring = 100
+axles.travel = 0.3
+axles.bump = 5000
+axles.rebound = 7000
+axles.squeal_from = 12
+axles.squeal_to = 25
+exhaust.effect = 0
+
+# la_bedford: TUTORIAL (2)
+[types.bedford_2]
+like = "bedford"
+sounds = "bedford_2"
+
+# la_bmwr75: AFRICA1, Burgundy1, Co_Burgundy1
+[types.bmw_r75]
+sounds = "bmw_r75"
+damage = "bmw_r75"
+mass = 780
+inertia = [600, 300, 400]
+centre = [0.35, 0.1, 0.4]
+roof = false
+camera_height = 7
+friction = 0.32
+engine.power = 25
+engine.torque = 70
+engine.idle_torque = 30
+engine.limit_torque = 30
+engine.torque_revs = [2600, 3800]
+engine.power_revs = 4000
+engine.limit_revs = 4500
+engine.idle_revs = 700
+engine.braking = 50
+engine.flywheel = 0.1
+gears.reverse = 18.3
+gears.forward = [18.5, 11.5, 9.2]
+gears.shift_up = 80
+gears.shift_down = [0, 30, 40]
+gears.clutch_torque = 100
+gears.clutch_time = [0.3, 0.3]
+gears.clutch_revs = [550, 3000]
+steering.angle = 55
+steering.fast_angle = 30
+steering.split = 20
+steering.rate = [70, 100]
+steering.wheel = 45
+brakes.torque = 900
+traction.easing = 1
+axles.driven = [2]
+axles.steered = [1]
+axles.handbrake = [2]
+axles.tyre = 0
+axles.spring = [80, 85]
+axles.travel = 0.12
+axles.bump = [2400, 2500]
+axles.rebound = [2000, 3000]
+axles.toe = [0, -1]
+axles.camber = [0, -1]
+axles.skid_angle = 80
+axles.squeal_from = [40, 9]
+axles.squeal_to = [55, 24]
+own_tyre.tilt_grip = 0.9
+own_tyre.grip_along = 2
+own_tyre.rim_most_grip = 2
+exhaust.effect = 0
+
+# la_bmwr75: Burgundy2
+[types.bmw_r75_2]
+like = "bmw_r75"
+sounds = "bmw_r75_2"
+mass = 1900
+engine.power = 90
+engine.torque = 100
+gears.clutch_revs = [700, 3000]
+
+# la_bmwr75: Co_Burgundy2
+[types.bmw_r75_3]
+like = "bmw_r75"
+sounds = "bmw_r75_2"
+
+# la_citroen: Burgundy2, Co_Burgundy2
+[types.citroen]
+sounds = "citroen"
+damage = "standard"
+mass = 1100
+inertia = [2600, 1500, 2300]
+centre = [0.5, 0.1, 0.5]
+camera_height = 7
+friction = 0.32
+engine.power = 45
+engine.torque = 120
+engine.idle_torque = 50
+engine.limit_torque = 80
+engine.torque_revs = [2800, 3500]
+engine.power_revs = 4200
+engine.limit_revs = 4600
+engine.idle_revs = 550
+engine.braking = 80
+engine.flywheel = 0.25
+gears.reverse = 25
+gears.forward = [23.5, 12.5, 8.5, 6.5]
+gears.shift_up = [70, 70, 75, 0]
+gears.shift_down = [0, 20, 30, 35]
+gears.clutch_torque = 220
+gears.clutch_time = [0.25, 0.5]
+gears.clutch_revs = [550, 2800]
+steering.angle = 40
+steering.fast_angle = 30
+brakes.torque = 900
+traction.easing = 1
+axles.driven = [2]
+axles.steered = [1]
+axles.handbrake = [2]
+axles.tyre = 0
+axles.spring = 40
+axles.travel = 0.2
+axles.bump = 2000
+axles.rebound = 3500
+exhaust.effect = 71
+
+# la_hakl_ev: ALPS1 (2), Burgundy2 (2), Co_Burgundy2 (3)
+[types.halftrack]
+sounds = "halftrack"
+damage = "halftrack"
+mass = 7000
+inertia = [10000, 5000, 8000]
+centre = [0.5, 0.2, 0.6]
+friction = 0.32
+engine.power = 180
+engine.torque = 700
+engine.idle_torque = 400
+engine.limit_torque = 400
+engine.torque_revs = [2000, 2500]
+engine.power_revs = 3000
+engine.limit_revs = 3300
+engine.idle_revs = 550
+engine.braking = 200
+engine.flywheel = 1
+gears.reverse = 30.5
+gears.forward = [29.5, 21.2, 13.5, 9.8, 6.2]
+gears.shift_up = [75, 75, 75, 80, 0]
+gears.shift_down = [0, 35, 30, 32]
+gears.clutch_torque = 1400
+gears.clutch_time = [0.4, 0.4]
+gears.clutch_revs = [800, 2000]
+steering.angle = 50
+steering.fast_angle = 30
+steering.split = 20
+steering.rate = [50, 80]
+steering.fast_rate = [60, 80]
+brakes.torque = 5000
+brakes.time = 1.5
+traction.most_acceleration = 3
+axles.driven = [2, 3, 4, 5, 6, 7, 8, 9]
+axles.steered = [1]
+axles.handbrake = [9]
+axles.effects = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+axles.tyre = [42, 18468]
+axles.spring = [150, 200, 90, 90, 90, 90, 90, 90, 200]
+axles.travel = [0.2, 0.05, 0.2, 0.2, 0.2, 0.23, 0.2, 0.2, 0.1]
+axles.bump = [8000, 6000, 8000, 8000, 8000, 6000, 6000, 800]
+axles.rebound = [10000, 8000, 10000, 10000, 10000, 8000, 8000, 2000]
+axles.toe = [0.3, -1]
+axles.camber = [0.9, -1]
+axles.caster = [8, 0]
+axles.inclination = [3, 0]
+axles.skid_angle = 50
+axles.squeal_from = 10
+axles.squeal_to = 20
+
+# la_hakl_af: AFRICA2_MP_ZONE (3), Co_Libye3 (2)
+[types.halftrack_2]
+like = "halftrack"
+sounds = "halftrack_2"
+axles.effects = [1, 3, 5, 7, 9]
+axles.skid_angle = [50, 89]
+
+# la_hakl_ev: CZECH5
+[types.halftrack_3]
+sounds = "halftrack_3"
+damage = "standard"
+mass = 7000
+inertia = [10000, 5000, 8000]
+centre = [0.5, 0.2, 0.5]
+friction = 0.32
+engine.power = 90
+engine.torque = 400
+engine.idle_torque = 200
+engine.limit_torque = 200
+engine.torque_revs = [2000, 2500]
+engine.power_revs = 3000
+engine.limit_revs = 3300
+engine.idle_revs = 550
+engine.braking = 100
+engine.flywheel = 0.5
+gears.reverse = 30.5
+gears.forward = [25.5, 18.2, 12.5, 8.5]
+gears.shift_up = [75, 75, 80, 0]
+gears.shift_down = [0, 35, 35, 40]
+gears.clutch_torque = 500
+gears.clutch_time = [0.4, 0.6]
+gears.clutch_revs = [1000, 2200]
+steering.angle = 40
+steering.fast_angle = 30
+brakes.torque = 900
+traction.most_acceleration = 10
+axles.driven = [2, 3, 4, 5, 6, 7, 8, 9]
+axles.steered = [1]
+axles.handbrake = [9]
+axles.effects = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+axles.tyre = 0
+axles.spring = [80, 200, 90, 90, 90, 90, 90, 90, 200]
+axles.travel = [0.25, 0.05, 0.2, 0.2, 0.2, 0.23, 0.2, 0.2, 0.1]
+axles.bump = [8000, 6000, 8000, 8000, 8000, 6000, 6000, 800]
+axles.rebound = [10000, 8000, 10000, 10000, 10000, 8000, 8000, 2000]
+axles.skid_angle = 50
+axles.squeal_from = 10
+axles.squeal_to = 20
+own_tyre.most_grip = [12, 50]
+own_tyre.grip_across = 1.5
+
+# la_hakl_ev: NORMANDY2
+[types.halftrack_4]
+like = "halftrack"
+engine.braking = 100
+engine.flywheel = 0.5
+brakes.torque = 10000
+brakes.time = 1
+traction.most_acceleration = 10
+
+# la_hakl_af: AFRICA4
+[types.halftrack_5]
+like = "halftrack_4"
+sounds = "halftrack_4"
+
+# la_isu152: CZECH6
+[types.isu_152]
+sounds = "tiger_2"
+damage = "heavy_tank"
+mass = 46000
+inertia = [120000, 80000, 100000]
+centre = [0.5, 0.25, 0.45]
+own_friction = false
+engine.power = 390
+engine.torque = 2000
+engine.idle_torque = 800
+engine.limit_torque = 800
+engine.torque_revs = [1600, 2000]
+engine.power_revs = 3000
+engine.limit_revs = 3500
+engine.idle_revs = 500
+engine.braking = 500
+engine.flywheel = 2.5
+engine.tank = 520
+engine.fuel_use = 180
+gears.reverse = 45.5
+gears.forward = [50.5, 25.5, 15.8]
+gears.shift_up = 80
+gears.shift_down = [0, 25]
+gears.clutch_torque = 4000
+gears.clutch_time = [0.5, 0.5]
+gears.clutch_revs = [500, 1500]
+steering.angle = 80
+steering.split = 30
+steering.with_tracks = true
+brakes.torque = 30000
+brakes.time = 1.5
+traction.most_acceleration = 10
+air.front_downforce = [1.2, 0.4]
+air.rear_downforce = [1.2, 0.4]
+axles.driven = [1, 8]
+axles.steered = [1, 2, 3, 4, 5, 6, 7, 8]
+axles.handbrake = []
+axles.effects = [1, 2, 3, 4, 5, 6, 7, 8]
+axles.tyre = 18468
+axles.spring = [800, 350, 350, 350, 350, 350, 350, 800]
+axles.travel = [0.05, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.05]
+axles.bump = 5000
+axles.rebound = 10000
+axles.steer_share = [100, 84, 64, 34, 34, 64, 84, 100]
+exhaust.speed = 15
+
+# la_jeepsas: AFRICA1, AFRICA2_MP_ZONE (4), AFRICA5_MP_ZONE (5), Co_Libye2 (2), Co_Libye3 (2), Libye1 (2), Libye2, Libye3
+[types.jeep]
+sounds = "jeep"
+damage = "jeep"
+mass = 1200
+inertia = [2400, 1100, 2200]
+centre = [0.5, 0.1, 0.56]
+roof = false
+camera_height = 6
+own_friction = false
+friction = 1.5
+bounce = 1.16
+engine.power = 55
+engine.torque = 150
+engine.idle_torque = 100
+engine.limit_torque = 80
+engine.torque_revs = [2600, 3500]
+engine.power_revs = 5500
+engine.limit_revs = 6000
+engine.idle_revs = 800
+engine.braking = 80
+engine.flywheel = 0.1
+engine.tank = 56
+engine.fuel_use = 13
+gears.reverse = 20.1
+gears.forward = [20, 13, 9]
+gears.shift_up = [78, 75, 100]
+gears.shift_down = [0, 32, 36]
+gears.clutch_torque = 300
+gears.clutch_time = [0.3, 0.3]
+gears.clutch_revs = [800, 2500]
+steering.angle = 40
+steering.split = 13
+steering.rate = [100, 190]
+steering.wheel = 120
+brakes.torque = 2000
+brakes.handbrake = 1400
+brakes.handbrake_time = 0.3
+traction.most_acceleration = 10
+air.drag = [0.5, 1.3]
+air.front_downforce = [0.9, 1]
+air.rear_downforce = [1, 1]
+axles.driven = [1, 2]
+axles.steered = [1]
+axles.handbrake = [2]
+axles.tyre = 42
+axles.spring = 50
+axles.travel = 0.18
+axles.bump = 2600
+axles.rebound = 3500
+axles.toe = [0.3, -0.83]
+axles.camber = [0.9, -1.3]
+axles.caster = [8, 0]
+axles.inclination = [3, 0]
+axles.brake_share = [100, 70]
+axles.skid_angle = 40
+axles.squeal_from = [40, 9]
+axles.squeal_to = [55, 24]
+exhaust.effect = 12
+
+# la_jeepsas: AFRICA2_MP_ZONE, Burgundy3; la_jeepuvj: NORMANDY3_MP
+[types.jeep_2]
+like = "jeep"
+sounds = "jeep_2"
+
+# la_jeepsas: AFRICA3
+[types.jeep_3]
+sounds = "jeep_3"
+damage = "jeep"
+mass = 1200
+inertia = [1500, 1000, 800]
+centre = [0.5, 0.1, 0.52]
+roof = false
+camera_height = 6
+own_friction = false
+friction = 0.75
+engine.power = 40
+engine.torque = 140
+engine.idle_torque = 80
+engine.limit_torque = 50
+engine.torque_revs = [2600, 3500]
+engine.power_revs = 5500
+engine.limit_revs = 6000
+engine.idle_revs = 800
+engine.braking = 50
+engine.flywheel = 0.1
+engine.tank = 56
+engine.fuel_use = 13
+gears.reverse = 20.1
+gears.forward = [19.5, 14.5, 12, 9.1]
+gears.shift_up = [70, 70, 70, 0]
+gears.shift_down = [0, 35]
+gears.clutch_torque = 280
+gears.clutch_time = [0.3, 0.3]
+gears.clutch_revs = [800, 3000]
+steering.angle = 40
+steering.fast_angle = 30
+steering.rate = [80, 100]
+steering.fast_rate = [80, 100]
+steering.wheel = 120
+brakes.torque = 900
+traction.most_acceleration = 10
+axles.driven = [1, 2]
+axles.steered = [1]
+axles.handbrake = [2]
+axles.tyre = 42
+axles.spring = 80
+axles.travel = 0.18
+axles.bump = 4000
+axles.rebound = 5000
+axles.skid_angle = 40
+axles.squeal_from = 12
+axles.squeal_to = 20
+exhaust.effect = 71
+
+# la_jeepuvj: TUTORIAL
+[types.jeep_4]
+like = "jeep_2"
+engine.power = 20
+engine.torque = 60
+engine.idle_torque = 50
+engine.limit_torque = 30
+engine.torque_revs = [2200, 3000]
+gears.reverse = 24.5
+gears.forward = [22.5, 16.8, 12.5]
+gears.shift_up = [80, 80, 0]
+gears.shift_down = [0, 40]
+gears.clutch_time = [0.3, 0.55]
+gears.clutch_revs = [800, 2600]
+steering.angle = 50
+steering.fast_angle = 30
+steering.rate = [150, 150]
+traction.most_acceleration = 1
+
+# la_jeepsas: AFRICA2
+[types.jeep_5]
+like = "jeep"
+mass = 1500
+inertia = [2500, 1200, 2300]
+friction = 1.2
+bounce = 1
+axles.spring = 70
+axles.travel = 0.2
+axles.bump = 3200
+axles.rebound = 4500
+axles.toe = [0.3, -0.8]
+exhaust.effect = 71
+
+# la_krupp: CZECH6_MP_ZONE, normandy4_mp_zone
+[types.krupp]
+sounds = "krupp"
+damage = "standard"
+mass = 5000
+inertia = [10000, 5000, 8000]
+centre = [0.5, 0.2, 0.4]
+camera_height = 7.5
+own_friction = false
+friction = 0.5
+engine.power = 90
+engine.torque = 300
+engine.idle_torque = 150
+engine.limit_torque = 150
+engine.torque_revs = [2000, 2800]
+engine.power_revs = 3000
+engine.limit_revs = 4000
+engine.idle_revs = 550
+engine.braking = 200
+engine.flywheel = 0.2
+gears.reverse = 28.5
+gears.forward = [28.5, 20.6, 15.5, 12.1]
+gears.shift_up = [85, 80]
+gears.shift_down = [0, 40]
+gears.clutch_torque = 600
+gears.clutch_time = [0.3, 0.3]
+gears.clutch_revs = [1200, 2600]
+steering.angle = 40
+steering.fast_angle = 30
+brakes.torque = 5000
+brakes.time = 1.5
+brakes.handbrake = 2000
+brakes.handbrake_time = 1.5
+traction.easing = 1
+axles.driven = [2, 3]
+axles.steered = [1]
+axles.handbrake = [3]
+axles.effects = [1, 2, 3]
+axles.tyre = 6335
+axles.spring = [120, 100]
+axles.travel = [0.2, 0.22]
+axles.bump = [4000, 3800]
+axles.rebound = [6000, 4800]
+axles.toe = [0.3, -0.8, -1]
+axles.camber = [0.9, -1.3, -1]
+axles.caster = [8, 0]
+axles.inclination = [3, 0]
+axles.squeal_from = [40, 9, 6]
+axles.squeal_to = [55, 22, 17]
+exhaust.effect = 0
+
+# la_kubelafbez: AFRICA2_MP_ZONE (4), AFRICA5_MP_ZONE (2), Co_Libye3
+[types.kubelwagen]
+sounds = "kubelwagen"
+damage = "kubelwagen"
+mass = 1100
+inertia = [1500, 800, 1100]
+centre = [0.5, 0.25, 0.48]
+gravity = 12
+roof = false
+camera_height = 6
+friction = 1.2
+engine.power = 45
+engine.torque = 120
+engine.idle_torque = 90
+engine.limit_torque = 90
+engine.torque_revs = [2800, 3200]
+engine.power_revs = 4200
+engine.limit_revs = 4600
+engine.idle_revs = 550
+engine.braking = 50
+engine.flywheel = 0.25
+gears.reverse = 23.9
+gears.forward = [21.65, 12.85, 8.59, 6.75]
+gears.shift_up = [75, 75, 75, 0]
+gears.shift_down = [0, 30, 40, 50]
+gears.clutch_torque = 240
+gears.clutch_time = [0.3, 0.3]
+gears.clutch_revs = [550, 2700]
+steering.angle = 40
+steering.rate = [60, 80]
+steering.fast_rate = [40, 80]
+brakes.torque = 1200
+brakes.time = 1.5
+brakes.handbrake_time = 1.85
+traction.easing = 1
+axles.driven = [2]
+axles.steered = [1]
+axles.handbrake = [1, 2]
+axles.effects = [2]
+axles.tyre = 42
+axles.spring = 60
+axles.travel = 0.18
+axles.bump = 2000
+axles.rebound = 3000
+axles.toe = [0.3, -0.8]
+axles.camber = [0.9, -1.3]
+axles.caster = [8, 0]
+axles.inclination = [3, 0]
+axles.squeal_from = [40, 9]
+axles.squeal_to = [55, 24]
+exhaust.effect = 12
+
+# la_kubelevbez: CZECH4_MP_ZONE (4), NORMANDY3_MP, normandy4_mp_zone (2)
+[types.kubelwagen_2]
+like = "kubelwagen"
+sounds = "kubelwagen_2"
+
+# la_kubelaf: Co_Libye2, Libye2, Libye3; la_kubelafbez: Libye3
+[types.kubelwagen_3]
+like = "kubelwagen"
+sounds = "kubelwagen_3"
+centre = [0.5, 0.25, 0.5]
+roof = true
+friction = 0.6
+gears.clutch_torque = 220
+brakes.torque = 900
+axles.handbrake = [2]
+axles.effects = [1, 2]
+axles.spring = 40
+axles.travel = 0.22
+axles.toe = -1
+axles.camber = -1
+axles.caster = 0
+axles.inclination = 0
+axles.squeal_from = 6
+axles.squeal_to = 17
+exhaust.effect = 0
+
+# la_kubelafbez: AFRICA3, AFRICA4, AFRICA5
+[types.kubelwagen_4]
+like = "kubelwagen"
+exhaust.effect = 0
+
+# la_kubelw: ARCTIC1
+[types.kubelwagen_5]
+like = "kubelwagen_4"
+sounds = "kubelwagen_4"
+
+# la_kubel_rus: CZECH6
+[types.kubelwagen_6]
+like = "kubelwagen"
+sounds = "kubelwagen_4"
+roof = true
+
+# la_kubelev: CZECH5
+[types.kubelwagen_7]
+like = "kubelwagen_3"
+sounds = "kubelwagen_5"
+damage = "kubelwagen_2"
+mass = 950
+inertia = [2000, 1200, 1900]
+centre = [0.5, 0.22, 0.5]
+camera_height = 2
+engine.power = 27
+engine.efficiency = 94
+engine.torque = 90
+engine.idle_torque = 60
+engine.limit_torque = 50
+engine.braking = 45
+engine.flywheel = 0.45
+gears.shift_up = [63, 65, 63, 0]
+gears.shift_down = [0, 24, 30, 32]
+gears.clutch_torque = 250
+gears.clutch_time = [0.25, 0.6]
+gears.clutch_revs = [550, 2800]
+axles.tyre = 0
+axles.spring = 45
+axles.travel = 0.18
+axles.bump = 1200
+axles.rebound = 2200
+own_tyre.most_grip = [10, 6]
+own_tyre.slide_grip = [0.2, 0.15]
+own_tyre.grip_across = 1.5
+
+# la_opelaf: Libye3 (2); la_opelafk: AFRICA2_MP_ZONE, Co_Libye2, Libye2, Libye3 (3); la_opelafk_duo: Co_Libye2 (2), Libye2
+# (2); la_opelfaf: Co_Libye2 (2), Libye2 (2)
+[types.opel_blitz]
+sounds = "opel_blitz_2"
+damage = "truck"
+mass = 4000
+inertia = [7500, 6000, 7000]
+centre = [0.5, 0.12, 0.58]
+camera_height = 8
+engine.power = 110
+engine.torque = 500
+engine.idle_torque = 200
+engine.limit_torque = 150
+engine.torque_revs = [2000, 2500]
+engine.power_revs = 4000
+engine.limit_revs = 4500
+engine.idle_revs = 600
+engine.braking = 120
+engine.flywheel = 0.25
+gears.reverse = 42
+gears.forward = [40, 25, 15.5, 9.5]
+gears.shift_up = [75, 75, 75, 70]
+gears.shift_down = [0, 25, 30]
+gears.clutch_torque = 500
+gears.clutch_time = [0.5, 2]
+gears.clutch_revs = [800, 2800]
+steering.angle = 40
+steering.rate = [50, 80]
+steering.fast_rate = [50, 80]
+brakes.torque = 900
+brakes.time = 1.3
+brakes.handbrake_time = 1.5
+traction.easing = 1
+axles.driven = [2]
+axles.steered = [1]
+axles.handbrake = [2]
+axles.tyre = 42
+axles.spring = [120, 100]
+axles.travel = 0.22
+axles.bump = 5000
+axles.rebound = 7000
+axles.squeal_from = 12
+axles.squeal_to = 25
+exhaust.effect = 0
+
+# la_opelafk: Co_Libye1 (2), Co_Libye2, Libye1 (2), Libye2; la_opelafk_duo: Co_Libye2, Libye2; la_opelfaf: AFRICA1,
+# AFRICA5_MP, AFRIKA5_MP, Co_Libye3, Libye3; la_opelwin: ARCTIC3 (2)
+[types.opel_blitz_2]
+like = "opel_blitz"
+sounds = "opel_blitz"
+damage = "standard"
+engine.torque = 300
+engine.idle_torque = 100
+engine.limit_torque = 200
+engine.limit_revs = 5000
+engine.flywheel = 0.5
+gears.clutch_torque = 600
+gears.clutch_time = [0.4, 0.4]
+brakes.torque = 4000
+axles.tyre = 6335
+axles.toe = [0.3, -0.8]
+axles.camber = [0.9, -1.3]
+axles.caster = [8, 0]
+axles.inclination = [3, 0]
+axles.squeal_from = [40, 9]
+axles.squeal_to = [55, 24]
+
+# la_opele: ALPS1 (3), Burgundy1 (2), Co_Burgundy1 (2); la_opelfaf: Libye3
+[types.opel_blitz_3]
+like = "opel_blitz"
+sounds = "opel_blitz_3"
+exhaust.effect = 15
+
+# la_opelaf: AFRICA5; la_opelafk: AFRICA3, AFRICA4, AFRICA5; la_opelfaf: AFRICA2, AFRICA5
+[types.opel_blitz_4]
+like = "opel_blitz_2"
+engine.flywheel = 0.25
+
+# la_opele: CZECH5 (3)
+[types.opel_blitz_5]
+sounds = "opel_blitz_4"
+damage = "standard"
+mass = 4000
+inertia = [7500, 6000, 7000]
+centre = [0.5, 0.12, 0.58]
+camera_height = 7.5
+engine.power = 60
+engine.torque = 300
+engine.idle_torque = 100
+engine.limit_torque = 110
+engine.torque_revs = [2200, 2800]
+engine.power_revs = 4200
+engine.limit_revs = 4400
+engine.idle_revs = 650
+engine.braking = 150
+engine.flywheel = 1
+gears.reverse = 38.5
+gears.forward = [30.5, 21.5, 14.8, 9.5]
+gears.shift_up = [70, 75, 80, 67]
+gears.shift_down = [0, 35, 40]
+gears.clutch_torque = 400
+gears.clutch_time = [0.4, 0.5]
+gears.clutch_revs = [950, 2000]
+steering.angle = 40
+steering.rate = [35, 60]
+steering.fast_rate = [35, 60]
+brakes.torque = 900
+brakes.time = 1.3
+brakes.handbrake_time = 1.5
+traction.most_acceleration = 10
+axles.driven = [2]
+axles.steered = [1]
+axles.handbrake = [2]
+axles.tyre = 0
+axles.spring = 100
+axles.travel = 0.25
+axles.bump = 4000
+axles.rebound = 6000
+axles.squeal_from = 12
+axles.squeal_to = 25
+own_tyre.most_grip = 20
+own_tyre.rolling = 0.01
+
+# la_opele: CZECH5
+[types.opel_blitz_6]
+like = "opel_blitz_5"
+engine.power = 80
+engine.idle_torque = 200
+engine.limit_torque = 170
+engine.flywheel = 0.5
+gears.forward = [38.5, 25.5, 17.8, 11.5]
+gears.shift_up = [53, 59, 59, 67]
+gears.shift_down = [0, 27, 33, 30]
+gears.clutch_torque = 450
+gears.clutch_time = [0.25, 0.4]
+gears.clutch_revs = [950, 2200]
+traction.easing = 1.5
+axles.spring = [120, 100]
+axles.travel = 0.22
+axles.bump = 5000
+axles.rebound = 7000
+own_tyre.most_grip = [20, 17]
+
+# la_opelfaf: AFRICA3
+[types.opel_blitz_7]
+like = "opel_blitz"
+sounds = "opel_blitz_4"
+damage = "standard"
+engine.power = 100
+gears.clutch_torque = 600
+gears.clutch_time = [0.3, 0.3]
+
+# la_opelafk: AFRICA4
+[types.opel_blitz_8]
+like = "opel_blitz_4"
+sounds = "opel_blitz_6"
+
+# la_opele: CZECH1
+[types.opel_blitz_9]
+like = "opel_blitz_4"
+sounds = "opel_blitz_5"
+gears.clutch_time = [0.8, 0.8]
+exhaust.effect = 15
+
+# la_opelwduo: ARCTIC1
+[types.opel_blitz_10]
+like = "opel_blitz"
+sounds = "opel_blitz_3"
+
+# la_panther: CZECH6, normandy4_mp_zone
+[types.panther]
+sounds = "tiger_2"
+damage = "heavy_tank"
+mass = 44800
+inertia = [110000, 90000, 70000]
+centre = [0.5, 0.28, 0.425]
+own_friction = false
+engine.power = 514
+engine.torque = 2800
+engine.idle_torque = 800
+engine.limit_torque = 500
+engine.torque_revs = [1500, 2000]
+engine.power_revs = 3000
+engine.limit_revs = 3500
+engine.idle_revs = 500
+engine.braking = 500
+engine.flywheel = 2.5
+engine.tank = 450
+engine.fuel_use = 100
+gears.reverse = 45.5
+gears.forward = [35.5, 22.5, 15.8]
+gears.shift_up = 80
+gears.shift_down = [0, 25]
+gears.clutch_torque = 5600
+gears.clutch_time = [0.5, 0.5]
+gears.clutch_revs = [500, 1800]
+steering.angle = 70
+steering.split = 30
+steering.with_tracks = true
+brakes.torque = 30000
+brakes.time = 1.5
+traction.most_acceleration = 1
+air.front_downforce = [1.2, 0.4]
+air.rear_downforce = [1.2, 0.4]
+axles.driven = [1, 8, 9, 10]
+axles.steered = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+axles.handbrake = []
+axles.effects = [1, 3, 6, 8, 10]
+axles.tyre = 18468
+axles.spring = [400, 200, 200, 200, 200, 200, 200, 200, 200, 400]
+axles.travel = [0.05, 0.32, 0.32, 0.32, 0.32, 0.32, 0.32, 0.32, 0.32, 0.05]
+axles.bump = [5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000, 10000]
+axles.rebound = [10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 20000]
+axles.steer_share = [100, 84, 64, 34, 34, 64, 84, 100]
+axles.skid_angle = 89
+exhaust.speed = 15
+
+# la_panther: Alps3_obj
+[types.panther_2]
+sounds = "sherman"
+damage = "standard"
+mass = 19500
+inertia = [40000, 30000, 25000]
+centre = [0.5, 0.15, 0.53]
+camera_height = 9
+own_friction = false
+engine.power = 200
+engine.torque = 600
+engine.idle_torque = 400
+engine.limit_torque = 400
+engine.torque_revs = [1800, 2500]
+engine.power_revs = 3500
+engine.limit_revs = 4000
+engine.idle_revs = 300
+engine.braking = 600
+engine.flywheel = 5
+engine.tank = 450
+engine.fuel_use = 100
+gears.reverse = 45
+gears.forward = 55
+gears.shift_up = 60
+gears.shift_down = 0
+gears.clutch_torque = 1200
+gears.clutch_time = [0.5, 0.5]
+gears.clutch_revs = [800, 1200]
+steering.angle = 80
+steering.fast_angle = 30
+steering.split = 25
+steering.with_tracks = true
+brakes.torque = 20000
+brakes.time = 2
+traction.most_acceleration = 2
+air.front_downforce = [1.2, 0.4]
+air.rear_downforce = [1.2, 0.4]
+axles.driven = [1, 8, 9, 10]
+axles.steered = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+axles.handbrake = []
+axles.effects = [1, 3, 5, 7, 9, 10]
+axles.tyre = 0
+axles.spring = [150, 150, 150, 150, 150, 150, 150, 150, 800, 1000]
+axles.travel = [0.05, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.05]
+axles.bump = [10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 20000]
+axles.rebound = [20000, 20000, 20000, 20000, 20000, 20000, 20000, 20000, 50000]
+axles.steer_share = [100, 84, 64, 34, 34, 64, 84, 100]
+axles.skid_angle = [89, 89, 89, 89, 89, 89, 89, 89, 20]
+own_tyre.most_grip = [200, 200, 200, 200, 200, 200, 200, 200, 200, 125]
+own_tyre.grip_across = [2, 2, 2, 2, 2, 2, 2, 2, 2, 1.2]
+own_tyre.rolling = [0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.002, 0.02]
+own_tyre.rim_grip_across = [1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1]
+own_tyre.rim_rolling = [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.02]
+exhaust.speed = 15
+exhaust.blow = [0.5, 2.5]
+
+# la_panzer iii: Co_Sicily1 (2), Co_Sicily2 (2), Sicily1 (2), Sicily2 (2); la_panzer iiiaf: Co_Libye2 (2), Co_Libye3, Libye1,
+# Libye2 (3)
+[types.panzer_3]
+sounds = "sherman"
+damage = "standard"
+mass = 19500
+inertia = [40000, 30000, 25000]
+centre = [0.5, 0.15, 0.53]
+camera_height = 9
+own_friction = false
+engine.power = 250
+engine.torque = 800
+engine.idle_torque = 500
+engine.limit_torque = 500
+engine.torque_revs = [1800, 2500]
+engine.power_revs = 3500
+engine.limit_revs = 4000
+engine.idle_revs = 300
+engine.braking = 500
+engine.flywheel = 3
+engine.tank = 450
+engine.fuel_use = 100
+gears.reverse = 38
+gears.forward = [35.5, 29.8, 25.6]
+gears.shift_up = 80
+gears.shift_down = [0, 35, 50]
+gears.clutch_torque = 1600
+gears.clutch_time = [0.5, 0.5]
+gears.clutch_revs = [800, 1200]
+steering.angle = 80
+steering.fast_angle = 30
+steering.split = 25
+steering.with_tracks = true
+brakes.torque = 20000
+brakes.time = 2
+traction.most_acceleration = 2
+air.front_downforce = [1.2, 0.4]
+air.rear_downforce = [1.2, 0.4]
+axles.driven = [1, 8]
+axles.steered = [1, 2, 3, 4, 5, 6, 7, 8]
+axles.handbrake = []
+axles.effects = [1, 3, 5, 7]
+axles.tyre = 0
+axles.spring = 150
+axles.travel = [0.05, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.05]
+axles.bump = 10000
+axles.rebound = 20000
+axles.steer_share = [100, 84, 64, 34, 34, 64, 84, 100]
+axles.skid_angle = 89
+own_tyre.most_grip = 200
+exhaust.effect = 23
+exhaust.speed = 16
+exhaust.blow = [1, 1.5]
+
+# la_panzer iii: NORMANDY3_MP; la_panzer iiiaf: AFRICA1, AFRICA2_MP_ZONE (3), Co_Libye1
+[types.panzer_3_2]
+like = "panzer_3"
+sounds = "sherman_3"
+exhaust.effect = 15
+exhaust.speed = 15
+exhaust.blow = [0.5, 2.5]
+
+# la_panzer iiiaf: AFRICA2
+[types.panzer_3_3]
+like = "panzer_3_2"
+sounds = "sherman_4"
+axles.effects = [1, 2, 3, 4, 5, 6, 7, 8]
+axles.skid_angle = 20
+
+# la_panzer iiiaf: Libye3
+[types.panzer_3_4]
+like = "panzer_3_2"
+sounds = "sherman"
+
+# la_puma: CZECH6_MP_ZONE
+[types.puma]
+sounds = "puma"
+damage = "standard"
+mass = 11500
+inertia = [20000, 14000, 18000]
+centre = [0.5, 0.15, 0.5]
+camera_height = 8
+engine.power = 180
+engine.torque = 1200
+engine.idle_torque = 900
+engine.limit_torque = 350
+engine.torque_revs = [1500, 1800]
+engine.power_revs = 3000
+engine.limit_revs = 3500
+engine.idle_revs = 550
+engine.braking = 800
+engine.flywheel = 7
+engine.tank = 360
+engine.fuel_use = 60
+gears.reverse = 45.5
+gears.forward = [42.5, 31.5, 20.5, 12.5, 10.1]
+gears.shift_up = [60, 65, 80, 90, 0]
+gears.shift_down = [0, 30, 30, 30, 45]
+gears.clutch_torque = 2400
+gears.clutch_time = [0.5, 0.5]
+gears.clutch_revs = [800, 1950]
+steering.angle = 40
+steering.fast_angle = 30
+steering.rate = [60, 50]
+steering.fast_rate = [50, 60]
+brakes.torque = 12000
+brakes.time = 1.2
+traction.most_acceleration = 5
+axles.driven = [1, 2, 3, 4]
+axles.steered = [1, 2, 3, 4]
+axles.handbrake = [4]
+axles.tyre = 6335
+axles.spring = 100
+axles.travel = 0.25
+axles.bump = 2500
+axles.rebound = 4000
+axles.toe = 0.3
+axles.camber = 0.9
+axles.caster = 8
+axles.inclination = 3
+axles.steer_share = [80, 50, 25]
+axles.skid_angle = 50
+axles.squeal_from = 40
+axles.squeal_to = 55
+bumps.own = true
+tracks.scroll = 0.9
+
+# la_sherman: normandy4_mp_zone; la_shermanaf: AFRICA2_MP_ZONE (5), AFRICA5_MP_ZONE, Sicily2 (3)
+[types.sherman]
+sounds = "sherman_2"
+damage = "standard"
+mass = 25000
+inertia = [70000, 30000, 50000]
+centre = [0.5, 0.2, 0.55]
+camera_height = 9
+own_friction = false
+engine.power = 450
+engine.torque = 1400
+engine.idle_torque = 1000
+engine.limit_torque = 650
+engine.torque_revs = [1800, 2800]
+engine.power_revs = 3500
+engine.limit_revs = 4500
+engine.idle_revs = 500
+engine.braking = 500
+engine.flywheel = 5
+engine.tank = 450
+engine.fuel_use = 100
+gears.reverse = 30.8
+gears.forward = [23.5, 15.5, 11.5]
+gears.shift_up = [85, 80]
+gears.shift_down = [0, 35]
+gears.clutch_torque = 2400
+gears.clutch_time = [0.5, 0.5]
+gears.clutch_revs = [800, 2000]
+steering.angle = 65
+steering.fast_angle = 30
+steering.split = 25
+steering.fast_rate = [30, 50]
+steering.with_tracks = true
+brakes.torque = 50000
+brakes.time = 1.85
+traction.most_acceleration = 1
+air.front_downforce = [1.2, 0.4]
+air.rear_downforce = [1.2, 0.4]
+axles.driven = [1, 8]
+axles.steered = [1, 2, 3, 4, 5, 6, 7, 8]
+axles.handbrake = []
+axles.effects = [2, 4, 6, 8]
+axles.tyre = 18468
+axles.spring = [600, 250, 250, 250, 250, 250, 250, 600]
+axles.travel = [0.05, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.05]
+axles.bump = [10000, 15000, 15000, 15000, 15000, 15000, 15000, 10000]
+axles.rebound = [25000, 30000, 30000, 30000, 30000, 30000, 30000, 25000]
+axles.steer_share = [100, 84, 64, 34, 34, 64, 84, 100]
+axles.skid_angle = 89
+exhaust.speed = 15
+exhaust.blow = [0.5, 2.5]
+
+# la_sherman: NORMANDY3_MP
+[types.sherman_2]
+like = "sherman"
+traction.most_acceleration = 10
+
+# la_sherman: NORMANDY2
+[types.sherman_3]
+like = "sherman_2"
+engine.power = 500
+engine.idle_torque = 800
+engine.limit_torque = 800
+engine.torque_revs = [2000, 2900]
+engine.limit_revs = 4200
+engine.idle_revs = 300
+gears.forward = [30.2, 23.2, 17.5, 12.5]
+gears.shift_up = 80
+gears.shift_down = [0, 45]
+gears.clutch_torque = 2800
+gears.clutch_time = [0.4, 0.4]
+steering.angle = 80
+axles.effects = [1, 2, 3, 4, 5, 6, 7, 8]
+axles.skid_angle = 20
+
+# la_sherman: BURMA2
+[types.sherman_4]
+like = "sherman_3"
+sounds = "sherman_5"
+engine.power = 600
+engine.torque = 1800
+engine.limit_torque = 1000
+gears.clutch_torque = 2000
+gears.clutch_time = [0.5, 0.5]
+steering.angle = 45
+brakes.torque = 900
+
+# la_tiger: AFRICA2_MP_ZONE (2), AFRICA5_MP (3), AFRICA5_MP_ZONE (2), AFRIKA5_MP (3), Co_Libye3
+[types.tiger]
+sounds = "tiger"
+damage = "heavy_tank"
+mass = 60000
+inertia = [120000, 80000, 100000]
+centre = [0.5, 0.3, 0.4]
+own_friction = false
+engine.power = 550
+engine.torque = 2500
+engine.idle_torque = 1500
+engine.limit_torque = 1250
+engine.torque_revs = [1500, 2000]
+engine.power_revs = 3800
+engine.limit_revs = 4200
+engine.idle_revs = 650
+engine.braking = 500
+engine.flywheel = 2.5
+engine.tank = 450
+engine.fuel_use = 100
+gears.reverse = 71.5
+gears.forward = [71.1, 52.5, 32.5, 16.3]
+gears.shift_up = [80, 80, 80, 0]
+gears.shift_down = [0, 25]
+gears.clutch_torque = 2800
+gears.clutch_time = [0.35, 0.5]
+gears.clutch_revs = [800, 1800]
+steering.angle = 70
+steering.split = 30
+steering.rate = [40, 80]
+steering.fast_rate = [40, 80]
+steering.with_tracks = true
+brakes.torque = 50000
+brakes.time = 2.5
+traction.most_acceleration = 1
+air.front_downforce = [1.2, 0.4]
+air.rear_downforce = [1.2, 0.4]
+axles.driven = [1, 8, 9]
+axles.steered = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+axles.handbrake = []
+axles.effects = [1, 2, 4, 6, 8]
+axles.tyre = 18468
+axles.spring = 500
+axles.travel = [0.05, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.05]
+axles.bump = 10000
+axles.rebound = 20000
+axles.steer_share = [100, 84, 64, 34, 34, 64, 84, 100]
+axles.skid_angle = 89
+exhaust.speed = 15
+
+# la_tiger: AFRICA5 (3); la_tigerev: NORMANDY2
+[types.tiger_2]
+like = "tiger"
+centre = [0.5, 0.25, 0.4]
+steering.angle = 50
+brakes.torque = 900
+traction.most_acceleration = 10
+axles.effects = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+axles.spring = [250, 150, 150, 150, 150, 150, 150, 150, 250]
+axles.travel = [0.05, 0.35, 0.35, 0.35, 0.35, 0.35, 0.35, 0.35, 0.05]
+axles.skid_angle = 20
+
+# la_tiger: AFRICA4 (2)
+[types.tiger_3]
+like = "tiger_2"
+sounds = "tiger_3"
+
+# la_tigerev: Co_Sicily2, Sicily2
+[types.tiger_4]
+like = "tiger"
+exhaust.effect = 22
+exhaust.blow = [0.1, 1.4]
+
+# la_tigerev: CZECH5
+[types.tiger_5]
+like = "tiger_2"
+sounds = "tiger_4"
+
+# la_jeepuvj: TUTORIAL
+[types.unset_car]
+sounds = "none"
+damage = "standard"
+mass = 1400
+inertia = [2200, 1300, 2200]
+centre = [0.5, 0.2, 0.5]
+camera_height = 2
+friction = 0.32
+engine.power = 130
+engine.efficiency = 80
+engine.torque = 240
+engine.idle_torque = 80
+engine.limit_torque = 160
+engine.torque_revs = [2800, 3200]
+engine.power_revs = 4200
+engine.limit_revs = 4600
+engine.idle_revs = 550
+engine.braking = 100
+engine.flywheel = 0.24
+gears.reverse = 14
+gears.forward = [14, 9.8, 6.5, 4.5]
+gears.shift_up = [75, 75.8, 80.2, 0]
+gears.shift_down = [0, 20.5, 20.9, 20.5]
+gears.clutch_torque = 340
+gears.clutch_time = [0.25, 0.6]
+gears.clutch_revs = [550, 2800]
+steering.angle = 40
+steering.fast_angle = 30
+brakes.torque = 900
+traction.easing = 1
+axles.driven = [2]
+axles.steered = [1]
+axles.handbrake = [2]
+axles.effects = []
+axles.tyre = 0
+axles.spring = 50
+axles.travel = 0.2
+axles.bump = 800
+axles.rebound = 2000
+own_tyre.most_grip = 12
+own_tyre.grip_across = 1.5
+exhaust.effect = 0
+bumps.own = true
+tracks.scroll = 0.9
+
+# la_panzer iiiaf: AFRICA5_MP_ZONE, Co_Libye2
+[types.unset_tank]
+sounds = "none"
+damage = "unset"
+mass = 1400
+inertia = [2200, 1300, 2200]
+centre = [0.5, 0.2, 0.5]
+camera_height = 2
+friction = 0.32
+engine.power = 130
+engine.efficiency = 80
+engine.torque = 240
+engine.idle_torque = 80
+engine.limit_torque = 160
+engine.torque_revs = [2800, 3200]
+engine.power_revs = 4200
+engine.limit_revs = 4600
+engine.idle_revs = 550
+engine.braking = 100
+engine.flywheel = 0.24
+gears.reverse = 14
+gears.forward = [14, 9.8, 6.5, 4.5]
+gears.shift_up = [75, 75.8, 80.2, 0]
+gears.shift_down = [0, 20.5, 20.9, 20.5]
+gears.clutch_torque = 340
+gears.clutch_time = [0.25, 0.6]
+gears.clutch_revs = [550, 2800]
+steering.angle = 40
+steering.fast_angle = 30
+brakes.torque = 1200
+brakes.handbrake = 1200
+traction.easing = 1
+axles.driven = [2]
+axles.steered = [1]
+axles.handbrake = [8]
+axles.effects = [1, 2, 3, 4, 5, 6, 7, 8]
+axles.tyre = 0
+axles.spring = 50
+axles.travel = 0.2
+axles.bump = 800
+axles.rebound = 2000
+own_tyre.most_grip = 12
+own_tyre.full_slip = 20
+own_tyre.slide_grip = 0.8
+own_tyre.grip_across = 1.2
+own_tyre.rim_grip_along = 0.8
+own_tyre.rim_grip_across = 0.8
+exhaust.effect = 0
+bumps.own = true
+tracks.scroll = 0.9
+
+# la_halftruck: CZECH6_MP_ZONE, normandy4_mp_zone
+[types.us_halftrack]
+sounds = "halftrack"
+damage = "halftrack"
+mass = 8500
+inertia = [12000, 7000, 10000]
+centre = [0.5, 0.2, 0.49]
+friction = 0.32
+engine.power = 150
+engine.torque = 500
+engine.idle_torque = 100
+engine.limit_torque = 100
+engine.torque_revs = [1800, 2500]
+engine.power_revs = 3000
+engine.limit_revs = 4000
+engine.idle_revs = 550
+engine.braking = 100
+engine.flywheel = 0.5
+gears.reverse = 30.5
+gears.forward = [20.1, 14.5, 9.5, 7.2]
+gears.shift_up = 80
+gears.shift_down = [0, 30]
+gears.clutch_torque = 1400
+gears.clutch_time = [0.4, 0.4]
+gears.clutch_revs = [800, 2000]
+steering.angle = 65
+steering.fast_angle = 30
+steering.split = 20
+steering.rate = [50, 80]
+steering.fast_rate = [60, 80]
+brakes.torque = 10000
+traction.most_acceleration = 10
+axles.driven = [2, 3, 4, 5, 6, 7]
+axles.steered = [1]
+axles.handbrake = []
+axles.effects = [1, 2, 3, 4, 5, 6, 7]
+axles.tyre = [42, 18468]
+axles.spring = [160, 200, 90]
+axles.travel = [0.35, 0.05, 0.18]
+axles.bump = [5000, 6000, 8000, 8000, 8000, 6000]
+axles.rebound = [7000, 8000, 10000, 10000, 10000, 8000]
+axles.toe = [0.3, -1]
+axles.camber = [0.9, -1]
+axles.caster = [8, 0]
+axles.inclination = [3, 0]
+axles.skid_angle = 50
+axles.squeal_from = 10
+axles.squeal_to = 20
+
+# ----- What damage does -----
+# An impact is told by how much it would change the vehicle's speed, in km/h. (Shots and blasts are impacts too: vehicles.toml.)
+
+[defaults.damage]
+cracked_texture = "2ft19r.bmp"    # of glass below its crack_health
+cracked_alpha = "2ft19r+.bmp"
+
+# hit: the impact that does something, and the one that takes all of the health. absorbed: percent of an impact that does nothing.
+# dent: how far it is pushed in at most, in cm, along the model's x, y and z.
+[defaults.damage.engine]
+hit = [20, 140]
+health = 100
+absorbed = 85
+power_left = 0.5                  # how much of its power it has at no health (1: all)
+smoke_health = 60                 # it smokes below this
+heavy_smoke_health = 30           # and more below this
+smoke_speed = 35                  # the smoke is seen up to this speed, in km/h
+smoke_effect = 0                  # numbers of car_effects.toml (0: the game's own)
+heavy_smoke_effect = 0
+
+# At no health it changes no gears.
+[defaults.damage.gearbox]
+hit = [20, 100]
+health = 100
+absorbed = 75
+
+[defaults.damage.wheels]
+hit = [30, 100]
+health = 100                      # at 0 it comes off
+absorbed = 50
+bend = 15                         # how crooked it is at no health, in degrees
+bend_health = 60                  # crooked below this
+
+[defaults.damage.body]
+hit = [10, 70]
+absorbed = 30
+dent = [30, 30, 30]
+
+# The parts of the body come off or break at no health.
+[defaults.damage.bumper]
+hit = [10, 100]
+health = 100
+absorbed = 30
+dent = [10, 10, 30]
+
+[defaults.damage.glass]
+hit = [10, 30]
+health = 100
+absorbed = 0
+dent = [5, 5, 5]
+crack_health = 80
+
+[defaults.damage.mirror]
+hit = [10, 50]
+health = 100
+absorbed = 20
+dent = [5, 5, 5]
+
+[defaults.damage.lamps]
+hit = [10, 50]
+health = 100
+absorbed = 20
+dent = [5, 5, 5]
+crack_health = 80
+
+[defaults.damage.wing]
+hit = [10, 50]
+health = 100
+absorbed = 20
+dent = [10, 5, 10]
+
+[defaults.damage.plate]
+hit = [10, 50]
+health = 100
+absorbed = 20
+dent = [5, 5, 5]
+
+[defaults.damage.door]
+hit = [10, 50]
+health = 100
+absorbed = 20
+dent = [10, 5, 5]
+
+[defaults.damage.roof]
+hit = [10, 50]
+health = 100
+absorbed = 20
+dent = [10, 5, 5]
+
+[defaults.damage.spare_wheel]
+hit = [10, 50]
+health = 100
+absorbed = 20
+dent = [10, 5, 5]
+
+[damage.standard]
+
+[damage.truck]
+roof = { absorbed = 100 }
+
+[damage.jeep]
+engine = { hit = [10, 70], absorbed = 70, power_left = 0.7 }
+wheels = { hit = [10, 55], bend_health = 50 }
+body = { hit = [10, 60] }
+bumper = { hit = [20, 60] }
+
+[damage.kubelwagen]
+engine = { hit = [20, 50], absorbed = 50 }
+wheels = { hit = [10, 70], health = 80, absorbed = 40, bend_health = 40 }
+bumper = { hit = [30, 60], health = 60, absorbed = 40 }
+
+[damage.heavy_tank]
+engine = { hit = [10, 40], absorbed = 90 }
+gearbox = { hit = [10, 40], absorbed = 80 }
+wheels = { hit = [10, 50], absorbed = 95 }
+
+[damage.halftrack]
+engine = { hit = [10, 40], power_left = 0.75 }
+gearbox = { hit = [10, 40], absorbed = 80 }
+wheels = { hit = [10, 40], absorbed = 75 }
+body = { hit = [10, 40], absorbed = 90, dent = [5, 5, 5] }
+
+[damage.bmw_r75]
+engine = { hit = [20, 60], absorbed = 70 }
+gearbox = { hit = [20, 60] }
+wheels = { hit = [30, 60] }
+
+[damage.unset]
+spare_wheel = { absorbed = 0, dent = [0, 0, 0] }
+
+[damage.kubelwagen_2]
+like = "kubelwagen"
+engine = { hit = [50, 60], absorbed = 60 }
+
+# ----- The sounds -----
+# Files of the game's Sounds folder, with 15 characters at most; "" is none. Revs are percent between idle_revs and limit_revs, speeds
+# percent of the top speed. A pitch is from 0.5 to 2, 1 as the file has it; a volume from 0 to 1.
+#
+# The engine is made of up to five layers at once, for the engine pulling, for driving without throttle (coast), and for reverse:
+#   pull.1 = { sound = "tiger_1.wav", pitch = [0.5, 1.4], revs = [0, 100], full = [15, 100], volume = [0.7, 0.4], not_in_neutral = true }
+# It is heard between revs, with the first pitch at the lower and the second at the higher, and is at its full volume between full.
+# The first volume is with the engine at what the layer is for, the second one at the opposite.
+
+[defaults.sounds]
+start = ""                        # the engine starts
+stop = ""
+fail = ""                         # and does not start
+idle = ""                         # while it idles
+idle_until = 30                   # not heard from these revs on
+idle_volume = 1
+simple = ""                       # the engine alone, for a machine without detailed sounds
+simple_pitch = [0.6, 2]           # at idle_revs and limit_revs
+simple_full = 1                   # at its full volume from these revs on
+simple_volume = 1
+range = [4, 50]                   # how far the engine is heard, in metres: fully and at all. (By enemies too)
+range_volume = [0.3, 0.2]         # the sound's two volumes for its range
+load = [0, 20]                    # when the engine counts as pulling: percent of engine.braking (not at all)
+                                  # and of engine.torque (fully)
+load_rise = 6                     # how fast that follows, for a second
+load_fall = 2
+rolling = ""                      # its tracks or tyres
+rolling_pitch = [0.7, 1.1]        # from rolling_from to the top speed
+rolling_from = 0
+rolling_full = 11                 # at its full volume from here on
+rolling_range = [4, 50]
+rolling_range_volume = [0.3, 0.2]
+gear = ""                         # a gear goes in
+gear_2 = ""                       # one time in five
+handbrake = ""
+squeal = ""                       # its tyres'
+squeal_spin = [5, 10]             # for spinning wheels: from so many km/h faster than the vehicle on, and full
+                                  # at so many
+squeal_rise = 2.5                 # how fast it grows louder, for a second
+bump = ""                         # a spring at its end
+burst = ""                        # a tyre
+glass = ""
+door_open = ""
+door_shut = ""
+other_range = [4, 50]             # all but the engine's and rolling
+other_range_volume = [0.3, 0.2]
+
+# An impact from speed on, in km/h: the last one that fits, one of its two sounds. only_in_air: not while a driven wheel is on
+# the ground.
+[defaults.sounds.crash.1]
+sound = ""
+sound_2 = ""
+speed = 3
+only_in_air = false
+
+[defaults.sounds.crash.2]
+sound = ""
+sound_2 = ""
+speed = 15
+only_in_air = false
+
+[defaults.sounds.crash.3]
+sound = ""
+sound_2 = ""
+speed = 100
+only_in_air = false
+
+[defaults.sounds.crash.4]
+sound = ""
+sound_2 = ""
+speed = 110
+only_in_air = false
+
+[sounds.bedford]
+start = "bedf_on.wav"
+stop = "bedf_off.wav"
+fail = "bad_truck.wav"
+idle = "bedf_0.wav"
+idle_volume = 0.7
+range = [5, 70]
+range_volume = [0.3, 0.3]
+load = [-20, 20]
+gear = "tr_gear4.wav"
+gear_2 = "tr_gear3.wav"
+handbrake = "tr_hand.wav"
+squeal = "skid_def2.wav"
+other_range = [8, 60]
+pull.1 = { sound = "bedf_1.wav", pitch = [0.7, 1.3], revs = [0.1, 80], full = [10, 55], volume = [1, 0.3] }
+pull.2 = { sound = "bedf_2.wav", pitch = [0.75, 1.4], revs = [40, 100], full = [50, 100], volume = [1, 0.3] }
+pull.3 = { sound = "bedf_3.wav", pitch = [0.6, 1.1], revs = [70, 100], full = [94, 100], volume = [0.95, 0.3] }
+pull.4 = { sound = "bedf_R.wav", pitch = [0.7, 1.3], revs = [20, 100], full = [85, 100], volume = [0.6, 0.2] }
+coast.1 = { sound = "bedf_X.wav", pitch = [0.5, 1.2], revs = [0.1, 100], full = [20, 100], volume = [0.8, 0.3] }
+reverse.1 = { sound = "bedf_1.wav", pitch = [0.7, 1.1], revs = [0.1, 100], full = [30, 100], volume = [1, 0.3] }
+reverse.2 = { sound = "bedf_R.wav", pitch = [0.7, 1.2], revs = [50, 100], full = [90, 100], volume = [0.6, 0.2] }
+crash.1 = { sound = "carcrx2_a.wav", sound_2 = "carcrx2_b.wav" }
+crash.2 = { sound = "carcrx2_c.wav", sound_2 = "carcrx2_d.wav", speed = 17 }
+
+[sounds.bedford_2]
+like = "bedford"
+range = [4, 50]
+range_volume = [0.3, 0.2]
+
+[sounds.bmw_r75]
+start = "bmw_on.wav"
+stop = "bmw_off.wav"
+fail = "bad_moto.wav"
+idle = "bmw_0.wav"
+idle_until = 20
+load_fall = 3
+rolling = "bmw_afo.wav"
+rolling_pitch = [0.9, 1.2]
+rolling_from = 2
+rolling_full = 50
+gear = "bmw_g1.wav"
+gear_2 = "bmw_g2.wav"
+squeal = "afoskid.wav"
+pull.1 = { sound = "bmw_1.wav", pitch = [0.9, 1.6], revs = [0.1, 40], full = [1, 32], volume = [0.6, 0.5] }
+pull.2 = { sound = "bmw_2.wav", pitch = [0.8, 1.4], revs = [15, 57], full = [25, 47], volume = [0.68, 0.3] }
+pull.3 = { sound = "bmw_3.wav", pitch = [0.7, 1.42], revs = [33, 100], full = [55, 90], volume = [0.88, 0.3] }
+pull.4 = { sound = "bmw_4.wav", pitch = [0.6, 1.1], revs = [65, 100], full = [82, 100], volume = [1, 0.3] }
+coast.1 = { sound = "bmw_X.wav", pitch = [0.9, 1.55], revs = [0.1, 100], full = [40, 100], volume = [0.87, 0.37] }
+reverse.1 = { sound = "bmw_2.wav", pitch = [0.9, 1.2], revs = [0.1, 100], full = [15, 100], volume = [1, 0.5] }
+reverse.2 = { sound = "bmw_3.wav", pitch = [0.75, 1.2], revs = [40, 100], full = [50, 100], volume = [1, 0.3] }
+crash.1 = { sound = "carcrx4_a.wav", sound_2 = "carcrx4_b.wav", speed = 1 }
+crash.2 = { sound = "carcrx4_c.wav", sound_2 = "carcrx4_d.wav" }
+
+[sounds.bmw_r75_2]
+like = "bmw_r75"
+rolling = "bmw_a.wav"
+squeal = "skid_def1.wav"
+
+[sounds.citroen]
+start = "cit_on.wav"
+stop = "cit_off.wav"
+idle = "cit_0.wav"
+idle_until = 20
+idle_volume = 0.5
+load_fall = 0.5
+squeal = "skid_def1.wav"
+squeal_spin = [7, 12]
+squeal_rise = 1
+burst = "pneu.wav"
+pull.1 = { sound = "cit_1.wav", pitch = [0.6, 1.3], revs = [0.1, 100], full = [5, 100], volume = [1, 0.3] }
+pull.2 = { sound = "cit_2.wav", pitch = [0.8, 1.3], revs = [40, 100], full = [80, 100], volume = [1, 0.3] }
+pull.3 = { sound = "cit_4.wav", pitch = [0.9, 1.1], revs = [0.1, 40], full = [1, 20], volume = [1, 0] }
+coast.1 = { sound = "cit_X.wav", pitch = [0.5, 1.4], revs = [0.1, 100], full = [1, 100], volume = [1, 0.5] }
+reverse.1 = { sound = "cit_1.wav", pitch = [0.6, 1.3], revs = [0.1, 100], full = [5, 100], volume = [1, 0.3] }
+reverse.2 = { sound = "cit_3.wav", pitch = [0.6, 1], revs = [20, 100], full = [50, 100], volume = [1, 0.3] }
+crash.1 = { sound = "carcrx1_a.wav", sound_2 = "carcrx1_b.wav" }
+crash.2 = { sound = "carcrx1_c.wav", sound_2 = "carcrx2_a.wav" }
+crash.3 = { speed = 0 }
+crash.4 = { speed = 0 }
+
+[sounds.halftrack]
+start = "half_on.wav"
+stop = "half_off.wav"
+fail = "bad_mili.wav"
+idle = "hakl_0.wav"
+idle_volume = 0.9
+range = [6, 80]
+range_volume = [0.3, 0.3]
+load = [0, 10]
+load_rise = 5
+load_fall = 3
+rolling = "hakl_a.wav"
+rolling_pitch = [0.6, 1.37]
+rolling_from = 0.1
+rolling_full = 15
+gear = "hakl_g1.wav"
+gear_2 = "hakl_g2.wav"
+other_range = [10, 60]
+other_range_volume = [0.3, 0.3]
+pull.1 = { sound = "hakl_1.wav", pitch = [0.9, 1.1], revs = [0.1, 40], full = [1, 35], volume = [0.88, 0.75] }
+pull.2 = { sound = "hakl_2.wav", pitch = [0.7, 1.28], revs = [0.1, 80], full = [9, 65], volume = [1, 0.3] }
+pull.3 = { sound = "hakl_3.wav", pitch = [0.68, 1.3], revs = [35, 100], full = [58, 85], volume = [1, 0.2] }
+pull.4 = { sound = "hakl_4.wav", pitch = [0.5, 1.29], revs = [62, 100], full = [85, 100], volume = [0.95, 0.55] }
+coast.1 = { sound = "hakl_X.wav", pitch = [0.6, 1.7], revs = [0.1, 100], full = [10, 100], volume = [1, 0] }
+reverse.1 = { sound = "hakl_2.wav", pitch = [0.7, 1.4], revs = [0.1, 100], full = [10, 100], volume = [1, 0.5] }
+reverse.2 = { sound = "hakl_4.wav", pitch = [0.9, 1.18], revs = [50, 100], full = [90, 100], volume = [0.8, 0.5] }
+crash.1 = { sound = "carcrx3_a.wav", sound_2 = "carcrx3_b.wav", speed = 2 }
+crash.2 = { sound = "carcrx3_d.wav", sound_2 = "carcrx2_c.wav" }
+
+[sounds.halftrack_2]
+like = "halftrack"
+squeal = "afoskid.wav"
+
+[sounds.halftrack_3]
+like = "halftrack"
+start = ""
+stop = ""
+fail = ""
+range = [4, 50]
+range_volume = [0.3, 0.2]
+other_range = [4, 50]
+other_range_volume = [0.3, 0.2]
+crash.1 = { sound = "", sound_2 = "", speed = 0 }
+crash.2 = { sound = "", sound_2 = "", speed = 0 }
+crash.3 = { speed = 0 }
+crash.4 = { speed = 0 }
+
+[sounds.halftrack_4]
+like = "halftrack_2"
+range = [6, 100]
+
+[sounds.jeep]
+start = "jeep_on.wav"
+stop = "jeep_off.wav"
+fail = "bad_car.wav"
+idle = "jeep_0.wav"
+idle_volume = 0.5
+rolling = "jeep_afo.wav"
+rolling_pitch = [0.8, 1.35]
+rolling_from = 3
+rolling_full = 55
+gear = "jeep_g1.wav"
+gear_2 = "jeep_g2.wav"
+squeal = "afoskid.wav"
+burst = "pneu.wav"
+pull.1 = { sound = "jeep_1.wav", pitch = [0.7, 1.55], revs = [0.1, 85], full = [8, 70], volume = [0.7, 0.2] }
+pull.2 = { sound = "jeep_2.wav", pitch = [0.75, 1.4], revs = [38, 100], full = [60, 100], volume = [1, 0.25] }
+pull.3 = { sound = "jeep_3.wav", pitch = [0.6, 1.4], revs = [60, 100], full = [84, 100], volume = [0.85, 0.3] }
+coast.1 = { sound = "jeep_X.wav", pitch = [0.75, 1.35], revs = [0.1, 100], full = [37, 100], volume = [0.9, 0] }
+reverse.1 = { sound = "jeep_1.wav", pitch = [0.7, 1.4], revs = [0.1, 100], full = [15, 100], volume = [1, 0.4] }
+reverse.2 = { sound = "jeep_3.wav", pitch = [0.5, 1.39], revs = [40, 100], full = [80, 100], volume = [0.85, 0.4] }
+crash.1 = { sound = "carcrx1_a.wav", sound_2 = "carcrx1_b.wav" }
+crash.2 = { sound = "carcrx1_c.wav", sound_2 = "carcrx2_a.wav" }
+
+[sounds.jeep_2]
+like = "jeep"
+rolling = "jeep_a.wav"
+squeal = "skid_def1.wav"
+
+[sounds.jeep_3]
+like = "jeep_2"
+fail = ""
+squeal = ""
+burst = ""
+crash.1 = { sound = "", sound_2 = "", speed = 30 }
+crash.2 = { sound = "", sound_2 = "", speed = 30 }
+crash.3 = { speed = 30 }
+crash.4 = { speed = 30 }
+
+[sounds.krupp]
+start = "krupp_on.wav"
+stop = "krupp_of.wav"
+fail = "bad_mili.wav"
+idle = "krupp_0.wav"
+idle_until = 35
+idle_volume = 0.5
+range = [5, 70]
+range_volume = [0.3, 0.3]
+load_rise = 5
+load_fall = 1.5
+gear = "half_gr1.wav"
+gear_2 = "half_gr2.wav"
+pull.1 = { sound = "krupp_1.wav", pitch = [0.6, 1.4], revs = [0.01, 100], full = [12, 100], volume = [1, 0.3] }
+pull.2 = { sound = "krupp_2.wav", pitch = [0.6, 1.4], revs = [30, 100], full = [70, 100], volume = [1, 0.3] }
+pull.3 = { sound = "half_3.wav", pitch = [0.6, 1.3], revs = [0.1, 100], full = [1, 100], volume = [1, 0] }
+coast.1 = { sound = "krupp_X.wav", pitch = [0.5, 1.2], revs = [0.01, 100], full = [70, 100], volume = [1, 0] }
+reverse.1 = { sound = "half_3.wav", pitch = [0.6, 1.3], revs = [0.1, 100], full = [1, 70], volume = [1, 0] }
+reverse.2 = { sound = "krupp_1.wav", pitch = [0.6, 1.2], revs = [0.1, 100], full = [40, 100], volume = [1, 0.5] }
+reverse.3 = { sound = "bedf_R.wav", pitch = [0.5, 1.2], revs = [20, 100], full = [50, 100], volume = [1, 0.5] }
+crash.1 = { sound = "carcrx3_a.wav", sound_2 = "carcrx3_b.wav", speed = 2 }
+crash.2 = { sound = "carcrx3_d.wav", sound_2 = "carcrx2_c.wav" }
+crash.3 = { speed = 0 }
+crash.4 = { speed = 0 }
+
+[sounds.kubelwagen]
+start = "kubel_on.wav"
+stop = "kubel_of.wav"
+fail = "bad_car.wav"
+idle = "kubel_0.wav"
+idle_volume = 0.9
+rolling = "kubel_afo.wav"
+rolling_pitch = [0.9, 1.1]
+rolling_from = 5
+rolling_full = 20
+squeal = "afoskid.wav"
+burst = "pneu.wav"
+pull.1 = { sound = "kubel_1.wav", pitch = [0.6, 1.6], revs = [0.1, 100], full = [15, 100], volume = [0.85, 0.25] }
+pull.2 = { sound = "kubel_2.wav", pitch = [0.5, 1.1], revs = [70, 100], full = [94, 100], volume = [0.45, 0.15] }
+pull.3 = { sound = "kubel_3.wav", pitch = [0.6, 1.5], revs = [20, 100], full = [50, 100], volume = [0.9, 0.3] }
+coast.1 = { sound = "kubel_X.wav", pitch = [0.7, 1.5], revs = [0.1, 100], full = [15, 100], volume = [0.9, 0.45] }
+reverse.1 = { sound = "kubel_R.wav", pitch = [0.6, 1.3], revs = [0.1, 100], full = [15, 100], volume = [0.8, 0.3] }
+reverse.2 = { sound = "kubel_1.wav", pitch = [0.75, 1.4], revs = [0.1, 100], full = [20, 100], volume = [0.9, 0.45] }
+crash.1 = { sound = "carcrx1_a.wav", sound_2 = "carcrx1_b.wav" }
+crash.2 = { sound = "carcrx1_c.wav", sound_2 = "carcrx2_a.wav" }
+crash.3 = { speed = 110 }
+crash.4 = { speed = 120 }
+
+[sounds.kubelwagen_2]
+like = "kubelwagen"
+rolling = "kubel_A.wav"
+squeal = "skid_def1.wav"
+
+[sounds.kubelwagen_3]
+like = "kubelwagen"
+fail = "kubel_bad.wav"
+
+[sounds.kubelwagen_4]
+like = "kubelwagen_2"
+range_volume = [0.3, 0.3]
+
+[sounds.kubelwagen_5]
+like = "kubelwagen_2"
+fail = "kubel_bad.wav"
+idle_volume = 1
+simple = "engine1.wav"
+gear = "gear1.wav"
+gear_2 = "gear2.wav"
+squeal = ""
+burst = ""
+pull.1 = { volume = [0.95, 0.3] }
+pull.2 = { volume = [0.5, 0.2] }
+pull.3 = { volume = [1, 0.4] }
+pull.4 = { sound = "xkubel_4.wav", pitch = [0.5, 1.6], revs = [0.1, 85], full = [8, 35], volume = [0.63, 0.23] }
+coast.1 = { volume = [1, 0.5] }
+reverse.1 = { volume = [0.7, 0.4] }
+reverse.2 = { volume = [1, 0.5] }
+crash.1 = { sound = "", sound_2 = "", speed = 30 }
+crash.2 = { sound = "", sound_2 = "", speed = 30 }
+crash.3 = { speed = 30 }
+crash.4 = { speed = 30 }
+
+[sounds.none]
+range_volume = [0.3, 0]
+load_rise = 0
+load_fall = 0
+rolling_range_volume = [0.3, 0]
+crash.1 = { speed = 0 }
+crash.2 = { speed = 0 }
+crash.3 = { speed = 0 }
+crash.4 = { speed = 0 }
+
+[sounds.opel_blitz]
+start = "blitz_on.wav"
+stop = "blitz_off.wav"
+fail = "bad_truck.wav"
+idle = "blitz_0.wav"
+range = [5, 70]
+range_volume = [0.3, 0.3]
+load_rise = 5
+load_fall = 1.5
+rolling = "afodrive.wav"
+rolling_from = 0.1
+rolling_full = 12
+rolling_range = [5, 50]
+gear = "tr_gear1.wav"
+gear_2 = "tr_gear2.wav"
+handbrake = "tr_hand.wav"
+squeal = "afoskid.wav"
+burst = "pneu.wav"
+other_range = [8, 60]
+pull.1 = { sound = "blitz_1.wav", pitch = [0.8, 1.05], revs = [0.1, 65], full = [15, 30], volume = [0.7, 0] }
+pull.2 = { sound = "blitz_2.wav", pitch = [0.68, 1.3], revs = [5, 80], full = [25, 65], volume = [1, 0.4] }
+pull.3 = { sound = "blitz_3.wav", pitch = [0.65, 1.3], revs = [50, 100], full = [80, 100], volume = [1, 0.4] }
+pull.4 = { sound = "blitz_4.wav", pitch = [0.7, 1.2], revs = [80, 100], full = [95, 100], volume = [1, 0.3] }
+coast.1 = { sound = "blitz_X.wav", pitch = [0.6, 1.5], revs = [0.1, 100], full = [18, 100], volume = [0.8, 0] }
+reverse.1 = { sound = "blitz_1.wav", pitch = [0.8, 1.5], revs = [0.1, 65], full = [15, 30], volume = [0.7, 0] }
+reverse.2 = { sound = "blitz_3.wav", pitch = [0.65, 1.3], revs = [0.1, 100], full = [40, 100], volume = [1, 0.5] }
+crash.1 = { sound = "carcrx2_a.wav", sound_2 = "carcrx2_b.wav" }
+crash.2 = { sound = "carcrx2_c.wav", sound_2 = "carcrx2_d.wav", speed = 17 }
+crash.4 = { speed = 100 }
+
+[sounds.opel_blitz_2]
+like = "opel_blitz"
+fail = ""
+range = [4, 50]
+range_volume = [0.3, 0.2]
+
+[sounds.opel_blitz_3]
+like = "opel_blitz"
+rolling = ""
+rolling_range = [4, 50]
+squeal = "skid_def2.wav"
+
+[sounds.opel_blitz_4]
+like = "opel_blitz_2"
+rolling = ""
+rolling_range = [4, 50]
+squeal = ""
+burst = ""
+other_range = [4, 50]
+crash.1 = { sound = "", sound_2 = "", speed = 0 }
+crash.2 = { sound = "", sound_2 = "", speed = 0 }
+crash.3 = { speed = 0 }
+crash.4 = { speed = 0 }
+
+[sounds.opel_blitz_5]
+like = "opel_blitz_2"
+rolling = ""
+rolling_range = [4, 50]
+squeal = "skid_def2.wav"
+
+[sounds.opel_blitz_6]
+like = "opel_blitz"
+range = [5, 80]
+
+[sounds.puma]
+start = "puma_on.wav"
+stop = "puma_off.wav"
+idle = "puma_0.wav"
+idle_until = 25
+idle_volume = 0.5
+load_rise = 4
+gear = "puma_gr1.wav"
+gear_2 = "puma_gr2.wav"
+squeal = "skid_def2.wav"
+burst = "pneu.wav"
+other_range = [8, 60]
+other_range_volume = [0.3, 0.3]
+pull.1 = { sound = "puma_0.wav", pitch = [0.7, 1.2], revs = [0.1, 75], full = [2, 58], volume = [0.9, 0.3] }
+pull.2 = { sound = "puma_1.wav", pitch = [0.8, 1.25], revs = [0.1, 90], full = [1, 60], volume = [0.7, 0] }
+pull.3 = { sound = "puma_2.wav", pitch = [0.55, 1.01], revs = [20, 100], full = [40, 100], volume = [1, 0.35] }
+pull.4 = { sound = "puma_3.wav", pitch = [0.5, 1.01], revs = [50, 100], full = [85, 100], volume = [1, 0.2] }
+coast.1 = { sound = "puma_X.wav", pitch = [0.6, 1.3], revs = [0.1, 100], full = [20, 100], volume = [1, 0.2] }
+reverse.1 = { sound = "puma_1.wav", pitch = [0.7, 1.2], revs = [0.1, 100], full = [10, 100], volume = [0.5, 0] }
+reverse.2 = { sound = "puma_2.wav", pitch = [0.7, 1.1], revs = [0.1, 100], full = [50, 100], volume = [1, 0.7] }
+crash.1 = { sound = "carcrx3_a.wav", sound_2 = "carcrx3_b.wav" }
+crash.2 = { sound = "carcrx3_d.wav", sound_2 = "carcrx2_c.wav" }
+
+[sounds.sherman]
+start = "sher_on.wav"
+stop = "sher_off.wav"
+fail = "bad_tank.wav"
+idle = "sher_0.wav"
+idle_until = 37
+idle_volume = 0.77
+load_rise = 4
+load_fall = 4
+rolling = "sher_p.wav"
+rolling_pitch = [0.8, 1.3]
+pull.1 = { sound = "sher_1.wav", pitch = [0.69, 1.4], revs = [0.1, 100], full = [5, 100], volume = [1, 0.4] }
+pull.2 = { sound = "sher_2.wav", pitch = [0.55, 1.2], revs = [50, 100], full = [70, 100], volume = [0.7, 0.4] }
+reverse.1 = { sound = "sher_1.wav", pitch = [0.7, 1.1], revs = [1, 100], full = [10, 100], volume = [1, 0.4] }
+reverse.2 = { sound = "sher_2.wav", pitch = [0.55, 1.1], revs = [40, 100], full = [80, 100], volume = [1, 0.5] }
+crash.1 = { speed = 0 }
+crash.2 = { speed = 0 }
+crash.3 = { speed = 0 }
+crash.4 = { speed = 0 }
+
+[sounds.sherman_2]
+like = "sherman"
+start = "tiger_on.wav"
+stop = "tiger_off.wav"
+fail = "bad_mili.wav"
+range = [6, 100]
+range_volume = [0.3, 0.3]
+other_range = [10, 60]
+other_range_volume = [0.3, 0.3]
+crash.1 = { sound = "carcrx3_a.wav", sound_2 = "carcrx3_b.wav", speed = 1 }
+crash.2 = { sound = "carcrx3_c.wav", sound_2 = "carcrx3_d.wav", speed = 12 }
+crash.3 = { speed = 100 }
+crash.4 = { speed = 110 }
+
+[sounds.sherman_3]
+like = "sherman"
+start = ""
+stop = ""
+fail = ""
+
+[sounds.sherman_4]
+like = "sherman_2"
+other_range = [4, 50]
+other_range_volume = [0.3, 0.2]
+
+[sounds.sherman_5]
+like = "sherman_2"
+range = [6, 80]
+range_volume = [0.3, 0.2]
+
+[sounds.tiger]
+start = "tiger_on.wav"
+stop = "tiger_off.wav"
+fail = "bad_mili.wav"
+idle = "tiger_0.wav"
+range = [6, 100]
+range_volume = [0.3, 0.3]
+load_rise = 3
+load_fall = 1.5
+rolling = "tiger_A.wav"
+gear = "tiger_gr1.wav"
+gear_2 = "tiger_gr2.wav"
+other_range = [10, 60]
+other_range_volume = [0.3, 0.3]
+pull.1 = { sound = "tiger_1.wav", pitch = [0.5, 1.4], revs = [0.1, 100], full = [5, 100], volume = [0.9, 0.5] }
+pull.2 = { sound = "tiger_2.wav", pitch = [0.5, 1.5], revs = [0, 100], full = [5, 90], volume = [0.6, 0] }
+pull.3 = { sound = "tiger_3.wav", pitch = [0.5, 1.3], revs = [1, 100], full = [55, 100], volume = [0.6, 0.55] }
+coast.1 = { sound = "tiger_X.wav", pitch = [0.7, 1.5], revs = [0.1, 100], full = [30, 100], volume = [0.92, 0] }
+reverse.1 = { sound = "tiger_1.wav", pitch = [0.5, 1.4], revs = [1, 100], full = [10, 100], volume = [1, 0.6] }
+reverse.2 = { sound = "tiger_2.wav", pitch = [0.5, 1.3], revs = [1, 100], full = [10, 100], volume = [1, 0] }
+reverse.3 = { sound = "tiger_3.wav", pitch = [0.5, 1.5], revs = [0.1, 100], full = [90, 100], volume = [0.5, 0.65] }
+crash.1 = { sound = "carcrx3_a.wav", sound_2 = "carcrx3_b.wav", speed = 1 }
+crash.2 = { sound = "carcrx3_c.wav", sound_2 = "carcrx3_d.wav", speed = 10 }
+crash.4 = { speed = 100 }
+
+[sounds.tiger_2]
+like = "tiger"
+fail = ""
+range = [4, 50]
+range_volume = [0.3, 0.2]
+other_range = [4, 50]
+other_range_volume = [0.3, 0.2]
+crash.1 = { sound = "", sound_2 = "", speed = 0 }
+crash.2 = { sound = "", sound_2 = "", speed = 0 }
+crash.3 = { speed = 0 }
+crash.4 = { speed = 0 }
+
+[sounds.tiger_3]
+like = "tiger"
+range = [6, 125]
+
+[sounds.tiger_4]
+like = "tiger"
+range = [6, 80]
+range_volume = [0.3, 0.2]
+
+# ----- The models -----
+# The type of a vehicle that no mission has placed. With "everywhere = true" those that the missions have get it too.
+
+[models.la_bedford]
+type = "bedford"
+
+[models.la_bmwr75]
+type = "bmw_r75"
+
+[models.la_citroen]
+type = "citroen"
+
+[models.la_hakl_af]
+type = "halftrack_2"
+
+[models.la_hakl_ev]
+type = "halftrack"
+
+[models.la_halftruck]
+type = "us_halftrack"
+
+[models.la_isu152]
+type = "isu_152"
+
+[models.la_jeepsas]
+type = "jeep"
+
+[models.la_jeepuvj]
+type = "jeep_2"
+
+[models.la_jeepw]
+type = "jeep"
+
+[models.la_krupp]
+type = "krupp"
+
+[models.la_kubel_rus]
+type = "kubelwagen_6"
+
+[models.la_kubelaf]
+type = "kubelwagen_3"
+
+[models.la_kubelafbez]
+type = "kubelwagen"
+
+[models.la_kubelev]
+type = "kubelwagen_7"
+
+[models.la_kubelevbez]
+type = "kubelwagen_2"
+
+[models.la_kubelw]
+type = "kubelwagen_5"
+
+[models.la_opelaf]
+type = "opel_blitz"
+
+[models.la_opelafk]
+type = "opel_blitz"
+
+[models.la_opelafk_duo]
+type = "opel_blitz"
+
+[models.la_opele]
+type = "opel_blitz_3"
+
+[models.la_opelfaf]
+type = "opel_blitz_2"
+
+[models.la_opelwduo]
+type = "opel_blitz_10"
+
+[models.la_opelwin]
+type = "opel_blitz_2"
+
+[models.la_panther]
+type = "panther"
+
+[models."la_panzer iii"]
+type = "panzer_3"
+
+[models."la_panzer iiiaf"]
+type = "panzer_3"
+
+[models.la_puma]
+type = "puma"
+
+[models.la_sherman]
+type = "sherman"
+
+[models.la_shermanaf]
+type = "sherman"
+
+[models.la_shermanw]
+type = "sherman"
+
+[models.la_tiger]
+type = "tiger"
+
+[models.la_tigerev]
+type = "tiger_4"
+
+[models.la_tigerw]
+type = "tiger"
+
+# ----- Single vehicles of a mission -----
+# None here: what the game's missions have is found by itself.
+#
+# [missions.AFRICA5.la_tiger_1]
+# type = "tiger_2"

@@ -130,9 +130,11 @@ hd2_compile_flags(test_item_table)
 target_compile_definitions(test_item_table PRIVATE LS3D_API= RW_DATA_API=)
 
 # The tables of what the original has in its code, with their files of data/tables.
-foreach(name IN ITEMS test_anim_table test_combat_tables test_game_tables test_media_tables test_menu_tables test_mp_table test_soldier_tables)
+foreach(name IN ITEMS test_anim_table test_combat_tables test_game_tables test_media_tables test_menu_tables test_mp_table test_soldier_tables
+        test_vehicle_types)
   port_test(${name} SOURCES common/chunk.cpp common/toml_file.cpp game/anim_table.cpp game/campaign_table.cpp game/combat_tables.cpp
-            game/game_tables.cpp game/media_tables.cpp game/menu_tables.cpp game/mp_table.cpp game/soldier_tables.cpp)
+            game/game_tables.cpp game/media_tables.cpp game/menu_tables.cpp game/mp_table.cpp game/soldier_tables.cpp
+            game/vehicle_types.cpp)
   target_sources(${name} PRIVATE ${data_tables_source})
   set_property(TARGET ${name} PROPERTY COMPILE_OPTIONS)
   hd2_compile_flags(${name})
@@ -153,7 +155,8 @@ port_test(test_record_tables SOURCES common/c_str.cpp common/chunk.cpp common/to
           game/morph_table.cpp game/particle_table.cpp game/roster_table.cpp game/speech_table.cpp game/tyre_table.cpp)
 port_test(test_campaign_changes SOURCES common/c_str.cpp common/chunk.cpp common/toml_file.cpp game/anim_table.cpp game/campaign.cpp
           game/campaign_changes.cpp game/campaign_table.cpp game/combat_tables.cpp game/game_tables.cpp game/media_tables.cpp game/menu_tables.cpp
-          game/mp_table.cpp game/soldier_tables.cpp)
+          game/mp_table.cpp game/soldier_tables.cpp game/vehicle_types.cpp)
+target_sources(test_vehicle_types PRIVATE "${PROJECT_SOURCE_DIR}/src/game/vehicle_params.cpp")
 foreach(name IN ITEMS test_fpv_animations test_sounds test_map_list test_record_tables test_campaign_changes)
   target_sources(${name} PRIVATE ${data_tables_source})
   set_property(TARGET ${name} PROPERTY COMPILE_OPTIONS)

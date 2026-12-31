@@ -9,13 +9,16 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdlib>
+#include <string>
 #include <vector>
 
 #include "common/chunk.h"
 #include "game/car_effects.h"                           // SetupCarEmitter, ReuseCarEmitter
+#include "game/game.h"
 #include "game/model_lighting.h"                        // ForgetCar
 #include "game/pending.h"                               // g_texts
 #include "game/vehicle_params.h"
+#include "game/vehicle_types.h"
 
 std::vector<C_Car *> g_cars;                            // 0x0089bd34
 
@@ -124,6 +127,14 @@ bool C_Car::WriteProperties(C_chunk &chunk)             // 0x004d1280
     return true;
 }
 
+// (Port) "Models\La_Tiger.4ds": "La_Tiger".
+static std::string ModelName(const std::string &file)
+{
+    const size_t folder = file.find_last_of("\\/");
+    const size_t start = folder == std::string::npos ? 0 : folder + 1, dot = file.rfind('.');
+    return file.substr(start, dot == std::string::npos || dot < start ? std::string::npos : dot - start);
+}
+
 bool C_Car::ReadProperties(C_chunk &chunk)              // 0x004d55c0
 {
     if (!chunk.IsOpen() || chunk.IsWriting())
@@ -145,6 +156,9 @@ bool C_Car::ReadProperties(C_chunk &chunk)              // 0x004d55c0
     // (Zeroed: the reader leaves the names' tails as they are, the original's are stack garbage.)
     S_VehicleParams params{};
     ReadVehicleParams(blob.data(), params, false);
+    // (Port) The values of vehicle_types.toml.
+    vehicle_types::Change(params, m_vehicle.m_params, m_vehicle.m_axleCount, GetGame()->GetMissionName(),
+                          m_frame ? m_frame->GetName() : "", ModelName(m_vehicle.m_modelFileName));
     // (The result is not checked: a block ApplyParams stops in runs partly applied.)
     m_vehicle.ApplyParams(params, 0);
     return true;
