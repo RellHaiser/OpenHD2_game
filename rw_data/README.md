@@ -80,6 +80,10 @@ Archives the file does not name are mounted after the named ones, in alphabetica
   disk, then the other archives. (An explicit `archivesFirst` or `prefer_archives` still
   searches every archive first.)
 
+**Profiles** are other such files, `Mods/profiles/<name>.txt`, used in the place of `load_order.txt`. Archives that a profile does not name are not
+mounted. The environment variable `RW_DATA_MOD_PROFILE` names the profile, or else the first line of `Mods/profile.txt`. Without one, or with
+`default`, it is `load_order.txt`; `vanilla` needs no file and mounts nothing. One that is not there is said in the log, and `load_order.txt` is used.
+
 What was mounted, and every problem (a named archive that is missing, a file that is not an
 archive, an archive packed with a key), is written to `Mods/mods.log`. The first mount of a
 process rewrites it; later ones append. Errors while mounting mods go to that log, not the
@@ -108,6 +112,7 @@ like an archive, by the same name (`MyMod` or `MyMod.dta` in `load_order.txt`), 
   when it exists.
 * `dtaListMods(callback, context)` gives every mod in the folder, those that are off too, in the order of the next start, with its `mod.toml`.
   `dtaSaveMods(files, enabled, count)` writes another order into `load_order.txt`: comments, settings, `+` and the names of mods that are not there stay.
+  With a profile both are about its file; `vanilla` cannot be written.
   Neither changes what is mounted.
 * `dtaOpen` gives one file, the first in the order above. `dtaOpenCopy(name, copy, &from)` gives the others too: copy 0 is
   `dtaOpen`'s, then the next, down to the game's own, and `from` says which archive it is from. With it a host can put

@@ -32,7 +32,12 @@
 // applies to every archive, the game's own included, and is set back when the mods are released.
 // Without it a loose file on disk overrides any archive except the ones marked '+'.
 //
-// dtaListMods and dtaSaveMods are for a host that lets the player choose: all mods, and another order into load_order.txt.
+// A profile is another such file, Mods/profiles/<name>.txt, used in the place of load_order.txt; the mods that it does not
+// name are off. The RW_DATA_MOD_PROFILE environment variable names it, or the first line of Mods/profile.txt; without one, or
+// with "default", it is load_order.txt. The profile "vanilla" is always there, has no file, and has every mod off.
+//
+// dtaListMods and dtaSaveMods are for a host that lets the player choose: all mods, and another order into load_order.txt, or
+// into the profile that is used.
 //
 // What was mounted, and any problem, is written to Mods/mods.log (rewritten by the first mount of a
 // process, appended to by later ones). Errors of the mod archives while they are mounted go to the
@@ -65,7 +70,10 @@
 namespace {
 
 const char *const MODS_DIR_VARIABLE = "RW_DATA_MODS_DIR";
+const char *const PROFILE_VARIABLE = "RW_DATA_MOD_PROFILE";
 const char *const LOAD_ORDER = "load_order.txt";
+const char *const PROFILE = "profile.txt";
+const char *const PROFILES = "profiles";
 const char *const LOG_NAME = "mods.log";
 const char *const DESCRIPTION = "mod.toml";
 #if LS3D_POSIX
@@ -120,21 +128,27 @@ std::string ExecutableDir()
     return slash == std::string::npos ? std::string() : path.substr(0, slash);
 }
 
-// RW_DATA_MODS_DIR, or Mods next to the executable; "" when neither can be found.
-std::string ModsDir()
+// An environment variable; "" when it is not set.
+std::string Variable(const char *name)
 {
 #if !LS3D_POSIX
     // The process's environment, not the C runtime's copy (the DLL links its own runtime, whose copy
     // is taken when it loads).
     char variable[MAX_PATH];
-    const DWORD length = GetEnvironmentVariableA(MODS_DIR_VARIABLE, variable, MAX_PATH);
-    if (length > 0 && length < MAX_PATH)
-        return variable;
+    const DWORD length = GetEnvironmentVariableA(name, variable, MAX_PATH);
+    return length > 0 && length < MAX_PATH ? std::string(variable, length) : std::string();
 #else
-    const char *variable = std::getenv(MODS_DIR_VARIABLE);
-    if (variable != nullptr && *variable != '\0')
-        return variable;
+    const char *variable = std::getenv(name);
+    return variable != nullptr ? variable : "";
 #endif
+}
+
+// RW_DATA_MODS_DIR, or Mods next to the executable; "" when neither can be found.
+std::string ModsDir()
+{
+    const std::string variable = Variable(MODS_DIR_VARIABLE);
+    if (!variable.empty())
+        return variable;
     const std::string exe = ExecutableDir();
     return exe.empty() ? std::string() : Join(exe, "Mods");
 }
@@ -179,20 +193,6 @@ bool ReadWholeFile(const std::string &path, std::string &text)
     return true;
 }
 
-// Reads Mods/load_order.txt (see the comment at the top); without one: an empty order.
-S_LoadOrder ReadLoadOrder(const std::string &dir, C_ModsLog *log)
-{
-    std::string text;
-    std::vector<std::string> problems;
-    ReadWholeFile(Join(dir, LOAD_ORDER), text);
-    const S_LoadOrder order = ParseLoadOrder(text, &problems);
-    if (log != nullptr) {
-        for (const std::string &problem : problems)
-            log->Line("ERROR: " + problem);
-    }
-    return order;
-}
-
 // What a folder of the disk has in it, without what begins with '.'.
 struct S_DiskEntry {
     std::string name;
@@ -227,6 +227,49 @@ std::vector<S_DiskEntry> ReadFolder(const std::string &dir)
     // (The same order everywhere: of two names that differ in case alone, the first counts.)
     std::sort(entries.begin(), entries.end(), [](const S_DiskEntry &a, const S_DiskEntry &b) { return a.name < b.name; });
     return entries;
+}
+
+// The file with the mods' order: load_order.txt, or the profile's.
+struct S_OrderFile {
+    std::string name = LOAD_ORDER;                     // in the Mods folder; empty: "vanilla", which has no file
+    bool isProfile = false;
+};
+S_OrderFile FindOrderFile(const std::string &dir, C_ModsLog *log)
+{
+    std::string profile = Variable(PROFILE_VARIABLE), text;
+    if (profile.empty() && ReadWholeFile(Join(dir, PROFILE), text))
+        profile = ParseProfileName(text);
+    S_OrderFile order;
+    if (profile.empty() || SameName(profile, "default"))
+        return order;
+    if (SameName(profile, "vanilla")) {
+        order = {std::string(), true};
+    } else if (IsProfileName(profile)) {
+        for (const S_DiskEntry &entry : ReadFolder(Join(dir, PROFILES))) {
+            if (!entry.isFolder && SameName(entry.name, profile + ".txt"))
+                order = {Join(PROFILES, entry.name), true};
+        }
+    }
+    if (log != nullptr)
+        log->Line(order.isProfile ? "Profile: " + profile
+                                  : "ERROR: there is no profile '" + profile + "' in " + Join(dir, PROFILES) + ": " + LOAD_ORDER + " is used");
+    return order;
+}
+
+// Reads it (see the comment at the top); without one: an empty order.
+S_LoadOrder ReadLoadOrder(const std::string &dir, const S_OrderFile &file, C_ModsLog *log)
+{
+    std::string text;
+    std::vector<std::string> problems;
+    if (!file.name.empty())
+        ReadWholeFile(Join(dir, file.name), text);
+    S_LoadOrder order = ParseLoadOrder(text, &problems, file.name);
+    order.othersOff = file.isProfile;
+    if (log != nullptr) {
+        for (const std::string &problem : problems)
+            log->Line("ERROR: " + problem);
+    }
+    return order;
 }
 
 // The files in a mod's folder and the folders below it. `inside`: the names' beginning, "Models\\".
@@ -268,7 +311,7 @@ std::vector<S_FoundMod> FindMods(const std::string &dir, const S_LoadOrder &conf
         });
         if (isMod) {
             mods.push_back({entry.name, name, true});
-        } else if (log != nullptr && !config.IsDisabled(name)) {
+        } else if (log != nullptr && !config.IsDisabled(name) && !SameName(entry.name, PROFILES)) {
             const bool archives = std::any_of(inside.begin(), inside.end(),
                                               [](const S_DiskEntry &e) { return HasDtaExtension(e.name); });
             log->Line("Not a mod's folder: " + Join(dir, entry.name) +
@@ -308,7 +351,7 @@ std::vector<S_OrderedMod> InOrder(const std::vector<S_FoundMod> &found, const S_
     }
     for (const S_FoundMod &mod : found) {
         if (config.Find(mod.name) == nullptr)
-            order.push_back({mod, false, false});
+            order.push_back({mod, false, config.othersOff});
     }
     return order;
 }
@@ -475,12 +518,13 @@ void ModsMount()
     C_ModsLog log(dir);
     log.Line("Mods folder: " + dir);
 
-    const S_LoadOrder config = ReadLoadOrder(dir, &log);
+    const S_OrderFile orderFile = FindOrderFile(dir, &log);
+    const S_LoadOrder config = ReadLoadOrder(dir, orderFile, &log);
     const std::vector<S_FoundMod> found = FindMods(dir, config, &log);
     for (const S_LoadOrder::S_Mod &named : config.mods) {
         if (!named.disabled &&
             std::none_of(found.begin(), found.end(), [&](const S_FoundMod &f) { return SameName(f.name, named.name); }))
-            log.Line("ERROR: '" + named.name + "' is in " + LOAD_ORDER + " but not in the Mods folder");
+            log.Line("ERROR: '" + named.name + "' is in " + orderFile.name + " but not in the Mods folder");
     }
 
     const std::vector<S_OrderedMod> order = InOrder(found, config);
@@ -533,7 +577,7 @@ RW_DATA_API int RW_DATA_CALL dtaListMods(dtaModCallback callback, void *context)
     const std::string dir = ExistingModsDir();
     if (dir.empty() || callback == nullptr)
         return 0;
-    const S_LoadOrder config = ReadLoadOrder(dir, nullptr);
+    const S_LoadOrder config = ReadLoadOrder(dir, FindOrderFile(dir, nullptr), nullptr);
     const std::vector<S_OrderedMod> order = InOrder(FindMods(dir, config, nullptr), config);
     for (const S_OrderedMod &entry : order) {
         const std::string path = Join(dir, entry.mod.file);
@@ -556,12 +600,13 @@ RW_DATA_API bool RW_DATA_CALL dtaSaveMods(const char *const *files, const int *e
 {
     C_DtaLock lock;
     const std::string dir = ExistingModsDir();
-    if (dir.empty())
+    const S_OrderFile orderFile = dir.empty() ? S_OrderFile{std::string(), false} : FindOrderFile(dir, nullptr);
+    if (orderFile.name.empty())
         return false;
     std::vector<S_ModChoice> mods;
     for (int i = 0; i < count; ++i)
         mods.push_back({files[i], enabled[i] != 0});
-    const std::string path = Join(dir, LOAD_ORDER);
+    const std::string path = Join(dir, orderFile.name);
     std::string old;
     const bool there = ReadWholeFile(path, old);
     if (!there && GetFileAttributesA(path.c_str()) != INVALID_FILE_ATTRIBUTES)

@@ -25,6 +25,7 @@
 #include "game/improved_options.h"
 #include "game/menu_tables.h"
 #include "game/mp_game_setup.h"
+#include "game/mod_profiles.h"
 #include "game/mp_table.h"
 #include "game/options_handler.h"
 #include "game/pending.h"
@@ -216,6 +217,12 @@ void C_MainMenu::OnMessage(S_ControlMessage *message)
             GetGameApp()->RequestLoad(path);
         return;
     }
+    case MAIN_MSG_DELETE_MOD_PROFILE:
+        DeleteModProfile();
+        return;
+    case MAIN_MSG_EDIT_MOD_PROFILE:
+        TypeModProfile(m_renameModProfile);
+        return;
     case MAIN_MSG_PICK_MOD:
         PickMod(static_cast<int>(message->value));
         return;
@@ -277,6 +284,7 @@ bool C_MainMenu::BuildScreens()
         case MAIN_SCREEN_CUSTOM_MISSIONS: DescribeCustomScreen(desc, model); break;
         case MAIN_SCREEN_MODS: DescribeModsScreen(desc, model); break;
         case MAIN_SCREEN_SERVER_MODS: DescribeServerModsScreen(desc, model); break;
+        case MAIN_SCREEN_MOD_PROFILES: DescribeModProfilesScreen(desc); break;
         default: break;
         }
         auto *screen = new C_Screen(m_scene, model);
@@ -447,6 +455,7 @@ S_MenuDesc *C_MainMenu::Describe()
     menu->AddScreen("CUSTOM MISSIONS", "single mission 2");
     menu->AddScreen("MODS", "single mission 2");
     menu->AddScreen("SERVER MODS", "single mission 2");
+    menu->AddScreen("MOD PROFILES", "change_profile");
     return menu;
 }
 
@@ -1735,6 +1744,11 @@ enum { MOD_UP, MOD_SWITCH, MOD_DOWN, MOD_BUTTONS };
 constexpr int SPARE_MOD_LINES = 20;
 constexpr size_t MAX_DESCRIPTION_LENGTH = 400;          // (what the page has room for)
 
+// The profile's button, the last one described.
+constexpr uint32_t MODS_PROFILE = MODS_SCREEN | 0xC00000;
+constexpr int TEXT_PROFILE = 24177, TEXT_VANILLA_HELP = 24178, TEXT_PROFILE_FORCED = 24179;
+constexpr float PROFILE_ROWS = 14.0f;                   // (from the model's back button up to the list's first line)
+
 uint32_t ModButton(int button) { return MODS_SCREEN | (CUSTOM_BUTTON + static_cast<uint32_t>(button) * CUSTOM_BUTTON_STEP); }
 
 // A text of a mod.toml, UTF-8, for the game's fonts, on one line.
@@ -1810,6 +1824,15 @@ bool C_MainMenu::DescribeModsScreen(S_ScreenDesc *desc, I3D_frame *model)
     AddDescMessage(desc->AddControl(CONTROL_TEXT, "text_list of profiles"), 0, CONTROL_MSG_SET_TEXT, STYLE_LABEL,
                    g_texts.Get(TEXT_MOD_LIST));
     AddText(desc, "text_h&dversion", STYLE_VERSION, TEXT_VERSION);
+    // Where the missions' picture is: a copy of the model's own, wide back button. (Last: the others' ids go by their order.)
+    I3D_frame *back = model->FindChildFrame("bexit", FRAME_MASK_DUMMY), *left = model->FindChildFrame("bload mission", FRAME_MASK_DUMMY);
+    I3D_frame *button = CloneFrame(C_str("bmod profile"), model, back);
+    MoveFrame(button, S_vector(0.0f, (Face(left)->GetWorldPos().y - Face(back)->GetWorldPos().y) * PROFILE_ROWS, 0.0f));
+    button->SetOn(true);
+    S_ControlDesc *profile = desc->AddControl(CONTROL_BUTTON, "bmod profile");
+    AddDescMessage(profile, 0, CONTROL_MSG_ADD_CALLBACK, CONTROL_NOTIFY_CLICK, self, Callback(&OnModProfileButton));
+    if (m_modProfile.empty())
+        m_modProfile = mod_profiles::Current();
     return true;
 }
 
@@ -1841,6 +1864,9 @@ bool C_MainMenu::OnModsShown(void *menu, void *, C_Control *, uint32_t, uintptr_
         lines.push_back({text, static_cast<int>(lines.size())});
     FillLines(MODS_SCREEN | CUSTOM_LIST, lines);
     PostTo(MODS_SCREEN | MISSIONS_PICTURE, CONTROL_MSG_RESTORE_TEXTURE, 0);
+    PostText(MODS_PROFILE, CONTROL_MSG_SET_TEXT, STYLE_BUTTON,
+             C_fstr(g_texts.Get(TEXT_PROFILE).c_str(), mod_profiles::Current().c_str()));
+    PostTo(MODS_PROFILE, mod_profiles::IsForced() ? CONTROL_MSG_DEACTIVATE : CONTROL_MSG_ACTIVATE, 0);
     self->ShowMod();
     return true;
 }
@@ -1851,12 +1877,18 @@ void C_MainMenu::ShowMod()
     const auto add = [](uint32_t style, const C_str &text) { PostText(page, CONTROL_MSG_ADD_TEXT, style, text); };
     PostTo(page, CONTROL_MSG_CLEAR, 0);
     const bool picked = m_modPick >= 0 && m_modPick < static_cast<int>(m_mods.size());
-    const bool active[MOD_BUTTONS] = {picked && m_modPick > 0, picked,
-                                      picked && m_modPick + 1 < std::min(static_cast<int>(m_mods.size()), m_modLines)};
+    const bool vanilla = mod_profiles::Current() == mod_profiles::VANILLA;
+    const bool changeable = picked && !vanilla;
+    const bool active[MOD_BUTTONS] = {changeable && m_modPick > 0, changeable,
+                                      changeable && m_modPick + 1 < std::min(static_cast<int>(m_mods.size()), m_modLines)};
     for (int i = 0; i < MOD_BUTTONS; ++i)
         PostTo(ModButton(i), active[i] ? CONTROL_MSG_ACTIVATE : CONTROL_MSG_DEACTIVATE, 0);
     if (!picked) {
-        add(STYLE_MODE_TEXT, g_texts.Get(m_mods.empty() ? TEXT_NO_MODS : TEXT_MODS_HELP));
+        add(STYLE_MODE_TEXT, g_texts.Get(m_mods.empty() ? TEXT_NO_MODS : vanilla ? TEXT_VANILLA_HELP : TEXT_MODS_HELP));
+        if (mod_profiles::IsForced()) {
+            PostTo(page, CONTROL_MSG_ADD_TEXT_ID, STYLE_MODE_HEADING, TEXT_EMPTY);
+            add(STYLE_MODE_TEXT, g_texts.Get(TEXT_PROFILE_FORCED));
+        }
         return;
     }
     const mods::S_Listed &mod = m_mods[static_cast<size_t>(m_modPick)];
@@ -1951,20 +1983,196 @@ bool C_MainMenu::OnModButton(void *menu, void *, C_Control *control, uint32_t, u
     return true;
 }
 
+bool C_MainMenu::SaveMods()
+{
+    if (SameOrder(m_mods, m_savedMods))
+        return true;
+    std::vector<S_ModFile> files;
+    for (const mods::S_Listed &mod : m_mods)
+        files.push_back(mod.file);
+    const bool saved = SaveModOrder(files);
+    m_savedMods = std::move(files);
+    m_modsSaved |= saved;
+    if (!saved)
+        ShowMessage(MESSAGE_BOX_OK, g_texts.Get(TEXT_MODS_NOT_SAVED), 0, 0);
+    return saved;
+}
+
 void C_MainMenu::LeaveMods()
 {
     // (Before the message box, which would be what is closed.)
     Post(MENU_MSG_BACK, 0);
-    if (!SameOrder(m_mods, m_savedMods)) {
-        std::vector<S_ModFile> files;
-        for (const mods::S_Listed &mod : m_mods)
-            files.push_back(mod.file);
-        if (SaveModOrder(files))
-            ShowMessage(MESSAGE_BOX_YES_NO, g_texts.Get(TEXT_RESTART_QUESTION), MAIN_MSG_RESTART, 0);
-        else
-            ShowMessage(MESSAGE_BOX_OK, g_texts.Get(TEXT_MODS_NOT_SAVED), 0, 0);
-        m_savedMods = std::move(files);
+    const std::string profile = mod_profiles::Current();
+    if (!SaveMods() || (!m_modsSaved && profile == m_modProfile))
+        return;
+    ShowMessage(MESSAGE_BOX_YES_NO, g_texts.Get(TEXT_RESTART_QUESTION), MAIN_MSG_RESTART, 0);
+    m_modsSaved = false;
+    m_modProfile = profile;
+}
+
+// ---- the mod profiles' screen (port; game/mod_profiles.h) -----------------------------------------------------
+
+namespace {
+
+constexpr int TEXT_MOD_PROFILES = 24180, TEXT_CURRENT_PROFILE = 24181, TEXT_PROFILES_HELP = 24182, TEXT_PROFILE_NOT_SAVED = 24183;
+constexpr uint32_t TEXT_CREATE = 0x868, TEXT_RENAME = 0x86A, TEXT_DELETE = 0x86B, TEXT_PROFILE_LIST = 0x890;   // (the player's profiles')
+constexpr uint32_t MOD_PROFILES_SCREEN = static_cast<uint32_t>(MAIN_SCREEN_MOD_PROFILES) << SCREEN_INDEX_SHIFT;
+// Its controls, by their order in the description.
+constexpr uint32_t MOD_PROFILE_NAME = MOD_PROFILES_SCREEN | 0x100000, MOD_PROFILE_LIST = MOD_PROFILES_SCREEN | 0x200000,
+                   MOD_PROFILE_CREATE = MOD_PROFILES_SCREEN | 0x300000, MOD_PROFILE_RENAME = MOD_PROFILES_SCREEN | 0x400000,
+                   MOD_PROFILE_DELETE = MOD_PROFILES_SCREEN | 0x500000, MOD_PROFILE_BACK = MOD_PROFILES_SCREEN | 0x600000;
+
+} // namespace
+
+bool C_MainMenu::DescribeModProfilesScreen(S_ScreenDesc *desc)
+{
+    const auto self = reinterpret_cast<uintptr_t>(this);
+    AddScreenMessage(desc, 0, CONTROL_MSG_ADD_CALLBACK, CONTROL_NOTIFY_SHOWN, self, Callback(&OnModProfilesShown));
+    S_ControlDesc *control = desc->AddControl(CONTROL_EDIT, "bcurrent profile");
+    AddDescMessage(control, 0, CONTROL_MSG_SET_TEXT_ID, STYLE_BUTTON, TEXT_EMPTY);
+    AddDescMessage(control, 0, CONTROL_MSG_SET_FORBIDDEN, 0, reinterpret_cast<uintptr_t>(FORBIDDEN_NAME_CHARS));
+    AddDescMessage(control, 0, CONTROL_MSG_SET_MAX_LENGTH, NAME_MAX_LENGTH);
+    AddDescMessage(control, 0, CONTROL_MSG_ADD_CALLBACK, CONTROL_NOTIFY_RETURN, self, Callback(&OnModProfileButton));
+    AddDescMessage(control, 0, CONTROL_MSG_ADD_CALLBACK, CONTROL_NOTIFY_ESCAPE, self, Callback(&OnModProfileButton));
+    control = desc->AddControl(CONTROL_SCROLLED_TEXT, "LB_Profile*");
+    AddDescMessage(control, 0, CONTROL_MSG_ADD_CALLBACK, CONTROL_NOTIFY_CLICK, self, Callback(&OnModProfileList));
+    AddDescMessage(control, 0, CONTROL_MSG_ADD_CALLBACK, CONTROL_NOTIFY_13, self, Callback(&OnModProfileList));
+    const struct {
+        const char *name;
+        uint32_t text;
+    } buttons[] = {{"bcreate profile", TEXT_CREATE}, {"brename profile", TEXT_RENAME}, {"Bdelete profile", TEXT_DELETE}};
+    for (const auto &button : buttons)
+        AddDescMessage(AddButton(desc, button.name, button.text), 0, CONTROL_MSG_ADD_CALLBACK, CONTROL_NOTIFY_CLICK, self,
+                       Callback(&OnModProfileButton));
+    AddMenuButton(desc, "bback", TEXT_BACK, MENU_MSG_BACK, 0);
+    for (const char *name : {"beasy-*", "bnormal-*", "bhard-*", "bvery hard-*"})
+        AddDescMessage(desc->AddControl(CONTROL_BUTTON, name), 0, CONTROL_MSG_HIDE, 0);
+    AddText(desc, "text_h&dversion", STYLE_VERSION, TEXT_VERSION);
+    const struct {
+        const char *name;
+        uint32_t style;
+        int text;
+    } texts[] = {{"text_screen", STYLE_TITLE, TEXT_MOD_PROFILES},
+                 {"text_current profile and save", STYLE_LABEL, TEXT_CURRENT_PROFILE},
+                 {"text01", STYLE_MODE_TEXT, TEXT_PROFILES_HELP}};
+    for (const auto &text : texts)
+        AddDescMessage(desc->AddControl(CONTROL_TEXT, text.name), 0, CONTROL_MSG_SET_TEXT, text.style, g_texts.Get(text.text));
+    AddText(desc, "text_list of profiles", STYLE_LABEL, TEXT_PROFILE_LIST);
+    // (Without a text the model's own would be seen.)
+    for (const char *name : {"text_difficulty", "text_date and time"})
+        desc->AddControl(CONTROL_TEXT, name);
+    return true;
+}
+
+bool C_MainMenu::OnModProfilesShown(void *menu, void *, C_Control *, uint32_t, uintptr_t)
+{
+    static_cast<C_MainMenu *>(menu)->ShowModProfiles();
+    return true;
+}
+
+void C_MainMenu::ShowModProfiles()
+{
+    const std::string current = mod_profiles::Current();
+    PostText(MOD_PROFILE_NAME, CONTROL_MSG_SET_TEXT, STYLE_BUTTON, current.c_str());
+    PostTo(MOD_PROFILE_NAME, CONTROL_MSG_DEACTIVATE, 0);
+    PostTo(MOD_PROFILE_LIST, CONTROL_MSG_CLEAR, 0);
+    for (const std::string &name : mod_profiles::List())
+        PostText(MOD_PROFILE_LIST, CONTROL_MSG_ADD_TEXT, STYLE_PROFILE_LINE, name.c_str());
+    PostTo(MOD_PROFILE_LIST, CONTROL_MSG_ACTIVATE, 0);
+    PostTo(MOD_PROFILE_LIST, CONTROL_MSG_REFRESH, 0);
+    PostText(MOD_PROFILE_LIST, CONTROL_MSG_SELECT_TEXT, 0, current.c_str());
+    const uint32_t own = mod_profiles::IsNameAllowed(current) ? CONTROL_MSG_ACTIVATE : CONTROL_MSG_DEACTIVATE;
+    PostTo(MOD_PROFILE_CREATE, CONTROL_MSG_ACTIVATE, 0);
+    PostTo(MOD_PROFILE_RENAME, own, 0);
+    PostTo(MOD_PROFILE_DELETE, own, 0);
+    PostTo(MOD_PROFILE_BACK, CONTROL_MSG_ACTIVATE, 0);
+}
+
+bool C_MainMenu::OnModProfileList(void *menu, void *, C_Control *control, uint32_t notification, uintptr_t)
+{
+    auto *self = static_cast<C_MainMenu *>(menu);
+    if (!control || (control->GetId() & CONTROL_ID_CHILD_MASK) != MOD_PROFILE_LIST)
+        return false;
+    const std::string name = AskText(control).c_str();
+    if (name.empty())
+        return true;
+    if (notification == CONTROL_NOTIFY_13) {
+        // The current one's line again: back.
+        if (name == mod_profiles::Current())
+            Post(MENU_MSG_BACK, 0);
+        return true;
     }
+    if (name == mod_profiles::Current())
+        return true;
+    if (!mod_profiles::Select(name))
+        self->ShowMessage(MESSAGE_BOX_OK, g_texts.Get(TEXT_PROFILE_NOT_SAVED), 0, 0);
+    self->ShowModProfiles();
+    return true;
+}
+
+void C_MainMenu::TypeModProfile(bool rename)
+{
+    m_renameModProfile = rename;
+    if (!rename)
+        PostTo(MOD_PROFILE_NAME, CONTROL_MSG_SET_TEXT_ID, STYLE_BUTTON, TEXT_EMPTY);
+    PostTo(MOD_PROFILE_NAME, CONTROL_MSG_ACTIVATE, 0);
+    PostTo(MOD_PROFILE_NAME, CONTROL_MSG_EDIT, 0);
+    for (const uint32_t id : {MOD_PROFILE_LIST, MOD_PROFILE_CREATE, MOD_PROFILE_RENAME, MOD_PROFILE_DELETE, MOD_PROFILE_BACK})
+        PostTo(id, CONTROL_MSG_DEACTIVATE, 0);
+}
+
+void C_MainMenu::DeleteModProfile()
+{
+    if (!mod_profiles::Delete(mod_profiles::Current()))
+        ShowMessage(MESSAGE_BOX_OK, g_texts.Get(TEXT_PROFILE_NOT_SAVED), 0, 0);
+    ShowModProfiles();
+}
+
+bool C_MainMenu::OnModProfileButton(void *menu, void *, C_Control *control, uint32_t notification, uintptr_t)
+{
+    auto *self = static_cast<C_MainMenu *>(menu);
+    if (!control)
+        return false;
+    switch (control->GetId() & CONTROL_ID_CHILD_MASK) {
+    case MODS_PROFILE:
+        // (What was changed is the profile's that is left.)
+        if (self->SaveMods())
+            Post(MENU_MSG_OPEN_SCREEN, MAIN_SCREEN_MOD_PROFILES);
+        return true;
+    case MOD_PROFILE_CREATE:
+        self->TypeModProfile(false);
+        return true;
+    case MOD_PROFILE_RENAME:
+        self->TypeModProfile(true);
+        return true;
+    case MOD_PROFILE_DELETE:
+        self->ShowMessageId(MESSAGE_BOX_YES_NO, TEXT_DELETE_PROFILE, MAIN_MSG_DELETE_MOD_PROFILE, 0);
+        return true;
+    case MOD_PROFILE_NAME:
+        break;
+    default:
+        return false;
+    }
+    if (notification != CONTROL_NOTIFY_RETURN && notification != CONTROL_NOTIFY_ESCAPE)
+        return true;
+    char typed[TYPED_NAME_SIZE];
+    TypedName(control, typed);
+    if (notification == CONTROL_NOTIFY_ESCAPE || !typed[0]) {
+        self->ShowModProfiles();
+        return true;
+    }
+    const std::string current = mod_profiles::Current();
+    const mod_profiles::E_Result result = self->m_renameModProfile ? mod_profiles::Rename(current, typed) : mod_profiles::Create(typed);
+    if (result == mod_profiles::DONE) {
+        // (Another name is no other order.)
+        if (self->m_renameModProfile && current == self->m_modProfile)
+            self->m_modProfile = mod_profiles::Current();
+        self->ShowModProfiles();
+    } else {
+        self->ShowMessageId(MESSAGE_BOX_OK, result == mod_profiles::EXISTS ? TEXT_CREATE_EXISTS : TEXT_CREATE_FAILED,
+                            MAIN_MSG_EDIT_MOD_PROFILE, MAIN_MSG_EDIT_MOD_PROFILE);
+    }
+    return true;
 }
 
 // ---- a server's mods (port; game/server_mods.h) ---------------------------------------------------------------

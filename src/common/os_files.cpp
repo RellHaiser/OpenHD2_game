@@ -132,11 +132,21 @@ bool RenameFile(const char *from, const char *to)   // 0x006edc90
 #else
     // MoveFileA does not replace an existing file (Resolve finds it in any case); rename() would.
     const std::string source = ci_path::Resolve(from);
-    const std::string target = ci_path::Resolve(to);
-    struct stat st;
-    if (stat(target.c_str(), &st) == 0 && source != target) {
+    std::string target = ci_path::Resolve(to);
+    struct stat own, other;
+    const bool isThere = stat(target.c_str(), &other) == 0;
+    // (Fix: another spelling of its own name, "maps" as "Maps", is no other file. MoveFileA gives it the new one.)
+    const bool isItself = isThere && stat(source.c_str(), &own) == 0 && own.st_dev == other.st_dev && own.st_ino == other.st_ino;
+    if (isThere && !isItself) {
         errno = EEXIST;   // GetLastError's ERROR_ALREADY_EXISTS, which the profile's rename tests
         return false;
+    }
+    if (isItself) {
+        // (Resolve gives the last part the spelling that it has now.)
+        const std::string wanted = ci_path::ForwardSlashes(to);
+        const std::string name = wanted.substr(wanted.rfind('/') + 1);
+        if (!name.empty())
+            target = target.substr(0, target.rfind('/') + 1) + name;
     }
     return std::rename(source.c_str(), target.c_str()) == 0;
 #endif

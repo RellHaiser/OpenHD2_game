@@ -46,6 +46,7 @@ enum : uint32_t {
     MAIN_SCREEN_CUSTOM_MISSIONS = 16,               // "CUSTOM MISSIONS"
     MAIN_SCREEN_MODS = 17,                          // "MODS" (game/mods.h), on that model too
     MAIN_SCREEN_SERVER_MODS = 18,                   // "SERVER MODS" (game/server_mods.h), on that model too
+    MAIN_SCREEN_MOD_PROFILES = 19,                  // "MOD PROFILES" (game/mod_profiles.h), on the profile screen's model
 };
 // The menu's messages of its own (target 0).
 enum : uint32_t {
@@ -60,6 +61,9 @@ enum : uint32_t {
     // (Port) The yes to a saved game whose mods are not in use now: MAIN_MSG_LOAD_GAME, MAIN_MSG_START_MISSION after all.
     MAIN_MSG_LOAD_ANYWAY = 0x2000305,
     MAIN_MSG_START_ANYWAY = 0x2000306,
+    // (Port) The mod profiles screen's.
+    MAIN_MSG_DELETE_MOD_PROFILE = 0x2000307,        // the yes to deleting the current one
+    MAIN_MSG_EDIT_MOD_PROFILE = 0x2000308,          // the name typed again
 };
 
 // The game info screen's text styles (made by its description, released when the menu stops).
@@ -191,6 +195,20 @@ protected:
     void PickMod(int place);
     // A changed order saved, with the question whether to start the game again; back.
     void LeaveMods();
+    // The order written when it was changed. False when it could not be, which is said.
+    bool SaveMods();
+
+    // ---- the mod profiles' screen (port; game/mod_profiles.h) ----
+    // The name's box, the list (one clicked is the current one from then on), create, rename, delete, back.
+    bool DescribeModProfilesScreen(S_ScreenDesc *desc);
+    static bool OnModProfilesShown(void *menu, void *argument, C_Control *control, uint32_t notification, uintptr_t value);
+    static bool OnModProfileList(void *menu, void *argument, C_Control *control, uint32_t notification, uintptr_t value);
+    static bool OnModProfileButton(void *menu, void *argument, C_Control *control, uint32_t notification, uintptr_t value);
+    // The current one's name in the box and picked in the list, which is filled anew; the buttons that do something on.
+    void ShowModProfiles();
+    // The box typed in, all the rest off meanwhile. `rename`: the current one's new name, else a new one's.
+    void TypeModProfile(bool rename);
+    void DeleteModProfile();
 
     // ---- a server's mods (port; game/server_mods.h) ----
     // Those that are not the player's as they are the server's; download, leave out, back.
@@ -527,6 +545,9 @@ protected:
     int m_progress = -1;                                // +0x20C the missions shown up to (100: all)
     std::vector<mods::S_Listed> m_mods;                 // (port) the mods screen's, in the order chosen
     std::vector<S_ModFile> m_savedMods;                 // (port) the order it began with
+    std::string m_modProfile;                           // (port) the profile that the game runs with, or was asked about
+    bool m_modsSaved = false;                           // (port) an order was written, and the restart not asked for yet
+    bool m_renameModProfile = false;                    // (port) the name typed is the current one's new one
     int m_modLines = 0;                                 // (port) the lines its list has
     mod_comparison::S_Comparison m_serverMods;          // (port) the last server's, beside the player's
     std::vector<size_t> m_serverModLines;               // (port) which of them the screen's lines show

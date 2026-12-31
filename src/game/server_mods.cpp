@@ -9,6 +9,7 @@
 #include "game/game_app.h"
 #include "game/host_options.h"
 #include "game/improved_options.h"
+#include "game/mod_profiles.h"
 #include "game/mods.h"
 #include "ls3d/igraph.h"
 #include "net/mod_server.h"
@@ -181,7 +182,7 @@ S_Progress GetProgress()
         progress.total = g_client.Total();
         break;
     case C_ModClient::FETCHED:
-        progress.state = SaveModOrder(g_order) ? DONE : FAILED;
+        progress.state = mod_profiles::MakeChangeable() && SaveModOrder(g_order) ? DONE : FAILED;
         if (progress.state == FAILED)
             dbgPrintf("The mods were downloaded, but Mods\\load_order.txt cannot be written");
         g_client.Cancel();

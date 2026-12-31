@@ -28,6 +28,7 @@
 #include "game/improved_options.h"
 #include "game/interface.h"
 #include "game/menu_state.h"
+#include "game/mod_profiles.h"
 #include "game/mods.h"
 #include "game/module.h"
 #include "game/pending.h"
@@ -310,6 +311,12 @@ void MountDataArchives()
 
     for (int i = 0; i < 16; ++i)
         g_archives[i] = nullptr;
+    // (Port: the first archive brings the mods.)
+#ifdef HD2_DEDICATED
+    mod_profiles::UseCommandLine(rpc::CommandLine());
+#else
+    mod_profiles::UseCommandLine(GetCommandLineA());
+#endif
     for (int i = 0; i < 16; ++i) {
         if (i == 4)
             continue;                              // (an archive left out of the release)
@@ -585,6 +592,7 @@ bool InitGame(HINSTANCE instance)                  // 0x006dc390 (DS 0x00725690)
         return false;
     ApplyRenderSettings();
     MountDataArchives();
+    mod_profiles::Report();                        // (Port)
     mods::Report();                                // (Port)
     RegisterDataDirectories();
     // (Port: from the constructors to here, where the tables can be read.)
