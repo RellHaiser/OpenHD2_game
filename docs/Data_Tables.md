@@ -237,10 +237,10 @@ Under `[items.<number>]` alone:
 | `compass` | true, false | false | It is a compass |
 | `camera` | true, false | false | It is a photo camera |
 | `equip_in_hands` | true, false | true | The equipment screen puts it into the soldier's hands |
-| `fallback_model` | a model file's name | none | The model where the file of `model` is missing |
+| `fallback_model` | a model file's name | none; ammunition: `w_ammo` | The model where the file of `model` is missing |
 | `reload_animation` | `reload_1`, `reload_2`, `reload_3` | by its magazine | How the arms reload it: `[reloads]` in [animations.toml](#animationstoml) says which by the magazine |
 
-A model is the mesh with the name of its file. Headgear whose file has none of that name gets the file's first mesh.
+A model is the mesh with the name of its file. Headgear and ammunition whose file has none of that name get the file's first mesh.
 
 Under `[components.<component>]` or `[items.<number>.<component>]`:
 

@@ -527,6 +527,17 @@ void TestModels()
     CHECK(MeshOf(230, item(230, "headgear", "b_en_kulich")) == "b_en_kulich");
     // And a file of a mod's for any item.
     CHECK(MeshOf(300, item(300, "headgear", "missing") + "fallback_model = \"cap\"\n") == "cap");
+    // Ammunition whose file is missing gets the original's box, after its own fallback_model; one whose file has a mesh of
+    // another name gets that mesh.
+    const auto ammo = [](const char *model) { return "[items.190]\nrecord = \"ammo\"\nmodel = \"" + std::string(model) + "\"\n"; };
+    CHECK(MeshOf(190, ammo("w_ammo_sten")).empty());
+    g_modelFiles["w_ammo"] = "w_ammo";
+    CHECK(MeshOf(190, ammo("w_ammo_sten")) == "w_ammo");
+    CHECK(MeshOf(190, ammo("w_ammo_sten") + "fallback_model = \"cap\"\n") == "cap");
+    CHECK(MeshOf(190, ammo("d_ci_cap")) == "B_ge_lodAF");
+    CHECK(MeshOf(300, item(300, "headgear", "missing")).empty());
+    g_modelFiles["w_ammo_sten"] = "w_ammo_sten";
+    CHECK(MeshOf(190, ammo("w_ammo_sten")) == "w_ammo_sten");
 }
 
 // The item's definition with the values of another state of the table, as when the tables are read again.
