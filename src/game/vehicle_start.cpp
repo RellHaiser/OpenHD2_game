@@ -869,7 +869,7 @@ void C_Vehicle::ResetCondition()                                                
         projector.state = 3;
         projector.projector->SetTexture(projector.textures[0]);
         if (projector.light)                            // Fix: the original crashes without a spot light
-            projector.light->SetPower(LAMP_SPOT_POWER);
+            projector.light->SetPower(projector.power);
     }
 #endif
 }

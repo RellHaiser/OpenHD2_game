@@ -5,6 +5,7 @@
 #include <cmath>
 
 #include "game/game.h"
+#include "game/vehicle_types.h"
 #include "ls3d/i3d.h"
 
 namespace {
@@ -41,6 +42,19 @@ void LightSector(I3D_light *light)
         light->GetSector(i)->RemoveLight(light);
     if (sector)
         sector->AddLight(light);
+}
+
+// (Port) The colour of a headlight's glow, whose material is its own (MakeGlow in vehicle_parts.cpp).
+void SetGlowColor(I3D_frame *billboard, const S_vector &color)
+{
+    if (!billboard || billboard->GetType() != FRAME_VISUAL ||
+        (billboard->GetVisualType() != I3DVISUAL_OBJECT && billboard->GetVisualType() != I3DVISUAL_BILLBOARD))
+        return;
+    I3D_mesh *const mesh = static_cast<I3D_visual *>(billboard)->GetVisualMesh();
+    I3D_mesh_level *const level = mesh ? mesh->GetLevel(0) : nullptr;
+    I3D_face_group *const faces = level ? level->GetFaceGroup(0) : nullptr;
+    if (faces && faces->material)
+        faces->material->SetEmissiveColor(color);
 }
 
 }  // namespace
@@ -219,6 +233,42 @@ void C_Vehicle::UpdateLamps(float timeDelta)                                    
             lamp.billboard->Update();
     }
     m_unknown5B4 = m_unknown5B0;
+}
+
+// (Port)
+void C_Vehicle::SetHeadlightLook(const vehicle_types::S_Headlights &look)
+{
+    constexpr float RADIANS = 3.14159265f / 180.0f;
+    const vehicle_types::S_Beam &beam = look.beam;
+    const vehicle_types::S_SpotLight &light = look.light;
+    const auto color = [](const float (&c)[3]) { return S_vector(c[0], c[1], c[2]); };
+    for (S_VehicleLamp &lamp : m_lamps) {
+        if (lamp.kind != VEHICLE_LAMP_RE)
+            continue;
+        if (lamp.projector) {
+            lamp.projector->SetColor(color(beam.color) * beam.power);
+            // (The projector goes from -1 to 1 across, and from 0 to 1 ahead.)
+            lamp.projector->SetScale(S_vector(beam.width * 0.5f, beam.height * 0.5f, beam.reach));
+            lamp.projector->Update();
+        }
+        if (lamp.light) {
+            float power = light.power;
+            if (lamp.flags & VEHICLE_LAMP_SHARED) {
+                constexpr uint16_t BOTH = VEHICLE_PROJECTOR_LEFT | VEHICLE_PROJECTOR_RIGHT;
+                S_VehicleProjector &projector = m_projectors[lamp.projectorIndex];
+                projector.power = power;
+                if ((projector.state & BOTH) != BOTH)
+                    power *= LAMP_SPOT_ONE_SIDE;
+            }
+            lamp.light->SetPower(power);
+            lamp.light->SetColorRGB(light.color[0], light.color[1], light.color[2]);
+            lamp.light->SetAttenuation(1.0f, light.fade, 0.0f);
+            lamp.light->SetRange(light.reach);
+            lamp.light->SetCone(light.angle[0] * RADIANS, light.angle[1] * RADIANS);
+            lamp.light->Update();
+        }
+        SetGlowColor(lamp.billboard, color(look.glow.color));
+    }
 }
 
 void C_Vehicle::SetBeamScale(uint32_t beams, const S_vector &scale)              // 0x004f4e40

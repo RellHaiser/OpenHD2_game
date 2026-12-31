@@ -1,5 +1,5 @@
-// (Port) How the vehicles drive, take damage and sound, as a table: data/tables/vehicle_types.toml, and the files of
-// Tables\OpenHD2 over it (data_tables.h). docs/Data_Tables.md describes it.
+// (Port) How the vehicles drive, take damage and sound, and how their headlights look, as a table:
+// data/tables/vehicle_types.toml, and the files of Tables\OpenHD2 over it (data_tables.h). docs/Data_Tables.md describes it.
 //
 // The original has these values in the missions: each vehicle of each actors.bin has a block of its own (S_VehicleParams). The
 // table has every set of values that its missions use, by a name. A mission's vehicle is recognised by its block, which is that
@@ -24,7 +24,7 @@ constexpr int GEARS = 10;                               // forward ones, at most
 
 // --- types -----------------------------------------------------------------------------------------
 struct S_Body {
-    std::string sounds, damage;                         // the names of these
+    std::string sounds, damage, headlights;             // the names of these
     float mass = 0.0f;
     float inertia[3] = {};
     float centre[3] = {};
@@ -182,6 +182,28 @@ struct S_Sounds {
     S_CrashSound crash[VEHICLE_CRASH_SOUNDS];
 };
 
+// --- headlights ------------------------------------------------------------------------------------
+// (Not in the missions: the original has them in its code, the same for all. C_Vehicle::SetHeadlightLook uses them.)
+struct S_Beam {
+    float color[3] = {};
+    float power = 0.0f;
+    float reach = 0.0f, width = 0.0f, height = 0.0f;
+};
+struct S_SpotLight {
+    float color[3] = {};
+    float power = 0.0f;
+    float reach = 0.0f, fade = 0.0f;
+    float angle[2] = {};
+};
+struct S_Glow {
+    float color[3] = {};
+};
+struct S_Headlights {
+    S_Beam beam;
+    S_SpotLight light;
+    S_Glow glow;
+};
+
 // --- who has which ---------------------------------------------------------------------------------
 struct S_Model {
     std::string type;                                   // of a vehicle that no mission has
@@ -195,6 +217,7 @@ struct S_Table {
     std::map<std::string, S_Type> types;
     std::map<std::string, S_Damage> damage;
     std::map<std::string, S_Sounds> sounds;
+    std::map<std::string, S_Headlights> headlights;
     std::map<std::string, S_Model> models;              // by the model's file in small letters, without ".4ds"
     std::map<std::string, std::map<std::string, S_Placed>> missions;   // by the folder and the vehicle's name, in small letters
 };
@@ -209,9 +232,13 @@ void Put(const S_Table &table, const S_Type &type, int axles, S_VehicleParams &p
 // The name of the built-in type that the block has the values of; null: none.
 const std::string *TypeOf(const S_VehicleParams &params, int axles);
 
-// What the table makes of a mission's vehicle. `standard`: a block with a right value for everything.
-void Change(S_VehicleParams &params, const S_VehicleParams &standard, int axles, const std::string &mission,
+// What the table makes of a mission's vehicle. `standard`: a block with a right value for everything. Returns the name of the type
+// that the vehicle has now; empty: none, and it keeps its own values.
+std::string Change(S_VehicleParams &params, const S_VehicleParams &standard, int axles, const std::string &mission,
             const std::string &vehicle, const std::string &model);
+
+// The headlights of a type's vehicles, by its name. Without a type: "standard".
+const S_Headlights &HeadlightsOf(const std::string &type);
 
 // Adds what the machines of a network game need alike.
 void AddTo(C_Fnv &sum);

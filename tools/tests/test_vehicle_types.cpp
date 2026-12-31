@@ -52,7 +52,8 @@ S_VehicleParams Changed(S_VehicleParams params, int axles, const char *mission =
                         const char *model = "LA_Tiger")
 {
     S_VehicleParams standard = Block("jeep", axles);
-    Change(params, standard, axles, mission, vehicle, model);
+    const std::string type = Change(params, standard, axles, mission, vehicle, model);
+    CHECK(type.empty() || Table().types.count(type) == 1);
     return params;
 }
 
@@ -123,6 +124,32 @@ void TestChanges()
     CHECK(changed.axleFlag2[0] == 0 && changed.axleFlag2[1] == 1);
 }
 
+void TestHeadlights()
+{
+    Use();
+    const S_Headlights &standard = HeadlightsOf("tiger");
+    // (As the original's code has it: 0.5 for all of its colours, 12 m to each side, 40 m ahead.)
+    CHECK(standard.beam.power == 0.5f && standard.beam.color[2] == 1.0f && standard.beam.width == 24.0f && standard.beam.reach == 40.0f);
+    CHECK(standard.light.power == 1.3f && standard.light.color[0] == 0.769f && standard.light.reach == 60.0f && standard.light.fade == 0.03f);
+    CHECK(standard.glow.color[0] == 1.0f && &HeadlightsOf("") == &standard && &HeadlightsOf("none_such") == &standard);
+
+    // One of its own, for a type and those that are like it.
+    const std::string yellow = "[headlights.\"my_mod:yellow\"]\nbeam = { color = [1, 0.8, 0.3], power = 0.9 }\nlight.reach = 80\n";
+    Use("vehicle_types", yellow + "[types.tiger]\nheadlights = \"my_mod:yellow\"\n[types.\"my_mod:fast\"]\nlike = \"tiger\"\n");
+    const S_Headlights &own = HeadlightsOf("my_mod:fast");
+    CHECK(g_reported.empty() && &own == &HeadlightsOf("tiger"));
+    CHECK(own.beam.color[1] == 0.8f && own.beam.power == 0.9f && own.beam.reach == 40.0f && own.light.reach == 80.0f && own.light.power == 1.3f);
+    CHECK(HeadlightsOf("jeep").beam.power == 0.5f && HeadlightsOf("").beam.power == 0.5f);
+    // For all: those without a type too.
+    Use("vehicle_types", "[headlights.standard]\nglow.color = [1, 0, 0]\n");
+    CHECK(HeadlightsOf("").glow.color[1] == 0.0f && HeadlightsOf("jeep").glow.color[1] == 0.0f);
+
+    Use("vehicle_types", "[types.tiger]\nheadlights = \"none_such\"\n[headlights.standard]\nbeam = { power = 2, colour = [1, 1, 1] }\nlamp = 1\n");
+    CHECK(HeadlightsOf("tiger").beam.power == 0.5f);
+    CHECK(Said("types.tiger.headlights") && Said("headlights.standard.beam.power") && Said("headlights.standard.beam.colour") &&
+          Said("headlights.standard.lamp"));
+}
+
 void TestUnknownBlocks()
 {
     S_VehicleParams other = Block("tiger", 7);
@@ -185,6 +212,7 @@ void TestChecksum()
     CHECK(sum("[types.tiger]\nexhaust.effect = 0\nsteering.wheel = 5\n") == none);
     CHECK(sum("[sounds.tiger]\nstart = \"other.wav\"\n") == none);
     CHECK(sum("[models.la_tiger]\ntype = \"jeep\"\n") == none);
+    CHECK(sum("[headlights.red]\nbeam.color = [1, 0, 0]\n[types.tiger]\nheadlights = \"red\"\n") == none);
 }
 
 void TestMissions(const char *path)
@@ -228,6 +256,7 @@ int main(int argc, char **argv)
 {
     TestBuiltIn();
     TestChanges();
+    TestHeadlights();
     TestUnknownBlocks();
     TestWrong();
     TestChecksum();

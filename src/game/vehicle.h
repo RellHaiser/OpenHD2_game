@@ -25,6 +25,9 @@
 class C_Actor;
 class C_CameraFrameKeeper;
 class C_BitStream;
+namespace vehicle_types {
+struct S_Headlights;
+}
 class I3D_frame;
 class I3D_sector;
 class I3D_sound;
@@ -321,8 +324,9 @@ enum : uint32_t {
 // distance, but it reached no sector and lit nothing. So lit, what is nearer than 15 m would be brighter than its texture,
 // up to twice. This falloff is 1 at the lamp and only falls, and the power makes the colour's red (0.769) 1: the texture's
 // own brightness, never more.
+// (The headlights then get those of vehicle_types.toml, which has the same: SetHeadlightLook.)
 constexpr float LAMP_SPOT_POWER = 1.3f;
-constexpr float LAMP_SPOT_POWER_ONE_SIDE = 0.65f;
+constexpr float LAMP_SPOT_ONE_SIDE = 0.5f;              // of the power, with one lamp left
 constexpr float LAMP_SPOT_ATTENUATION[3] = {1.0f, 0.03f, 0.0f};   // constant, linear, quadratic
 
 // A lamp (C_Vehicle +0x590; "LIGHT<xx>*" visuals): its own projected light, or with a partner
@@ -343,13 +347,14 @@ struct S_VehicleLamp {                                  // 0x20 bytes
 // A projector ("PROJECTOR*" dummy above two lamps; C_Vehicle +0x5A0): one projected light and spot
 // for both, with the three textures of its "[<both>,<left>,<right>]" property (e.g. "[obe.bmp,
 // leva.bmp,prava.bmp]": Czech both / left / right).
-struct S_VehicleProjector {                             // 0x1C bytes
+struct S_VehicleProjector {                             // 0x1C bytes (the original's)
     I3D_frame *frame;                                   // +0x00
     class I3D_projector_visual *projector;              // +0x04
     class I3D_light *light;                             // +0x08 (may be null)
     class IImage *textures[3];                          // +0x0C
     uint16_t state;                                     // +0x18 (ResetCondition: 3, with textures[0] shown); VEHICLE_PROJECTOR_LIT
     uint16_t unknown1A;
+    float power;                                        // (Port) the light's with both lamps
 };
 
 // An exhaust ("EXHAUST*" dummies below the body, read in reverse order; +0x744).
@@ -764,6 +769,8 @@ public:
     // The projectors of the lamps of the kinds `beams` selects (VEHICLE_LIGHT_*_BEAMS) scaled to
     // `scale` (C_Car: all of them to 12 x 12 x 40).
     void SetBeamScale(uint32_t beams, const S_vector &scale);   // 0x004f4e40
+    // (Port) The colour, power and size of the headlights' beam, light and glow (vehicle_types.toml).
+    void SetHeadlightLook(const vehicle_types::S_Headlights &look);
     // The model's place taken again after the car placed it (C_Car 0x004d3380): the matrices, axes,
     // position and centre of mass as ReadModelPlace (not the parent, nor the sector), the
     // velocity's direction and the speed; +0x229F cleared.

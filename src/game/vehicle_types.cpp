@@ -24,9 +24,11 @@ using toml_file::S_Value;
 const char *const FILE_NAME = "vehicle_types";
 constexpr float MUCH = 10000000.0f, REVS = 30000.0f, ANGLE = 90.0f, PERCENT = 100.0f, SPEED = 2000.0f, TIME = 60.0f;
 constexpr float LOWEST_PITCH = 0.5f, HIGHEST_PITCH = 2.0f, RANGE = 5000.0f;
+constexpr float LONGEST_BEAM = 100.0f, WIDEST_BEAM = 50.0f, LONGEST_LIGHT = 200.0f;
 constexpr float SMALL = 0.0001f;                        // for what has to be above 0
 constexpr int LONGEST_FILE_NAME = VEHICLE_SOUND_NAME - 1;
 constexpr size_t LONGEST_NAME = 63;
+const char *const STANDARD_HEADLIGHTS = "standard";
 
 std::string Lower(std::string text)
 {
@@ -44,6 +46,7 @@ const Fields<S_Body> &BodyFields()
     static const Fields<T> fields = {
         Text("sounds", &T::sounds, 1),
         Text("damage", &T::damage, 1),
+        Text("headlights", &T::headlights, 1),
         Field("mass", &T::mass, 1.0f, MUCH, USE_RULE),
         Field("inertia", &T::inertia, 0.01f, 1000000000.0f, USE_RULE),
         Field("centre", &T::centre, 0.0f, 1.0f, USE_RULE),
@@ -356,6 +359,36 @@ const Fields<S_CrashSound> &CrashFields()
     return fields;
 }
 
+const Fields<S_Beam> &BeamFields()
+{
+    using T = S_Beam;
+    static const Fields<T> fields = {
+        Field("color", &T::color, 0.0f, 1.0f),
+        Field("power", &T::power, 0.0f, 1.0f),
+        Field("reach", &T::reach, 1.0f, LONGEST_BEAM),
+        Field("width", &T::width, 0.1f, WIDEST_BEAM),
+        Field("height", &T::height, 0.1f, WIDEST_BEAM),
+    };
+    return fields;
+}
+const Fields<S_SpotLight> &SpotLightFields()
+{
+    using T = S_SpotLight;
+    static const Fields<T> fields = {
+        Field("color", &T::color, 0.0f, 1.0f),
+        Field("power", &T::power, 0.0f, 10.0f),
+        Field("reach", &T::reach, 1.0f, LONGEST_LIGHT),
+        Field("fade", &T::fade, 0.0f, 10.0f),
+        Pair("angle", &T::angle, 1.0f, 170.0f),
+    };
+    return fields;
+}
+const Fields<S_Glow> &GlowFields()
+{
+    static const Fields<S_Glow> fields = {Field("color", &S_Glow::color, 0.0f, 1.0f)};
+    return fields;
+}
+
 const Fields<S_Model> &ModelFields()
 {
     static const Fields<S_Model> fields = {Text("type", &S_Model::type, 1), Flag("everywhere", &S_Model::everywhere)};
@@ -412,6 +445,13 @@ template <class F> void ForEachPart(S_Sounds &s, F part)
     layers("reverse", s.reverse);
     for (int i = 0; i < VEHICLE_CRASH_SOUNDS; ++i)
         part("crash." + std::to_string(i + 1), s.crash[i], CrashFields());
+}
+
+template <class F> void ForEachPart(S_Headlights &h, F part)
+{
+    part("beam", h.beam, BeamFields());
+    part("light", h.light, SpotLightFields());
+    part("glow", h.glow, GlowFields());
 }
 
 // --- the check of a file ---------------------------------------------------------------------------
@@ -490,7 +530,8 @@ void LowerKeys(S_Value &table)
 void CheckLayer(S_Value &layer, Problems &problems)
 {
     CheckTables(layer, problems, [&](const std::string &key, S_Value &section) {
-        const bool known = key == "defaults" || key == "types" || key == "damage" || key == "sounds" || key == "models" || key == "missions";
+        const bool known = key == "defaults" || key == "types" || key == "damage" || key == "sounds" || key == "headlights" ||
+                           key == "models" || key == "missions";
         if (!known || !IsTable(section, key, problems))
             return known;
         if (key == "types") {
@@ -499,6 +540,8 @@ void CheckLayer(S_Value &layer, Problems &problems)
             CheckEntries<S_Damage>(section, key, problems);
         } else if (key == "sounds") {
             CheckEntries<S_Sounds>(section, key, problems);
+        } else if (key == "headlights") {
+            CheckEntries<S_Headlights>(section, key, problems);
         } else if (key == "defaults") {
             Keep(section, [&](const std::string &of, S_Value &entry) {
                 const std::string name = key + "." + of;
@@ -508,6 +551,8 @@ void CheckLayer(S_Value &layer, Problems &problems)
                     return CheckEntry<S_Damage>(entry, name, problems);
                 if (of == "sounds")
                     return CheckEntry<S_Sounds>(entry, name, problems);
+                if (of == "headlights")
+                    return CheckEntry<S_Headlights>(entry, name, problems);
                 Say(problems, entry, name, "is not known");
                 return false;
             });
@@ -591,6 +636,7 @@ void Repair(S_Type &t, const S_Rules &rule)
 }
 
 void Repair(S_Damage &, const S_Rules &) {}
+void Repair(S_Headlights &, const S_Rules &) {}
 
 void Repair(S_Sounds &s, const S_Rules &rule)
 {
@@ -651,6 +697,7 @@ void Make(S_Table &all, const S_Value &values, Problems &problems)
 {
     ReadEntries(values, "damage", all.damage, problems);
     ReadEntries(values, "sounds", all.sounds, problems);
+    ReadEntries(values, "headlights", all.headlights, problems);
     ReadEntries(values, "types", all.types, problems);
     if (const S_Value *types = values.Find("types")) {
         for (const auto &type : all.types) {
@@ -660,6 +707,8 @@ void Make(S_Table &all, const S_Value &values, Problems &problems)
                 Say(problems, entry, "types." + type.first + ".sounds", "\"" + body.sounds + "\" is not there");
             if (!all.damage.count(body.damage))
                 Say(problems, entry, "types." + type.first + ".damage", "\"" + body.damage + "\" is not there");
+            if (!all.headlights.count(body.headlights))
+                Say(problems, entry, "types." + type.first + ".headlights", "\"" + body.headlights + "\" is not there");
         }
     }
     const auto known = [&](const std::string &type, const S_Value &entry, const std::string &name) {
@@ -690,7 +739,7 @@ void Make(S_Table &all, const S_Value &values, Problems &problems)
 
 void Read(S_Table &table, Problems &problems)
 {
-    Make(table, data_tables::Read(FILE_NAME, &CheckLayer, problems, {{"types", "damage", "sounds"}, "like"}), problems);
+    Make(table, data_tables::Read(FILE_NAME, &CheckLayer, problems, {{"types", "damage", "sounds", "headlights"}, "like"}), problems);
 }
 void ReadBuiltIn(S_Table &table, Problems &problems)
 {
@@ -1015,8 +1064,8 @@ const std::string *TypeOf(const S_VehicleParams &params, int axles)
     return nullptr;
 }
 
-void Change(S_VehicleParams &params, const S_VehicleParams &standard, int axles, const std::string &mission,
-            const std::string &vehicle, const std::string &model)
+std::string Change(S_VehicleParams &params, const S_VehicleParams &standard, int axles, const std::string &mission,
+                   const std::string &vehicle, const std::string &model)
 {
     const S_Table &table = Table();
     const std::string *const own = TypeOf(params, axles);
@@ -1032,11 +1081,23 @@ void Change(S_VehicleParams &params, const S_VehicleParams &standard, int axles,
     }
     const auto type = wanted ? table.types.find(*wanted) : table.types.end();
     if (type == table.types.end())
-        return;
+        return {};
     // (Nothing says that the rest of an unknown block is right.)
     if (!own)
         std::memcpy(&params, &standard, sizeof params);
     Put(table, type->second, axles, params);
+    return type->first;
+}
+
+const S_Headlights &HeadlightsOf(const std::string &type)
+{
+    static const S_Headlights none;
+    const S_Table &table = Table();
+    const auto of = table.types.find(type);
+    auto look = of == table.types.end() ? table.headlights.end() : table.headlights.find(of->second.body.headlights);
+    if (look == table.headlights.end())
+        look = table.headlights.find(STANDARD_HEADLIGHTS);
+    return look == table.headlights.end() ? none : look->second;
 }
 
 void AddTo(C_Fnv &sum)

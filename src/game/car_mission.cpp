@@ -143,6 +143,7 @@ void C_Car::StartMission(bool server)                   // 0x004d16a0
     if (!(lights & VEHICLE_LIGHT_AUTO_INDICATORS))
         lights &= ~VEHICLE_LIGHT_INDICATOR_RIGHT;
     m_vehicle.SetBeamScale(0xFFFFFFFF, S_vector(12.0f, 12.0f, 40.0f));
+    UseHeadlightLook();                                 // (Port)
     lights &= 0xF00FFFFF;                               // every lamp kind's beams off
     notify();
     m_vehicle.m_unknown534 = 0x98302;
