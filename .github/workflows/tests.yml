@@ -3,13 +3,15 @@
 #
 # The suites on x86_64 only: their build scripts ask for SSE2, which arm64 does not have. Apart from build.yml, whose Linux
 # jobs are allowed to fail and which release.yml runs: a failure here shows on the commit or pull request, and does not hold
-# back a release.
+# back a release. Like build.yml, it does not run for a change of only docs folders.
 name: Tests
 
 on:
   push:
     branches: [main]
+    paths-ignore: ["**/docs/**"]
   pull_request:
+    paths-ignore: ["**/docs/**"]
   workflow_dispatch:
 
 permissions:

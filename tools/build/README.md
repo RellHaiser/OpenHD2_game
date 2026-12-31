@@ -230,6 +230,9 @@ python tools/build/third_party.py sources OpenHD2-third-party-sources.tar.gz
 `.github/workflows/build.yml` builds everything with the presets and runs their tests, and `release.yml` runs it for a tag. None of its
 jobs needs game files.
 
+A push or pull request that changes only files in `docs` folders runs neither this nor `tests.yml` and `macos.yml`: nothing there is
+built, tested or packaged. One other file is enough to run them all, a `README.md` too. By hand they always run (Actions, Run workflow).
+
 | Job | Preset | Also | Package |
 |---|---|---|---|
 | Windows x64 Clang (required) | `windows-x64-clang` | the tests | `OpenHD2-windows-x64.7z`, `OpenHD2-windows-x64-symbols.7z` |
@@ -271,7 +274,8 @@ before a release there: without that it has the old ones.
    one locks out all players of older versions, so raise it only when they could not play together.
    **Set it in [`test_version.cpp`](../tests/test_version.cpp) too** (`expected`): the test has the version of each build written out, and
    without that the builds fail in their tests, and no draft is made. Commit both files together, and see that Build, macOS and Tests pass on
-   that commit. They run by themselves on `main`; on `1.12-compatible` start them by hand (Actions, Run workflow).
+   that commit. They run by themselves on `main`, except after a change of only `docs` folders; on
+   `1.12-compatible` start them by hand (Actions, Run workflow).
 2. **Tag that commit and push the tag.** The tag is `v` and the version; a third number of 0 may be left out.
 
    ```bash
