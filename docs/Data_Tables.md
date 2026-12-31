@@ -17,7 +17,7 @@ every value of the original table they belong to.
 | Vehicle effects | [`data/tables/car_effects.toml`](../data/tables/car_effects.toml) | `Tables\effects_car.def` | Nothing of its own: the same for the dust, exhaust, smoke and fire of vehicles |
 | Cameras | [`data/tables/cameras.toml`](../data/tables/cameras.toml) | `Tables\gamecam.set` | How the camera turns and shakes. It can give any value of `gamecam.set` too |
 | Vehicles | [`data/tables/vehicles.toml`](../data/tables/vehicles.toml) | none | What vehicles do to people: run over and crashes. When they and their guns' ammunition come back, the sound of a wheel without its tyre |
-| Types of vehicles | [`data/tables/vehicle_types.toml`](../data/tables/vehicle_types.toml) | each mission's `actors.bin` | How each vehicle drives, takes damage and sounds: all values that the game's missions give their vehicles |
+| Types of vehicles | [`data/tables/vehicle_types.toml`](../data/tables/vehicle_types.toml) | each mission's `actors.bin` | How each vehicle drives, takes damage and sounds: all values that the game's missions give their vehicles. How its headlights look |
 | Tyres | [`data/tables/tyres.toml`](../data/tables/tyres.toml) | `Tables\tyres.bin` | Nothing of its own: it can add types of tyres and change how they hold on each ground |
 | Shots | [`data/tables/shots.toml`](../data/tables/shots.toml) | none | How bullets and projectiles fly and ricochet, minefields, how grenades are thrown |
 | Attacking planes | [`data/tables/planes.toml`](../data/tables/planes.toml) | none | How the planes of some missions fly and fire at the player's soldiers |
@@ -172,7 +172,7 @@ In single player the tables can be read again while a mission runs:
 | At once | Nearly everything: the values of items, also of those the soldiers have, how soldiers and the AI behave, damage, difficulty, materials, texts, supplies ... |
 | For what begins after it | Sounds, effects, faces, animations in the first person: what plays or can be seen stays as it is. So does what something got when it was made, such as the health of a soldier, or a fire of the mission |
 | From the next mission on | The voices of the soldiers that are there, what `missions.toml` says of the light, cold and dust, and `text_styles.toml` |
-| When the mission starts again | `vehicle_types.toml`: the vehicles that are there keep what they have. [`spawnvehicle`](#spawning-a-vehicle) makes one with the new values at once |
+| When the mission starts again | `vehicle_types.toml`: the vehicles that are there keep what they have, but for their headlights, which change at once. [`spawnvehicle`](#spawning-a-vehicle) makes one with the new values at once |
 | When it is shown anew | Names and other texts that are on the display already: take another weapon into the hands and the first one again, for example |
 | When the game starts again | `roster.toml`, `maps.toml`, and the slots of the soldiers' and the dogs' animations in `animations.toml` (its other values count at once). Whole new mods and archives |
 
@@ -807,6 +807,34 @@ There are three ways to change what vehicles have:
 - **Lists by axle or gear** can be one number for all. A shorter list goes on with its last number. `gears.forward` has as many numbers as the vehicle has gears.
 - **Values that do not go together**, such as an idling speed above the highest one, are put right and said in `errors.log`.
 - **What is not there:** some values in the missions do nothing in the game, such as a second set of sounds. They stay as the mission has them.
+
+### Headlights
+
+A fourth list, `[headlights]`, has the colour, power and size of what the [headlights](Features.md) are made of. The original has one look for all vehicles in
+its code, which is `standard` here:
+
+```toml
+[headlights."my_mod:yellow"]
+beam = { color = [1, 0.8, 0.3], power = 0.8, reach = 60, width = 30 }   # the pattern on the ground and on walls
+light = { color = [1, 0.8, 0.3], power = 1 }                            # what falls on soldiers, vehicles and objects
+glow.color = [1, 0.8, 0.3]                                              # the lamp itself
+
+[types.jeep]
+headlights = "my_mod:yellow"            # for this type
+
+[headlights.standard]
+beam.power = 0.7                        # for all that have no others
+```
+
+- **A colour** is red, green and blue, from 0 to 1. The beam is a picture that the vehicle's model names, shown in the colour. If the picture has a colour itself,
+  the two are multiplied.
+- **The beam's `power`** goes up to 1, twice that of `standard`. It fades up to its `reach`. `width` and `height` are those at its end.
+- **The light's `power`** can be more, but then what is near looks brighter than by day. With the colour of `standard` that begins at 1.3, with white at 1. One lamp of
+  two gives half of it.
+- **Tried out quickly:** `reloadtables` changes the headlights of all vehicles at once, those that are on too.
+- **In network games** each player sees what his own files say, and nobody is refused for it. A new type is another matter, since it is part of the rules: give the
+  headlights to the type that the vehicle has.
+- The computer's soldiers do not see them, whatever they are like.
 
 ### Spawning a vehicle
 

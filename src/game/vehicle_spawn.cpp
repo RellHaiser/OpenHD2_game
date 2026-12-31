@@ -135,10 +135,7 @@ bool Start(I3D_model *model, S_Spawned spawned)
         g_actorsModule.DestroyActor(car, true);
         return false;
     }
-    const auto &types = vehicle_types::Table().types;
-    const auto type = types.find(spawned.type);
-    if (type != types.end())
-        car->SetType(type->second);
+    car->SetType(spawned.type);
     car->StartMission(true);
     car->StartMission(false);
     spawned.car = car;

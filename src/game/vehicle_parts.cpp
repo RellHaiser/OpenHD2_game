@@ -42,8 +42,12 @@ void MakeGlow(I3D_frame *billboard)
     if (billboard->GetType() != FRAME_VISUAL ||
         (billboard->GetVisualType() != I3DVISUAL_OBJECT && billboard->GetVisualType() != I3DVISUAL_BILLBOARD))
         return;
-    I3D_face_group *faces = GlassFaces(static_cast<I3D_visual *>(billboard)->GetVisualMesh());
+    // (A mesh and a material of its own: the vehicles of one model can have different colours.)
+    auto *const visual = static_cast<I3D_object_visual *>(billboard);
+    visual->DuplicateMesh();
+    I3D_face_group *faces = GlassFaces(visual->GetVisualMesh());
     if (faces && faces->material) {
+        faces->DuplicateMaterial();
         faces->material->Flags() |= I3DMATERIAL_TRACE_FLAG;    // (drawn with its own colours, as the tracers)
         faces->material->SetEmissiveColor(S_vector(1.0f, 1.0f, 1.0f));
     }
@@ -453,6 +457,7 @@ I3D_projector_visual *C_Vehicle::CreateProjector(I3D_frame *frame, I3D_light **l
     record.textures[0] = textures[0];
     record.textures[1] = textures[1];
     record.textures[2] = textures[2];
+    record.power = LAMP_SPOT_POWER;
     m_projectors.push_back(record);
     return projector;
 }

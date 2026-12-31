@@ -7,7 +7,9 @@
 #include <vector>
 
 #include "common/archive_files.h"
+#include "game/actors_module.h"
 #include "game/camera_module.h"
+#include "game/car.h"
 #include "game/car_effects.h"
 #include "game/car_tables.h"
 #include "game/data_tables.h"
@@ -61,6 +63,10 @@ void ReloadTables()
     InitCarSurfaces();
     RefreshCarEffects();
     const bool tyres = ReloadTyres();
+    for (C_Actor *actor : g_actorsModule.GetActors()) {
+        if (actor && actor->GetType() == ACTOR_CAR)
+            static_cast<C_Car *>(actor)->UseHeadlightLook();
+    }
     g_particlesModule.ReloadEffects();
     g_soundTable.Reload();
     C_HumanMorph::ReloadTables();

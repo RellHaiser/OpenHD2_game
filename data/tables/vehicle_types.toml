@@ -1,8 +1,9 @@
-# OpenHD2: how each vehicle drives, takes damage and sounds.
+# OpenHD2: how each vehicle drives, takes damage and sounds, and how its headlights look.
 #
-# The original has these values in its missions, where every vehicle has a block of its own. This is all of them: 54 types, which
-# the vehicles of the game's missions have between them, often several of them for one model. The game knows a mission's vehicle by
-# its block and gives it the values of its type here. So a change of a type changes every vehicle that has it, in all missions.
+# The original has these values, all but the headlights', in its missions, where every vehicle has a block of its own. This is
+# all of them: 54 types, which the vehicles of the game's missions have between them, often several of them for one model. The game
+# knows a mission's vehicle by its block and gives it the values of its type here. So a change of a type changes every vehicle
+# that has it, in all missions.
 #
 # The game reads what is built into the program, which is this file, and then every Tables\OpenHD2\vehicle_types.toml, of the
 # mods and of the game's folder. A later one counts, value by value: it needs the changed values alone. What is wrong in a file is
@@ -30,6 +31,7 @@
 [defaults.types]
 sounds = "none"                   # the name of its sounds, [sounds.<name>] below
 damage = "standard"               # and of what damage does to it, [damage.<name>]
+headlights = "standard"           # and of how they look, [headlights.<name>]
 mass = 4000                       # in kg
 inertia = [7500, 6000, 7000]      # how hard it is to turn, to roll over sideways, to tip forwards (kg m2): the larger, the slower
 centre = [0.5, 0.12, 0.58]        # its centre of mass within its body, 0 to 1: from left to right, from below,
@@ -2153,6 +2155,30 @@ range = [6, 125]
 like = "tiger"
 range = [6, 80]
 range_volume = [0.3, 0.2]
+
+# ----- The headlights -----
+# How they look when the driver switches them on. The original has these values in its code, the same for all vehicles. A colour
+# is red, green and blue, each from 0 to 1. A vehicle without a type of this file (in a mission that somebody made) has "standard".
+
+[defaults.headlights.beam]        # the pattern that falls on the ground and on walls
+color = [1, 1, 1]                 # the picture that the model has for it is shown in this colour
+power = 0.5                       # 0 to 1, the brightest that there is. It fades up to its reach
+reach = 40                        # in metres, 100 at most
+width = 24                        # there, at its end
+height = 24
+
+[defaults.headlights.light]       # what falls on soldiers, vehicles and objects, and on walls
+color = [0.769, 0.675, 0.541]
+power = 1.3                       # half of it with one lamp of two. At 1.3 the brightest of this colour is 1, as bright as the
+                                  # texture is by itself: with more what is near looks too bright
+reach = 60                        # in metres, 200 at most
+fade = 0.03                       # how fast it grows weaker: it is divided by 1 + this for each metre
+angle = [29.8, 69.9]              # of the cone, in degrees: fully within the first, nothing outside the second
+
+[defaults.headlights.glow]        # the lamp itself
+color = [1, 1, 1]
+
+[headlights.standard]
 
 # ----- The models -----
 # The type of a vehicle that no mission has placed (the console's spawnvehicle). With "everywhere = true" those that

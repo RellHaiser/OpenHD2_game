@@ -157,19 +157,32 @@ bool C_Car::ReadProperties(C_chunk &chunk)              // 0x004d55c0
     S_VehicleParams params{};
     ReadVehicleParams(blob.data(), params, false);
     // (Port) The values of vehicle_types.toml.
-    vehicle_types::Change(params, m_vehicle.m_params, m_vehicle.m_axleCount, GetGame()->GetMissionName(),
-                          m_frame ? m_frame->GetName() : "", ModelName(m_vehicle.m_modelFileName));
+    m_vehicleType = vehicle_types::Change(params, m_vehicle.m_params, m_vehicle.m_axleCount, GetGame()->GetMissionName(),
+                                          m_frame ? m_frame->GetName() : "", ModelName(m_vehicle.m_modelFileName));
     // (The result is not checked: a block ApplyParams stops in runs partly applied.)
     m_vehicle.ApplyParams(params, 0);
     return true;
 }
 
 // (Port)
-void C_Car::SetType(const vehicle_types::S_Type &type)
+void C_Car::SetType(const std::string &name)
 {
+    const auto &types = vehicle_types::Table().types;
+    const auto type = types.find(name);
+    if (type == types.end())
+        return;
+    m_vehicleType = name;
     S_VehicleParams params = m_vehicle.m_params;
-    vehicle_types::Put(vehicle_types::Table(), type, m_vehicle.m_axleCount, params);
+    vehicle_types::Put(vehicle_types::Table(), type->second, m_vehicle.m_axleCount, params);
     m_vehicle.ApplyParams(params, VEHICLE_PARAMS_FIX);
+}
+
+// (Port)
+void C_Car::UseHeadlightLook()
+{
+#ifndef HD2_DEDICATED   // no lamps on the server
+    m_vehicle.SetHeadlightLook(vehicle_types::HeadlightsOf(m_vehicleType));
+#endif
 }
 
 void C_Car::CopyFrom(const C_Actor *source)             // 0x004d1220
@@ -181,5 +194,6 @@ void C_Car::CopyFrom(const C_Actor *source)             // 0x004d1220
     C_Actor::CopyFrom(source);
     S_VehicleParams params;
     static_cast<const C_Car *>(source)->m_vehicle.GetParams(&params);
+    m_vehicleType = static_cast<const C_Car *>(source)->m_vehicleType;
     m_vehicle.ApplyParams(params, 0);
 }
