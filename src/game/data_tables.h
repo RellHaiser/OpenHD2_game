@@ -51,6 +51,17 @@ toml_file::S_Value Read(const char *name, CheckFunction check, std::vector<std::
 // starts anew.
 void Report(const std::vector<std::string> &problems);
 
+// hd2mod (tools/hd2mod) reads the tables as the game does and asks what they are made of. It is told so in the place of the logs.
+struct S_Listener {
+    virtual ~S_Listener() = default;
+    // What a file changes, before it comes over those below it: from the lowest to the highest.
+    virtual void OnFile(const std::string &table, const toml_file::S_Value &changes) = 0;
+    // What they change together.
+    virtual void OnTable(const std::string &table, const toml_file::S_Value &changes) = 0;
+    virtual void OnProblems(const std::vector<std::string> &problems) = 0;
+};
+extern S_Listener *g_listener;                          // null in the game
+
 // The file built into the program (data_tables_builtin.cpp, made by cmake/BuiltInFiles.cmake); empty for another name.
 std::string BuiltIn(const std::string &name);
 

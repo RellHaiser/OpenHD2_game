@@ -161,10 +161,12 @@ Put a mod's `.dta` archive in a `Mods` folder beside the executable. Its files g
 undoes it. **MODS** in the main menu shows them, turns them on and off and sets their order (`Mods/load_order.txt`), and `Mods/mods.log` says what was loaded. Several mods can change the
 same [data table](docs/Data_Tables.md), each its own values: [how mods work together](docs/Mods.md).
 
-A folder in `Mods` that is laid out like the game's is a mod too. To make one file of it, pack it:
+A folder in `Mods` that is laid out like the game's is a mod too. For those who make mods, `hd2mod` is beside the game: it converts the original's
+tables, checks a mod, shows what each mod changes, and packs a folder into one file ([how](docs/Mods.md#hd2mod)):
 
-```bash
-python rw_data/tools/dta_pack.py Mods/MyMod Mods/MyMod.dta --key blank
+```
+hd2mod check MyMod
+hd2mod pack MyMod
 ```
 
 More in the [guide to mods](docs/Mods.md), in [rw_data's documentation](rw_data/README.md#mods), and in the

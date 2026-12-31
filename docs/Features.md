@@ -46,6 +46,8 @@ Most settings are off by default, and off is how the original does it; the table
   ([more](Mods.md#saved-games)).
 - **Mods together:** each mod's tables need only the values that it changes, and those of several mods come together. The game says what is
   in their way, such as two new items of one number, and what a mod's `mod.toml` finds missing.
+- **hd2mod:** a tool beside the game for those who make mods. It turns whole tables of the original's into small files, checks a mod as the game would,
+  shows which mod sets each value, and packs a folder into an archive ([how](Mods.md#hd2mod)).
 - **Names in the place of numbers:** new items, sounds, effects and materials of a mod can be called `my_mod:rifle` in all these tables. So two mods do not
   take the same number, and one can change what another has ([how](Data_Tables.md#names-for-new-entries)).
 - **Tables to change:** text files in `Tables\OpenHD2` have what the original had fixed in its code: how weapons are handled and how the

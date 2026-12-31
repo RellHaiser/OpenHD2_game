@@ -26,7 +26,7 @@ cmake --preset linux
 cmake --build --preset linux
 ```
 
-- **One target:** add `--target game`, `dedicated_server`, `ls3df`, `ls3drf` or `rw_data` to the second command.
+- **One target:** add `--target game`, `dedicated_server`, `ls3df`, `ls3drf` `rw_data` or `hd2mod` to the second command.
 - **The headers of SDL3, OpenAL Soft and FFmpeg** are taken from `SDL3_DIR`, `OPENAL_DIR` and `FFMPEG_DIR`, else from
   `deps/` beside the checkout, else downloaded into the build folder. The engine loads the libraries themselves when
   the game runs.
@@ -81,6 +81,7 @@ This runs the tests that need no game files. Each preset has it, except `windows
 | `test_hud_shape` | Where the unstretched HUD's edges are for each shape of screen, and the limits of its size |
 | `test_item_table` and the other `test_*_table`, `test_*_tables`, `test_fpv_animations`, `test_sounds`, `test_map_list`, `test_campaign_changes` | The [data tables](../../docs/Data_Tables.md): the built-in files have the original's values, and what changed, wrong and new values do |
 | `test_table_layers` | Several [mods](../../docs/Mods.md)' tables and texts over each other, and what the mods say of themselves |
+| `test_hd2mod` | [`hd2mod`](../../docs/Mods.md#hd2mod), on a made-up game's folder: a mod made, converted, checked and packed ([test_hd2mod.py](../tests/test_hd2mod.py)) |
 | `test_crash_report` | The crash report's signal handler (not on Windows) |
 | `ls3df_boundaries`, `ls3drf_boundaries` | Each engine's Windows, Direct3D and other system calls stay in their backends (`tools/check.py` of each) |
 
@@ -159,7 +160,7 @@ python tools/build/package.py build/linux
 ```
 
 It makes `build/linux/package/OpenHD2-linux-x64.tar.gz`, or `OpenHD2-windows-x64.7z` from `build/windows-x64-clang` (and
-`OpenHD2-windows-x86.7z` from `build/windows-x86-clang`, by hand only). Each has the game and the dedicated server, with the files
+`OpenHD2-windows-x86.7z` from `build/windows-x86-clang`, by hand only). Each has the game, the dedicated server and [`hd2mod`](../../docs/Mods.md#hd2mod), with the files
 at the top of the archive: no folder is around them.
 
 Of `data/`, the tables are in `Tables/OpenHD2`, where players and mods can change them. The programs have the tables and the texts

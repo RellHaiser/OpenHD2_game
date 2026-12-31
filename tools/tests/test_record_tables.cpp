@@ -4,7 +4,7 @@
 //
 //   test_record_tables                                                 made-up tables
 //   test_record_tables particles effects.def particles.toml [stock.def]   also that this file, over nothing or the stock table, makes all
-//                                                                      of that table (tools/tables/convert_particles.py). The others:
+//                                                                      of that table (hd2mod convert). The others:
 //                                                                      car_effects, tyres, loadouts, speech, morphs
 #include <cmath>
 #include <cstdio>

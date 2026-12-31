@@ -5,17 +5,18 @@ Usage: python tools/build/package.py BUILD [--bundle DIR] [--server-only] [--out
 
     BUILD       a CMake build folder with everything built: build/windows-x86-clang, build/linux...
     --bundle DIR  libraries to bring along (below).
-    --server-only  the dedicated server alone (OpenHD2DS, libls3drf.so, librw_data.so): the systems where only the
+    --server-only  the dedicated server alone (OpenHD2DS, libls3drf.so, librw_data.so, hd2mod): the systems where only the
                 server has been tried (FreeBSD). The folder and tarball are OpenHD2-server-<os>-<arch>.
     --out DIR   where the folder and the archive go (default: BUILD/package).
 
 Every archive has its files at the top, without a folder around them: players extract it into the game's folder. Each has
-the data tables (data/tables) in Tables/OpenHD2. The programs have those and the texts (data/texts) built in as well.
+the data tables (data/tables) in Tables/OpenHD2. The programs have those and the texts (data/texts) built in as well. hd2mod is
+the tool for those who make mods (tools/hd2mod), which needs rw_data's library beside it.
 
 Windows (the release is build/windows-x64-clang's; the 32-bit packages, build/windows-x86-clang's, are only made by hand):
 
     The game (OpenHD2.exe), the server (OpenHD2DS.exe), LS3DF.dll, LS3DRF.dll and rw_data.dll (the original's exports
-    and ordinals, and the Mods folder: these three replace the game's), in OpenHD2-windows-<arch>.7z (.zip without
+    and ordinals, and the Mods folder: these three replace the game's) and hd2mod.exe, in OpenHD2-windows-<arch>.7z (.zip without
     7-Zip). Their PDBs are in an archive of their own for x64, OpenHD2-windows-x64-symbols, and in x86's package.
     --bundle DIR adds DIR's *.dll and its licenses folder: the DLLs LS3DF's optional backends load (SDL3, OpenAL Soft,
     FFmpeg; see windows_bundle.py). x86 uses the game's own binkw32.dll and vorbisfile.dll, which are 32-bit: x64 needs
@@ -23,7 +24,7 @@ Windows (the release is build/windows-x64-clang's; the 32-bit packages, build/wi
 
 Other systems:
 
-    The game (OpenHD2), the server (OpenHD2DS) and the shared libraries they link (libls3df.so, libls3drf.so,
+    The game (OpenHD2), the server (OpenHD2DS), hd2mod and the shared libraries they link (libls3df.so, libls3drf.so,
     librw_data.so), in OpenHD2-<os>-<arch>.tar.gz. The executables find those beside themselves ($ORIGIN rpath), and
     LS3DF loads SDL3, OpenAL Soft and FFmpeg from beside the executable before the system's: --bundle DIR copies DIR's
     shared libraries (*.so*, links kept as links) in with them, for the systems that have no such versions of their own.
@@ -53,11 +54,11 @@ import tarfile
 
 import third_party
 
-WINDOWS_FILES = ["OpenHD2.exe", "OpenHD2DS.exe", "LS3DF.dll", "LS3DRF.dll", "rw_data.dll"]
+WINDOWS_FILES = ["OpenHD2.exe", "OpenHD2DS.exe", "LS3DF.dll", "LS3DRF.dll", "rw_data.dll", "hd2mod.exe"]
 WINDOWS_PDBS = [os.path.splitext(name)[0] + ".pdb" for name in WINDOWS_FILES]
 # (The libraries' names without lib and .so or .dylib.)
-EXECUTABLES, LIBRARIES = ["OpenHD2", "OpenHD2DS"], ["ls3df", "ls3drf", "rw_data"]
-SERVER_EXECUTABLES, SERVER_LIBRARIES = ["OpenHD2DS"], ["ls3drf", "rw_data"]
+EXECUTABLES, LIBRARIES = ["OpenHD2", "OpenHD2DS", "hd2mod"], ["ls3df", "ls3drf", "rw_data"]
+SERVER_EXECUTABLES, SERVER_LIBRARIES = ["OpenHD2DS", "hd2mod"], ["ls3drf", "rw_data"]
 README = """\
 Hidden & Dangerous 2: Sabre Squadron, the port ({os}, {arch})
 
@@ -70,6 +71,7 @@ Needed from the system: OpenAL Soft (libopenal1), and a Vulkan or OpenGL 3.3 dri
 package brings it ({bundled}).
 Mods: every .dta archive or unpacked folder in a Mods folder beside the executable goes before the game's own
 archives, so its files replace the game's (Mods/load_order.txt sets the order; RW_DATA_MODS_DIR names another folder).
+./hd2mod is for those who make mods: it converts, checks and packs them, and shows what each one changes.
 
 Third-party code and its licences: THIRD-PARTY-NOTICES.txt.
 """
@@ -92,6 +94,7 @@ When something goes wrong, please send log.txt, OpenHD2.RPT (after a crash) and 
 
 Mods: every .dta archive or unpacked folder in a Mods folder beside the executable goes before the game's own
 archives, so its files replace the game's (Mods/load_order.txt sets the order; RW_DATA_MODS_DIR names another folder).
+./hd2mod is for those who make mods: it converts, checks and packs them, and shows what each one changes.
 
 Third-party code and its licences: THIRD-PARTY-NOTICES.txt.
 """
@@ -104,6 +107,7 @@ files: real copies, not links), then run ./OpenHD2DS -c ServerConfigs/<file>.cfg
 Only the dedicated server is packaged for this system: the game itself has not been tried on it yet.
 Mods: every .dta archive or unpacked folder in a Mods folder beside the executable goes before the game's own
 archives, so its files replace the game's (Mods/load_order.txt sets the order; RW_DATA_MODS_DIR names another folder).
+./hd2mod is for those who make mods: it converts, checks and packs them, and shows what each one changes.
 
 Third-party code and its licences: THIRD-PARTY-NOTICES.txt.
 """

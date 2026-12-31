@@ -33,7 +33,7 @@ KEPT = os.path.join(ROOT, "licenses")       # the licences of code that is in th
 # column's: what MinGW-w64 links into the DLLs made with it. Every file of a package is one of these or in OWN.
 OWN = r"ls3drf"
 LICENSES = [
-    (r"OpenHD2(DS)?", ["tomlplusplus.txt"], []),
+    (r"OpenHD2(DS)?|hd2mod", ["tomlplusplus.txt"], []),
     (r"rw_data", ["LZ4.txt"], []),
     (r"ls3df", ["FidelityFX-CAS.txt"], []),            # (and IN_LS3DF, but for the 32-bit Windows one)
     (r"SDL3", ["SDL3-LICENSE.txt", "SDL3-BUNDLED.txt"], []),

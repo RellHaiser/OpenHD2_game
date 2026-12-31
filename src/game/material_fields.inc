@@ -1,6 +1,6 @@
 // The values of a record of tables\hdmaterials.def: their keys in materials.toml and their places in the record
-// (docs/Data_Tables.md). material_table.cpp reads and changes the records by this list, and tools/tables/convert_materials.py
-// translates a table by it. That script reads this file as text: an entry is one line, with nothing after it.
+// (docs/Data_Tables.md). material_table.cpp reads and changes the records by this list, and tools/hd2mod/convert_items.cpp
+// translates a table by it. An entry is one line, with nothing after it.
 //
 // MATERIAL_FIELD(key, type, offset, default, use)
 //   type: NOTE (32 bytes in the original's Windows code page: only for who reads the file), INT, FLOAT, COST (INT, with -1

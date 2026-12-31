@@ -2,7 +2,7 @@
 //
 //   test_map_list                                         its own checks (ctest)
 //   test_map_list mpmaplist.txt maps.toml [stock.txt]     also that this file, over nothing or the stock list, makes all of that
-//                                                         mpmaplist.txt (tools/tables/convert_maps.py)
+//                                                         mpmaplist.txt (hd2mod convert)
 #include "game/mp_map_list.h"
 
 #include <algorithm>

@@ -31,12 +31,13 @@ my_pack\Scripts\my_raid1\...
 ```
 
 ```
-python rw_data/tools/dta_pack.py my_pack Mods/my_pack.dta --key blank
+hd2mod pack my_pack
 ```
 
 - It needs OpenHD2's `rw_data.dll`, not the original game's.
 - The folder also works without packing, as `Mods\my_pack` ([a mod as a folder](Mods.md#a-mod-as-a-folder)).
-- A pack of more than 2 GB becomes several archives, `my_pack_0.dta`, `my_pack_1.dta` and so on: all of them go in `Mods`.
+- That is with the folder in `Mods`, where the archive is made too ([hd2mod](Mods.md#hd2mod)).
+- An archive can have 2 GB. `rw_data/tools/dta_pack.py` (Python) makes several of a larger pack, `my_pack_0.dta`, `my_pack_1.dta` and so on: all of them go in `Mods`.
 - A file in the game's folders is taken before the same one in an archive, so a campaign can be tried loose and packed later:
   its saved games and progress stay.
 - Textures, models and sounds go right into `Maps`, `Models` and `Sounds`: folders in those are only found on the disk.

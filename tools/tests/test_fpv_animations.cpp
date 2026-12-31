@@ -2,7 +2,7 @@
 //
 //   test_fpv_animations                                               a made-up table
 //   test_fpv_animations FpvAnims.sav fpv_animations.toml [stock.sav]  also that this file, over nothing or the stock table, makes
-//                                                                     all of that FpvAnims.sav (tools/tables/convert_fpv_animations.py)
+//                                                                     all of that FpvAnims.sav (hd2mod convert)
 #include "game/fpv_anim_table.h"
 
 #include <cstdio>
