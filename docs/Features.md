@@ -52,6 +52,8 @@ Most settings are off by default, and off is how the original does it; the table
   shows which mod sets each value, and packs a folder into an archive ([how](Mods.md#hd2mod)).
 - **Values tried out in the mission:** `reloadtables`, typed into the console of single player, reads all these tables again, without a new start
   ([how](Data_Tables.md#trying-out-values)).
+- **A vehicle for the mission:** `spawnvehicle tiger`, typed into the same console, puts one in front of your soldier, with the values its model has in
+  the original's missions or with others. Saved games keep it ([how](Data_Tables.md#spawning-a-vehicle)).
 - **Names in the place of numbers:** new items, sounds, effects and materials of a mod can be called `my_mod:rifle` in all these tables. So two mods do not
   take the same number, and one can change what another has ([how](Data_Tables.md#names-for-new-entries)).
 - **Tables to change:** text files in `Tables\OpenHD2` have what the original had fixed in its code: how weapons are handled and how the

@@ -172,7 +172,7 @@ In single player the tables can be read again while a mission runs:
 | At once | Nearly everything: the values of items, also of those the soldiers have, how soldiers and the AI behave, damage, difficulty, materials, texts, supplies ... |
 | For what begins after it | Sounds, effects, faces, animations in the first person: what plays or can be seen stays as it is. So does what something got when it was made, such as the health of a soldier, or a fire of the mission |
 | From the next mission on | The voices of the soldiers that are there, what `missions.toml` says of the light, cold and dust, and `text_styles.toml` |
-| When the mission starts again | `vehicle_types.toml`: the vehicles that are there keep what they have |
+| When the mission starts again | `vehicle_types.toml`: the vehicles that are there keep what they have. [`spawnvehicle`](#spawning-a-vehicle) makes one with the new values at once |
 | When it is shown anew | Names and other texts that are on the display already: take another weapon into the hands and the first one again, for example |
 | When the game starts again | `roster.toml`, `maps.toml`, and the slots of the soldiers' and the dogs' animations in `animations.toml` (its other values count at once). Whole new mods and archives |
 
@@ -801,12 +801,33 @@ There are three ways to change what vehicles have:
 - **`[types]`, `[damage]` and `[sounds]`** are three lists. A type names its `damage` and its `sounds`, and several types share one. Each entry can be `like`
   another one of its list. What neither says is in `[defaults.types]`, `[defaults.damage]` or `[defaults.sounds]`. So a change of `tiger` counts for the types that are
   like it too, but where they have values of their own.
-- **`type` of a model without `everywhere`** is meant for vehicles that no mission has placed. Nothing in the game makes such vehicles yet.
+- **`type` of a model without `everywhere`** is for vehicles that no mission has placed: those of [`spawnvehicle`](#spawning-a-vehicle).
 - **A mission that somebody made** can have a vehicle with other values than all types. It keeps them, if neither its model nor the vehicle itself gets a type here. The
   same goes for the six vehicles of Ardennes 1 in Objectives, whose values are of an older kind that the game cannot read.
 - **Lists by axle or gear** can be one number for all. A shorter list goes on with its last number. `gears.forward` has as many numbers as the vehicle has gears.
 - **Values that do not go together**, such as an idling speed above the highest one, are put right and said in `errors.log`.
 - **What is not there:** some values in the missions do nothing in the game, such as a second set of sounds. They stay as the mission has them.
+
+### Spawning a vehicle
+
+In single player the console puts a vehicle into the mission, to try out a type, a model or a mission. Press the key left of the 1, and type:
+
+```
+spawnvehicle                            the models that the table knows
+spawnvehicle tiger                      La_Tiger.4ds, with the type that [models.la_tiger] has
+spawnvehicle jeepsas my_mod:fast_jeep   with another type
+```
+
+- **It stands in front of the soldier you play**, or beside or behind where there is no room, and looks the same way. Where there is none within some 10 metres,
+  the game says so.
+- **Any vehicle's model** will do, a mod's too: its file in `Models` without `.4ds`, and `La_` can be left out. Give one that the table does not know a type, in
+  the line or in `[models.<model>]`. Else it has the engine's own values, those of no real vehicle.
+- **From then on it is like the mission's own:** you and your squad can get in, and it can be damaged and destroyed. The mission's scripts know nothing of it.
+- **Saved games** have the vehicles you spawned. If the model of one is missing when you load, because a mod is gone, the game says so and the mission starts again.
+  Older versions of OpenHD2 cannot load such a game properly. All others are as before.
+- **When you restart the mission they are gone.** With changed values it takes a new vehicle to see them: `reloadtables`, then `spawnvehicle` again.
+- It is a cheat like `giveitem`, so not where the difficulty has them off (`cheats` in [difficulty.toml](#difficultytoml)). There can be 32 at once.
+- **Not in network games**, nor in the 1.12-compatible build.
 
 ## tyres.toml
 
