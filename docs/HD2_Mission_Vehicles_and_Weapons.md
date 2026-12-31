@@ -1,6 +1,6 @@
 # Stationary weapons and vehicles by mission
 
-Which stationary weapons and vehicles each Hidden & Dangerous 2 / Sabre Squadron map has, to decide which models to remake first. Generated on 2026-12-29 from `H:\HD2_Unpacked`. Which ones are remade is as of `OpenHD2_mod`'s pull request 39, the same day.
+Which stationary weapons and vehicles each Hidden & Dangerous 2 / Sabre Squadron map has, to decide which models to remake first. Generated on 2026-12-29 from `H:\HD2_Unpacked`. Which ones are remade is as of `OpenHD2_mod`'s pull request 69, 2026-12-30.
 
 ## Remake next
 
@@ -8,20 +8,9 @@ Model families in the game's maps that `OpenHD2_mod/mods` has no replacement for
 
 | # | Family | Type | Maps | SP | MP | Placed | Models to make |
 |--:|---|---|--:|--:|--:|--:|---|
-| 1 | Sd.Kfz. 251 half-track | vehicle | 8 | 5 | 3 | 15 | `la_hakl_ev` (5), `la_hakl_af` (3) |
-| 2 | Sherman | vehicle | 8 | 3 | 5 | 15 | `la_sherman` (4), `la_shermanaf` (3), `la_shermanw` (1) |
-| 3 | BMW R75 motorcycle | vehicle | 5 | 3 | 2 | 5 | `la_bmwr75` (5) |
-| 4 | Attacking fighters | vehicle | 3 | 3 | 0 | 4 | `la_ma200_let` (2), `la_bf109let` (1) |
-| 5 | Panther | vehicle | 3 | 1 | 2 | 3 | `la_panther` (3) |
-| 6 | Bedford truck | vehicle | 2 | 1 | 1 | 4 | `la_bedford` (2) |
-| 7 | Mini-submarine | vehicle | 2 | 2 | 0 | 4 | `la_minipon` (2) |
-| 8 | Krupp truck | vehicle | 2 | 0 | 2 | 2 | `la_krupp` (2) |
-| 9 | US-style half-track (`la_halftruck`) | vehicle | 2 | 0 | 2 | 2 | `la_halftruck` (2) |
-| 10 | ISU-152 | vehicle | 1 | 1 | 0 | 1 | `la_isu152` (1) |
-| 11 | Junkers 88 (crewed) | vehicle | 1 | 1 | 0 | 1 | `la_ju88high` (1) |
-| 12 | Puma armoured car | vehicle | 1 | 0 | 1 | 1 | `la_puma` (1) |
-| 13 | Steam train | vehicle | 1 | 1 | 0 | 1 | `la_j_lokomt` (1) |
-| 14 | US Jeep | vehicle | 1 | 0 | 1 | 1 | `la_jeepw` (1) |
+| 1 | Junkers 88 (crewed) | vehicle | 1 | 1 | 0 | 1 | `la_ju88high` (1) |
+| 2 | Steam train | vehicle | 1 | 1 | 0 | 1 | `la_j_lokomt` (1) |
+| 3 | US Jeep | vehicle | 1 | 0 | 1 | 1 | `la_jeepw` (1) |
 
 In brackets: the maps that use that model. Judging by file names and textures, many variants are the same vehicle in other paint or with a small change such as the roof, so one new body may cover several of them.
 
@@ -50,20 +39,20 @@ In brackets: the maps that use that model. Judging by file names and textures, m
 | SAS Jeep | 11 | 7 | 4 | 22 | done | `la_jeepsas` (11 / 22) |
 | Tiger I | 11 | 5 | 6 | 18 | done | `la_tiger` (6 / 13), `la_tigerev` (4 / 4), `la_tigerw` (1 / 1) |
 | Opel Blitz with Flak 38 | 9 | 6 | 3 | 12 | done | `la_opelfaf` (9 / 12) |
-| Sd.Kfz. 251 half-track | 8 | 5 | 3 | 15 | **to do** | `la_hakl_ev` (5 / 9), `la_hakl_af` (3 / 6) |
-| Sherman | 8 | 3 | 5 | 15 | **to do** | `la_sherman` (4 / 4), `la_shermanaf` (3 / 9), `la_shermanw` (1 / 2) |
-| BMW R75 motorcycle | 5 | 3 | 2 | 5 | **to do** | `la_bmwr75` (5 / 5) |
-| Attacking fighters | 3 | 3 | 0 | 4 | **to do** | `la_ma200_let` (2 / 2), `la_bf109let` (1 / 2) |
+| Sd.Kfz. 251 half-track | 8 | 5 | 3 | 15 | done | `la_hakl_ev` (5 / 9), `la_hakl_af` (3 / 6) |
+| Sherman | 8 | 3 | 5 | 15 | done | `la_sherman` (4 / 4), `la_shermanaf` (3 / 9), `la_shermanw` (1 / 2) |
+| BMW R75 motorcycle | 5 | 3 | 2 | 5 | done | `la_bmwr75` (5 / 5) |
+| Attacking fighters | 3 | 3 | 0 | 4 | done | `la_ma200_let` (2 / 2), `la_bf109let` (1 / 2) |
 | US Jeep | 3 | 1 | 2 | 4 | partly: missing `la_jeepw` | `la_jeepuvj` (2 / 3), `la_jeepw` (1 / 1) |
-| Panther | 3 | 1 | 2 | 3 | **to do** | `la_panther` (3 / 3) |
-| Bedford truck | 2 | 1 | 1 | 4 | **to do** | `la_bedford` (2 / 4) |
-| Mini-submarine | 2 | 2 | 0 | 4 | **to do** | `la_minipon` (2 / 4) |
+| Panther | 3 | 1 | 2 | 3 | done | `la_panther` (3 / 3) |
+| Bedford truck | 2 | 1 | 1 | 4 | done | `la_bedford` (2 / 4) |
+| Mini-submarine | 2 | 2 | 0 | 4 | done | `la_minipon` (2 / 4) |
 | Citroën 11 | 2 | 1 | 1 | 2 | done | `la_citroen` (2 / 2) |
-| Krupp truck | 2 | 0 | 2 | 2 | **to do** | `la_krupp` (2 / 2) |
-| US-style half-track (`la_halftruck`) | 2 | 0 | 2 | 2 | **to do** | `la_halftruck` (2 / 2) |
-| ISU-152 | 1 | 1 | 0 | 1 | **to do** | `la_isu152` (1 / 1) |
+| Krupp truck | 2 | 0 | 2 | 2 | done | `la_krupp` (2 / 2) |
+| US-style half-track (`la_halftruck`) | 2 | 0 | 2 | 2 | done | `la_halftruck` (2 / 2) |
+| ISU-152 | 1 | 1 | 0 | 1 | done | `la_isu152` (1 / 1) |
 | Junkers 88 (crewed) | 1 | 1 | 0 | 1 | **to do** | `la_ju88high` (1 / 1) |
-| Puma armoured car | 1 | 0 | 1 | 1 | **to do** | `la_puma` (1 / 1) |
+| Puma armoured car | 1 | 0 | 1 | 1 | done | `la_puma` (1 / 1) |
 | Steam train | 1 | 1 | 0 | 1 | **to do** | `la_j_lokomt` (1 / 1) |
 
 ## Single-player missions
