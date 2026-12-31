@@ -31,6 +31,15 @@ every mod in the file, and leaves your comments and the rest as they are. The re
 | `Tables\OpenHD2\errors.log` | What is wrong with the mods or in their way: see [below](#what-the-game-says). It is not there when nothing is |
 | `Tables\OpenHD2\names.log` | Which numbers the [names](Data_Tables.md#names-for-new-entries) of new items, sounds, effects and materials have |
 
+### Saved games
+
+A saved game says which mods were in use when it was made. If one of them is missing now, turned off or there in another version, the main menu names it
+and asks before it loads the game: a mission may be the mod's, or the soldiers may carry its weapons. YES loads it all the same. The quick load
+in a mission does not ask, but says it in a line on the screen.
+
+Mods that you have added since are not mentioned, nor is another order. Nothing is said of saved games from older versions of OpenHD2, which do not have the
+list. Older versions and the original load the new ones, and do not see it.
+
 ## How several mods come together
 
 **Most files are used whole:** a model, a texture, a mission, and the original's tables, such as `Tables\items.sav`. Of several mods with the same

@@ -24,6 +24,7 @@
 #include "game/pending.h"
 #include "game/profile.h"
 #include "game/resource_cache.h"
+#include "game/saved_mods.h"
 #include "game/sound_module.h"
 #include "game/team.h"
 #include "game/update_check.h"
@@ -60,8 +61,20 @@ enum : int {
 // (Port) The menu's message for a saved game whose campaign is gone; the message box's kind.
 constexpr int TEXT_CAMPAIGN_MISSING = 24100;
 constexpr int MESSAGE_KIND_INFO = 2;
+// (Port) A saved game's mods that are not in use now: what is behind each (missing, off, another version), the rest of them,
+// and the running game's line about them.
+constexpr int TEXT_MOD_MISSING = 24159, TEXT_MOD_TURNED_OFF = 24160, TEXT_MOD_OTHER_VERSION = 24161, TEXT_MORE_MODS = 24175,
+              TEXT_LOADED_WITHOUT_MODS = 24176;
+constexpr size_t MODS_SHOWN = 2, MOD_NAME_SHOWN = 20;  // (as many as the message box has room for)
 // Sabre Squadron: a save made after its last mission takes one step more.
 constexpr int CAMPAIGN_SABRE_SQUADRON = 1;
+
+// (Port) The mods in use, which stay the same until the game ends.
+const std::vector<saved_mods::S_Mod> &ModsInUse()
+{
+    static const std::vector<saved_mods::S_Mod> mods = saved_mods::InUse(mods::List());
+    return mods;
+}
 
 // The number saved games keep (chunk 2999).
 // Fix: the original counted a third campaign's as the first's.
@@ -704,6 +717,7 @@ bool C_GameApp::SaveGame(const C_str &fileName, bool inGame)   // 0x006c3d20
         if (!chunk.Open(fileName, true))
             return false;
         const bool ok = g_gameProfile.SaveGameChunk(chunk);
+        saved_mods::Write(chunk, ModsInUse());          // (Port)
         chunk.Close();
         g_gameProfile.SetLastSave(fileName);
         return ok;
@@ -724,6 +738,7 @@ bool C_GameApp::SaveGame(const C_str &fileName, bool inGame)   // 0x006c3d20
     GetDiary()->locked = true;
     const bool ok = game->SaveGame(chunk);
     GetDiary()->locked = false;
+    saved_mods::Write(chunk, ModsInUse());              // (Port)
     chunk.Ascend();
     chunk.Close();
     g_gameProfile.SetLastSave(fileName);
@@ -765,6 +780,10 @@ bool C_GameApp::LoadGame(const C_str &fileName, bool inGame)   // 0x006c3660 (DS
     game->RestartMission(false);
     game->LoadGame(chunk);
     GetDiary()->locked = false;
+    // (Port) The quick save may be of an earlier start of the game, with other mods. Nobody is asked in the middle of a mission.
+    const C_str mods = GetChangedMods(fileName);
+    if (!mods.IsEmpty())
+        PrintMessage(C_fstr(g_texts.Get(TEXT_LOADED_WITHOUT_MODS).c_str(), mods.c_str()));
     return true;
 }
 
@@ -865,6 +884,34 @@ bool C_GameApp::GetQuickSaveMission(const C_str &fileName, int *mission)   // 0x
     if (mission)
         *mission = saved;
     return ok;
+}
+
+C_str C_GameApp::GetChangedMods(const C_str &fileName)
+{
+    const std::vector<saved_mods::S_Mod> saved = saved_mods::Read(fileName);
+    if (saved.empty() || !CanListMods())
+        return C_str();
+    const std::vector<saved_mods::S_Changed> changed = saved_mods::FindChanged(saved, mods::List());
+    std::string text;
+    for (size_t i = 0; i < changed.size() && i < MODS_SHOWN; ++i) {
+        const saved_mods::S_Changed &mod = changed[i];
+        std::string name = mod.mod.name.empty() ? mod.mod.file : mod.mod.name;
+        // Cut between two characters, not in the middle of one.
+        size_t end = 0;
+        for (size_t characters = 0; end < name.size(); ++end) {
+            if ((static_cast<unsigned char>(name[end]) & 0xC0) != 0x80 && ++characters > MOD_NAME_SHOWN)
+                break;
+        }
+        if (end < name.size())
+            name = name.substr(0, end) + "...";
+        text += (i > 0 ? ", " : "") + std::string(g_gameProfile.ToGameText(name).c_str()) + " (" +
+                g_texts.Get(mod.state == mod_comparison::MISSING      ? TEXT_MOD_MISSING
+                            : mod.state == mod_comparison::TURNED_OFF ? TEXT_MOD_TURNED_OFF
+                                                                      : TEXT_MOD_OTHER_VERSION).c_str() + ")";
+    }
+    if (changed.size() > MODS_SHOWN)
+        text = C_fstr(g_texts.Get(TEXT_MORE_MODS).c_str(), text.c_str(), static_cast<int>(changed.size() - MODS_SHOWN)).c_str();
+    return text.c_str();
 }
 
 // ---------------------------------------------------------------------------

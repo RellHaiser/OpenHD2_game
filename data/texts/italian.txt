@@ -159,3 +159,6 @@
 24171    "Scaricamento: %s di %s MB."
 24172    "Lo scaricamento non è riuscito. Non è cambiato niente."
 24173    "Vi mancano mod del server:"
+24174    "Salvata con altre mod: %s. Caricarla comunque?"
+24175    "%s e altre %d"
+24176    "Salvata con altre mod: %s"

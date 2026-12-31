@@ -28,7 +28,6 @@
 #include "game/mp_table.h"
 #include "game/options_handler.h"
 #include "game/pending.h"
-#include "game/port_texts.h"
 #include "game/profile.h"
 #include "game/screen.h"
 #include "game/session_menu.h"
@@ -146,6 +145,19 @@ void C_MainMenu::OfferUpdate()
 #endif
 }
 
+namespace {
+constexpr int TEXT_SAVED_WITH_MODS = 24174;
+}
+
+bool C_MainMenu::AskAboutMods(const C_str &path, uint32_t yesMessage)
+{
+    const C_str mods = GetGameApp()->GetChangedMods(path);
+    if (mods.IsEmpty())
+        return false;
+    ShowMessage(MESSAGE_BOX_YES_NO_2, C_fstr(g_texts.Get(TEXT_SAVED_WITH_MODS).c_str(), mods.c_str()), yesMessage, 0);
+    return true;
+}
+
 void C_MainMenu::DrainFoundServers()
 {
     EnterCriticalSection(&m_foundLock);
@@ -190,14 +202,18 @@ void C_MainMenu::OnMessage(S_ControlMessage *message)
         m_state = GAME_STATE_PLAY_AVI;
         return;
     case MAIN_MSG_LOAD_GAME:
-        if (m_saveName.IsEmpty()) {
-            GetGameApp()->m_pendingCommand = APP_COMMAND_LOAD_FROM_MENU;
-            return;
-        }
+    case MAIN_MSG_LOAD_ANYWAY:
     {
-        C_str path = g_gameProfile.GetProfileDirectory();
-        path += m_saveName;
-        GetGameApp()->RequestLoad(path);
+        const bool last = m_saveName.IsEmpty();
+        C_str path = last ? g_gameProfile.GetLastSavePath() : g_gameProfile.GetProfileDirectory();
+        if (!last)
+            path += m_saveName;
+        if ((message->id & CONTROL_MSG_MASK) == MAIN_MSG_LOAD_GAME && AskAboutMods(path, MAIN_MSG_LOAD_ANYWAY))
+            return;
+        if (last)
+            GetGameApp()->m_pendingCommand = APP_COMMAND_LOAD_FROM_MENU;
+        else
+            GetGameApp()->RequestLoad(path);
         return;
     }
     case MAIN_MSG_PICK_MOD:
@@ -1325,7 +1341,8 @@ bool C_MainMenu::OnMissionsMessage(S_ControlMessage *message)
     case MENU_MSG_OPEN_POPUP:
         // (Taken: OnMessage leaves popups be.)
         return true;
-    case MAIN_MSG_START_MISSION: {
+    case MAIN_MSG_START_MISSION:
+    case MAIN_MSG_START_ANYWAY: {
         if (m_mission == -1)
             return true;
         g_mpSettings->sessionType = SESSION_NONE;
@@ -1342,8 +1359,12 @@ bool C_MainMenu::OnMissionsMessage(S_ControlMessage *message)
             return true;
         }
         // The campaign: a campaign's first mission begins it; another loads the save made before it.
-        if (missionNumber != 0)
-            GetGameApp()->LoadGame(g_gameProfile.GetSaveFileName(campaign->GetCurrentIndex(), missionNumber - 1), false);
+        if (missionNumber != 0) {
+            const C_str path = g_gameProfile.GetSaveFileName(campaign->GetCurrentIndex(), missionNumber - 1);
+            if ((message->id & CONTROL_MSG_MASK) == MAIN_MSG_START_MISSION && AskAboutMods(path, MAIN_MSG_START_ANYWAY))
+                return true;
+            GetGameApp()->LoadGame(path, false);
+        }
         campaign->AdvanceToMission();
         m_state = GAME_STATE_ENDED;
         return true;
@@ -1717,12 +1738,7 @@ constexpr size_t MAX_DESCRIPTION_LENGTH = 400;          // (what the page has ro
 uint32_t ModButton(int button) { return MODS_SCREEN | (CUSTOM_BUTTON + static_cast<uint32_t>(button) * CUSTOM_BUTTON_STEP); }
 
 // A text of a mod.toml, UTF-8, for the game's fonts, on one line.
-C_str ModText(std::string text)
-{
-    for (char &c : text)
-        c = static_cast<unsigned char>(c) < ' ' ? ' ' : c;
-    return port_texts::ToGameText(text, g_gameProfile.GetLanguage().c_str(), g_gameProfile.UsesUnicodeFont()).c_str();
-}
+C_str ModText(const std::string &text) { return g_gameProfile.ToGameText(text); }
 
 C_str ModName(const mods::S_Mod &mod)
 {

@@ -1,6 +1,7 @@
 // The game profile (see profile.h).
 #include "common/crt.h"
 #include "game/profile.h"
+#include "game/port_texts.h"
 
 #include <cstring>
 #include "common/win_shim.h"
@@ -213,6 +214,13 @@ C_str C_GameProfile::GetLanguage()                      // 0x006b6ad0 (DS 0x006f
                     FileExists(C_fstr("%s\\FontConfig.hxml", GetTextDirectory().c_str()));
 #endif
     return m_language;
+}
+
+C_str C_GameProfile::ToGameText(std::string text)
+{
+    for (char &c : text)
+        c = static_cast<unsigned char>(c) < ' ' ? ' ' : c;
+    return port_texts::ToGameText(text, GetLanguage().c_str(), UsesUnicodeFont()).c_str();
 }
 
 bool C_GameProfile::IsLanguage(const char *language)    // 0x006b6a70

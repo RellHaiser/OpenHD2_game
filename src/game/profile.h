@@ -535,6 +535,8 @@ public:
     // Text\<language>\ (C_GameProfile's, in the menus' code).
     C_str GetTextDirectory();                           // 0x0048fbc0
     bool UsesUnicodeFont() const { return m_unicodeFont; }
+    // (Port) A mod's text, UTF-8, for the game's fonts, on one line.
+    C_str ToGameText(std::string text);
 
     // Frees the objects the profile owns (the destructor calls it too; nothing is saved).
     void FreeObjects();                                 // 0x006b6330

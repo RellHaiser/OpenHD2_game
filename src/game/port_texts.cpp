@@ -35,13 +35,13 @@ const S_CodePageCharacter CODE_PAGE_1252[] = {
     {0x0153, '\x9C'}, {0x017E, '\x9E'}, {0x0178, '\x9F'},
 };
 
-// The code point at `text` (valid UTF-8), `text` moved past it.
+// The code point at `text`, `text` moved past it. (In a text that is not UTF-8 any, but never past its end.)
 uint32_t ReadUtf8(const unsigned char *&text)
 {
     const unsigned char lead = *text++;
     int trailing = lead < 0xC0 ? 0 : lead < 0xE0 ? 1 : lead < 0xF0 ? 2 : 3;
     uint32_t code = trailing == 0 ? lead : lead & (0x3F >> trailing);
-    for (; trailing > 0; --trailing)
+    for (; trailing > 0 && (*text & 0xC0) == 0x80; --trailing)
         code = code << 6 | (*text++ & 0x3F);
     return code;
 }

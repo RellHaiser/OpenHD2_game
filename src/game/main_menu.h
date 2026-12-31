@@ -57,6 +57,9 @@ enum : uint32_t {
     // (Port) The mods screen's.
     MAIN_MSG_PICK_MOD = 0x2000303,                  // the mod at the place `value` picked
     MAIN_MSG_RESTART = 0x2000304,                   // the restart question's yes
+    // (Port) The yes to a saved game whose mods are not in use now: MAIN_MSG_LOAD_GAME, MAIN_MSG_START_MISSION after all.
+    MAIN_MSG_LOAD_ANYWAY = 0x2000305,
+    MAIN_MSG_START_ANYWAY = 0x2000306,
 };
 
 // The game info screen's text styles (made by its description, released when the menu stops).
@@ -110,6 +113,9 @@ protected:
     // (Port) A newer version found when the game started: the player is asked about it, once, when the main screen is
     // shown and nothing over it.
     void OfferUpdate();
+    // (Port) Asks whether the saved game `path` is to be loaded although its mods are not in use now, `yesMessage` being the
+    // yes. False: they are, and nothing is asked.
+    bool AskAboutMods(const C_str &path, uint32_t yesMessage);
     // The servers the browser's thread found (under the lock), from the last: those in neither of the
     // settings' lists deleted, all taken off.
     void DrainFoundServers();                           // 0x00636400 (__fastcall)

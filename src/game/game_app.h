@@ -93,6 +93,9 @@ public:
     // 2999); its mission number goes to `mission` (may be null).
     bool GetQuickSaveMission(const C_str &fileName, int *mission);   // 0x006c4b00
 
+    // (Port) The mods of a saved game that are not in use now as they were then (saved_mods.h), for a message; empty: none.
+    C_str GetChangedMods(const C_str &fileName);
+
     // A message of the network code: the game's message lines, or the console (dedicated
     // server, the console state).
     void PrintMessage(const char *text);            // 0x006c4e80

@@ -159,3 +159,6 @@
 24171    "Downloading: %s of %s MB."
 24172    "The download failed. Nothing was changed."
 24173    "You lack mods of this server:"
+24174    "This game was saved with other mods: %s. Load it anyway?"
+24175    "%s and %d more"
+24176    "Saved with other mods: %s"

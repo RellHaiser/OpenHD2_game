@@ -35,6 +35,11 @@ if(WIN32)
   target_link_libraries(test_mod_downloads PRIVATE ws2_32.lib)
 endif()
 
+# The mods in a saved game.
+port_test(test_saved_mods SOURCES common/chunk.cpp common/toml_file.cpp game/mod_comparison.cpp game/saved_mods.cpp
+          net/mod_share.cpp)
+target_compile_definitions(test_saved_mods PRIVATE RW_DATA_API=)
+
 # The main loop's clock and frame limit.
 port_test(test_frame_clock)
 # What is done once a frame, at more than 100 frames a second.

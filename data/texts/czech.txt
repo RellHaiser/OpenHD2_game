@@ -159,3 +159,6 @@
 24171    "Stahování: %s z %s MB."
 24172    "Stahování se nezdařilo. Nic se nezměnilo."
 24173    "Chybí vám mody serveru:"
+24174    "Uloženo s jinými mody: %s. Přesto nahrát?"
+24175    "%s a další (%d)"
+24176    "Uloženo s jinými mody: %s"
