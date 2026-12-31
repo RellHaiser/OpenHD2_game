@@ -36,6 +36,9 @@ enum : int {
 // The diving gear's model (C_ItemDef::IsAqualung) has these parts.
 const char *const DIVING_GEAR_PARTS[4] = {"mask", "finL", "finR", "tank"};
 
+// The model of nearly all of the original's ammunition: a small box.
+constexpr char AMMO_MODEL[] = "w_ammo";
+
 // Driver states switched off while an inventory picture loads (not identified).
 constexpr int DRIVER_STATE_15 = 0x15;
 constexpr int DRIVER_STATE_19 = 0x19;
@@ -582,16 +585,22 @@ I3D_frame *C_ItemDef::GetModel()
     // one off crashed (C_TemporaryActorsList::DropItem). The knit cap's file (230) has another name than its item gives. The
     // mesh in the civilian hat's file (224) is not named as the file is: headgear gets the file's first mesh then. (A uniform
     // does not: its file is a whole soldier, and it has no model.)
+    // Ammunition of a mod whose model is not there crashed as it was thrown away, and a client did not see it on the ground
+    // (issue #173): it gets the original's box.
     const char *name = m_modelName;
     I3D_frame *model = OpenModelFile(name);
     if (!model && _stricmp(name, KNIT_CAP_MODEL) == 0) {
         name = KNIT_CAP_FILE;
         model = OpenModelFile(name);
     }
+    if (!model && m_recordType == ITEM_AMMO) {
+        name = AMMO_MODEL;
+        model = OpenModelFile(name);
+    }
     if (!model)
         return m_modelFrame;
     I3D_frame *source = model->FindChildFrame(name, FRAME_MASK_VISUAL);
-    if (!source && GetBehaviour() == ITEM_BEHAVIOUR_HEADGEAR)
+    if (!source && (GetBehaviour() == ITEM_BEHAVIOUR_HEADGEAR || m_recordType == ITEM_AMMO))
         source = model->FindChildFrame(nullptr, FRAME_MASK_VISUAL);
     if (!source || !CloneFrameTree(m_modelFrame, source, nullptr))
         m_modelFrame = nullptr;
