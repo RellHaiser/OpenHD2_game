@@ -655,12 +655,15 @@ bool WaterCheck(Device *d, HWND window, S_waterCheck *out)
 // LS3DF.ini Bloom and ToneCurve on a backend: a dark grey scene with a white square and a light grey one, then, after
 // the depth clear that ends it, a HUD square. Four frames are read: bloom alone, the tone curve alone, both at strength
 // 0, and both. Beside the white square the scene must glow; the curve must give the greys its own values; at strength
-// 0 everything must be as drawn; the HUD must always be. The frame with both is captured too: replayed, it must draw
-// the same picture.
+// 0 everything must be as drawn; the HUD must always be. Two more frames, with both, have a menu (MarkMenu): in one all
+// of it is the menu, as a menu with a popup over it, and must be as drawn; in the other the menu starts after the scene,
+// as over a mission: a square of its own, then another clear. The scene must be as with both, the square as drawn. That
+// last frame is captured too: replayed, it must draw the same picture.
 struct S_lookCheck {
     struct S_read {
         int beside = -1, away = -1, light = -1, hud = -1;    // (green)
-    } bloom, tone, none, both;
+        int menu = -1;                                       // (the menu's own square; without it the scene's grey)
+    } bloom, tone, none, both, allMenu, overScene;
     std::string capture;
 };
 bool LookCheck(Device *d, HWND window, S_lookCheck *out)
@@ -700,15 +703,17 @@ bool LookCheck(Device *d, HWND window, S_lookCheck *out)
     quad(scene, -2, -2, 258, 194, 0.9f, 0xff404040);
     quad(scene + 6, 112, 80, 144, 112, 0.5f, 0xffffffff);
     quad(scene + 12, 192, 0, 256, 48, 0.5f, 0xffbfbfbf);
+    V menu[6];
+    quad(menu, 192, 144, 256, 192, 0.5f, 0xffbfbfbf);
     S_screenVertex hud[6];
     {
         const float xs[6] = {8, 8, 40, 40, 8, 40}, ys[6] = {184, 152, 184, 184, 152, 152};
         for (int i = 0; i < 6; ++i)
             hud[i] = {xs[i], ys[i], 0.1f, 1.0f, 0xff80c040};
     }
-    S_lookCheck::S_read *const reads[5] = {nullptr, &out->bloom, &out->tone, &out->none, &out->both};
+    S_lookCheck::S_read *const reads[7] = {nullptr, &out->bloom, &out->tone, &out->none, &out->both, &out->allMenu, &out->overScene};
     bool ok = true;
-    for (int frame = 0; frame < 5 && ok; ++frame) {
+    for (int frame = 0; frame < 7 && ok; ++frame) {
         S_enhancements e = asked;
         e.toneCurveStrength = frame == 1 || frame == 3 ? 0 : 50;
         e.bloomStrength = frame == 2 || frame == 3 ? 0 : 100;     // (all of it, to be sure of what is read)
@@ -728,7 +733,14 @@ bool LookCheck(Device *d, HWND window, S_lookCheck *out)
         d->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_DIFFUSE);
         d->Clear(0, nullptr, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER, 0xff000000, 1.0f, 0);
         d->BeginScene();
+        if (frame == 5)
+            d->MarkMenu();
         d->DrawPrimitiveUP(D3DPT_TRIANGLELIST, 6, scene, sizeof(V));
+        if (frame == 6) {
+            d->MarkMenu();
+            d->Clear(0, nullptr, D3DCLEAR_ZBUFFER, 0, 1.0f, 0);
+            d->DrawPrimitiveUP(D3DPT_TRIANGLELIST, 2, menu, sizeof(V));
+        }
         d->Clear(0, nullptr, D3DCLEAR_ZBUFFER, 0, 1.0f, 0);
         d->SetVertexShader(D3DFVF_XYZRHW | D3DFVF_DIFFUSE);
         d->DrawPrimitiveUP(D3DPT_TRIANGLELIST, 2, hud, sizeof(S_screenVertex));
@@ -746,7 +758,7 @@ bool LookCheck(Device *d, HWND window, S_lookCheck *out)
                 const auto green = [&](int x, int y) {
                     return static_cast<int>(static_cast<const uint8_t *>(locked.pBits)[y * locked.Pitch + x * 4 + 1]);
                 };
-                *reads[frame] = {green(147, 96), green(60, 60), green(224, 24), green(24, 168)};
+                *reads[frame] = {green(147, 96), green(60, 60), green(224, 24), green(24, 168), green(224, 168)};
                 d->UnlockRect(image);
             }
             if (image)
@@ -754,10 +766,10 @@ bool LookCheck(Device *d, HWND window, S_lookCheck *out)
             if (target)
                 d->Release(target);
         }
-        if (frame == 3)
+        if (frame == 5)
             RequestFrameCapture();
         d->Present();
-        if (frame == 4)
+        if (frame == 6)
             out->capture = LastFrameCapture();
     }
     SetEnhancements(asked);
@@ -1633,6 +1645,15 @@ int main(int argc, char **argv)
                         c.bloom.beside, c.tone.beside, c.none.beside, c.both.beside, c.bloom.away, c.tone.away, c.none.away, c.both.away,
                         c.bloom.light, c.tone.light, c.none.light, c.both.light, c.bloom.hud, c.tone.hud, c.none.hud, c.both.hud,
                         ok ? "" : "  FAIL");
+            const S_lookCheck::S_read &all = c.allMenu, &over = c.overScene;
+            const bool menus = drawn && all.beside == 64 && all.away == 64 && all.light == 191 && all.hud == 192 &&
+                               over.beside == c.both.beside && over.away == c.both.away && over.light == c.both.light &&
+                               over.menu == 191 && over.hud == 192;
+            std::printf("self-test: bloom and tone curve: a menu beside the white square %d, away %d, the light grey %d, the HUD %d; over a "
+                        "scene %d, %d, %d, %d, its own square %d%s\n",
+                        all.beside, all.away, all.light, all.hud, over.beside, over.away, over.light, over.hud, over.menu,
+                        menus ? "" : "  FAIL");
+            ok = ok && menus;
             replay::Capture capture;
             if (ok && (c.capture.empty() || !capture.Open(c.capture.c_str()))) {
                 std::printf("self-test: bloom and tone curve: no capture  FAIL\n");

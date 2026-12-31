@@ -141,6 +141,12 @@ extern "C" LS3D_EXPORT void LS3DF_SetCloseHandlers(void (*closing)(), void (*clo
     g_onClosed = closed;
 }
 
+extern "C" LS3D_EXPORT void LS3DF_MarkMenu()
+{
+    if (ls3d::gfx::g_pGfx)
+        ls3d::gfx::g_pGfx->MarkMenu();
+}
+
 namespace ls3d::ig {
 D3DMATERIAL8 g_defaultMaterial;
 }

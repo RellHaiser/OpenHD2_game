@@ -1701,6 +1701,7 @@ bool C_GameMenu::RenderGame()
     scene->Render(0);
 #endif
     scene->SetRenderCallback(callback, GAME_RENDER_PHASES);
+    MarkMenuDrawing();
     I3DGetDriver()->SetState(DRIVER_STATE_5, 0);
     I3DGetDriver()->SetState(DRIVER_STATE_6, 1);
     C_Screen *top = g_menuScreens.empty() ? nullptr : g_menuScreens.back();
@@ -1729,6 +1730,7 @@ bool C_GameMenu::RenderGame()
 bool C_GameMenu::RenderEquipment()
 {
 #ifndef HD2_DEDICATED   // no rendering in LS3DRF.dll
+    MarkMenuDrawing();
     if (m_scene)
         m_scene->Render(0);
 #endif

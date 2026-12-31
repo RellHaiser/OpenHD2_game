@@ -303,6 +303,12 @@ extern "C" LS3D_EXPORT void LS3DF_SetTextInput(int on);
 // that never calls this. A named export the original DLL lacks, as LS3DF_SetTextInput.
 extern "C" LS3D_EXPORT void LS3DF_SetCloseHandlers(void (*closing)(), void (*closed)());
 
+// (Port) What the game draws from here to the frame's end is its menu, not its world: the options that are for the world
+// alone (LS3DF.ini RenderScale, Sharpening, Bloom, ToneCurve) leave it as it is. A program that never calls it, like the
+// original game, has them on a menu too when it draws one scene over another (a popup, a tooltip). A named export the
+// original DLL lacks, as LS3DF_SetTextInput.
+extern "C" LS3D_EXPORT void LS3DF_MarkMenu();
+
 // The engine's IGraph (0x100d16f4), created by the DLL's start-up.
 extern IGraph *g_pIGraph;
 extern "C" IGraph *__cdecl GetIGraph();

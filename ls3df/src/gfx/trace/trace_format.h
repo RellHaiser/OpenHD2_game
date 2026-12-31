@@ -84,6 +84,9 @@ enum E_op : uint32_t {
     // (gfx::Device::MarkWaterFrame; LS3DF.ini WaterFrameBlend): u32 current texture id, u32 next texture id, float
     // fraction
     OP_WATER_FRAME = 39,
+    // (nothing) what follows, to the frame's end, is the game's menu (gfx::Device::MarkMenu; LS3DF.ini RenderScale,
+    // Sharpening, Bloom, ToneCurve)
+    OP_MENU = 41,
 };
 
 // The bytes of a row and the number of rows of a `width` x `height` image in `format` (block rows for
