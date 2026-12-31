@@ -45,7 +45,8 @@ Most settings are off by default, and off is how the original does it; the table
 - **Mods in saved games:** a saved game knows its mods. If one is missing, off or another version when you load it, the main menu says so and asks first
   ([more](Mods.md#saved-games)).
 - **Mods together:** each mod's tables need only the values that it changes, and those of several mods come together. The game says what is
-  in their way, such as two new items of one number, and what a mod's `mod.toml` finds missing.
+  in their way, such as two new items of one number, and what a mod's `mod.toml` finds missing: other mods, their order or a newer OpenHD2, or a mod that
+  it does not work with.
 - **hd2mod:** a tool beside the game for those who make mods. It turns whole tables of the original's into small files, checks a mod as the game would,
   shows which mod sets each value, and packs a folder into an archive ([how](Mods.md#hd2mod)).
 - **Values tried out in the mission:** `reloadtables`, typed into the console of single player, reads all these tables again, without a new start

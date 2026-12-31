@@ -10,7 +10,8 @@ how to make one that does. What the files of a mod look like is in [Data tables]
 Put the archives or folders into `Mods`; taking one out again undoes it. When two mods are in each other's way, the **higher** one has its way.
 
 **MODS in the main menu** shows them in their order, the highest first. Pick one to see what it says of itself, to move it up or down, or to turn it on or
-off. A `(!)` behind a mod says that it could not be loaded, or that it [needs](#modtoml) another mod or another place: pick it to read which. When you go back
+off. A `(!)` behind a mod says that it could not be loaded, that it [needs](#modtoml) another mod, another place or a newer OpenHD2, or that it does
+not work together with one that is on: pick it to read which. When you go back
 the order is saved, and the game asks whether to start again: the mods are loaded when it starts. Only the main menu has the screen, and only
 with OpenHD2's `rw_data.dll`.
 
@@ -182,12 +183,20 @@ homepage = "https://example.com"
 download = true                     # false: no server gives it to its players (see "Mods of a server")
 needs = ["new_weapon_mod"]          # mods that have to be there too, by their ids
 above = ["new_weapon_mod"]          # mods that have to be lower, if they are there
+conflicts = ["old_pistols"]         # mods that it does not work with
+needs_openhd2 = "1.14"              # the lowest version of OpenHD2 that it works with
 ```
 
 The Mods screen shows the name, the version, the author and the description, of which about 400 characters fit.
 
-The game says when a mod in `needs` is missing or one in `above` is higher. It loads the mods all the same, and does not change their order: that is
-`load_order.txt`'s, for the tables and all other files alike.
+The game says when a mod in `needs` is missing, one in `above` is higher, one in `conflicts` is on too, or its own version is older than `needs_openhd2`. It
+loads the mods all the same, and does not change their order: that is `load_order.txt`'s, for the tables and all other files alike.
+
+- **`conflicts`** is for two mods that cannot work together, such as two that each bring the same whole table or the same mission. It is enough when one of them
+  says it. Two that only change the same values do not need it: the higher one has its way.
+- **`needs_openhd2`** has two or three numbers, in quotes. Give the version you have tried the mod with, or an older one if you know that it is enough. The
+  1.12-compatible build counts by its own numbers, which are lower: a mod that asks for 1.14 is not for it, and that build reads no mod's
+  tables. Versions that do not know the two keys yet write "is not known" into `errors.log`, and go on.
 
 ### From a whole table to a small one
 
@@ -226,6 +235,8 @@ In `Tables\OpenHD2\errors.log`, when it reads the tables; `reloadtables` writes 
 | `There is no mod profile "coop" (Mods\profiles\coop.txt): Mods\load_order.txt is used` | The name behind `-modprofile` or in `Mods\profile.txt` is wrong, or the file is gone. Pick a profile in the Mods screen |
 | `Pistol aiming (A.dta) needs the mod "new_weapon_mod", which is not in the Mods folder` | Install it. An older version may have no `mod.toml` and work all the same |
 | `Pistol aiming (A.dta) has to be above New Weapon Mod (B.dta): put it on an earlier line of Mods\load_order.txt` | Do so, or move it up in the Mods screen |
+| `Pistol aiming (A.dta) needs OpenHD2 1.14.2 or newer, and this is 1.14` | Get the newer version. Until then the mod may work only in part |
+| `Pistol aiming (A.dta) and Old Pistols (B.dta) do not work together: turn one of them off` | Do so in the Mods screen. For playing them in turn there are [profiles](#profiles) |
 | `Tables\OpenHD2\items.toml in A.dta, line 12: ...` | A [mistake in the file](Data_Tables.md#mistakes-in-a-file); the rest of it counts |
 
 ## Mods of a server

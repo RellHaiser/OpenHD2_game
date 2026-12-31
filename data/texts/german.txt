@@ -173,3 +173,5 @@
 24185    "Erst nach einem Neustart des Spiels: %s"
 24186    "Fehler: %d. Alle stehen in Tables\OpenHD2\errors.log."
 24187    "Nur im Einzelspieler."
+24188    "Braucht OpenHD2 %s oder neuer. Dies ist %s."
+24189    "Funktioniert nicht zusammen mit %s: Nur eine von beiden kann an sein."

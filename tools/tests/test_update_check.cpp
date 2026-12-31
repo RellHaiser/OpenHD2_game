@@ -3,9 +3,10 @@
 #include <string>
 
 #include "game/update_check.h"
+#include "game/version_text.h"
 
 using update_check::FindNewer;
-using update_check::ParseVersion;
+using version_text::ParseVersion;
 using update_check::S_Release;
 
 namespace {

@@ -9,6 +9,7 @@
 #include "commands.h"
 #include "common/toml_file.h"
 #include "game_folder.h"
+#include "game/version_text.h"
 
 namespace {
 
@@ -402,8 +403,10 @@ int NewMod(const S_Options &options)
                        "version = \"1.0\"\n"
                        "#author = \"\"\n"
                        "#description = \"\"\n"
+                       "#needs_openhd2 = \"" + version_text::OwnVersion() + "\"       # the lowest version of the game that it works with\n"
                        "#needs = [\"another_mod\"]     # mods that have to be there too, by their ids\n"
-                       "#above = [\"another_mod\"]     # mods that have to be lower, if they are there\n";
+                       "#above = [\"another_mod\"]     # mods that have to be lower, if they are there\n"
+                       "#conflicts = [\"another_mod\"] # mods that it does not work with\n";
     WriteDiskFile(folder / "mod.toml", text);
     fs::create_directories(folder / "Tables" / "OpenHD2", error);
     if (error)
