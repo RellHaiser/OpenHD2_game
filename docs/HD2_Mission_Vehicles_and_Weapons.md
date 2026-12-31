@@ -1,6 +1,6 @@
 # Stationary weapons and vehicles by mission
 
-Which stationary weapons and vehicles each Hidden & Dangerous 2 / Sabre Squadron map has, to decide which models to remake first. Generated on 2026-12-29 from `H:\HD2_Unpacked`. Which ones are remade is as of `OpenHD2_mod`'s pull request 69, 2026-12-30.
+Which stationary weapons and vehicles each Hidden & Dangerous 2 / Sabre Squadron map has, to decide which models to remake first. Generated on 2026-12-29 from `H:\HD2_Unpacked`. Which ones are remade is as of `OpenHD2_mod`'s pull request 70, 2026-12-31.
 
 ## Remake next
 
@@ -10,7 +10,6 @@ Model families in the game's maps that `OpenHD2_mod/mods` has no replacement for
 |--:|---|---|--:|--:|--:|--:|---|
 | 1 | Junkers 88 (crewed) | vehicle | 1 | 1 | 0 | 1 | `la_ju88high` (1) |
 | 2 | Steam train | vehicle | 1 | 1 | 0 | 1 | `la_j_lokomt` (1) |
-| 3 | US Jeep | vehicle | 1 | 0 | 1 | 1 | `la_jeepw` (1) |
 
 In brackets: the maps that use that model. Judging by file names and textures, many variants are the same vehicle in other paint or with a small change such as the roof, so one new body may cover several of them.
 
@@ -43,7 +42,7 @@ In brackets: the maps that use that model. Judging by file names and textures, m
 | Sherman | 8 | 3 | 5 | 15 | done | `la_sherman` (4 / 4), `la_shermanaf` (3 / 9), `la_shermanw` (1 / 2) |
 | BMW R75 motorcycle | 5 | 3 | 2 | 5 | done | `la_bmwr75` (5 / 5) |
 | Attacking fighters | 3 | 3 | 0 | 4 | done | `la_ma200_let` (2 / 2), `la_bf109let` (1 / 2) |
-| US Jeep | 3 | 1 | 2 | 4 | partly: missing `la_jeepw` | `la_jeepuvj` (2 / 3), `la_jeepw` (1 / 1) |
+| US Jeep | 3 | 1 | 2 | 4 | done | `la_jeepuvj` (2 / 3), `la_jeepw` (1 / 1) |
 | Panther | 3 | 1 | 2 | 3 | done | `la_panther` (3 / 3) |
 | Bedford truck | 2 | 1 | 1 | 4 | done | `la_bedford` (2 / 4) |
 | Mini-submarine | 2 | 2 | 0 | 4 | done | `la_minipon` (2 / 4) |
