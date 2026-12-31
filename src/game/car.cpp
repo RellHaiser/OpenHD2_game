@@ -164,6 +164,14 @@ bool C_Car::ReadProperties(C_chunk &chunk)              // 0x004d55c0
     return true;
 }
 
+// (Port)
+void C_Car::SetType(const vehicle_types::S_Type &type)
+{
+    S_VehicleParams params = m_vehicle.m_params;
+    vehicle_types::Put(vehicle_types::Table(), type, m_vehicle.m_axleCount, params);
+    m_vehicle.ApplyParams(params, VEHICLE_PARAMS_FIX);
+}
+
 void C_Car::CopyFrom(const C_Actor *source)             // 0x004d1220
 {
     // Quirk kept: the frame is taken through C_Actor's, before the type is looked at.

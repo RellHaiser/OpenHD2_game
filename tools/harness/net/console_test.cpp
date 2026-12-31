@@ -34,6 +34,7 @@
 #include "game/pending.h"
 #include "game/profile.h"
 #include "game/team.h"
+#include "game/vehicle_spawn.h"
 #include "ls3d/igraph.h"
 #include "net/net_game.h"
 #undef private
@@ -287,6 +288,7 @@ C_ItemDef *g_defs[300];
 C_ItemDef *GetItemDef(int typeId) { return typeId < 300 ? g_defs[typeId] : nullptr; }
 #ifndef HD2_DEDICATED
 void ReloadTables() { Log("reload tables"); }
+void vehicle_spawn::Command(const std::string &line) { Log("spawn vehicle '%s'", line.c_str()); }
 void C_game::PrintMessage(const S_vector &, const char *format, ...)
 {
     va_list args;
@@ -954,6 +956,21 @@ void TestReloadTables()
 #endif
 }
 
+// A vehicle for the mission (vehicle_spawn.h): a cheat, only in single player.
+void TestSpawnVehicle()
+{
+#ifndef HD2_DEDICATED
+    Reset(GAME_ROLE_LOCAL);
+    CHECK(Line("spawnvehicle  tiger  tiger_2 ") == 0 && All() == "spawn vehicle 'tiger  tiger_2'|");
+    CHECK(Line("spawnvehicle") == 0 && All() == "spawn vehicle ''|");
+    for (const uint32_t role : {GAME_ROLE_SERVER, GAME_ROLE_CLIENT}) {
+        Reset(role);
+        Line("spawnvehicle tiger");
+        CHECK(All() == "game message T5E7B|");
+    }
+#endif
+}
+
 C_Human *HitHuman(int netId)
 {
     static void *vtable[128];
@@ -1169,6 +1186,7 @@ int main()
     TestVotes();
     TestPlayers();
     TestReloadTables();
+    TestSpawnVehicle();
     TestVoiceAdmin();
     TestObjectives();
     TestRanges();

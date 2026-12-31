@@ -30,6 +30,7 @@
 #include "game/shot_timing.h"
 #include "game/shots.h"
 #include "game/sound_module.h"
+#include "game/vehicle_spawn.h"
 #include "game/world.h"
 #include "ls3d/i3d.h"
 #include "ls3d/igraph.h"
@@ -348,6 +349,9 @@ void C_game::FreeMission()                          // 0x0069a6a0 (DS 0x006db660
         m_animatedModels[i]->Release();
     m_animatedModels.clear();
     m_checkpoints->Clear();
+#ifndef HD2_DEDICATED
+    vehicle_spawn::Forget();                            // (Port)
+#endif
     m_scene->Close();
     m_missionName = nullptr;
     m_missionLoaded = false;

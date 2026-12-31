@@ -2155,7 +2155,8 @@ range = [6, 80]
 range_volume = [0.3, 0.2]
 
 # ----- The models -----
-# The type of a vehicle that no mission has placed. With "everywhere = true" those that the missions have get it too.
+# The type of a vehicle that no mission has placed (the console's spawnvehicle). With "everywhere = true" those that
+# the missions have get it too.
 
 [models.la_bedford]
 type = "bedford"

@@ -25,6 +25,9 @@ class C_ItemDef;
 class C_NetObject;
 class C_SeatWeapon;
 class I3D_model;
+namespace vehicle_types {
+struct S_Type;
+}
 
 // An explosive part of the damage model (an "EXPL_D*" visual; 0x14 bytes, _aligned_malloc'd): hit
 // once, it starts its effect and the car's fuse.
@@ -364,6 +367,8 @@ public:
     // blob; game/vehicle_params.h).
     bool WriteProperties(C_chunk &chunk) override;      // 0x30 0x004d1280 (DS 0x004bdef0)
     bool ReadProperties(C_chunk &chunk) override;       // 0x34 0x004d55c0
+    // (Port) One of vehicle_types.toml, for a vehicle that no mission has values for (vehicle_spawn.h). Before the start.
+    void SetType(const vehicle_types::S_Type &type);
     // The source's frame; a car's actor state and parameter block.
     void CopyFrom(const C_Actor *source) override;      // 0x38 0x004d1220
     // The mission's start (game/car_mission.cpp): no wreck, charge or attacker, the actor active,

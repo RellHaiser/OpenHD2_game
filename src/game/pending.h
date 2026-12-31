@@ -348,6 +348,7 @@ enum : int {
     CONSOLE_ANOREXY = 9,
     CONSOLE_NO_GI = 10,                             // "no_gi": the game interface is not drawn
     CONSOLE_RELOAD_TABLES = 11,                     // (Port) "reloadtables" (game/table_reload.h)
+    CONSOLE_SPAWN_VEHICLE = 12,                     // (Port) "spawnvehicle" (game/vehicle_spawn.h)
 };
 // Value of console command `index`, -1 if it takes none.
 int GetCheatValue(int index);                       // 0x00720f50

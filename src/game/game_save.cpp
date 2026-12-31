@@ -11,6 +11,7 @@
 #include "game/human.h"
 #include "game/human_stains.h"
 #include "game/interface.h"
+#include "game/vehicle_spawn.h"
 #include "game/world.h"
 
 namespace {
@@ -30,6 +31,7 @@ enum : uint16_t {
     CHUNK_GAME_MISSION_DEF = 0x2134,
     CHUNK_GAME_SAVES_USED = 0x238C,
     CHUNK_GAME_SIGNAL_PISTOL = 0x23F0,
+    CHUNK_GAME_SPAWNED_VEHICLES = 0x2454,           // (Port) before the modules (vehicle_spawn.h)
 };
 constexpr int SAVE_VERSION = 2;
 
@@ -161,6 +163,10 @@ void C_game::RestartMission(bool newRound)          // 0x0069c660 (DS 0x006dd500
         }
     }
     ModuleManager::BroadcastRestartMission(newRound);
+#ifndef HD2_DEDICATED
+    // (Port) Now that nobody is in them or knows of them any more, and before the squad takes its places.
+    vehicle_spawn::RemoveAll();
+#endif
     if (restartActors)
         SpawnMissionSquad();
     if (IsClient()) {
@@ -221,6 +227,13 @@ bool C_game::SaveGame(C_chunk &chunk)               // 0x0069cbb0 (DS 0x006dd9a0
     chunk.WriteChunk(CHUNK_GAME_SAVES_USED, m_savesUsed);
     const int pistolFired = m_signalPistolFired ? 1 : 0;
     chunk.WriteChunk(CHUNK_GAME_SIGNAL_PISTOL, pistolFired);
+#ifndef HD2_DEDICATED
+    if (vehicle_spawn::Any()) {
+        chunk.Begin(CHUNK_GAME_SPAWNED_VEHICLES);
+        vehicle_spawn::Save(chunk);
+        chunk.Ascend();
+    }
+#endif
     chunk.Begin(CHUNK_GAME_MODULES);
     ModuleManager::SaveGame(chunk);
     chunk.Ascend();
@@ -300,6 +313,15 @@ bool C_game::LoadGame(C_chunk &chunk)               // 0x0069d290 (DS 0x006de1c0
 #endif
             chunk.Ascend();
             break;
+#ifndef HD2_DEDICATED
+        case CHUNK_GAME_SPAWNED_VEHICLES: {
+            const bool made = vehicle_spawn::Load(chunk);
+            chunk.Ascend();
+            if (!made)
+                return false;
+            break;
+        }
+#endif
         case CHUNK_GAME_MODULES:
             ModuleManager::LoadGame(chunk);
             chunk.Ascend();
