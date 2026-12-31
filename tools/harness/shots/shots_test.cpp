@@ -494,6 +494,21 @@ template <> HRESULT C_ResourceCache<I3D_model>::OpenInto(I3D_model *, const char
     g_openLog.push_back(std::string("model ") + name);
     return g_modelOpens ? 0 : E_FAIL;
 }
+// The item table, for the case models: an item's by its number.
+namespace {
+std::map<int, C_ItemDef *> g_itemDefs;
+std::vector<int> g_itemTypes;
+}
+int __thiscall F_GetAmmoItemId(C_ItemDef *) { return 170; }
+// The virtual functions of a weapon's definition: only GetAmmoItemId (g++'s destructor has two entries).
+void SetWeaponDefTable(C_ItemDef *def)
+{
+    static void *vt[0x40];
+    vt[7] = reinterpret_cast<void *>(&F_GetAmmoItemId);
+    *reinterpret_cast<void ***>(def) = vt;
+}
+C_ItemDef *GetItemDef(int type) { return g_itemDefs.count(type) ? g_itemDefs[type] : nullptr; }
+const std::vector<int> &GetItemTypes() { return g_itemTypes; }
 template <> HRESULT C_ResourceCache<I3D_sound>::OpenInto(I3D_sound *, const char *name, uint32_t, void *, void *, int)
 {
     g_openLog.push_back(std::string("sound ") + name);
@@ -1602,6 +1617,7 @@ C_Item *MakeHeadgear(int type, I3D_frame *frame)
     comp->m_headgearType = type;
     auto *def = static_cast<C_ItemDef *>(::operator new(sizeof(C_ItemDef)));
     std::memset(static_cast<void *>(def), 0, sizeof(C_ItemDef));
+    SetWeaponDefTable(def);
     def->m_component = comp;
     auto *item = static_cast<C_Item *>(::operator new(sizeof(C_Item)));
     std::memset(static_cast<void *>(item), 0, sizeof(C_Item));
@@ -2838,6 +2854,7 @@ void TestFireBullet()
     // The rifle as an item: its component the firearm.
     static C_ItemDef *def = static_cast<C_ItemDef *>(::operator new(sizeof(C_ItemDef)));
     std::memset(static_cast<void *>(def), 0, sizeof(C_ItemDef));
+    SetWeaponDefTable(def);
     def->m_component = &g_rifle;
     static C_WeaponItem *gun = static_cast<C_WeaponItem *>(::operator new(sizeof(C_WeaponItem)));
     std::memset(static_cast<void *>(gun), 0, sizeof(C_WeaponItem));
@@ -3450,8 +3467,14 @@ void TestShells()
                 sf = const_cast<I3D_frame *>(entry.first);
         CHECK(sf && Same(sf->m_scale, S_vector(0.6f, 0.6f, 0.6f)));
     }
-    // (A pooled shell keeps its first model: the first-person one is used only by a new copy.)
-    (void)shellFpv;
+    // (Port) The pooled shell was the third-person model's: the first-person one is copied now.
+    {
+        std::string copied;
+        for (const std::string &line : g_frameLog)
+            if (line.rfind("duplicate ", 0) == 0)
+                copied += line.substr(line.rfind(' '));
+        CHECK(copied == " shellFPV");
+    }
     g_fpv = false;
     // Not the local player: the third-person way even in the first-person view.
     m.RemoveEffects(false);
@@ -3467,6 +3490,114 @@ void TestShells()
     g_localPlayer = nullptr;
     g_activePlayer = nullptr;
     shooter->m_velocity.x = 0.0f; shooter->m_velocity.y = 0.0f; shooter->m_velocity.z = 0.0f;
+}
+
+// (Port) A weapon's own case: S_ItemRules::caseModel, its own before its ammunition's.
+void TestCaseModels()
+{
+    C_ShotManager &m = g_shotManager;
+    C_Human *shooter = reinterpret_cast<C_Human *>(g_shooter);
+    I3D_frame *dummy = MakeFrame(FRAME_DUMMY, "eject");
+    dummy->m_worldMatrix(1) = S_vector(0, 2, 0);
+    dummy->m_worldMatrix(3) = S_vector(1, 2, 3);
+    m.m_shell3rd = MakeFrame(FRAME_VISUAL, "shell3rd");
+    m.m_shellFpv = MakeFrame(FRAME_VISUAL, "shellFPV");
+    const auto makeDef = [](const char *caseModel) {
+        auto *def = static_cast<C_ItemDef *>(::operator new(sizeof(C_ItemDef)));
+        std::memset(static_cast<void *>(def), 0, sizeof(C_ItemDef));
+        SetWeaponDefTable(def);
+        new (&def->m_rules) S_ItemRules;
+        def->m_rules.caseModel = caseModel;
+        return def;
+    };
+    C_ItemDef *gun = makeDef(""), *special = makeDef("case_b"), *ammo = makeDef("case_a");
+    I3D_frame *aView = MakeFrame(FRAME_VISUAL, "aview"), *aWorld = MakeFrame(FRAME_VISUAL, "aworld");
+    I3D_frame *bWorld = MakeFrame(FRAME_VISUAL, "bworld");
+    const auto throwOne = [&](C_ItemDef *weapon) {                        // what is copied for it, if anything
+        g_frameLog.clear();
+        m.EjectShell(shooter, dummy, 6, weapon);
+        std::string copied;
+        for (const std::string &line : g_frameLog)
+            if (line.rfind("duplicate ", 0) == 0)
+                copied += line.substr(line.rfind(' ') + 1);
+        return copied;
+    };
+    const auto scale = [&] {                                              // the size of the last one thrown
+        std::string name;
+        for (const std::string &line : g_frameLog)
+            if (line.rfind("on ", 0) == 0)
+                name = line.substr(3);
+        for (const auto &entry : g_frameNames)
+            if (entry.second == name)
+                return entry.first->m_scale.x == 0 ? 1.0f : entry.first->m_scale.x;   // (0: a fake one never scaled)
+        return -1.0f;
+    };
+    Reset();
+    m.RemoveEffects(false);
+    g_activePlayer = shooter;
+    g_localPlayer = shooter;
+    I3D_frame *fpRoot = MakeFrame(FRAME_DUMMY, "fproot");
+    *reinterpret_cast<I3D_frame **>(reinterpret_cast<unsigned char *>(&g_scene) + LS3D_OFFSET(0x1E4, 0x240)) = fpRoot;
+    *reinterpret_cast<I3D_frame **>(reinterpret_cast<unsigned char *>(&g_scene) + LS3D_OFFSET(0x204, 0x270)) = fpRoot;
+    // No ammunition with a case, then one whose file is not there: the original's, and the file asked for once.
+    CHECK(throwOne(gun) == "shell3rd" && g_openLog.empty());
+    m.RemoveEffects(false);
+    g_itemDefs[170] = ammo;
+    g_modelOpens = false;
+    CHECK(throwOne(gun).empty() && throwOne(gun) == "shell3rd");          // (the pooled one again, and a new one)
+    CHECK((g_openLog == std::vector<std::string>{"model case_a"}));
+    // A gun that fires projectiles throws none then.
+    static C_WeaponItem *item = static_cast<C_WeaponItem *>(::operator new(sizeof(C_WeaponItem)));
+    std::memset(static_cast<void *>(item), 0, sizeof(C_WeaponItem));
+    item->m_def = gun;
+    m.RemoveEffects(false);
+    m.EjectProjectileCase(shooter, item, dummy);
+    CHECK(m.m_shells.empty());
+    m.ReleaseCaseModels();
+    g_modelOpens = true;
+    // With its file: the ammunition's case, in its real size in both views, each with its own mesh.
+    g_nextChildren = {{"shellFPV", aView}, {"shell3rd", aWorld}};
+    CHECK(throwOne(gun) == "aworld" && scale() == 1.0f);
+    m.RemoveEffects(false);
+    g_fpv = true;
+    CHECK(throwOne(gun) == "aview" && scale() == 1.0f);
+    m.RemoveEffects(false);
+    // The original's after it: its size in first person, and its full one again in third person.
+    CHECK(throwOne(nullptr) == "shellFPV" && scale() == 0.6f);
+    m.RemoveEffects(false);
+    CHECK(throwOne(nullptr).empty() && scale() == 0.6f);                  // (the same again: nothing to copy)
+    g_localPlayer = nullptr;
+    m.RemoveEffects(false);
+    CHECK(throwOne(nullptr).empty() && scale() == 1.0f);
+    g_localPlayer = shooter;
+    m.RemoveEffects(false);
+    // The weapon's own counts before its ammunition's; a file with one of the two meshes has it for both views.
+    g_nextChildren = {{"shell3rd", bWorld}};
+    CHECK(throwOne(special) == "bworld");
+    m.RemoveEffects(false);
+    g_fpv = false;
+    CHECK(throwOne(special).empty());
+    m.RemoveEffects(false);
+    // A gun that fires projectiles throws its case; not without the place for it, nor for somebody else.
+    m.EjectProjectileCase(shooter, item, nullptr);
+    CHECK(m.m_shells.empty());
+    g_frameLog.clear();
+    m.EjectProjectileCase(shooter, item, dummy);
+    {
+        bool copied = false;
+        for (const std::string &line : g_frameLog)
+            copied |= line.rfind("duplicate ", 0) == 0 && line.substr(line.rfind(' ')) == " aworld";
+        CHECK(m.m_shells.size() == 1 && copied);
+    }
+    m.RemoveEffects(false);
+    g_activePlayer = nullptr;
+    m.EjectProjectileCase(shooter, item, dummy);
+    CHECK(m.m_shells.empty());
+    // The end: the files released.
+    m.ReleaseCaseModels();
+    CHECK(m.m_caseModels.empty());
+    g_itemDefs.clear();
+    g_localPlayer = nullptr;
 }
 
 void TestBlood()
@@ -3632,6 +3763,7 @@ void TestMuzzleLight()
     C_Human *shooter = reinterpret_cast<C_Human *>(g_shooter);
     static C_ItemDef *def = static_cast<C_ItemDef *>(::operator new(sizeof(C_ItemDef)));
     std::memset(static_cast<void *>(def), 0, sizeof(C_ItemDef));
+    SetWeaponDefTable(def);
     def->m_component = &g_rifle;
     g_rifle.m_effect = 66;
     static C_WeaponItem *gun = static_cast<C_WeaponItem *>(::operator new(sizeof(C_WeaponItem)));
@@ -3831,6 +3963,26 @@ void TestMission()
     g_nextChildren = {{"trace", trace}, {"shell3rd", s3}, {"shellFPV", sf}};
     m.StartMission(false);
     CHECK(m.m_traceModel == nullptr && m.m_shell3rd == nullptr && m.m_shellFpv == nullptr && m.m_weaponOdds != nullptr);
+    // (Port) The case models that the item table names, opened at the start and gone at the stop.
+    {
+        static C_ItemDef *ammo = static_cast<C_ItemDef *>(::operator new(sizeof(C_ItemDef)));
+        std::memset(static_cast<void *>(ammo), 0, sizeof(C_ItemDef));
+        new (&ammo->m_rules) S_ItemRules;
+        ammo->m_rules.caseModel = "case_a";
+        g_itemDefs[170] = ammo;
+        g_itemTypes = {170, 171};
+        Reset();
+        g_modelOpens = true;
+        m.StartMission(false);
+        CHECK((g_openLog == std::vector<std::string>{"model WeaponOdds", "model case_a"}) && m.m_caseModels.size() == 1);
+        g_itemDefs.clear();
+        g_itemTypes.clear();
+        m.StopMission(false);
+        CHECK(m.m_caseModels.empty());
+        Reset();
+        m.StartMission(false);
+        CHECK(m.m_caseModels.empty());
+    }
     // The client's stop: effects removed, every texture released and forgotten, the model released, the trace
     // forgotten (the shells' models kept), the shots removed; the pooled shells freed (their copies released).
     Reset();
@@ -3918,6 +4070,7 @@ void TestMelee()
     C_Human *attacker = reinterpret_cast<C_Human *>(g_shooter);
     static C_ItemDef *def = static_cast<C_ItemDef *>(::operator new(sizeof(C_ItemDef)));
     std::memset(static_cast<void *>(def), 0, sizeof(C_ItemDef));
+    SetWeaponDefTable(def);
     new (&def->m_rules) S_ItemRules();
     static C_FirearmComp knifeComp;
     knifeComp.m_damage = 40.0f;
@@ -4174,6 +4327,7 @@ void TestSegmentInView()
     C_Human *shooter = reinterpret_cast<C_Human *>(g_shooter);
     static C_ItemDef *def = static_cast<C_ItemDef *>(::operator new(sizeof(C_ItemDef)));
     std::memset(static_cast<void *>(def), 0, sizeof(C_ItemDef));
+    SetWeaponDefTable(def);
     def->m_component = &g_rifle;
     static C_WeaponItem *gun = static_cast<C_WeaponItem *>(::operator new(sizeof(C_WeaponItem)));
     std::memset(static_cast<void *>(gun), 0, sizeof(C_WeaponItem));
@@ -4239,6 +4393,7 @@ void TestFireBulletDummies()
     C_Human *shooter = reinterpret_cast<C_Human *>(g_shooter);
     static C_ItemDef *def = static_cast<C_ItemDef *>(::operator new(sizeof(C_ItemDef)));
     std::memset(static_cast<void *>(def), 0, sizeof(C_ItemDef));
+    SetWeaponDefTable(def);
     def->m_component = &g_rifle;
     static C_WeaponItem *gun = static_cast<C_WeaponItem *>(::operator new(sizeof(C_WeaponItem)));
     std::memset(static_cast<void *>(gun), 0, sizeof(C_WeaponItem));
@@ -4513,6 +4668,7 @@ int main()
     TestThrownContact();
     TestThrownFlight();
     TestShells();
+    TestCaseModels();
     TestBlood();
     TestMuzzleLight();
     TestMission();

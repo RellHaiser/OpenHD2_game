@@ -227,6 +227,10 @@ A fire mode only holds a weapon back. A delay shorter than the weapon's `attack_
 once for each press in every mode. The computer's soldiers and mounted guns do not use the modes, and the machines of a network game do not compare
 these three keys. An example: `fire_modes = ["automatic", "single"]` and `single_delay = 200`.
 
+A `case_model` file has two meshes, `shellFPV` for first person and `shell3rd` for third person, in their real size; one of them is enough. Where the
+file is missing, the weapon throws the game's one case as before. A gun that fires projectiles (the 2 cm flak guns) throws a case only when it has
+such a file. The names for the original's ammunition are built in, and the models come with a mod: [Cartridge_Case_Models.md](Cartridge_Case_Models.md).
+
 Without a `holster_slot`, ammunition is worn by its `pouch` (0 in slot 2, 1 in slot 3), other items up to number 238 in slot 5, and the items
 after that nowhere. That is the original's rule.
 
@@ -238,6 +242,7 @@ Under `[items.<number>]` alone:
 | `camera` | true, false | false | It is a photo camera |
 | `equip_in_hands` | true, false | true | The equipment screen puts it into the soldier's hands |
 | `fallback_model` | a model file's name | none; ammunition: `w_ammo` | The model where the file of `model` is missing |
+| `case_model` | a model file's name | its ammunition's; without one the game's own case | The empty case that a weapon throws out. Given at the ammunition, or at a weapon that has another one |
 | `reload_animation` | `reload_1`, `reload_2`, `reload_3` | by its magazine | How the arms reload it: `[reloads]` in [animations.toml](#animationstoml) says which by the magazine |
 
 A model is the mesh with the name of its file. Headgear and ammunition whose file has none of that name get the file's first mesh.

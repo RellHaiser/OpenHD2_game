@@ -164,6 +164,7 @@ const S_Rule RULES[] = {
     Flag(PLACE_ITEM, PART_HEAD, "equip_in_hands", &S_ItemRules::equipInHands),
     {PLACE_ITEM, PART_HEAD, "fallback_model", nullptr, nullptr, nullptr, &S_ItemRules::fallbackModel, NAMES_NONE, 0.0f, 0.0f,
      USE_LOOK},
+    {PLACE_ITEM, PART_HEAD, "case_model", nullptr, nullptr, nullptr, &S_ItemRules::caseModel, NAMES_NONE, 0.0f, 0.0f, USE_LOOK},
     Choice(PLACE_COMPONENT, PART_MINE, "triggered_by", &S_ItemRules::mineTrigger, NAMES_TRIGGERS),
     Number(PLACE_COMPONENT, PART_MINE, "trigger_radius", &S_ItemRules::mineTriggerRadius, 0.01f, 50.0f),
     Number(PLACE_COMPONENT, PART_MINE, "step_radius", &S_ItemRules::mineStepRadius, 0.01f, 50.0f),

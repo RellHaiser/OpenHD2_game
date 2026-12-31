@@ -1299,6 +1299,9 @@ int __fastcall C_ThrownShot::OnContact(int event, int, void *context, const S_Ri
 
 // ============================================================================ effects
 
+// The size of the original's shell in the first-person view.
+constexpr float SHELL_VIEW_SCALE = 0.6f;
+
 // A cartridge shell flying out of the local player's weapon (0x40 bytes, pooled).
 class alignas(16) C_Shell {
 public:
@@ -1307,8 +1310,9 @@ public:
     C_Shell(const C_Shell &) = delete;
     C_Shell &operator=(const C_Shell &) = delete;
 
-    void Init(C_Human *owner, I3D_frame *model, const S_vector &pos, const S_vector &dir, const S_vector &velocity,
-              int soundGroup);                              // 0x00454190
+    // (Port) `viewScale`: the model's size in the first-person view.
+    void Init(C_Human *owner, I3D_frame *model, float viewScale, const S_vector &pos, const S_vector &dir,
+              const S_vector &velocity, int soundGroup);    // 0x00454190
     // True when the shell is done (three bounces or 2 s).
     bool Tick(int timeDelta);                               // 0x00454360
     void Hide();                                            // 0x004546c0
@@ -1318,13 +1322,15 @@ private:
     S_vector m_pos = {0, 0, 0};                             // +0x00
     S_vector m_velocity = {0, 0, 0};                        // +0x10
     I3D_frame *m_visual = nullptr;                          // +0x20 kept while pooled
+    I3D_frame *m_model = nullptr;                           // (Port) what it is a copy of
+    float m_scale = 1.0f;                                   // (Port) its size
     C_Human *m_owner = nullptr;                             // +0x24
     int m_time = 0;                                         // +0x28 ms
     int m_bounces = 0;                                      // +0x2C
     int m_soundGroup = 0;                                   // +0x30 chapter 5
 };
 
-void C_Shell::Init(C_Human *owner, I3D_frame *model, const S_vector &pos, const S_vector &dir,
+void C_Shell::Init(C_Human *owner, I3D_frame *model, float viewScale, const S_vector &pos, const S_vector &dir,
                    const S_vector &velocity, int soundGroup)
 {
     m_pos = pos;
@@ -1334,15 +1340,27 @@ void C_Shell::Init(C_Human *owner, I3D_frame *model, const S_vector &pos, const 
     m_soundGroup = soundGroup;
     if (!model)
         return;
+    // (Port) A shell from the pool gets the model and the size of this throw. The original keeps those of its first one,
+    // whichever view that was in.
+    if (m_visual && m_model != model) {
+        m_visual->LinkTo(nullptr, 0);
+        Release();
+    }
     if (!m_visual) {
         m_visual = I3DGetDriver()->CreateVisual(I3DVISUAL_OBJECT);
         m_visual->Duplicate(model);
+        m_model = model;
+        m_scale = 1.0f;
     }
     m_visual->LinkTo(nullptr, 0);
     m_visual->SetPosDir(pos, dir, 0.0f);
-    if (owner->IsLocalPlayer() && GetGame()->IsFirstPersonView()) {
-        // Seen in the first-person view: smaller, and moving with the view.
-        m_visual->SetScale(S_vector(0.6f, 0.6f, 0.6f));
+    const bool inView = owner->IsLocalPlayer() && GetGame()->IsFirstPersonView();
+    const float scale = inView ? viewScale : 1.0f;
+    if (m_scale != scale)
+        m_visual->SetScale(S_vector(scale, scale, scale));
+    m_scale = scale;
+    if (inView) {
+        // Seen in the first-person view: smaller (but for a case of the weapon's own), and moving with the view.
         m_visual->LinkTo(GetScene()->GetFirstPersonRoot(), I3DLINK_KEEP_WORLD);
     } else {
         GetScene()->UpdateFrameSector(m_visual, m_visual->GetWorldPos());
@@ -1409,6 +1427,7 @@ void C_Shell::Release()
     if (m_visual)
         m_visual->Release();
     m_visual = nullptr;
+    m_model = nullptr;
 }
 
 // The light of a muzzle flash (0x14 bytes): lights the muzzle's sector and the
@@ -1862,6 +1881,13 @@ void C_ShotManager::StartMission(bool server)
         m_shell3rd = m_weaponOdds->FindChildFrame("shell3rd", FRAME_MASK_VISUAL);
         m_shellFpv = m_weaponOdds->FindChildFrame("shellFPV", FRAME_MASK_VISUAL);
     }
+    // (Port) The case models, so that no first shot has to wait for a file.
+    ReleaseCaseModels();
+    for (const int type : GetItemTypes()) {
+        C_ItemDef *def = GetItemDef(type);
+        if (def && !def->GetRules().caseModel.empty())
+            OpenCaseModel(def->GetRules().caseModel);
+    }
     m_decals.reserve(m_maxDecals);
     m_bloodDrops.reserve(m_maxBloodDrops);
     m_bloodPools.reserve(m_maxBloodPools);
@@ -1879,6 +1905,7 @@ void C_ShotManager::StopMission(bool server)
     else {
         RemoveEffects(false);
         m_shellPool.Clear();
+        ReleaseCaseModels();
         for (IImage *&texture : m_decalTextures) {
             if (texture)
                 texture->Release();
@@ -2163,7 +2190,7 @@ void C_ShotManager::FireBulletFrom(C_Human *shooter, C_WeaponItem *weapon, const
     if (!IsClient())
         return;
     if (ejectDummy)
-        EjectShell(shooter, ejectDummy, shellSound);
+        EjectShell(shooter, ejectDummy, shellSound, weapon->GetDef());
     if (muzzle) {
         if (shooter->GetFrame()->GetRenderStamp() == scene->GetRenderStamp())
             g_particlesModule.Create(firearm->GetEffect(), muzzle->GetMatrix(), muzzle, true, false);
@@ -2193,11 +2220,62 @@ void C_ShotManager::ThrowItem(C_Actor *thrower, C_Item *item, const S_vector &po
     static_cast<C_Human *>(thrower)->RemoveItem(item->GetUid(), true);
 }
 
-void C_ShotManager::EjectShell(C_Human *shooter, I3D_frame *ejectDummy, int soundGroup)
+const C_ShotManager::S_CaseModel *C_ShotManager::OpenCaseModel(const std::string &name)
 {
-    if (!m_shell3rd || !ejectDummy || !m_shellFpv)
+    const auto known = m_caseModels.find(name);
+    if (known != m_caseModels.end())
+        return known->second.file ? &known->second : nullptr;
+    S_CaseModel &model = m_caseModels[name];
+    model.file = I3DGetDriver()->CreateFrame(FRAME_MODEL);
+    if (g_modelCache.OpenInto(static_cast<I3D_model *>(model.file), name.c_str()) >= 0) {
+        model.view = model.file->FindChildFrame("shellFPV", FRAME_MASK_VISUAL);
+        model.world = model.file->FindChildFrame("shell3rd", FRAME_MASK_VISUAL);
+        // One of the two is enough.
+        if (!model.view)
+            model.view = model.world;
+        if (!model.world)
+            model.world = model.view;
+    }
+    if (!model.view) {
+        model.file->Release();
+        model.file = nullptr;
+        return nullptr;
+    }
+    return &model;
+}
+
+const C_ShotManager::S_CaseModel *C_ShotManager::FindCaseModel(C_ItemDef *weapon)
+{
+    if (!weapon)
+        return nullptr;
+    const std::string &own = weapon->GetRules().caseModel;
+    if (!own.empty())
+        return OpenCaseModel(own);
+    C_ItemDef *ammo = GetItemDef(weapon->GetAmmoItemId());
+    return ammo && !ammo->GetRules().caseModel.empty() ? OpenCaseModel(ammo->GetRules().caseModel) : nullptr;
+}
+
+void C_ShotManager::ReleaseCaseModels()
+{
+    for (auto &entry : m_caseModels) {
+        if (entry.second.file)
+            entry.second.file->Release();
+    }
+    m_caseModels.clear();
+}
+
+void C_ShotManager::EjectProjectileCase(C_Human *shooter, C_WeaponItem *weapon, I3D_frame *ejectDummy)
+{
+    if (IsClient() && ejectDummy && FindCaseModel(weapon->GetDef()))
+        EjectShell(shooter, ejectDummy, weapon->GetDef()->GetShellSound(), weapon->GetDef());
+}
+
+void C_ShotManager::EjectShell(C_Human *shooter, I3D_frame *ejectDummy, int soundGroup, C_ItemDef *weapon)
+{
+    if (!ejectDummy || shooter != g_teamManager.GetPlayerTeam()->GetActivePlayer())
         return;
-    if (shooter != g_teamManager.GetPlayerTeam()->GetActivePlayer())
+    const S_CaseModel *own = FindCaseModel(weapon);
+    if (!own && (!m_shell3rd || !m_shellFpv))
         return;
     // Out along the dummy's up axis, plus the shooter's own movement.
     S_vector velocity = ejectDummy->GetMatrix()(1);
@@ -2208,10 +2286,12 @@ void C_ShotManager::EjectShell(C_Human *shooter, I3D_frame *ejectDummy, int soun
     velocity.y += shooter->GetVelocity().y;
     velocity.z = ((rz - 0.5f) * 0.5f + 1.5f) * velocity.z + shooter->GetVelocity().z;
     C_Shell *shell = m_shellPool.Get();
-    I3D_frame *model = GetGame()->IsFirstPersonView() ? m_shellFpv : m_shell3rd;
+    const bool firstPerson = GetGame()->IsFirstPersonView();
+    I3D_frame *model = own ? (firstPerson ? own->view : own->world) : firstPerson ? m_shellFpv : m_shell3rd;
     // (The dummy's z axis normalized as the original's copy of GetWorldDir sums it: y² + z² + x².)
-    shell->Init(shooter, model, ejectDummy->GetWorldPos(), ejectDummy->GetMatrix()(2).NormalizedGame(), velocity,
-                soundGroup);
+    // (A case of the weapon's own has its real size.)
+    shell->Init(shooter, model, own ? 1.0f : SHELL_VIEW_SCALE, ejectDummy->GetWorldPos(),
+                ejectDummy->GetMatrix()(2).NormalizedGame(), velocity, soundGroup);
     m_shells.push_back(shell);
 }
 
