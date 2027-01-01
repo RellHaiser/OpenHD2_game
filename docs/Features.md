@@ -225,6 +225,14 @@ are the same for every profile.
 - **A cartridge case for each calibre, for mods:** a weapon throws out the empty case of its own ammunition, in its real size, when a mod has the model
   for it. The 2 cm flak guns then throw theirs too. Without the models all weapons throw the game's one case, as in the original
   ([how](Data_Tables.md#the-values-of-itemssav), [the models](Cartridge_Case_Models.md)).
+- **Strips that run through the gun, for mods:** the strip of a mounted gun slides through it with the shots and shows the rounds that are left, the empty
+  cases or places of those fired, and nothing while the gun is reloaded. In the original a fixed strip moves on by a round and back again. It needs
+  models made for it, such as OpenHD2_mod's Breda M37 and Type 92; other guns look as before ([how](Ammunition_Belts_Plan.md#the-model)).
+- **Belts that hang, for mods:** the ammunition belt of a mounted gun hangs by its weight between the gun and its box, sways when the gun turns, and gets
+  shorter at the end, until the last round is fired. In the original a short stiff piece hangs in the air and never ends. It needs models made for it,
+  such as OpenHD2_mod's M1919A4, MG 34, MG 42, M2HB, twin .50 and TK vz. 37; other guns look as before ([how](Ammunition_Belts_Plan.md#the-model)).
+  In the belt drums of its carried MG 34 and MG 42 and of the BMW's MG 34 one sees the rounds that are left
+  ([how](Ammunition_Belts_Plan.md#the-drums)).
 - **Smoke that blocks sight, for mods:** an effect can hide what is behind it from the computer's soldiers and dogs, while shots pass: a smoke
   grenade, or smoke that a mission's script starts ([how](Data_Tables.md#smoke-that-cannot-be-seen-through)). The game's own effects are as before.
 - **The radio for artillery attack** (item 244) works in multiplayer. In the original the other players' games crash when a strike ends, and only

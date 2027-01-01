@@ -356,6 +356,10 @@ void C_Car::Update(int frameTime)                       // 0x004d3110
     }
     // (The original then looks each marked checkpoint up and does nothing with it.)
     GetFrame()->Tick(static_cast<int>(time));
+    for (C_SeatWeapon *weapon : m_seatWeapons) {        // (Port)
+        if (weapon)
+            weapon->UpdateBelts(static_cast<int>(time));
+    }
 }
 
 void C_Car::Tick(int timeDelta)                         // 0x004d2790

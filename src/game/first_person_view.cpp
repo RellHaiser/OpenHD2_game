@@ -177,6 +177,9 @@ void C_FirstPersonView::Done()
 {
     if (!IsClient())
         return;
+#ifndef HD2_DEDICATED
+    m_drumBelt.Done();
+#endif
     if (m_model) {
         if (m_weapon) {
             for (int i = m_weapon->NumChildren(); i-- > 0;) {
@@ -269,6 +272,9 @@ void C_FirstPersonView::SetWeaponView(I3D_model *weapon, I3D_frame *magazine, in
 {
     if (!IsClient() || !m_initialized || !m_hands)
         return;
+#ifndef HD2_DEDICATED
+    m_drumBelt.Done();
+#endif
     if (m_model) {
         // The old weapon goes back to the scene (hidden).
         if (m_weapon) {
@@ -318,9 +324,46 @@ void C_FirstPersonView::SetWeaponView(I3D_model *weapon, I3D_frame *magazine, in
     ResetPlacement(m_weapon);
     if (m_magazine)
         ResetPlacement(m_magazine);
+#ifndef HD2_DEDICATED
+    InitDrum();
+#endif
     m_model->SetOn(m_on);
     m_model->Update();
 }
+
+#ifndef HD2_DEDICATED
+
+void C_FirstPersonView::InitDrum()
+{
+    if (!m_magazine)
+        return;
+    C_WeaponItem *weapon = m_human ? m_human->GetHandsWeapon() : nullptr;
+    if (!weapon || weapon->GetTypeId() != m_itemType)
+        return;
+    m_drumBelt.Init(m_magazine, 0, 0, static_cast<int>(weapon->GetMaxAmount()));
+    m_drumChange = C_DrumChange();
+}
+
+void C_FirstPersonView::UpdateDrum(int timeDelta)
+{
+    if (!m_drumBelt.IsThere())
+        return;
+    C_WeaponItem *weapon = m_human->GetHandsWeapon();
+    if (!weapon || weapon->GetTypeId() != m_itemType)
+        return;
+    const bool reloading = m_event == FPV_EVENT_RELOAD || GetGame()->GetMissionTime() < weapon->GetReadyTime();
+    // (The reload's animation moves the drum; all others keep it at the gun.)
+    const S_matrix &gun = m_weapon->GetMatrix();
+    const S_vector from = m_magazine->GetWorldPos() - m_weapon->GetWorldPos();
+    const S_vector place(from.Dot(gun(0)), from.Dot(gun(1)), from.Dot(gun(2)));
+    if (!reloading)
+        m_drumPlace = place;
+    m_drumChange.Update(static_cast<int>(weapon->GetLoadedRounds()), reloading, (place - m_drumPlace).Magnitude());
+    const float delay = static_cast<C_WeaponComp *>(weapon->GetDef()->GetComponent())->GetAttackDelay();
+    m_drumBelt.Update(m_drumChange.GetLeft(), true, m_drumChange.IsAtGun(), timeDelta, delay);
+}
+
+#endif
 
 void C_FirstPersonView::ShowWarhead(bool on)
 {
@@ -576,6 +619,9 @@ void C_FirstPersonView::Update(int timeDelta)
         m_model->Tick(timeDelta);
         m_model->Update();
     }
+#ifndef HD2_DEDICATED
+    UpdateDrum(timeDelta);
+#endif
 }
 
 void C_FirstPersonView::SetPose(int pose)

@@ -677,7 +677,12 @@ I3D_frame *C_ItemDef::GetFpvModel()
     I3D_frame *source = model->FindChildFrame("fpv_weapon", FRAME_MASK_VISUAL);
     if (m_recordType == ITEM_ANIMATED) {
         if (I3D_frame *magazine = model->FindChildFrame("magazine", FRAME_MASK_VISUAL_OR_DUMMY)) {
-            magazine->AddRef();
+            // ((Port) With what is below it, the way of a drum's belt (drum_belt.h): that goes with the model. The original has nothing there.)
+            I3D_frame *copy = nullptr;
+            if (magazine->NumChildren() > 0 && CloneFrameTree(copy, magazine, nullptr))
+                magazine = copy;
+            else
+                magazine->AddRef();
             static_cast<C_AnimatedItemDef *>(this)->m_fpvMagazine = magazine;
         }
     }
@@ -815,7 +820,11 @@ void C_AmmoItemDef::Load(int *outSize, const void *data)
 
 C_AnimatedItemDef::~C_AnimatedItemDef()
 {
-    if (m_fpvMagazine)
+    if (!m_fpvMagazine)
+        return;
+    if (m_fpvMagazine->NumChildren() > 0)
+        ReleaseFrameTree(m_fpvMagazine);
+    else
         m_fpvMagazine->Release();
 }
 

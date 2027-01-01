@@ -4,9 +4,10 @@
 # The game's files with no counterpart in HD2DS_SabreSquadron.exe (README.md explains how they were chosen); the
 # *_ds.cpp files here stand in for them.
 set(client_only
-  car_effects human_pose_body human_pose_dead human_pose_hold human_pose_ragdoll human_pose_seats human_pose_weapon
-  human_stains human_weapon_pose interface interface_inventory interface_map interface_overlays interface_selectors
-  interface_signals vehicle_effects vehicle_lamps vehicle_sounds)
+  belt_parts car_effects drum_belt human_pose_body human_pose_dead human_pose_hold human_pose_ragdoll human_pose_seats
+  human_pose_weapon human_stains human_weapon_pose interface interface_inventory interface_map interface_overlays interface_selectors
+  interface_signals vehicle_effects vehicle_lamps vehicle_sounds weapon_belt
+  weapon_strip)
 list(TRANSFORM client_only PREPEND src/game/)
 list(TRANSFORM client_only APPEND .cpp)
 foreach(file ${client_only})
