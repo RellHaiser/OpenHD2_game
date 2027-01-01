@@ -14,6 +14,9 @@
 
 #include "common/c_str.h"
 #include "ls3d/math.h"
+#ifndef HD2_DEDICATED
+#include "game/drum_belt.h"
+#endif
 
 class C_chunk;
 class C_Human;
@@ -152,6 +155,11 @@ private:
     void ShowWarhead(bool on);
     // ... shown while `weapon` is loaded.
     void ShowWarhead(C_WeaponItem *weapon);
+#ifndef HD2_DEDICATED
+    // (Port) The belt in the drum, when the model has one (game/drum_belt.h).
+    void InitDrum();
+    void UpdateDrum(int timeDelta);
+#endif
 
     S_vector4 m_unused00 = {};                          // +0x00 (Init clears them; nothing reads them)
     S_quat m_unused10 = {};                             // +0x10
@@ -187,4 +195,11 @@ private:
     I3D_frame *m_flash = nullptr;                       // +0x4C364 the model's "flash"
     // (1.12-improved, [Graphics] SightsTilt; past the original's fields) how far the weapon is tilted: 0 - 1 (whole).
     float m_sightsTilt = 0.0f;
+#ifndef HD2_DEDICATED
+    // (Port)
+    C_DrumBelt m_drumBelt;
+    C_DrumChange m_drumChange;
+    bool m_drumOn = false;                              // the option's value (improved::MovingBelts) that m_drumBelt was made with
+    S_vector m_drumPlace = S_vector(0.0f, 0.0f, 0.0f);  // the magazine's at the gun, in the gun's space
+#endif
 };

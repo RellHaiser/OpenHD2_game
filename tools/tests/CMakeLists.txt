@@ -49,6 +49,11 @@ port_test(test_frame_clock)
 port_test(test_frame_steps)
 # Shots between the ticks, and the server's check of them.
 port_test(test_shot_timing)
+# A belt or strip going through its gun, the free part of a belt, where its box stands, and a belt in a drum.
+port_test(test_belt_feed)
+port_test(test_belt_chain)
+port_test(test_belt_stand)
+port_test(test_belt_drum)
 # LowLatency's frame pacing, on a made-up CPU and GPU.
 port_test(test_frame_pacer SOURCES ../ls3df/src/gfx/fixed/frame_pacer.cpp)
 target_include_directories(test_frame_pacer PRIVATE "${PROJECT_SOURCE_DIR}/ls3df/src")

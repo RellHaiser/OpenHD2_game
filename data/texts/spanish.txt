@@ -182,3 +182,4 @@
 24194    "Escribe spawnvehicle y uno de estos, seguido si quieres de un tipo de vehicle_types.toml:"
 24195    "La partida guardada necesita un vehículo que falta: %s. La misión vuelve a empezar."
 24196    "En esta misión no caben más vehículos."
+24197    "CINTAS DE MUNICIÓN MÓVILES"

@@ -182,3 +182,4 @@
 24194    "Gib spawnvehicle und eines davon ein, dahinter auf Wunsch einen Typ aus vehicle_types.toml:"
 24195    "Der Spielstand braucht ein Fahrzeug, das fehlt: %s. Die Mission beginnt von vorn."
 24196    "Mehr Fahrzeuge passen nicht in diese Mission."
+24197    "BEWEGLICHE PATRONENGURTE"

@@ -182,3 +182,4 @@
 24194    "Type spawnvehicle and one of these, and after it a type of vehicle_types.toml if you like:"
 24195    "The saved game needs a vehicle that is missing: %s. The mission starts again."
 24196    "No more vehicles fit into this mission."
+24197    "MOVING AMMUNITION BELTS"

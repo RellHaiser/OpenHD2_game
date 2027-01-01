@@ -182,3 +182,4 @@
 24194    "Tapez spawnvehicle et l'un de ces noms, suivi si vous voulez d'un type de vehicle_types.toml :"
 24195    "La partie sauvegardée demande un véhicule qui manque : %s. La mission recommence."
 24196    "Cette mission ne peut pas contenir plus de véhicules."
+24197    "BANDES DE CARTOUCHES MOBILES"

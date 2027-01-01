@@ -766,6 +766,7 @@ const S_PortLabel PORT_LABELS[] = {
     {"Graphics", "VehicleLighting", 24020},
     {"Graphics", "SoldierLighting", 24021},
     {"Graphics", "SeatedShadows", 24022},
+    {"Graphics", "MovingBelts", 24197},
     {"Graphics", "AnisotropicFiltering", 24023},
     {"Graphics", "ImprovedMipmaps", 24024},
     {"Graphics", "ColorKeyMipmaps", 24025},

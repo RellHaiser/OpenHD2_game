@@ -12,11 +12,17 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <vector>
 #include "common/crt.h"
 
 #include "game/pending.h"                               // C_NetObjectMessage
 #include "ls3d/math.h"
+#ifndef HD2_DEDICATED
+#include "game/drum_belt.h"
+#include "game/weapon_belt.h"
+#include "game/weapon_strip.h"
+#endif
 
 class C_Actor;
 class C_BitStream;
@@ -122,6 +128,11 @@ public:
                                                int seat, C_Actor *owner);
     void SetMessageSender(T_MessageSender sender, C_Actor *context);
 
+    // (Port) The belts that feed the barrels, every frame after the model has been animated: they are held by it.
+    void UpdateBelts(int time);
+    // (Port) The strips and belts, off while the gun is a wreck.
+    void ShowFeeds(bool on);
+
 private:
     // The value of `key` in the frame's user properties ("<key><number>", the key matched in any
     // case), -1 when it has none.
@@ -213,6 +224,24 @@ private:
     C_Actor *m_senderContext = nullptr;                 // +0x170
     uint32_t m_refillTime = 0;                          // +0x174 network games: the mission time of the last ammo the server added
     int m_refillBelow = 0;                              // +0x178 how few rounds in the store let it add more
+
+    // (Port) The strips and belts that feed the barrels (game/weapon_strip.h, weapon_belt.h, drum_belt.h), for players only.
+#ifndef HD2_DEDICATED
+    struct S_BarrelFeed {
+        int barrel;                                     // its place in m_barrels
+        std::unique_ptr<C_WeaponStrip> strip;           // one of the three
+        std::unique_ptr<C_WeaponBelt> belt;
+        std::unique_ptr<C_DrumBelt> drum;
+    };
+    void InitFeeds();
+    // Follows the player's option (improved::MovingBelts) when it changes.
+    void FollowOption();
+    template <class T_Update> void ForFeeds(T_Update update);
+    void UpdateStrips(int time);
+    std::vector<S_BarrelFeed> m_feeds;
+    bool m_feedsOn = false;                             // the option's value that m_feeds was made with
+    bool m_feedsShown = true;                           // not while the gun is a wreck
+#endif
 };
 
 // Network games: a message of a seat weapon of `car` queued on the car's net object (reliable;

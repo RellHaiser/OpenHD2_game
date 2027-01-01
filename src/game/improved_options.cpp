@@ -247,6 +247,17 @@ bool SightsTilt()
 #endif
 }
 
+bool MovingBelts()
+{
+#ifdef HD2_DEDICATED
+    return false;   // (nothing is drawn on the server)
+#else
+    static bool on;
+    static unsigned seen;
+    return Cached(on, seen, [] { return ReadOption("Graphics", "MovingBelts", 1) != 0; });
+#endif
+}
+
 bool KnifeTakedown()
 {
     static bool on;

@@ -212,6 +212,7 @@ void C_StaticWeapon::ShowDestroyed()                    // 0x00605bb0
         if (C_Actor *occupant = m_seats[seat].occupant)
             occupant->GetFrame()->LinkTo(nullptr, I3DLINK_KEEP_WORLD);
     }
+    m_weapon.ShowFeeds(false);                          // (Port)
     m_frame->EnumFrames(&CopyPart, m_destroyed, FRAME_MASK_VISUAL, nullptr);
     m_frame->Update();
     for (int seat = GetSeatCount(); seat != 0;) {
@@ -241,6 +242,7 @@ void C_StaticWeapon::ShowIntact()                       // 0x00605c80
     }
     // (The model is kept, as the original keeps it: the visuals took its meshes.)
     m_frame->EnumFrames(&CopyPart, model, FRAME_MASK_VISUAL, nullptr);
+    m_weapon.ShowFeeds(true);                           // (Port)
     m_frame->Update();
     for (int seat = GetSeatCount(); seat != 0;) {
         --seat;
@@ -396,6 +398,7 @@ void C_StaticWeapon::Update(int frameTime)              // 0x006034d0
         m_frame->Tick(frameTime);
         UpdateVolume();
     }
+    m_weapon.UpdateBelts(frameTime);                    // (Port; also when nobody mans it: a belt swings on)
 }
 
 void C_StaticWeapon::Tick(int timeDelta)                // 0x00603070 (DS 0x00629770)

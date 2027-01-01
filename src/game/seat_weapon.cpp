@@ -19,6 +19,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <type_traits>
+#include <utility>
 
 #include "common/chunk.h"
 #include "game/car.h"
@@ -29,6 +31,7 @@
 #include "game/coop_disguise.h"
 #include "game/human.h"
 #include "game/human_controller.h"                      // AXIS_FIRE, AXIS_RELOAD, BUTTON_FIRE
+#include "game/improved_options.h"
 #include "game/item_defs.h"
 #include "game/items.h"
 #include "game/items_module.h"                          // g_itemsModule
@@ -424,6 +427,10 @@ bool C_SeatWeapon::Init(C_Actor *owner, I3D_frame *frame, I3D_frame *seatFrame, 
     m_turn = 0.0f;
     LoadSounds();
     m_projectileFrame = m_model->FindChildFrame("projectile", FRAME_MASK_VISUAL);
+#ifndef HD2_DEDICATED
+    m_feedsShown = true;
+    InitFeeds();
+#endif
     return true;
 }
 
@@ -432,6 +439,9 @@ void C_SeatWeapon::Stop()                               // 0x004c2380
     if (!m_started)
         return;
     m_started = false;
+#ifndef HD2_DEDICATED
+    m_feeds.clear();
+#endif
     if (m_hort && !m_failed) {
         S_quat rest;
         rest.Make(XYZ(m_hortRestAxis), m_hortRestAngle);
@@ -619,6 +629,9 @@ void C_SeatWeapon::Update(int time)                     // 0x004c56a0
         if (m_reloadLeft < 1)
             m_reloadLeft = 0;
     }
+#ifndef HD2_DEDICATED
+    UpdateStrips(time);
+#endif
     if (m_failed || !m_gunner)
         return;
     if (m_gunner->IsDead()) {
@@ -1247,6 +1260,102 @@ void C_SeatWeapon::SetMessageSender(T_MessageSender sender, C_Actor *context)
 {
     m_sender = sender;
     m_senderContext = context;
+}
+
+// --- (Port) the strips and belts --------------------------------------------------------------------
+
+#ifndef HD2_DEDICATED
+
+void C_SeatWeapon::InitFeeds()
+{
+    m_feeds.clear();
+    m_feedsOn = improved::MovingBelts();
+    if (!m_feedsOn)
+        return;
+    const int rounds = static_cast<int>(m_item->GetMaxAmount());
+    const int barrels = static_cast<int>(m_barrels.size());
+    for (int barrel = 0; barrel < barrels; ++barrel) {
+        const int capacity = BarrelRounds(rounds, barrel, barrels, 0);
+        // (Each only if the model has it.)
+        const auto make = [&](auto &feed) {
+            feed = std::make_unique<typename std::decay_t<decltype(feed)>::element_type>();
+            if (!feed->Init(m_model, m_seat, barrel, capacity))
+                feed.reset();
+            return feed != nullptr;
+        };
+        S_BarrelFeed feed{barrel, nullptr, nullptr, nullptr};
+        if (make(feed.strip) || make(feed.belt) || make(feed.drum))
+            m_feeds.push_back(std::move(feed));
+    }
+}
+
+void C_SeatWeapon::FollowOption()
+{
+    // (Not for a gun that could not be set up. A wreck is left as it is: a feed taken off would show the fixed belt again.)
+    if (m_started && !m_failed && m_feedsShown && m_feedsOn != improved::MovingBelts())
+        InitFeeds();
+}
+
+// `update` with each feed, the rounds left for it, whether the gun is being reloaded, and the ms between two shots.
+template <class T_Update> void C_SeatWeapon::ForFeeds(T_Update update)
+{
+    if (m_feeds.empty())
+        return;
+    // (The item has its new rounds from the start of a reload, and is ready at its end.)
+    const bool reloading = GetGame()->GetMissionTime() < m_item->GetReadyTime();
+    const int rounds = static_cast<int>(m_item->GetLoadedRounds());
+    const float delay = static_cast<C_WeaponComp *>(m_item->GetDef()->GetComponent())->GetAttackDelay();
+    const int barrels = static_cast<int>(m_barrels.size());
+    for (S_BarrelFeed &feed : m_feeds)
+        update(feed, BarrelRounds(rounds, feed.barrel, barrels, m_barrel), reloading, delay);
+}
+
+void C_SeatWeapon::UpdateStrips(int time)
+{
+    FollowOption();
+    ForFeeds([time](S_BarrelFeed &feed, int left, bool reloading, float delay) {
+        if (feed.strip)
+            feed.strip->Update(left, reloading, time, delay);
+        if (feed.drum)
+            feed.drum->Update(left, !reloading, true, time, delay);
+    });
+}
+
+#endif
+
+void C_SeatWeapon::UpdateBelts(int time)
+{
+#ifndef HD2_DEDICATED
+    FollowOption();
+    bool updated = false;
+    ForFeeds([&](S_BarrelFeed &feed, int left, bool reloading, float delay) {
+        if (!feed.belt)
+            return;
+        if (!updated)
+            m_model->Update();
+        updated = true;
+        feed.belt->Update(left, reloading, time, delay);
+    });
+#else
+    (void)time;
+#endif
+}
+
+void C_SeatWeapon::ShowFeeds(bool on)
+{
+#ifndef HD2_DEDICATED
+    m_feedsShown = on;
+    for (S_BarrelFeed &feed : m_feeds) {
+        if (feed.strip)
+            feed.strip->Show(on);
+        if (feed.belt)
+            feed.belt->Show(on);
+        if (feed.drum)
+            feed.drum->Show(on);
+    }
+#else
+    (void)on;
+#endif
 }
 
 // --- the saved game ---------------------------------------------------------------------------------
