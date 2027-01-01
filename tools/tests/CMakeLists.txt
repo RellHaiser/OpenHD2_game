@@ -57,6 +57,16 @@ port_test(test_dds_file)
 target_sources(test_dds_file PRIVATE "${PROJECT_SOURCE_DIR}/ls3df/src/igraph/dds_file.cpp")
 target_include_directories(test_dds_file PRIVATE "${PROJECT_SOURCE_DIR}/ls3df/src")
 
+# The faces that shadows and projectors fall on: many detailed meshes stay inside the buffers. (The game's flags, not the
+# tests' warnings: it includes the engine's headers.)
+port_test(test_proj_geometry)
+set_property(TARGET test_proj_geometry PROPERTY COMPILE_OPTIONS)
+hd2_compile_flags(test_proj_geometry)
+target_sources(test_proj_geometry PRIVATE "${PROJECT_SOURCE_DIR}/ls3df/src/i3d/proj_geometry.cpp"
+               "${PROJECT_SOURCE_DIR}/ls3df/src/math/math.cpp")
+target_include_directories(test_proj_geometry PRIVATE "${PROJECT_SOURCE_DIR}/ls3df/src")
+target_compile_definitions(test_proj_geometry PRIVATE LS3D_API=)
+
 # An option that is as another when it is not set.
 port_test(test_improved_options SOURCES game/improved_options.cpp)
 # (Of a feature the 1.12-compatible build leaves out: game/compat_112.h.)
