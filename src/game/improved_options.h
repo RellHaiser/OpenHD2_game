@@ -23,6 +23,9 @@
 //                     ; posed seat weapon do; those in hidden seats, inside a tank, never have one), while
 //                     ; the engine draws the sun's shadows from its map (LS3DF.ini SunShadows): the projected
 //                     ; shadows darken twice where a soldier's lies on the vehicle's
+//   MovingBelts=0     ; the belts and strips of mounted machine guns, and those in the drums of carried ones, look as the
+//                     ; original's: fixed, whatever is left in the gun (default 1: they move and run out, when the
+//                     ; gun's model is made for it: docs/Ammunition_Belts_Plan.md)
 //   HorPlus=0         ; on a screen wider than 4:3 the view keeps the width as the original's does, so a wide screen
 //                     ; loses the top and bottom (default 1: it keeps 4:3's height and widens at the sides)
 //   MenuBars=1        ; on a screen wider than 4:3 the menus keep their 4:3 shape, in the middle with black bars at
@@ -129,6 +132,8 @@ float WeaponViewFov(float fov, float aspect);
 float SightsFov(float fov);
 // Weapons are tilted out of the way through their iron sights (SightsTilt).
 bool SightsTilt();
+// Machine guns' belts and strips move with the shots and run out (MovingBelts; game/weapon_belt.h, weapon_strip.h, drum_belt.h).
+bool MovingBelts();
 // This machine's KnifeTakedown for single player, and for the co-op games it hosts (whether takedowns are on in the game
 // that runs: knife_takedown::IsOn), and the word under the crosshair.
 bool KnifeTakedown();

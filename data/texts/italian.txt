@@ -182,3 +182,4 @@
 24194    "Scrivi spawnvehicle e uno di questi, seguito se vuoi da un tipo di vehicle_types.toml:"
 24195    "La partita salvata richiede un veicolo che manca: %s. La missione ricomincia."
 24196    "Questa missione non può contenere altri veicoli."
+24197    "NASTRI DI CARTUCCE MOBILI"

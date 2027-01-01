@@ -199,6 +199,7 @@ private:
     // (Port)
     C_DrumBelt m_drumBelt;
     C_DrumChange m_drumChange;
+    bool m_drumOn = false;                              // the option's value (improved::MovingBelts) that m_drumBelt was made with
     S_vector m_drumPlace = S_vector(0.0f, 0.0f, 0.0f);  // the magazine's at the gun, in the gun's space
 #endif
 };

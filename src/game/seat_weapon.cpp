@@ -31,6 +31,7 @@
 #include "game/coop_disguise.h"
 #include "game/human.h"
 #include "game/human_controller.h"                      // AXIS_FIRE, AXIS_RELOAD, BUTTON_FIRE
+#include "game/improved_options.h"
 #include "game/item_defs.h"
 #include "game/items.h"
 #include "game/items_module.h"                          // g_itemsModule
@@ -427,6 +428,7 @@ bool C_SeatWeapon::Init(C_Actor *owner, I3D_frame *frame, I3D_frame *seatFrame, 
     LoadSounds();
     m_projectileFrame = m_model->FindChildFrame("projectile", FRAME_MASK_VISUAL);
 #ifndef HD2_DEDICATED
+    m_feedsShown = true;
     InitFeeds();
 #endif
     return true;
@@ -1267,6 +1269,9 @@ void C_SeatWeapon::SetMessageSender(T_MessageSender sender, C_Actor *context)
 void C_SeatWeapon::InitFeeds()
 {
     m_feeds.clear();
+    m_feedsOn = improved::MovingBelts();
+    if (!m_feedsOn)
+        return;
     const int rounds = static_cast<int>(m_item->GetMaxAmount());
     const int barrels = static_cast<int>(m_barrels.size());
     for (int barrel = 0; barrel < barrels; ++barrel) {
@@ -1282,6 +1287,13 @@ void C_SeatWeapon::InitFeeds()
         if (make(feed.strip) || make(feed.belt) || make(feed.drum))
             m_feeds.push_back(std::move(feed));
     }
+}
+
+void C_SeatWeapon::FollowOption()
+{
+    // (Not for a gun that could not be set up. A wreck is left as it is: a feed taken off would show the fixed belt again.)
+    if (m_started && !m_failed && m_feedsShown && m_feedsOn != improved::MovingBelts())
+        InitFeeds();
 }
 
 // `update` with each feed, the rounds left for it, whether the gun is being reloaded, and the ms between two shots.
@@ -1300,6 +1312,7 @@ template <class T_Update> void C_SeatWeapon::ForFeeds(T_Update update)
 
 void C_SeatWeapon::UpdateStrips(int time)
 {
+    FollowOption();
     ForFeeds([time](S_BarrelFeed &feed, int left, bool reloading, float delay) {
         if (feed.strip)
             feed.strip->Update(left, reloading, time, delay);
@@ -1313,6 +1326,7 @@ void C_SeatWeapon::UpdateStrips(int time)
 void C_SeatWeapon::UpdateBelts(int time)
 {
 #ifndef HD2_DEDICATED
+    FollowOption();
     bool updated = false;
     ForFeeds([&](S_BarrelFeed &feed, int left, bool reloading, float delay) {
         if (!feed.belt)
@@ -1330,6 +1344,7 @@ void C_SeatWeapon::UpdateBelts(int time)
 void C_SeatWeapon::ShowFeeds(bool on)
 {
 #ifndef HD2_DEDICATED
+    m_feedsShown = on;
     for (S_BarrelFeed &feed : m_feeds) {
         if (feed.strip)
             feed.strip->Show(on);

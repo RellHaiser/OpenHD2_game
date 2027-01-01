@@ -97,6 +97,7 @@ constexpr S_SettingKey kKeys[] = {
     {"Graphics", "SoldierLighting", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_GRAPHICS, nullptr, NO_FIELD},
     {"Graphics", "SeatedShadows", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_LIVE, BACKEND_NEW, PAGE_GRAPHICS, "Render/SunShadows",
      NO_FIELD},
+    {"Graphics", "MovingBelts", KIND_BOOL, 0, 1, 1, 1, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_GRAPHICS, nullptr, NO_FIELD},
     // (Shown as one choice on the display page, Widescreen, with MenuBars.)
     {"Graphics", "HorPlus", KIND_BOOL, 0, 1, 1, 1, nullptr, APPLY_LIVE, BACKEND_ANY, PAGE_DISPLAY, nullptr, NO_FIELD},
     {"Graphics", "MenuBars", KIND_BOOL, 0, 1, 1, 0, nullptr, APPLY_RESTART, BACKEND_ANY, PAGE_DISPLAY, nullptr, NO_FIELD},

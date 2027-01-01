@@ -182,3 +182,4 @@
 24194    "Napište spawnvehicle a jedno z těchto jmen, za něj případně typ z vehicle_types.toml:"
 24195    "Uložená hra potřebuje vozidlo, které chybí: %s. Mise začíná znovu."
 24196    "Víc vozidel se do této mise nevejde."
+24197    "POHYBLIVÉ NÁBOJOVÉ PÁSY"

@@ -335,7 +335,8 @@ void C_FirstPersonView::SetWeaponView(I3D_model *weapon, I3D_frame *magazine, in
 
 void C_FirstPersonView::InitDrum()
 {
-    if (!m_magazine)
+    m_drumOn = improved::MovingBelts();
+    if (!m_drumOn || !m_magazine)
         return;
     C_WeaponItem *weapon = m_human ? m_human->GetHandsWeapon() : nullptr;
     if (!weapon || weapon->GetTypeId() != m_itemType)
@@ -346,12 +347,21 @@ void C_FirstPersonView::InitDrum()
 
 void C_FirstPersonView::UpdateDrum(int timeDelta)
 {
-    if (!m_drumBelt.IsThere())
+    const bool changed = m_drumOn != improved::MovingBelts();
+    if (!m_magazine || !m_human || (!changed && !m_drumBelt.IsThere()))
         return;
     C_WeaponItem *weapon = m_human->GetHandsWeapon();
     if (!weapon || weapon->GetTypeId() != m_itemType)
         return;
     const bool reloading = m_event == FPV_EVENT_RELOAD || GetGame()->GetMissionTime() < weapon->GetReadyTime();
+    // (The option has been changed. A reload is let end first: the drum's place at the gun and its old rounds are not known in it.)
+    if (changed && !reloading) {
+        m_drumBelt.Done();
+        InitDrum();
+        GetGEffects()->SetModelLightLevel(m_model, m_lightLevel);
+    }
+    if (!m_drumBelt.IsThere())
+        return;
     // (The reload's animation moves the drum; all others keep it at the gun.)
     const S_matrix &gun = m_weapon->GetMatrix();
     const S_vector from = m_magazine->GetWorldPos() - m_weapon->GetWorldPos();

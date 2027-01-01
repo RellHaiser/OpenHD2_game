@@ -234,9 +234,13 @@ private:
         std::unique_ptr<C_DrumBelt> drum;
     };
     void InitFeeds();
+    // Follows the player's option (improved::MovingBelts) when it changes.
+    void FollowOption();
     template <class T_Update> void ForFeeds(T_Update update);
     void UpdateStrips(int time);
     std::vector<S_BarrelFeed> m_feeds;
+    bool m_feedsOn = false;                             // the option's value that m_feeds was made with
+    bool m_feedsShown = true;                           // not while the gun is a wreck
 #endif
 };
 
