@@ -1,6 +1,7 @@
 // The projected geometry of projectors and shadows (0x10001000 - 0x10004c60).
 #include "i3d/proj_geometry.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <utility>
@@ -56,6 +57,10 @@ uint32_t s_withBlended;                     // 0x100ad054 the current mesh's
 // The current mesh's vertices and those the clipping adds (16-byte aligned).
 S_projVertex *s_temp;                       // 0x100ad4b8
 int s_tempCapacity;                         // 0x100ad4a8 (at most 65000)
+// Fix: the block has this many more than the capacity. A face is clipped only while the capacity is not reached,
+// and adds at most 42 (two an edge in each of the three passes: 6, 12, 24). The original stops at s_tempLimit, but
+// only after a face, so the first face of each later group still went past the end.
+constexpr int kTempSpare = 64;
 int s_tempLimit;                            // 0x100ad018 the faces stop when this many exist
 int s_numTemp;                              // 0x100ad8d8
 S_projVertex *s_tempNext;                   // 0x100ad024
@@ -85,6 +90,14 @@ int s_blendedSumCount;                      // 0x100ad4d4
 uint16_t s_polyA[512];
 uint16_t s_polyB[512];
 int s_polyCount;
+
+// Whether the current group's list has room for `count` more faces at `out`. (Fix: the original writes them all and
+// tests the capacity in CollectFaces.)
+bool FacesFit(const uint16_t *out, int count)
+{
+    const uint16_t *list = s_groupBlended ? s_blendedFaces : s_faces;
+    return static_cast<int>(out - list) / 3 + count <= s_faceCapacity;
+}
 
 S_projVertex &V(uint16_t index) { return s_temp[index]; }
 
@@ -292,10 +305,14 @@ void ClipOrthogonal(const uint16_t *faces, int numFaces)
             continue;
         uint32_t clip = static_cast<uint16_t>(v0.clip | v1.clip | v2.clip);
         if (!clip) {
+            if (!FacesFit(outFaces, 1))
+                break;
             std::memcpy(outFaces, faces, 6);
             outFaces += 3;
             continue;
         }
+        if (s_numTemp >= s_tempCapacity)
+            break;
         uint16_t *in = s_polyA, *out = s_polyB;
         in[0] = faces[0];
         in[1] = faces[1];
@@ -317,6 +334,8 @@ void ClipOrthogonal(const uint16_t *faces, int numFaces)
             std::swap(in, out);
         }
         if (s_polyCount > 2) {
+            if (!FacesFit(outFaces, s_polyCount - 2))
+                break;
             for (int k = 2; k < s_polyCount; ++k) {
                 outFaces[0] = in[0];
                 outFaces[1] = in[k - 1];
@@ -381,6 +400,8 @@ bool ClipPerspective(const uint16_t *faces, int numFaces)
         if (Culled(v0, v1, v2))
             continue;
         uint32_t clip = static_cast<uint16_t>(v0.clip | v1.clip | v2.clip);
+        if (clip && s_numTemp >= s_tempCapacity)
+            break;
         uint16_t *in = s_polyA, *out = s_polyB;
         in[0] = faces[0];
         in[1] = faces[1];
@@ -420,8 +441,8 @@ bool ClipPerspective(const uint16_t *faces, int numFaces)
                     continue;
                 int m = Ftol(d / step);
                 // (The original has no bound: with a small step the points overran the polygon
-                // buffers.)
-                const int room = 510 - count;
+                // buffers, which the polygon's own vertices after this one need too, and s_temp.)
+                const int room = std::min(510 - count - (s_polyCount - 1 - k), s_tempCapacity + kTempSpare - s_numTemp);
                 if (m > room)
                     m = room > 0 ? room : 0;
                 const float inv = 1.0f / d;
@@ -450,6 +471,8 @@ bool ClipPerspective(const uint16_t *faces, int numFaces)
                 }
             }
             s_polyCount = count;
+            if (!FacesFit(outFaces, count - 2))
+                break;
             if (count == 3) {
                 outFaces[0] = out[0];
                 outFaces[1] = out[1];
@@ -510,7 +533,7 @@ bool ClipPerspective(const uint16_t *faces, int numFaces)
 int StepFactor() { return Ftol(1.0f / g_state35Inverse + 1.0f); }
 
 // 0x10001230: room for a mesh: its vertices and 12 per face (perspective: times the steps) and
-// 8 faces per face plus the opaque faces held.
+// 8 faces per face plus the faces held.
 bool Reserve(int numVerts, int numFaces)
 {
     const bool stepped = !s_orthogonal && g_state35Inverse < 1.0f;
@@ -525,7 +548,7 @@ bool Reserve(int numVerts, int numFaces)
                 need = 0x200;
             s_tempCapacity = need;
             AlignedFree(s_temp);
-            s_temp = static_cast<S_projVertex *>(AlignedAlloc(static_cast<size_t>(need) * sizeof(S_projVertex), 16));
+            s_temp = static_cast<S_projVertex *>(AlignedAlloc(static_cast<size_t>(need + kTempSpare) * sizeof(S_projVertex), 16));
             if (!s_temp) {
                 s_tempCapacity = 0;
                 return false;
@@ -538,7 +561,8 @@ bool Reserve(int numVerts, int numFaces)
         int need = numFaces * 8;
         if (stepped)
             need *= StepFactor();
-        need += s_numFaces;
+        // (Fix: the original adds only the opaque faces held, and the blended ones of several meshes overran their list.)
+        need += std::max(s_numFaces, s_numBlendedFaces);
         if (need > 32000)
             need = 32000;
         if (s_faceCapacity < need) {
@@ -557,7 +581,8 @@ bool Reserve(int numVerts, int numFaces)
             s_blendedFaces = block + need * 3;
         }
     }
-    return true;
+    // (Fix: the original writes the vertices of a mesh with more than 65000 past the end.)
+    return numVerts <= s_tempCapacity;
 }
 
 // 0x100017b0: the face groups' faces (the materials' kind chooses the list; blended ones only
@@ -604,12 +629,10 @@ bool CollectFaces(I3D_face_group *group)
     if (s_newFaces) {
         uint16_t *f = s_faces + s_numFaces * 3;
         s_numFaces += s_newFaces;
-        if (s_numFaces > s_faceCapacity)
-            return false;
         for (int k = s_newFaces * 3; k; --k, ++f) {
             S_projVertex &v = V(*f);
             if (v.outIndex < 0) {
-                v.outIndex = static_cast<int16_t>(next);
+                v.outIndex = next;
                 *f = static_cast<uint16_t>(next);
                 ++next;
             } else {
@@ -620,13 +643,10 @@ bool CollectFaces(I3D_face_group *group)
     if (s_newBlendedFaces) {
         uint16_t *f = s_blendedFaces + s_numBlendedFaces * 3;
         s_numBlendedFaces += s_newBlendedFaces;
-        // (The original tests the opaque count here.)
-        if (s_numFaces > s_faceCapacity)
-            return false;
         for (int k = s_newBlendedFaces * 3; k; --k, ++f) {
             S_projVertex &v = V(*f);
             if (v.outIndex < 0) {
-                v.outIndex = static_cast<int16_t>(next);
+                v.outIndex = next;
                 *f = static_cast<uint16_t>(next);
                 ++next;
                 s_blendedSum.x = s_blendedSum.x + v.pos.x;
@@ -637,18 +657,22 @@ bool CollectFaces(I3D_face_group *group)
             }
         }
     }
-    // (A 16-bit count: never above 65000.)
-    const int total = static_cast<int16_t>(next);
-    if (total > 65000) {
+    // The mesh left out again: its vertices are not in the result.
+    auto drop = [] {
         s_numFaces -= s_newFaces;
         s_numBlendedFaces -= s_newBlendedFaces;
         return false;
-    }
+    };
+    // Fix: the original keeps this count and the vertices' indices in 16 bits with a sign. From 32768 on they were
+    // negative: the result did not grow, the vertices went past its end, and the limit was never reached.
+    const int total = next;
+    if (total > 65000)
+        return drop();
     if (s_outCapacity < total) {
         const int capacity = total < 0x200 ? 0x200 : total;
         auto *out = static_cast<S_vector4 *>(AlignedAlloc(static_cast<size_t>(capacity) * sizeof(S_vector4), 16));
         if (!out)
-            return false;
+            return drop();
         if (s_numOut)
             std::memcpy(out, s_out, static_cast<size_t>(s_numOut) * sizeof(S_vector4));
         AlignedFree(s_out);
