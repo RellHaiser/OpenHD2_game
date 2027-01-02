@@ -52,6 +52,10 @@ foreach(build 0 1)
   add_test(NAME test_version_${build} COMMAND test_version_${build})
 endforeach()
 
+# The levels of detail that cast in the detailed sun shadows.
+port_test(test_shadow_levels)
+target_include_directories(test_shadow_levels PRIVATE "${PROJECT_SOURCE_DIR}/ls3df/src")
+
 # The engine's .dds files that take the place of pictures: their header, name and flags.
 port_test(test_dds_file)
 target_sources(test_dds_file PRIVATE "${PROJECT_SOURCE_DIR}/ls3df/src/igraph/dds_file.cpp")
