@@ -154,6 +154,7 @@ command line in the game's folder. Without anything behind it, it lists all it c
 | `hd2mod check` | Reads every table as the game does, with all mods that are on, and lists [what the game would say](#what-the-game-says). It also finds files that nothing reads, because of their name or folder. `hd2mod check MyMod` says only what is about that mod |
 | `hd2mod values` | Shows every value that the mods change, with its file and line, the values of lower mods that it hides, the built-in one, and which mod [restores](Data_Tables.md#restoring-a-value) it. `hd2mod values items.27` shows those of one table or entry, and `--mod MyMod` those that a mod has |
 | `hd2mod pack MyMod` | Makes `Mods\MyMod.dta` of the folder |
+| `hd2mod schema` | For programs that edit tables: what the tables can have, as JSON ([schema.md](../tools/hd2mod/schema.md)) |
 
 ```
 > hd2mod values items.27

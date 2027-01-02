@@ -7,6 +7,7 @@
 #include "common/fnv.h"
 #include "game/data_tables.h"
 #include "game/table_check.h"
+#include "game/table_schema.h"
 
 namespace {
 
@@ -323,4 +324,47 @@ uint32_t MaterialTableChecksum(const S_MaterialTable &table)
         }
     }
     return sum.Get();
+}
+
+void DescribeMaterials(table_schema::S_Schema &schema)
+{
+    table_schema::S_Node node;
+    node.path = "materials.*";
+    node.part = "record";
+    node.size = sizeof(S_MaterialDef);
+    for (const S_Field &field : FIELDS) {
+        table_schema::S_Field about;
+        about.key = field.key;
+        about.rule = field.use == USE_RULE;
+        about.offset = field.offset;
+        about.start = field.start;
+        about.type = field.type == TYPE_NOTE ? table_schema::TEXT : field.type == TYPE_FLOAT ? table_schema::NUMBER : table_schema::WHOLE;
+        about.stored = field.type == TYPE_NOTE ? "text32" : field.type == TYPE_FLOAT ? "float32" : "int32";
+        if (field.type == TYPE_COST) {
+            about.names = {IMPENETRABLE};
+            about.numbers = {-1};
+        }
+        node.fields.push_back(std::move(about));
+    }
+    for (const S_Rule &rule : RULES) {
+        table_schema::S_Field about;
+        about.key = rule.key;
+        about.rule = rule.use == USE_RULE;
+        about.limited = rule.number || rule.bands;
+        about.smallest = rule.smallest;
+        about.largest = rule.bands ? 1.0f : rule.largest;
+        about.type = rule.flag ? table_schema::FLAG : rule.choice ? table_schema::NAME : table_schema::NUMBER;
+        for (int i = 0; i < rule.nameCount; ++i)
+            about.names.push_back(rule.names[i].name);
+        if (rule.bands) {
+            about.list = true;
+            about.fewest = about.most = 3;
+        }
+        node.fields.push_back(std::move(about));
+    }
+    table_schema::S_Table table;
+    table.name = "materials";
+    table.entries.push_back({"materials.*", {}, MAX_MATERIALS, "name"});
+    table.nodes.push_back(std::move(node));
+    schema.tables.push_back(std::move(table));
 }

@@ -9,6 +9,10 @@
 #include "common/toml_file.h"
 #include "game/materials.h"
 
+namespace table_schema {
+struct S_Schema;
+}
+
 struct S_MaterialTable {
     std::vector<S_MaterialDef> records;
     std::vector<S_MaterialRules> rules{MAX_MATERIALS + 1};  // by the material, the records' or not; the last is nobody's
@@ -25,3 +29,6 @@ bool ReadGameMaterialTable(S_MaterialTable &table, std::vector<std::string> &pro
 
 // A number for all that must be the same on the machines of a network game.
 uint32_t MaterialTableChecksum(const S_MaterialTable &table);
+
+// What materials.toml can have (table_schema.h), for hd2mod.
+void DescribeMaterials(table_schema::S_Schema &schema);

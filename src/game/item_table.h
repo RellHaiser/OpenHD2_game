@@ -23,6 +23,10 @@ constexpr int ITEM_RECORD_STREAM = 500;
 // the campaign packs (FIRST_PACK_TEXT).
 constexpr int FIRST_ITEM_TEXT = 0x20000000;
 
+namespace table_schema {
+struct S_Schema;
+}
+
 struct S_ItemRecord {
     bool present = false;
     int type = ITEM_AMMO;                               // E_ItemRecordType
@@ -51,3 +55,6 @@ std::string ItemName(const S_ItemRecord &record, const std::string &language);
 
 // A number for all that must be the same on the machines of a network game.
 uint32_t ItemTableChecksum(const ItemTable &table);
+
+// What items.toml can have (table_schema.h), for hd2mod.
+void DescribeItems(table_schema::S_Schema &schema);

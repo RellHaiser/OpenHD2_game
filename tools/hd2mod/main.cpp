@@ -35,6 +35,8 @@ const char *const HELP = R"(hd2mod: makes, converts, checks and packs mods for O
       --compression none       not compressed
       --force                  writes over X.dta
 
+  hd2mod schema                what the tables can have, as JSON, for programs that edit them (tools/hd2mod/schema.md)
+
   --game FOLDER                the game's folder, when hd2mod is neither in it nor started there
   --profile NAME               check and values: with the mods of this profile
 
@@ -95,7 +97,7 @@ int Run(int count, char **arguments)
         const char *name;
         int (*run)(const S_Options &);
     };
-    for (const S_Command &one : {S_Command{"new", NewMod}, {"convert", Convert}, {"check", Check}, {"values", ShowValues}, {"pack", Pack}}) {
+    for (const S_Command &one : {S_Command{"new", NewMod}, {"convert", Convert}, {"check", Check}, {"values", ShowValues}, {"pack", Pack}, {"schema", ShowSchema}}) {
         if (command == one.name)
             return one.run(ReadOptions(count - 2, arguments + 2));
     }

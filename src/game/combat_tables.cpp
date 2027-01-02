@@ -400,4 +400,12 @@ void Forget()
     SupplyTable::Forget();
 }
 
+void Describe(table_schema::S_Schema &schema)
+{
+    table_fields::DescribeFile<S_Vehicles>("vehicles", schema);
+    table_fields::DescribeFile<S_Shots>("shots", schema);
+    table_fields::DescribeFile<S_AttackPlanes>("planes", schema);
+    table_fields::DescribeFile<S_Supplies>("supplies", schema);
+}
+
 }  // namespace combat_tables

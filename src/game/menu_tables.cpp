@@ -565,4 +565,10 @@ void Forget()
     StyleTable::Forget();
 }
 
+void Describe(table_schema::S_Schema &schema)
+{
+    table_fields::DescribeFile<S_Options>("options", schema);
+    table_fields::DescribeFile<S_Styles>("text_styles", schema);
+}
+
 }  // namespace menu_tables

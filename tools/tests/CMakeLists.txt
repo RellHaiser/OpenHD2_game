@@ -201,7 +201,9 @@ endif()
 add_test(NAME test_downloads COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_downloads.py")
 add_test(NAME test_hd2mod COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_hd2mod.py" $<TARGET_FILE:hd2mod>
          "${CMAKE_BINARY_DIR}/tests/test_hd2mod")
-set_tests_properties(test_hd2mod PROPERTIES TIMEOUT 300)
+add_test(NAME test_hd2mod_schema COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_hd2mod_schema.py" $<TARGET_FILE:hd2mod>
+         "${CMAKE_BINARY_DIR}/tests/test_hd2mod_schema")
+set_tests_properties(test_hd2mod test_hd2mod_schema PROPERTIES TIMEOUT 300)
 add_test(NAME port_texts COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tools/checks/port_texts.py")
 add_test(NAME ls3df_boundaries COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/ls3df/tools/check.py")
 add_test(NAME ls3drf_boundaries COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/ls3drf/tools/check.py")

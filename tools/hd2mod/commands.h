@@ -16,3 +16,4 @@ int Convert(const S_Options &options);
 int Check(const S_Options &options);
 int ShowValues(const S_Options &options);
 int Pack(const S_Options &options);
+int ShowSchema(const S_Options &options);

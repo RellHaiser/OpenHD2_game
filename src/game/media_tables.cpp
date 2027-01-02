@@ -182,4 +182,10 @@ void Forget()
     FilmTable::Forget();
 }
 
+void Describe(table_schema::S_Schema &schema)
+{
+    table_fields::DescribeFile<S_Music>("music", schema);
+    table_fields::DescribeFile<S_Films>("films", schema);
+}
+
 }  // namespace media_tables

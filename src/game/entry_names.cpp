@@ -408,6 +408,28 @@ void ToNumbers(const std::string &table, S_Value &layer, std::vector<std::string
     }
 }
 
+S_KindText Describe(E_Kind kind)
+{
+    static const char *const NAMES[] = {"item", "sound", "effect", "car_effect", "material"};
+    static_assert(sizeof NAMES / sizeof *NAMES == KIND_COUNT);
+    const S_Kind &about = KINDS[kind];
+    return {NAMES[kind], about.table, about.section, about.key, about.first, about.limit};
+}
+
+E_Kind KindAt(const std::string &table, const std::string &path, bool keys)
+{
+    const std::vector<std::string> wanted = Parts(path);
+    for (const S_Place &place : PLACES) {
+        const std::vector<std::string> parts = Parts(place.path);
+        if (table != place.table || parts.size() != wanted.size() || keys != (parts.back() == "<>"))
+            continue;
+        if (std::equal(parts.begin(), parts.end(), wanted.begin(),
+                       [](const std::string &part, const std::string &one) { return part == "*" || part == "<>" || part == one; }))
+            return place.kind;
+    }
+    return KIND_COUNT;
+}
+
 void AddProblems(const std::string &table, std::vector<std::string> &problems)
 {
     E_Kind kind;

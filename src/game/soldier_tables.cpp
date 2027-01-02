@@ -1012,4 +1012,12 @@ void Forget()
     FormationTable::Forget();
 }
 
+void Describe(table_schema::S_Schema &schema)
+{
+    table_fields::DescribeFile<S_Soldiers>("soldiers", schema);
+    table_fields::DescribeFile<S_Ai>("ai", schema);
+    table_fields::DescribeFile<S_Squad>("squad", schema);
+    table_fields::DescribeFile<S_Formations>("formations", schema);
+}
+
 }  // namespace soldier_tables

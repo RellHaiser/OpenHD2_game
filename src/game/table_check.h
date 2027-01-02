@@ -58,7 +58,11 @@ inline bool IsNumber(const toml_file::S_Value &value)
 
 inline bool IsNumberIn(const toml_file::S_Value &value, float smallest, float largest)
 {
-    return IsNumber(value) && value.number >= static_cast<double>(smallest) && value.number <= static_cast<double>(largest);
+    // (As the float that it becomes: 0.05 is not below the limit 0.05f, which is a little more.)
+    if (!IsNumber(value))
+        return false;
+    const double number = value.kind == toml_file::INTEGER ? value.number : static_cast<double>(static_cast<float>(value.number));
+    return number >= static_cast<double>(smallest) && number <= static_cast<double>(largest);
 }
 
 inline bool IsInt32(const toml_file::S_Value &value)

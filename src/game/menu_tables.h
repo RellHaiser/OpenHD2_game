@@ -13,6 +13,10 @@
 
 struct S_KeyBinding;
 
+namespace table_schema {
+struct S_Schema;
+}
+
 namespace menu_tables {
 
 // --- keys.toml -------------------------------------------------------------------------------------
@@ -65,5 +69,8 @@ const S_TextStyleTable &TextStyles();
 
 // (The test: the tables are read again.)
 void Forget();
+
+// What the tables can have (table_schema.h), for hd2mod.
+void Describe(table_schema::S_Schema &schema);
 
 }  // namespace menu_tables
