@@ -384,7 +384,8 @@ private:
         while (m_first + static_cast<int>(m_nodes.size()) < end)
             m_nodes.push_back(Free(Held(ends, m_first + static_cast<int>(m_nodes.size()))));
         if (m_nodes.empty()) {
-            m_still = BELT_CHAIN_REST_STEPS;
+            // (Not at rest at once: the last rounds, all in the gun, still go along with it.)
+            m_still = std::min(m_still + 1, BELT_CHAIN_REST_STEPS);
             return;
         }
 
