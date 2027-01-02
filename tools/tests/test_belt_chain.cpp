@@ -339,6 +339,27 @@ int main()
     }
     Check(Farthest(rounds, others) < 0.010f, "and they hang still", Farthest(rounds, others));
 
+    // The last rounds are all in the gun: none hangs free, but they go along with it. (Who shows them leaves out a belt that rests.)
+    chain.Reset(Gun(0.0f, 0.0f, 0.0f, 250));
+    for (int i = 1; i <= 247; ++i)
+        chain.Update(Gun(0.0f, 0.0f, static_cast<float>(i), 250), 1.0f / 60.0f);
+    for (int i = 0; i < 120; ++i)
+        chain.Update(Gun(0.0f, 0.0f, 247.0f, 250), 1.0f / 60.0f);
+    chain.GetRounds(others, 247);
+    Check(others.size() == 3 && chain.IsResting(), "the last rounds rest in the gun", static_cast<double>(others.size()));
+    for (const int rate : {10, 60, 300, 1000}) {
+        bool follows = true;
+        for (int i = 1; i <= 10; ++i) {
+            chain.Update(Gun(0.05f * static_cast<float>(i), 0.02f * static_cast<float>(i), 247.0f, 250), 1.0f / static_cast<float>(rate));
+            follows = follows && !chain.IsResting();
+        }
+        Check(follows, "and do not rest while it turns, at so many frames a second", rate);
+        for (int i = 0; i < 2 * rate; ++i)
+            chain.Update(Gun(0.5f, 0.2f, 247.0f, 250), 1.0f / static_cast<float>(rate));
+        chain.GetRounds(rounds, 247);
+        Check(chain.IsResting() && Farthest(rounds, others) > 0.01f, "but have gone with it then (m)", Farthest(rounds, others));
+    }
+
     // In a vehicle: its space goes along, and a push for what makes it faster is the same as if the gun moved off in the world.
     {
         C_BeltChain there;

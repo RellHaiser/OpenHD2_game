@@ -6,7 +6,8 @@ through the gun, and each round comes out as an empty case.
 **Status (2027-01-01): the strips of the Breda M37 and the Type 92 are built** (phase 2) and tried in single player, in the mods' test ranges and in Burma 1.
 **So are the belts** (phases 3 and 4): all M1919A4s, MG 34s and MG 42s on tripods and bipods, the M2HBs, the twin .50, the TK vz. 37 and the Jeeps' guns. They
 were tried in single player, in the test ranges and in Africa 1 and 3, Arctic 1 and 3 and Sicily 2. Nothing of it has been in a network game yet. **Of the tables**
-(phase 1) item 216 has its 250 rounds, in OpenHD2_mod's `items.toml` files. The BMW's gun and then the stationary MG 34 are still to be changed. **The drums** of the
+(phase 1) item 216 has its 250 rounds, in OpenHD2_mod's `items.toml` files, and the stationary MG 34s with a belt (361) take it. Those with a drum, the lying one and the
+BMW's, are an item of their own (369). **The drums** of the
 carried MG 34 and MG 42 and of the BMW's MG 34 have their belt too (phase 5), tried in the M1919's and the BMW's test ranges. The belt-fed guns of other
 vehicles have none of this. *Today* describes the code, the original's files and the models of
 [OpenHD2_mod](https://github.com/RellHaiser/OpenHD2_mod) as they were before. *Design* is a proposal where it does not say *built*. What is settled is in
@@ -19,12 +20,12 @@ vehicles have none of this. *Today* describes the code, the original's files and
 | 2026-12-31 | How many rounds do the stationary MG 34 and MG 42 have? | **250, from a box,** as the M1919A4. 50 and 75 are drums: the Gurttrommel's belt of 50, and the 75 of the Patronentrommel, which does not fit the MG 42 |
 | 2026-12-31 | Do they share their ammunition? | **Yes, one belt item for both** |
 | 2026-12-31 | Which item is that belt? | **216 itself, with 250 rounds.** The Ju 88's guns, which use it too, were to get a new item with the 75 rounds: dropped, see 2027-01-01 |
-| 2026-12-31 | The MG 34 on the BMW R 75? | **It keeps the Gurttrommel with 50 rounds** and takes the carried MG 34's item (309) instead of the stationary one's (361) |
+| 2026-12-31 | The MG 34 on the BMW R 75? | **It keeps the Gurttrommel with 50 rounds** and takes the carried MG 34's item (309) instead of the stationary one's (361). Since 2027-01-01 item 369 instead, see there |
 | 2026-12-31 | Belts in drums: the BMW's, the carried MG 34 and MG 42? | **Last of all.** The drum hides nearly all of the belt. Built on 2027-01-01: a belt on a fixed way, without a chain |
 | 2026-12-31 | Who changes the item tables? | RellHaiser |
 | 2027-01-01 | Can it be switched off? | **Yes, by one setting for all guns,** `[Graphics] MovingBelts`. Nothing for it in `items.toml` |
 | 2027-01-01 | And the guns of the Ju 88? | **They keep 216, with its 250 rounds.** Their models are all the belt-fed MG 81, without the MG 15's drum of 75. So no new item, and Africa 6's `items.dat` stays as it is |
-| 2027-01-01 | When does the BMW R 75's gun change? | Later, by RellHaiser. It has to come before 361 takes 216, or together with it: until then the BMW uses 361, and its drum would hold 250 rounds |
+| 2027-01-01 | The lying MG 34 and the BMW R 75's gun, when 361 takes 216? | **A new item, 369:** 361 with the drum of 50 rounds (201). The lying gun has the Gurttrommel now, as a box would slide over the ground with it, and needs the gunner's pose that comes with `projectile_type` 0, which 309 does not have. The BMW's gun then plays as before |
 
 ## Today
 
@@ -51,7 +52,7 @@ From the original's `items.sav` and OpenHD2_mod's `items.toml`:
 | Gun | Item | Ammunition | Rounds | Between shots | Reload |
 |---|---|---|---|---|---|
 | MG 42, stationary | 33 | 216 | 75 | 100 ms | 4.5 s |
-| MG 34, stationary (mod), and today the BMW's | 361 | 201 | 50 | 100 ms | 4.5 s |
+| MG 34, stationary (mod), and the BMW's | 361 | 201 | 50 | 100 ms | 4.5 s |
 | MG 34, carried (mod) | 309 | 201 | 50 | 100 ms | 2.64 s |
 | MG 42, carried (mod) | 362 | 446 | 50 | 100 ms | 2.64 s |
 | MG 81 of the Ju 88 (the original calls 37 and 42 "MG 15") | 37, 42, 43, 55 | 216 | 75 | 100 ms | 4.5 s |
@@ -82,8 +83,8 @@ missions:
 
 - All 139 stores of the MG 42s stay right, and so do those of maps and missions made by others.
 - No mission's `items.dat` has to change for it, nor is there a new item. The Ju 88's store in Africa 6 has 49 spare belts, so 12,250 rounds for 3,675.
-- The stationary MG 34 (361) takes 216 as well. `tools/add_mounted_mg34.py place` in OpenHD2_mod then no longer has to change the stored belts to 201,
-  and the missions already made with it need 216 back.
+- The stationary MG 34 (361) takes 216 as well. `tools/add_mounted_mg34.py place` in OpenHD2_mod changes the stored belts to 201 only for the lying gun (369),
+  and the missions already made with the others need 216 back.
 
 The other way round, a new item for the stationary guns, would leave 139 guns with belts that they cannot load, until their missions are changed.
 
@@ -98,9 +99,6 @@ The other way round, a new item for the stationary guns, would leave 139 guns wi
 The Ju 88's guns in Africa 6 fire as long without a pause, too. An enemy gunner never uses up his last belt (`keepLastMagazine`), so only the
 pauses matter with him. In network games a stationary gun gets a spare belt
 every 30 s (`fixed_refill` in `vehicles.toml`), now with 250 rounds.
-
-**The BMW's gun with item 309** also gets the carried gun's other values: damage 480 for 725, dispersion 1.45 for 0.8, its reload of 2.64 s and its
-muzzle flash. Its `projectile_type` is 2, not 0, and the game takes a gunner's pose from that: look at him in the sidecar.
 
 ### One rule for belts and strips
 
@@ -259,8 +257,8 @@ The names must not begin like those that the game looks for with a wildcard: `BA
 
 ## Phases
 
-1. **The tables:** 216 with 250 rounds (done, for OpenHD2: the original game's `items.sav` keeps 75, see [Q4](#open-questions)). Then, by RellHaiser, the BMW's gun to 309,
-   and after it 361 to 216.
+1. **The tables:** 216 with 250 rounds (done, for OpenHD2: the original game's `items.sav` keeps 75, see [Q4](#open-questions)). 361 to 216, and the lying MG 34 and
+   the BMW's gun to 369, with the drum (done).
 2. **Strips (built):** the counting, its test, and the Breda M37. Then the Type 92.
 3. **The belt, on one gun (built):** the chain, its test, and the crouching gunner's M1919A4 with a box.
 4. **The other belts (built):** the rest of the M1919A4s, the MG 34s and MG 42s with their box, the M2HB, the twin .50, the TK vz. 37.
@@ -272,7 +270,7 @@ Phases 2 and 3 do not need phase 1.
 
 - **`test_belt_feed`** (built; ctest, no game files): the counting. A full belt, the last round, a reload, two barrels.
 - **`test_belt_chain`** (built; ctest, no game files): the chain keeps its length, hangs straight down when left alone, looks the same at 30 to 1000 frames
-  a second, comes to rest, does not explode after a second's pause, hangs as before after 48 sweeps through the limits of aim beside a tripod's leg, and swings
+  a second, comes to rest, but not while the gun moves with the last rounds in it, does not explode after a second's pause, hangs as before after 48 sweeps through the limits of aim beside a tripod's leg, and swings
   when a vehicle jerks but not while it drives on.
 - **`test_belt_stand`** (built; ctest, no game files): where the box is set down, on level ground, a slope, beside sandbags and a wall.
 - **`test_belt_drum`** (built; ctest, no game files): the rounds on the way through the opening, how they run out, and which drum a reload shows.
