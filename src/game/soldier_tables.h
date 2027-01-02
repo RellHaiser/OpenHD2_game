@@ -10,6 +10,10 @@
 
 class C_Fnv;
 
+namespace table_schema {
+struct S_Schema;
+}
+
 namespace soldier_tables {
 
 // --- soldiers.toml ------------------------------------------------------------------------------
@@ -667,5 +671,8 @@ const S_Formations &Formations();
 void AddTo(C_Fnv &sum);
 // (The test: the tables are read again.)
 void Forget();
+
+// What the tables can have (table_schema.h), for hd2mod.
+void Describe(table_schema::S_Schema &schema);
 
 }  // namespace soldier_tables

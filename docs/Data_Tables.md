@@ -1517,6 +1517,8 @@ each of these when it joins, and the server refuses a player with others and say
   who have a reference to it. A table that is kept in another way, or from which something is made, needs a line there.
 - `src/game/table_fields.h` checks and applies such a list. A new value is a member of the struct, a line of the list and one of the file.
   `ReadFile` in it reads a file whose sections are structs; it needs the table's `ForEach`, which names them.
+- `src/game/table_schema.h` has what `hd2mod schema` prints of the tables ([schema.md](../tools/hd2mod/schema.md)). A new line in the lists of
+  `items`, `materials` or a table with a `ForEach` comes into it by itself; a new table with a `ForEach` needs a line in its file's `Describe`.
 - `src/game/table_check.h` has what the checks of the layers have in common.
 - `src/game/table_checksums.h` has the checksums. A table that changes what machines compute belongs there.
   What is computed from a file's numbers before they are added has to come out alike in every program: 32-bit Windows builds run at single

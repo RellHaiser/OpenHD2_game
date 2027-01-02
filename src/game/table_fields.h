@@ -18,6 +18,7 @@
 #include "common/toml_file.h"
 #include "game/data_tables.h"
 #include "game/table_check.h"
+#include "game/table_schema.h"
 #include "game/table_values.h"
 
 namespace table_fields {
@@ -529,6 +530,91 @@ template <class T> void ReadFile(const char *file, T &table, table_check::Proble
             entry = entry->Find(name.substr(dot + 1));
         Apply(object, entry, fields);
     });
+}
+
+// What the field takes, for hd2mod (table_schema.h): the same as IsFieldValue finds right.
+template <class T> table_schema::S_Field DescribeField(const S_Field<T> &field)
+{
+    table_schema::S_Field about;
+    about.key = field.key;
+    about.rule = field.use == USE_RULE;
+    about.limited = true;
+    about.smallest = field.smallest;
+    about.largest = field.largest;
+    const auto list = [&about](table_schema::E_Type type, size_t fewest, size_t most, table_schema::E_Order order) {
+        about.type = type;
+        about.list = true;
+        about.fewest = fewest;
+        about.most = most;
+        about.order = order;
+    };
+    switch (field.kind) {
+    case FIELD_FLAG:
+        about.type = table_schema::FLAG;
+        about.limited = false;
+        break;
+    case FIELD_COLOR:
+        about.type = table_schema::COLOR;
+        about.limited = false;
+        break;
+    case FIELD_TEXT:
+    case FIELD_CHARS:
+        about.type = table_schema::TEXT;
+        about.plain = true;
+        break;
+    case FIELD_TEXTS:
+        list(table_schema::TEXT, 0, 0, table_schema::ANY_ORDER);
+        about.plain = true;
+        break;
+    case FIELD_NAME:
+        about.type = table_schema::NAME;
+        about.names = field.names;
+        about.limited = false;
+        break;
+    case FIELD_NAMES:
+        list(table_schema::NAME, static_cast<size_t>(field.smallest), field.names.size(), table_schema::DISTINCT);
+        about.names = field.names;
+        about.limited = false;
+        break;
+    case FIELD_SPAN:
+        list(table_schema::NUMBER, 2, 2, table_schema::NOT_FALLING);
+        break;
+    case FIELD_LIMITS:
+        list(table_schema::WHOLE, 2, 2, table_schema::RISING);
+        break;
+    case FIELD_LIST:
+        list(table_schema::WHOLE, 0, 0, field.rising ? table_schema::NOT_FALLING : table_schema::ANY_ORDER);
+        break;
+    case FIELD_FLOATS:
+    case FIELD_WHOLES:
+        list(field.kind == FIELD_FLOATS ? table_schema::NUMBER : table_schema::WHOLE, 1, field.count, table_schema::ANY_ORDER);
+        about.single = true;
+        break;
+    case FIELD_FLOAT:
+    case FIELD_DOUBLE:
+    case FIELD_WHOLE:
+        about.type = field.kind == FIELD_WHOLE ? table_schema::WHOLE : table_schema::NUMBER;
+        if (field.count)
+            list(about.type, field.count, field.count, field.rising ? table_schema::NOT_FALLING : table_schema::ANY_ORDER);
+        break;
+    }
+    return about;
+}
+
+// The table that ReadFile reads from `file`.
+template <class T> void DescribeFile(const char *file, table_schema::S_Schema &schema)
+{
+    table_schema::S_Table about;
+    about.name = file;
+    const auto table = std::make_unique<T>();
+    ForEach(*table, [&about](const std::string &name, auto &, const auto &fields) {
+        table_schema::S_Node node;
+        node.path = name;
+        for (const auto &field : fields)
+            node.fields.push_back(DescribeField(field));
+        about.nodes.push_back(std::move(node));
+    });
+    schema.tables.push_back(std::move(about));
 }
 
 // Adds the struct's values of USE_RULE.

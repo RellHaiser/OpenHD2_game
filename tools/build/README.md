@@ -82,6 +82,7 @@ This runs the tests that need no game files. Each preset has it, except `windows
 | `test_item_table` and the other `test_*_table`, `test_*_tables`, `test_fpv_animations`, `test_sounds`, `test_map_list`, `test_campaign_changes` | The [data tables](../../docs/Data_Tables.md): the built-in files have the original's values, and what changed, wrong and new values do |
 | `test_table_layers` | Several [mods](../../docs/Mods.md)' tables and texts over each other, and what the mods say of themselves |
 | `test_hd2mod` | [`hd2mod`](../../docs/Mods.md#hd2mod), on a made-up game's folder: a mod made, converted, checked and packed ([test_hd2mod.py](../tests/test_hd2mod.py)) |
+| `test_hd2mod_schema` | What [`hd2mod schema`](../hd2mod/schema.md) says of the tables, against the game's own checks: a mod with every value at its limits, and past them ([test_hd2mod_schema.py](../tests/test_hd2mod_schema.py)) |
 | `test_crash_report` | The crash report's signal handler (not on Windows) |
 | `ls3df_boundaries`, `ls3drf_boundaries` | Each engine's Windows, Direct3D and other system calls stay in their backends (`tools/check.py` of each) |
 

@@ -44,4 +44,13 @@ std::string InWords(const std::string &problem);
 // The files are read again when a name is next asked for: before the tables are.
 void Forget();
 
+// For hd2mod schema (table_schema.h): the kinds by their E_Kind, and that of the numbers at a path of a table, such as
+// "items.*.firearm.shot_sound"; KIND_COUNT for none. `keys`: of the path's last key itself ("items.*").
+struct S_KindText {
+    const char *name, *table, *section, *key;           // "item", "items", "items" (null: every one), "record"
+    int first, limit;                                   // the numbers that names get
+};
+S_KindText Describe(E_Kind kind);
+E_Kind KindAt(const std::string &table, const std::string &path, bool keys);
+
 }  // namespace entry_names

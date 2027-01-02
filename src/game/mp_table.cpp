@@ -173,4 +173,9 @@ const S_Multiplayer &Get() { return MultiplayerTable::Get(); }
 
 void Forget() { MultiplayerTable::Forget(); }
 
+void Describe(table_schema::S_Schema &schema)
+{
+    table_fields::DescribeFile<S_Multiplayer>("multiplayer", schema);
+}
+
 }  // namespace mp_table

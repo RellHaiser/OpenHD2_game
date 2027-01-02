@@ -6,6 +6,7 @@
 
 #include "common/fnv.h"
 #include "game/table_check.h"
+#include "game/table_schema.h"
 
 namespace {
 
@@ -934,4 +935,184 @@ uint32_t ItemTableChecksum(const ItemTable &table)
         }
     }
     return sum.Get();
+}
+
+// --- what there can be (table_schema.h) -------------------------------------------------------------
+
+namespace {
+
+std::vector<std::string> AllNames(E_Names names)
+{
+    std::vector<std::string> all;
+    for (const S_Name &known : NAMES) {
+        if (known.names == names)
+            all.push_back(known.name);
+    }
+    return all;
+}
+
+table_schema::S_Field DescribeField(const S_Field &field)
+{
+    table_schema::S_Field about;
+    about.key = field.key;
+    about.rule = field.use == USE_RULE;
+    about.offset = field.offset;
+    about.start = field.start;
+    switch (field.type) {
+    case TYPE_STRING20:
+    case TYPE_STRING8:
+        about.type = table_schema::TEXT;
+        about.stored = field.type == TYPE_STRING20 ? "text20" : "text8";
+        about.plain = about.limited = true;
+        about.largest = field.type == TYPE_STRING20 ? 19.0f : 8.0f;
+        break;
+    case TYPE_NOTE:
+        about.type = table_schema::TEXT;
+        about.stored = "text20";
+        break;
+    case TYPE_INT:
+        about.type = std::string(field.key) == ITEM_TEXT ? table_schema::ITEM_TEXT : table_schema::WHOLE;
+        about.stored = "int32";
+        about.names = AllNames(field.names);
+        for (const S_Name &known : NAMES) {
+            if (known.names == field.names)
+                about.numbers.push_back(known.number);
+        }
+        break;
+    case TYPE_FLOAT:
+        about.type = table_schema::NUMBER;
+        about.stored = "float32";
+        break;
+    case TYPE_BOOL:
+        about.type = table_schema::FLAG;
+        about.stored = "bool32";
+        break;
+    }
+    return about;
+}
+
+table_schema::S_Field DescribeRule(const S_Rule &rule)
+{
+    table_schema::S_Field about;
+    about.key = rule.key;
+    about.rule = rule.use == USE_RULE;
+    about.smallest = rule.smallest;
+    about.largest = rule.largest;
+    about.names = AllNames(rule.names);
+    const bool named = rule.names != NAMES_NONE;
+    about.limited = !named && !rule.flag;
+    about.type = named ? table_schema::NAME : rule.flag ? table_schema::FLAG : rule.text ? table_schema::TEXT
+               : rule.number || rule.numbers ? table_schema::NUMBER : table_schema::WHOLE;
+    if (rule.text) {
+        about.plain = true;
+        about.largest = 63.0f;
+    }
+    if (rule.list || rule.numbers || rule.integers) {
+        about.list = true;
+        about.fewest = rule.list ? 0 : 2;
+        about.most = rule.list ? static_cast<size_t>(MAX_FIRE_MODES) : 2;
+        about.order = rule.list ? table_schema::DISTINCT : rule.rising ? table_schema::RISING : table_schema::ANY_ORDER;
+    }
+    return about;
+}
+
+void AddRulesOf(table_schema::S_Node &node, E_Place place, E_Part part)
+{
+    for (const S_Rule &rule : RULES) {
+        if (rule.place == place && rule.part == part)
+            node.fields.push_back(DescribeRule(rule));
+    }
+}
+
+void AddFieldsOf(table_schema::S_Node &node, E_Part part)
+{
+    for (const S_Field &field : FIELDS) {
+        if (field.part == part || (field.part == PART_WEAPON && IsWeapon(part)))
+            node.fields.push_back(DescribeField(field));
+    }
+}
+
+table_schema::S_Node NodeAt(const std::string &path)
+{
+    table_schema::S_Node node;
+    node.path = path;
+    return node;
+}
+
+// What CheckRules finds right for a PLACE_HANDLING: its tables `enemy` and `squad`.
+void AddSubtables(table_schema::S_Table &table, const std::string &path)
+{
+    for (const S_Subtable &subtable : SUBTABLES) {
+        table.nodes.push_back(NodeAt(path + "." + subtable.key));
+        AddRulesOf(table.nodes.back(), subtable.place, PART_HEAD);
+    }
+}
+
+}  // namespace
+
+void DescribeItems(table_schema::S_Schema &schema)
+{
+    table_schema::S_Table table;
+    table.name = "items";
+    table.entries.push_back({"items.*", {}, MAX_ITEM_TYPES, "record"});
+
+    // What all items have.
+    table_schema::S_Node item = NodeAt("items.*");
+    item.part = "record";
+    table_schema::S_Field present, record, components;
+    present.key = "present";
+    record.key = "record";
+    record.type = table_schema::NAME;
+    record.names.assign(std::begin(RECORD_TYPES), std::end(RECORD_TYPES));
+    components.key = "components";
+    components.type = table_schema::NAME;
+    components.list = true;
+    components.most = 2;
+    components.order = table_schema::DISTINCT;
+    for (const S_Component &component : COMPONENTS)
+        components.names.push_back(component.key);
+    present.rule = record.rule = components.rule = true;
+    item.fields = {present, record, components};
+    AddFieldsOf(item, PART_HEAD);
+    AddRulesOf(item, PLACE_HANDLING, PART_HEAD);
+    AddRulesOf(item, PLACE_ITEM, PART_HEAD);
+    table.nodes.push_back(std::move(item));
+    AddSubtables(table, "items.*");
+
+    for (int type = 0; type < 3; ++type) {
+        table_schema::S_Node own = NodeAt("items.*");
+        own.condition = "record";
+        own.value = RECORD_TYPES[type];
+        own.part = "type";
+        own.number = type;
+        AddFieldsOf(own, OwnPart(type));
+        table.nodes.push_back(std::move(own));
+    }
+    for (int i = 0; i < COMPONENT_COUNT; ++i) {
+        table_schema::S_Node component = NodeAt(std::string("items.*.") + COMPONENTS[i].key);
+        component.condition = "components";
+        component.value = COMPONENTS[i].key;
+        component.part = "component";
+        component.number = i + 1;
+        component.size = COMPONENTS[i].size;
+        AddFieldsOf(component, PartOf(i));
+        AddRulesOf(component, PLACE_COMPONENT, PartOf(i));
+        table.nodes.push_back(std::move(component));
+    }
+
+    // And what those of a kind have together.
+    for (const S_Kinds &kinds : KINDS) {
+        const std::string path = std::string(kinds.key) + ".*";
+        table.entries.push_back({path, AllNames(kinds.names), 0, ""});
+        table.nodes.push_back(NodeAt(path));
+        AddRulesOf(table.nodes.back(), PLACE_HANDLING, PART_HEAD);
+        AddSubtables(table, path);
+    }
+    for (int i = 0; i < COMPONENT_COUNT; ++i) {
+        table_schema::S_Node component = NodeAt(std::string("components.") + COMPONENTS[i].key);
+        AddRulesOf(component, PLACE_COMPONENT, PartOf(i));
+        if (!component.fields.empty())
+            table.nodes.push_back(std::move(component));
+    }
+    schema.tables.push_back(std::move(table));
 }

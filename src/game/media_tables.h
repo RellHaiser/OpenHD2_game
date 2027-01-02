@@ -8,6 +8,10 @@
 #include <string>
 #include <vector>
 
+namespace table_schema {
+struct S_Schema;
+}
+
 namespace media_tables {
 
 // --- music.toml ------------------------------------------------------------------------------------
@@ -91,5 +95,8 @@ bool IsOneOf(const std::vector<std::string> &names, const char *file);
 
 // (The test: the tables are read again.)
 void Forget();
+
+// What the tables can have (table_schema.h), for hd2mod.
+void Describe(table_schema::S_Schema &schema);
 
 }  // namespace media_tables

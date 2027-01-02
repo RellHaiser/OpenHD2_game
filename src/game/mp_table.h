@@ -10,6 +10,10 @@
 #include "game/mp_game_setup.h"
 #include "game/table_values.h"
 
+namespace table_schema {
+struct S_Schema;
+}
+
 namespace mp_table {
 
 // The Create Server screen's rows.
@@ -87,5 +91,8 @@ const S_Multiplayer &Get();
 
 // (The test: the table is read again.)
 void Forget();
+
+// What the tables can have (table_schema.h), for hd2mod.
+void Describe(table_schema::S_Schema &schema);
 
 }  // namespace mp_table
